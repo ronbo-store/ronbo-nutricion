@@ -2827,6 +2827,8 @@ async function renderProfileView() {
   const photo = u.photoURL || '';
   const initial = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><circle cx="48" cy="48" r="48" fill="#0d9488"/><text x="48" y="62" font-size="40" text-anchor="middle" fill="#ffffff" font-family="sans-serif">${esc(String(name).trim().charAt(0).toUpperCase() || 'R')}</text></svg>`);
   let rows = `<p class="myprof-row"><span class="myprof-k">${esc(t('roles.roleLabel'))}</span><span class="myprof-v">${esc(t('roles.' + ROLE))}</span></p>`;
+  /* AUTH-635: el nivel se ve y se cambia donde mismo (perfil) — cambio libre de la persona, origen declarado. */
+  { const lvD = lvlDeclaredOf(u); const lvOpts = LVL_VALUES.map(v => `<option value="${v}"${lvD === v ? ' selected' : ''}>${esc(t('train.auto.lvl.' + v))}</option>`).join(''); rows += `<p class="myprof-row"><span class="myprof-k">${esc(t('lvl.label'))}</span><span class="myprof-v"><select id="myprof-level" aria-label="${esc(t('lvl.label'))}"><option value="">—</option>${lvOpts}</select></span></p>`; }
   /* RESUMEN DIARIO (AUTH-2026-11-02-175, piezas A+B del punto 18;
      decisiones de Ronald del 2026-11-02: nace encendido con plan
      activo — 11:00 CST — y hora por defecto 05:00 — 11:28 CST):
@@ -6872,6 +6874,7 @@ onAuthStateChanged(auth, async user => {
   applyRoleTabs();
   switchTab('track');
   await loadAll();
+  try { lvlGateMaybe(); } catch {}   /* AUTH-635: la pantalla única de declaración de nivel, si falta */
   /* D1/D2 (puntos 19–20): un borrador de análisis en texto que quedó
      esperando se restaura y se ofrece — sin llamar a la IA otra vez. */
   try { aiDraftRestore(); } catch {}
@@ -10438,7 +10441,7 @@ function studentsRowHTML(u) {
      cambia; una entrada fresca a la vista nace con todas las
      fichas cerradas, como pide la restauración. */
   const alerts = (typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && STUDENTS_LAST.alertsByUid && STUDENTS_LAST.alertsByUid[u.id]) || [];
-  return `<button type="button" class="srow" data-stu="${u.id}">${stuAvatarHTML(u, name)}<span class="srow-main"><span class="srow-nameline"><span class="srow-name">${esc(name)}</span>${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}</span><span class="srow-sub">${studentsSummary(u)}</span><span class="srow-assign">${assignRowLine(u)}</span></span>${studentsBadge(u)}<span class="srow-chev">›</span></button>`;
+  return `<button type="button" class="srow" data-stu="${u.id}">${stuAvatarHTML(u, name)}<span class="srow-main"><span class="srow-nameline"><span class="srow-name">${esc(name)}</span>${lvlChipHTML(u)}${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}</span><span class="srow-sub">${studentsSummary(u)}</span><span class="srow-assign">${assignRowLine(u)}</span></span>${studentsBadge(u)}<span class="srow-chev">›</span></button>`;
 }
 function studentsGridCellHTML(u) {
   const name = stuName(u);
@@ -10451,7 +10454,7 @@ function studentsGridCellHTML(u) {
   const ring = (err || alerts.length) ? '#dc2626' : n ? '#f59e0b' : '#0d9488';
   return `<button type="button" class="cgrid-cell" data-stu="${u.id}">
     <span class="cgrid-thumb">${u.photoURL ? `<img src="${esc(u.photoURL)}" alt="">` : `<span class="mt-initials" style="background:${stuTint(u.id)};color:#134e4a">${esc(stuInitials(name).toUpperCase() || '·')}</span>`}<span class="cgrid-ring" style="border-color:${ring}"></span></span>
-    <span class="cgrid-nameline"><span class="cgrid-name">${esc(name)}</span>${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}</span>
+    <span class="cgrid-nameline"><span class="cgrid-name">${esc(name)}</span>${lvlChipHTML(u)}${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}</span>
     <span class="cgrid-cat" style="color:#6b7280">${studentsSummary(u)}</span>
     <span class="cgrid-assign">${assignRowLine(u)}</span>
   </button>`;
@@ -14123,6 +14126,7 @@ function studentsDetailHTML(u) {
      rejilla de tres tarjetas (stuDoorsGridHTML). El checklist
      es lo único que vive en #stu-plan-btnrows (lo repintan los
      estados al aterrizar); el resto lo pinta este detalle. */
+  h += lvlFichaHTML(u);   /* AUTH-635: el nivel del alumno, visible y ajustable por su entrenador en la ficha */
   h += `<div id="stu-plan-btnrows">${stuFichaTopHTML(u)}</div>`;
   if (err) {
     h += `<div class="stu-err">${esc(t('students.loadError'))}<br><button type="button" class="btn-ghost btn-sm" data-stu-retry="${u.id}" style="margin-top:8px">${esc(t('students.retry'))}</button></div>`;
@@ -27124,6 +27128,8 @@ function asstContextBuild() {
     if (typeof MY_LOGS_ALL !== 'undefined' && Array.isArray(MY_LOGS_ALL)) hist = MY_LOGS_ALL.some(l => l && l.date && l.date < today);
     else if (typeof ASST_DATA !== 'undefined' && ASST_DATA && typeof ASST_DATA.hist === 'boolean') hist = ASST_DATA.hist;
     if (hist != null) person.hasHistory = hist;
+    /* AUTH-635 (D8): el Coach recibe el nivel DECLARADO y no clasifica a nadie. */
+    const lvlP = lvlDeclaredOf(ud); if (lvlP) person.level = lvlP;
     if (Object.keys(person).length) ctx.person = person;
   } catch {}
   return ctx;
@@ -31676,7 +31682,7 @@ async function restrLoadCtx(uid, surface) {
     } catch { return { ok: false, why: 'health', ch: { available: false, decl: null, cause: 'error' } }; }
   }
   const eff = gmFocusEffective(udata);
-  return { ok: true, uid, udata, plans: plans || [], logs: logs || [], conditions, eff, levelInf: autoInferLevel(logs || []) };
+  return { ok: true, uid, udata, plans: plans || [], logs: logs || [], conditions, eff, levelInf: lvlEffectiveObj(udata, logs || []) };   /* AUTH-635 (D12): declarado manda; inferencia de respaldo */
 }
 /* La próxima fecha de un día del plan (la misma resolución del
    calendario de la ficha, careDayFor): desde hoy, hasta +21
@@ -41708,6 +41714,7 @@ async function trainCloseConfirm(plan, di) {
     /* AUTH-517: desde este instante el día CONSTA guardado — la
        marca de sesión lo dice aunque el repintado aún no llegue. */
     TRAIN_CLOSED_MARK[closeKey] = true;
+    try { lvlEvaluateOnClose(); } catch {}   /* AUTH-635: la evaluación de nivel corre al cerrar cada sesión */
     try { deleteDoc(doc(db, 'training_drafts', uid)).catch(() => {}); } catch {}   /* AUTH-660: el borrador en servidor muere con el cierre, junto a los retiros locales */
     /* El volcado: la sesión entra en el día de actividad (o sale,
        si el cierre quedó sin estimación) en la misma operación
@@ -51192,7 +51199,10 @@ async function planAiProfile(uid) {
   try { const s = await getDoc(doc(db, 'users', uid, 'assessment', 'current')); if (s.exists()) assess = s.data(); } catch {}
   const logs = await fetchLogs(uid).catch(() => []);
   const levelInf = autoInferLevel(logs);
-  const level = levelInf ? levelInf.level : 'principiante';
+  /* AUTH-635 (D12/D8): el nivel DECLARADO manda en la propuesta del Coach; la inferencia solo respalda a quien no ha declarado. */
+  let lvlUd = (typeof UDATA !== 'undefined' && UDATA && auth.currentUser && auth.currentUser.uid === uid) ? UDATA : null;
+  if (!lvlUd) { try { const us = await getDoc(doc(db, 'users', uid)); if (us.exists()) lvlUd = us.data(); } catch {} }
+  const level = lvlDeclaredOf(lvlUd) || (levelInf ? levelInf.level : 'principiante');
   const eff = gmFocusEffective(UDATA || {});
   const objective = ['bajar', 'mantener', 'ganar'].includes(eff.objective) ? eff.objective : '';
   const daysPerWeek = level === 'avanzado' ? 5 : level === 'intermedio' ? 4 : 3;
@@ -53875,6 +53885,18 @@ async function r21Open(source, opts) {
   const fl = $('reto21-float'); if (!fl) return;
   if (!auth.currentUser) { retoCoverMaybeShow(); return; }
   const me = auth.currentUser.uid;
+  /* AUTH-635 (D3): la elegibilidad del Reto 21 lee el nivel DECLARADO — un declarado no principiante entra solo por solicitud y aprobación (con entrenador, la propuesta plan21Start de siempre; la asignación del entrenador es la aprobación). La llegada externa por enlace se asume principiante (D4) y no pasa por esta puerta. */
+  if (!lvlR21SelfOk()) {
+    if (UDATA && UDATA.trainerUid) {
+      try {
+        await setDoc(doc(db, 'nutrition_progress', `${me}_p21start_${Date.now()}`), { kind: 'planProposal', ownerUid: me, uid: me, planId: '', planTitle: t('plan21.title'), type: 'plan21Start', sourceTemplateId: PLAN21_TPL_ID, note: '', status: 'pending', createdAt: serverTimestamp() });
+        toast(t('plan21.sentTrainer'));
+      } catch { toast(t('train.saveError'), true); }
+    } else {
+      toast(t('lvl.r21Need'), true);
+    }
+    return;
+  }
   let st = null;
   try { st = await chalPlan21State(me); } catch {}
   /* AUTH-586 (punto 7): quien YA está inscrito no entra en el
@@ -60070,6 +60092,259 @@ function autoInferLevel(logs) {
   if (n >= 24 && spanWeeks >= 8) return { level: 'intermedio', sessions: n, spanWeeks };
   return { level: 'principiante', sessions: n, spanWeeks };
 }
+/* ════════════════════════════════════════════════════════════
+   AUTH-635 · MECANISMO DE NIVELES (paquete 635; decisiones de
+   Ronald 2026-11-28, 14/14 cerradas — especificación
+   niveles-635-2026-11-27 §5).
+   EL DATO: users/{uid}.level ∈ principiante|intermedio|avanzado,
+   con levelOrigin ∈ declared|auto|trainer y levelUpdatedAt
+   (hora del servidor). Un solo dato por persona.
+   D1/D5/D6: la persona DECLARA su nivel en una sola pantalla
+   «¿Cuál es tu nivel?» la primera vez que entra sin nivel
+   guardado (cuentas nuevas y existentes); después solo se
+   cambia desde su perfil (libre, también a la baja) y desde
+   la ficha por su entrenador asignado (sube y baja; el origen
+   queda 'trainer' y el alumno recibe el aviso aprobado).
+   D1–D3: la app evalúa al cerrar cada sesión: CONSTANCIA con
+   la semántica de autoInferLevel (sesiones cerradas done/
+   partial y semanas abarcadas entre la primera y la última:
+   24/8 → intermedio, 80/26 → avanzado) Y FUERZA a la vez —
+   la mayor carga registrada en registros cerrados en las
+   fichas de sentadilla y de peso muerto (la familia se
+   resuelve desde la biblioteca por su nombre: sentadilla/
+   squat y peso muerto/deadlift, estándar y variantes de la
+   misma ficha cuentan por su exerciseId) contra el último
+   peso corporal de nutrition_weight (la fuente de
+   plan21LastWeightKg): intermedio exige sentadilla ≥1,0× y
+   peso muerto ≥1,25×; avanzado, ≥1,5× y ≥2,0×. Hip thrust y
+   press de banca NO son puerta (sin umbrales aprobados): no
+   se leen para la puerta. Sin peso o sin cargas, la fuerza
+   no se cumple. La subida es de UN escalón por vez, con la
+   celebración aprobada, y el nivel nuevo manda desde ese
+   momento. D13: terminar un reto NO sube el nivel; las
+   sesiones de los retos son registros cerrados y cuentan
+   para la constancia como cualquier otra.
+   D12: el nivel declarado MANDA en los flujos que inferían
+   (generador automático, propuestas del Coach — ctx.person
+   lleva person.level —, reorganizar/organizar vía
+   restrLoadCtx); autoInferLevel queda SOLO como respaldo
+   para quien aún no ha declarado.
+   D3/D4: la elegibilidad del Reto 21 lee el declarado: un
+   declarado no principiante no abre el asistente por su
+   cuenta — va por solicitud y aprobación (con entrenador, la
+   propuesta plan21Start de siempre; la asignación del
+   entrenador de AUTH-559 sigue siendo la aprobación). Quien
+   llega por enlace externo se asume principiante (D4): el
+   enlace en sesión exime de esta puerta.
+   D9: confianza en el cliente — las reglas solo guardan que
+   el valor sea uno de los tres niveles (delta AUTH-635). */
+const LVL_VALUES = ['principiante', 'intermedio', 'avanzado'];
+function lvlValid(v) { return LVL_VALUES.includes(v); }
+function lvlDeclaredOf(udata) { return udata && lvlValid(udata.level) ? udata.level : null; }
+/* La constancia con la semántica EXACTA de autoInferLevel:
+   sesiones cerradas (done/partial según trainLogStatus) y
+   semanas abarcadas entre la primera y la última fecha. */
+function lvlConstancy(logs) {
+  const closed = (logs || []).filter(l => { const s = trainLogStatus(l); return s === 'done' || s === 'partial'; });
+  const dates = closed.map(l => l.date).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d || '')).sort();
+  let spanWeeks = 0;
+  if (dates.length > 1) spanWeeks = Math.round((new Date(dates[dates.length - 1] + 'T12:00:00') - new Date(dates[0] + 'T12:00:00')) / 604800000);
+  return { sessions: closed.length, spanWeeks };
+}
+/* Las fichas puerta, resueltas desde la biblioteca cargada
+   por su nombre (ES/EN normalizado): la familia de la
+   sentadilla y la del peso muerto. Una sesión cuenta para
+   la familia si su exerciseId es una de esas fichas (la
+   forma estándar y las variantes viven en la misma ficha);
+   sin exerciseId, manda el nombre guardado con el mismo
+   criterio. Hip thrust y press de banca quedan fuera. */
+let LVL_IDS_CACHE = null;
+function lvlBasicIds() {
+  if (LVL_IDS_CACHE) return LVL_IDS_CACHE;
+  const out = { squat: new Set(), dead: new Set() };
+  (typeof LIB !== 'undefined' && Array.isArray(LIB) ? LIB : []).forEach(e => {
+    if (!e || !e.id) return;
+    const nm = libNorm(((e.nombre_es || '') + ' ' + (e.nombre_en || '')));
+    if (/sentadilla|squat/.test(nm)) out.squat.add(String(e.id));
+    if (/peso muerto|deadlift/.test(nm)) out.dead.add(String(e.id));
+  });
+  LVL_IDS_CACHE = out;
+  return out;
+}
+function lvlMaxLoadKg(logs, kind) {
+  const ids = lvlBasicIds()[kind];
+  const re = kind === 'squat' ? /sentadilla|squat/ : /peso muerto|deadlift/;
+  let best = null;
+  (logs || []).forEach(l => {
+    const st = trainLogStatus(l);
+    if (st !== 'done' && st !== 'partial') return;
+    (Array.isArray(l.exercisesDone) ? l.exercisesDone : []).forEach(e => {
+      if (!e || e.done === false) return;
+      const match = e.exerciseId != null ? ids.has(String(e.exerciseId)) : re.test(libNorm(String(e.name || '')));
+      if (!match) return;
+      (Array.isArray(e.sets) ? e.sets : []).forEach(s => {
+        if (s && typeof s.loadKg === 'number' && s.loadKg > 0 && (best == null || s.loadKg > best)) best = s.loadKg;
+      });
+    });
+  });
+  return best;
+}
+function lvlStrength(logs, bwKg) {
+  const bw = (typeof bwKg === 'number' && isFinite(bwKg) && bwKg > 0) ? bwKg : null;
+  const squatKg = lvlMaxLoadKg(logs, 'squat');
+  const deadKg = lvlMaxLoadKg(logs, 'dead');
+  const inter = !!(bw && squatKg != null && deadKg != null && squatKg >= bw * 1.0 && deadKg >= bw * 1.25);
+  const adv = !!(bw && squatKg != null && deadKg != null && squatKg >= bw * 1.5 && deadKg >= bw * 2.0);
+  return { bwKg: bw, squatKg, deadKg, inter, adv };
+}
+/* La subida: constancia Y fuerza, un solo escalón. Devuelve
+   el nivel nuevo o null. current DEBE ser un nivel válido. */
+function lvlNextLevel(current, logs, bwKg) {
+  if (!lvlValid(current) || current === 'avanzado') return null;
+  const c = lvlConstancy(logs);
+  const s = lvlStrength(logs, bwKg);
+  if (current === 'principiante') {
+    return (c.sessions >= 24 && c.spanWeeks >= 8 && s.inter) ? 'intermedio' : null;
+  }
+  return (c.sessions >= 80 && c.spanWeeks >= 26 && s.adv) ? 'avanzado' : null;
+}
+/* El nivel que manda en los flujos: el declarado; si no hay,
+   la inferencia de siempre como respaldo (D12). Forma de
+   levelInf ({level, sessions, spanWeeks}) o null. */
+function lvlEffectiveObj(udata, logs) {
+  const d = lvlDeclaredOf(udata);
+  if (d) { const c = lvlConstancy(logs || []); return { level: d, sessions: c.sessions, spanWeeks: c.spanWeeks, declared: true }; }
+  return autoInferLevel(logs || []);
+}
+async function lvlSaveLevel(uid, level, origin) {
+  if (!uid || !lvlValid(level)) return false;
+  const o = ['declared', 'auto', 'trainer'].includes(origin) ? origin : 'declared';
+  await setDoc(doc(db, 'users', uid), { level, levelOrigin: o, levelUpdatedAt: serverTimestamp() }, { merge: true });
+  const me = auth.currentUser && auth.currentUser.uid;
+  if (me && uid === me && typeof UDATA !== 'undefined' && UDATA) UDATA = { ...UDATA, level, levelOrigin: o };
+  return true;
+}
+/* La evaluación al cerrar cada sesión (solo la propia
+   cuenta y solo si ya declaró: sin declaración manda la
+   pantalla de entrada, no una subida silenciosa). */
+async function lvlEvaluateOnClose() {
+  try {
+    const me = auth.currentUser && auth.currentUser.uid;
+    if (!me) return;
+    const cur = lvlDeclaredOf(typeof UDATA !== 'undefined' ? UDATA : null);
+    if (!cur || cur === 'avanzado') return;
+    const logs = await fetchLogs(me).catch(() => []);
+    let bw = null;
+    try { const w = (typeof WEIGHTS !== 'undefined' && Array.isArray(WEIGHTS) && WEIGHTS.length) ? WEIGHTS[WEIGHTS.length - 1] : null; if (w && Number(w.weight) > 0) bw = Number(w.weight); } catch {}
+    if (bw == null) { try { bw = await plan21LastWeightKg(me); } catch {} }
+    const next = lvlNextLevel(cur, logs, bw);
+    if (!next) return;
+    await lvlSaveLevel(me, next, 'auto');
+    try { toast(t('lvl.up', { lvl: t('train.auto.lvl.' + next) })); } catch {}
+  } catch {}
+}
+/* El aviso del ajuste del entrenador: si el nivel guardado
+   nació de su entrenador y su marca no se ha enseñado aún en
+   este aparato, se enseña UNA vez con el texto aprobado. */
+function lvlTrainerNoticeCheck() {
+  try {
+    const u = (typeof UDATA !== 'undefined' && UDATA) ? UDATA : null;
+    if (!u || u.levelOrigin !== 'trainer' || !lvlValid(u.level)) return;
+    const stamp = u.levelUpdatedAt && typeof u.levelUpdatedAt === 'object' && typeof u.levelUpdatedAt.seconds === 'number'
+      ? String(u.levelUpdatedAt.seconds) : String(u.levelUpdatedAt || '');
+    const key = 'ronbofit-lvl-notice-seen';
+    let seen = null;
+    try { seen = localStorage.getItem(key); } catch {}
+    if (seen === stamp && stamp) return;
+    try { localStorage.setItem(key, stamp); } catch {}
+    toast(t('lvl.trainerSet', { lvl: t('train.auto.lvl.' + u.level) }));
+  } catch {}
+}
+/* LA PANTALLA ÚNICA DE DECLARACIÓN (D5/D6): cualquier cuenta
+   autenticada sin nivel guardado la ve una sola vez por
+   entrada; elegir guarda con origen 'declared' y la pantalla
+   no vuelve a salir (el dato ya existe). */
+let LVL_GATE_SHOWN = false;
+function lvlGateMaybe() {
+  try {
+    if (LVL_GATE_SHOWN) return;
+    if (!auth.currentUser) return;
+    if (lvlDeclaredOf(typeof UDATA !== 'undefined' ? UDATA : null)) { lvlTrainerNoticeCheck(); return; }
+    LVL_GATE_SHOWN = true;
+    if (document.getElementById('lvl-gate')) return;
+    const host = document.createElement('div');
+    host.id = 'lvl-gate';
+    host.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:rgba(6,30,28,.72);display:flex;align-items:center;justify-content:center;padding:18px');
+    const btn = v => `<button type="button" class="btn-primary" data-lvl-pick="${v}" style="display:block;width:100%;margin:10px 0;text-align:left;padding:16px"><b>${esc(t('train.auto.lvl.' + v))}</b><br><span style="font-weight:400">${esc(t('lvl.help.' + v))}</span></button>`;
+    host.innerHTML = `<div class="panel" style="max-width:430px;width:100%;background:var(--card,#fff);border-radius:16px;padding:22px"><h3 style="margin:0 0 6px">${esc(t('lvl.title'))}</h3>${btn('principiante')}${btn('intermedio')}${btn('avanzado')}</div>`;
+    document.body.appendChild(host);
+  } catch {}
+}
+/* La etiqueta del nivel junto al nombre (D11): tarjeta de
+   «Mis alumnos» en sus dos formas y cabecera de la ficha. */
+function lvlChipHTML(u) {
+  const d = lvlDeclaredOf(u);
+  return d ? ` <span class="lvl-chip" style="font-size:11px;font-weight:700;color:#0d9488;border:1px solid #0d9488;border-radius:999px;padding:1px 7px;white-space:nowrap">${esc(t('train.auto.lvl.' + d))}</span>` : '';
+}
+/* El control de la ficha (D6–D8): el entrenador asignado sube
+   y baja a mano; el cambio viaja por el listener delegado de
+   abajo con origen 'trainer'. */
+function lvlFichaHTML(u) {
+  const d = lvlDeclaredOf(u);
+  const opts = LVL_VALUES.map(v => `<option value="${v}"${d === v ? ' selected' : ''}>${esc(t('train.auto.lvl.' + v))}</option>`).join('');
+  return `<div class="stu-lvl-row" style="margin:10px 0"><label class="pl-auto-lab"><span>${esc(t('lvl.label'))}</span> <select id="stu-level-sel" data-stu-level="${esc(u.id)}"><option value="">—</option>${opts}</select></label></div>`;
+}
+/* La elegibilidad del Reto 21 (D3/D4): true si la persona
+   puede abrir el asistente por su cuenta — sin declarado
+   (respaldo de siempre), declarado principiante, o llegada
+   externa por enlace (se asume principiante). */
+function lvlR21SelfOk() {
+  try { if (typeof retoLinkStored === 'function' && retoLinkStored()) return true; } catch {}
+  const d = lvlDeclaredOf(typeof UDATA !== 'undefined' ? UDATA : null);
+  return !d || d === 'principiante';
+}
+/* Cableado delegado del paquete: la declaración (clic en una
+   opción), el selector del perfil de la persona (cambio
+   libre, origen 'declared') y el selector de la ficha del
+   entrenador (origen 'trainer'). Delegado a propósito: vale
+   igual en cada repintado de esas superficies. */
+document.addEventListener('click', async e => {
+  const b = e.target && e.target.closest ? e.target.closest('[data-lvl-pick]') : null;
+  if (!b) return;
+  const me = auth.currentUser && auth.currentUser.uid;
+  if (!me) return;
+  b.disabled = true;
+  try {
+    await lvlSaveLevel(me, b.getAttribute('data-lvl-pick'), 'declared');
+    const g = document.getElementById('lvl-gate');
+    if (g) g.remove();
+  } catch (err) { b.disabled = false; try { failToast(err); } catch {} }
+});
+document.addEventListener('change', async e => {
+  const el = e.target;
+  if (!el || !el.id) return;
+  if (el.id === 'myprof-level') {
+    const me = auth.currentUser && auth.currentUser.uid;
+    if (!me || !lvlValid(el.value)) return;
+    try { await lvlSaveLevel(me, el.value, 'declared'); toast(t('train.auto.lvl.' + el.value)); }
+    catch (err) { try { failToast(err); } catch {} }
+    return;
+  }
+  if (el.id === 'stu-level-sel') {
+    const uid = el.getAttribute('data-stu-level');
+    if (!uid || !lvlValid(el.value)) return;
+    try {
+      await lvlSaveLevel(uid, el.value, 'trainer');
+      toast(t('lvl.trainerSet', { lvl: t('train.auto.lvl.' + el.value) }));
+      if (typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && Array.isArray(STUDENTS_LAST.clients)) {
+        const c = STUDENTS_LAST.clients.find(x => x && x.id === uid);
+        if (c) { c.level = el.value; c.levelOrigin = 'trainer'; }
+      }
+      try { if (typeof renderStudentsBody === 'function' && typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST) renderStudentsBody(); } catch {}
+    } catch (err) { try { failToast(err); } catch {} }
+  }
+});
+
 /* La división (§7.1): los días los elige el entrenador; el motor
    reparte los grupos. Nombre de división + grupos por día, en el
    orden en que se entrenan. */
@@ -60288,7 +60563,7 @@ async function autoOnEditorOpen(uid) {
     if (pairs) defWd = Object.keys(pairs).map(Number).sort((a, b) => a - b);
     else defWd = (AUTO_WD_PATTERNS[planCalWeeklySessions(active)] || defWd).slice();
   }
-  AUTO_CTX = { uid, udata, assess, ch, estimate, levelInf: autoInferLevel(logs), eff, defWd };
+  AUTO_CTX = { uid, udata, assess, ch, estimate, levelInf: lvlEffectiveObj(udata, logs), eff, defWd };   /* AUTH-635 (D12): declarado manda; inferencia de respaldo */
   autoRenderPanel();
 }
 function autoRenderPanel() {
