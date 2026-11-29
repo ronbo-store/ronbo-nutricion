@@ -27695,6 +27695,11 @@ function asstSendText() {
      propuesta abierta) corre ANTES que reestructurar y el modelo. */
   if (asstOrgHandleText(text)) return;
   if (asstRestrHandleText(text)) return;
+  /* AUTH-636 (pisos 3–4): registrar hablando y reorganizar la
+     semana son puertas locales ANTES del modelo, tras organizar
+     y reestructurar — sin frase suya, la puerta devuelve false
+     y el texto sigue al Coach de siempre, byte a byte. */
+  if (asstExecHandleText(text)) return;
   asstSend({ text });
 }
 { const b = $('btn-asst-fab'); if (b) b.onclick = () => asstOpen(); }
@@ -32712,6 +32717,12 @@ function orgaHandlePhrase(text) {
   if (ORGA.phase !== 'proposal' || !ORGA.rows) return false;
   orgaHarvestLoads();
   const rows = ORGA.rows;
+  /* AUTH-636 (piso 2): los ajustes de carga y de series de UNA
+     fila se intentan ANTES que cambiar/quitar/agregar — «ponle
+     80 kilos al primero» también casaba con el patrón de agregar
+     y no es un agregado: es la fila que ya está, con otro peso. */
+  const adj = execOrgaAdjustPhrase(norm, rows);
+  if (adj) { if (adj.ok) orgaHostSync(); asstBubble('bot', t(adj.key, adj.vars)); return true; }
   let changed = false;
   const swapM = norm.match(/(?:cambia\w*|reemplaza\w*|sustituye\w*|swap|change|replace)\s+(.+?)\s+(?:por|for)\s+(.+)$/);
   const remM = !swapM && norm.match(/(?:quita\w*|saca\w*|elimina\w*|borra\w*|remove|drop)\s+(.+)$/);
@@ -32783,6 +32794,9 @@ function asstOrgMicRoute(dataUrl) {
       if (ORGA && (ORGA.phase === 'proposal' || ORGA.phase === 'pick') && orgaHandlePhrase(txt)) { ASST.busy = false; return; }
       if (!ORGA) { const intent = asstOrgResolve(txt, false); if (intent) { asstBubble('bot', t('orga.understood')); ASST.busy = false; asstOrgOpen(intent); return; } }
       if (asstRestrHandleText(txt)) { ASST.busy = false; return; }
+      /* AUTH-636 (pisos 3–4): la misma puerta de registrar y
+         reorganizar, también por voz, antes del modelo. */
+      if (asstExecHandleText(txt)) { ASST.busy = false; return; }
       ASST.busy = false;
       asstSend({ text: txt });
     } catch (e) {
@@ -32792,6 +32806,495 @@ function asstOrgMicRoute(dataUrl) {
   })();
   return true;
 }
+
+/* ════════════════ AUTH-636 · LA MASCOTA QUE EJECUTA, PISOS 2–4 ════════════════
+   La hoja de ruta aprobada por Ronald (2026-11-22, «Todo») tras
+   el piso 1 (AUTH-558, en vivo): (2) cambios del día hablando
+   sobre la propuesta abierta — la carga y las series de UNA fila;
+   (3) registrar hablando — agua, peso y comida por la puerta
+   local, ANTES del modelo, con las escrituras canónicas de la
+   casa y sin inventar jamás un macro; (4) reorganizar la semana
+   hablando — propuesta con Aplicar/Editar sobre el plan activo,
+   con el patrón del piso 1. Todo local: sin Worker nuevo, sin
+   delta de reglas (escrituras del propietario en colecciones ya
+   permitidas) y sin tocar el comportamiento de siempre cuando
+   ninguna frase es de estas puertas (devuelven false). */
+
+/* ── PISO 2 · ajustes de carga y series sobre la propuesta ──
+   La referencia a la fila se limpia de números, unidades y
+   verbos y se resuelve con orgaRowIndexOf (ordinal o nombre),
+   la misma resolución del piso 1. Devuelve null si la frase no
+   es un ajuste (siguen mandar cambiar/quitar/agregar), o
+   {ok, key, vars}: ok=true aplica y confirma nombrando el
+   cambio; ok=false pide aclaración sin tocar nada. */
+function execRefText(norm) {
+  return norm
+    .replace(/\d+(?:[.,]\d+)?/g, ' ')
+    .replace(/\b(kilos?|kg|series|sets?|reps?|repeticiones|repetitions|peso|weight|carga)\b/g, ' ')
+    .replace(/\b(ponle|pon|hazle|dale|dejale|fijale|subele|bajale|sumale|restale|quitale|agregale|anadele|agrega|anade|suma|resta|quita|sube|baja|give|make|set|leave|add|increase|decrease|drop|the|de|of|a)\b/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+function execWordNum(w) { return w === 'un' || w === 'una' || w === 'one' ? 1 : parseInt(w, 10); }
+function execOrgaAdjustPhrase(norm, rows) {
+  const ref = () => orgaRowIndexOf(execRefText(norm), rows);
+  const badRow = idx => idx < 0 || idx >= rows.length;
+  const clampSets = n => Math.min(10, Math.max(1, Math.round(n)));
+  /* Series × reps combinadas: «que el primero sea 4 series de
+     10» / «make the second one 4 sets of 12». */
+  let m = norm.match(/(\d+)\s*(?:series|sets)\s*(?:de|of|x)?\s*(\d+)\s*(?:reps?|repeticiones|repetitions)?\b/);
+  if (m) {
+    const idx = ref(); if (badRow(idx)) return { ok: false, key: 'exec.rowAsk', vars: {} };
+    rows[idx].sets = clampSets(Number(m[1]));
+    rows[idx].reps = String(Number(m[2]));
+    return { ok: true, key: 'exec.setsRepsSet', vars: { name: libNameOf(rows[idx].entry), sets: rows[idx].sets, reps: rows[idx].reps } };
+  }
+  /* Series en delta: «agrégale una serie al último», «quítale
+     una serie al segundo». */
+  m = norm.match(/\b(agrega\w*|anade\w*|suma\w*|add)\s+(una?|one|\d+)\s*(?:series|sets?)\b/)
+    || norm.match(/\b(quita\w*|resta\w*|remove|drop)\s+(una?|one|\d+)\s*(?:series|sets?)\b/);
+  if (m) {
+    const idx = ref(); if (badRow(idx)) return { ok: false, key: 'exec.rowAsk', vars: {} };
+    const sign = /^(agrega|anade|suma|add)/.test(m[1]) ? 1 : -1;
+    rows[idx].sets = clampSets((Number(rows[idx].sets) || 0) + sign * execWordNum(m[2]));
+    return { ok: true, key: 'exec.setsSet', vars: { name: libNameOf(rows[idx].entry), sets: rows[idx].sets } };
+  }
+  /* Series absolutas: «al segundo hazle 4 series», «ponle 3
+     series al primero», «give the first one 4 sets». */
+  m = norm.match(/(\d+|una?|one)\s*(?:series|sets?)\b/);
+  if (m && /\b(hazle|ponle|pon|dale|dejale|fijale|give|make|set|sea|is)\b/.test(norm)) {
+    const idx = ref(); if (badRow(idx)) return { ok: false, key: 'exec.rowAsk', vars: {} };
+    rows[idx].sets = clampSets(execWordNum(m[1]));
+    return { ok: true, key: 'exec.setsSet', vars: { name: libNameOf(rows[idx].entry), sets: rows[idx].sets } };
+  }
+  /* Carga absoluta: «ponle 80 kilos al primero», «súbele el
+     peso a las dominadas a 20 kg», «al tercero déjale 12,5»,
+     «change the weight of the first one to 80 kg». */
+  m = norm.match(/\b(?:a|to)\s*(\d+(?:[.,]\d+)?)\s*(?:kilos?|kg)\b\s*$/) ||
+      (/\b(ponle|pon|dejale|fijale|dale|change|set|leave|hazle)\b/.test(norm) ? norm.match(/(\d+(?:[.,]\d+)?)\s*(?:kilos?|kg)\b/) : null) ||
+      norm.match(/\b(?:dejale|ponle|fijale|leave|set)\s+(?:en\s+)?(\d+(?:[.,]\d+)?)\s*$/);
+  if (m) {
+    const idx = ref(); if (badRow(idx)) return { ok: false, key: 'exec.rowAsk', vars: {} };
+    const v = Math.round(parseFloat(m[1].replace(',', '.')) * 10) / 10;
+    if (!(v > 0)) return { ok: false, key: 'exec.rowAsk', vars: {} };
+    rows[idx].loadKg = v; rows[idx].loadSeed = false;
+    return { ok: true, key: 'exec.loadSet', vars: { name: libNameOf(rows[idx].entry), load: fmtMass(v) } };
+  }
+  /* Carga en delta: «bájale 5 kilos al segundo», «add 5 kilos
+     to the second one». Sin carga actual no hay base: no se
+     inventa — se pide el peso de partida. */
+  m = norm.match(/\b(subele|bajale|sube|baja|sumale|suma|restale|resta|anade\w*|agrega\w*|increase|decrease|add|drop|quita\w*)\b[^0-9]{0,24}?(\d+(?:[.,]\d+)?)\s*(?:kilos?|kg)?\b/);
+  if (m && (/\b(kilos?|kg|peso|weight)\b/.test(norm) || /^(subele|bajale|sube|baja)/.test(m[1]))) {
+    const idx = ref(); if (badRow(idx)) return { ok: false, key: 'exec.rowAsk', vars: {} };
+    const cur = rows[idx].loadKg;
+    if (cur == null) return { ok: false, key: 'exec.loadNoBase', vars: {} };
+    const sign = /^(baja|resta|decrease|drop|quita)/.test(m[1]) ? -1 : 1;
+    const v = Math.round((cur + sign * parseFloat(m[2].replace(',', '.'))) * 10) / 10;
+    if (!(v > 0)) return { ok: false, key: 'exec.rowAsk', vars: {} };
+    rows[idx].loadKg = v; rows[idx].loadSeed = false;
+    return { ok: true, key: 'exec.loadSet', vars: { name: libNameOf(rows[idx].entry), load: fmtMass(v) } };
+  }
+  return null;
+}
+
+/* ── PISO 3 · registrar hablando ──
+   Detección local y conservadora: verbos de registro explícitos
+   y JAMÁS con signos de interrogación (una pregunta es una
+   pregunta: sigue al Coach). Agua por waterAddToday (la función
+   canónica única), peso con la forma exacta del formulario de
+   Progreso, comida por la tubería de la casa SIN interfaz (la
+   fórmula de documento de pendFlushAi) — los macros salen del
+   cálculo, nunca de esta puerta. */
+function execNumAt(s) { const v = parseFloat(String(s).replace(',', '.')); return isFinite(v) ? v : null; }
+function execParseLog(text) {
+  const raw = String(text || '');
+  if (!raw.trim() || /[?¿]/.test(raw)) return null;
+  const norm = asstRestrNorm(raw);
+  /* AGUA */
+  if (/\b(agua|water)\b/.test(norm) || /\b(vaso|glass)\b/.test(norm)) {
+    const vasoM = norm.match(/\b(dos|tres|cuatro|cinco|un|una|one|two|three|four|five|\d+)\s+(?:vasos?|glass(?:es)?)\b/) || (/\b(vasos?|glass)\b/.test(norm) ? [null, 'un'] : null);
+    const litM = norm.match(/(\d+(?:[.,]\d+)?)\s*(?:litros?|liters?|l)\b/);
+    const mlM = norm.match(/(\d+(?:[.,]\d+)?)\s*(?:ml|mililitros|milliliters)\b/) || norm.match(/(\d+(?:[.,]\d+)?)\s*(?:de\s+)?(?:agua|water)\b/);
+    let ml = null;
+    if (litM) ml = Math.round(execNumAt(litM[1]) * 1000);
+    else if (mlM) ml = Math.round(execNumAt(mlM[1]));
+    else if (vasoM) ml = execWordNum(vasoM[1]) * 250;
+    if (ml != null && ml > 0) return { kind: 'water', ml };
+    if (/\b(tome|bebi|bebe|apunta|registra|anota|drank|drink|log|toma)\w*\b/.test(norm)) return { kind: 'ask', key: 'exec.askWater' };
+  }
+  /* PESO */
+  if (/\b(pese|pesaba|weigh)\b/.test(norm) || /\bmi peso\b/.test(norm) || /\bmy weight\b/.test(norm) || /\bpeso\s+\d/.test(norm) || /\bweight\s+\d/.test(norm)) {
+    const numM = norm.match(/(\d+(?:[.,]\d+)?)/);
+    if (numM) {
+      const n = execNumAt(numM[1]);
+      const isLb = /\b(lb|lbs|libras?|pounds?)\b/.test(norm);
+      const kg = isLb ? Math.round(n * UNIT_LB_KG * 10) / 10 : Math.round(n * 10) / 10;
+      return { kind: 'weight', kg, orig: n, unit: isLb ? 'lb' : 'kg' };
+    }
+    return { kind: 'ask', key: 'exec.askWhat' };
+  }
+  /* SEMANA (piso 4): detección suelta; la resolución vive en
+     el corredor, con el plan ya cargado. */
+  if (execWeekLoose(norm)) return { kind: 'week' };
+  /* COMIDA */
+  if (/\b(comi|desayune|almorce|almuerce|cene|merende|registra|registrar|apunta|anota|anotar|log|ate)\b/.test(norm) || /\bi had\b/.test(norm)) {
+    const foodText0 = execFoodTextOf(raw);
+    /* Un demostrativo solo («registra esto», «log this») no es
+       contenido usable: es el no-entendido que pide aclaración. */
+    const foodText = /^(esto|eso|esta|ese|estas|esos|this|that|it)$/i.test(foodText0) ? '' : foodText0;
+    if (!foodText) return { kind: 'ask', key: /\b(comi|desayune|almorce|almuerce|cene|merende|ate)\b/.test(norm) || /\bi had\b/.test(norm) ? 'exec.askFood' : 'exec.askWhat' };
+    let meal = aiDefaultMeal();
+    if (/\b(desayun|breakfast)\b/.test(norm)) meal = 'Desayuno';
+    else if (/\b(almorz|almuerz|lunch)\b/.test(norm)) meal = 'Almuerzo';
+    else if (/\b(cen|dinner)\b/.test(norm)) meal = 'Cena';
+    else if (/\bmeriend\w*\b/.test(norm)) meal = 'Merienda';
+    else if (/\bsnack\b/.test(norm)) meal = 'Snack';
+    return { kind: 'food', foodText, meal };
+  }
+  /* Verbo de registro sin contenido usable: se pide
+     aclaración y NO se guarda nada. */
+  if (/\b(registra|registrar|apunta|anota|anotar|log)\b/.test(norm)) return { kind: 'ask', key: 'exec.askWhat' };
+  return null;
+}
+function execFoodTextOf(raw) {
+  let s = String(raw || '').trim();
+  s = s.replace(/^(registra|registrar|apunta|anota|anotar|log)\s+(me\s+)?(mi\s+|my\s+)?(desayuno|almuerzo|cena|merienda|snack|breakfast|lunch|dinner)?\s*:?\s*/i, '');
+  s = s.replace(/^(comí|comi|desayuné|desayune|almorcé|almorce|almuerce|cene|cené|merendé|merende|i ate|i had|ate)\s+/i, '');
+  if (s.includes(':')) s = s.slice(s.indexOf(':') + 1).trim();
+  s = s.replace(/\s+(para|en)\s+(el\s+|la\s+)?(desayuno|almuerzo|cena|merienda)\s*$/i, '');
+  s = s.replace(/\s+for\s+(breakfast|lunch|dinner)\s*$/i, '');
+  return s.trim();
+}
+/* El despachador de la puerta: devuelve true si la frase es de
+   registro o de reorganización (hecha o pidiendo aclaración) y
+   false si sigue su camino normal al Coach. Los llamantes ya
+   garantizaron lo de siempre: RESTR con host 'chat' manda
+   (AUTH-442 D2, en la ruta de voz), ASST.busy y la puerta de
+   organizar abierta con precedencia para SUS frases. */
+function asstExecHandleText(text) {
+  const p = execParseLog(text);
+  if (!p) return false;
+  asstBubble('me', text);
+  if (p.kind === 'ask') { asstBubble('bot', t(p.key)); return true; }
+  if (p.kind === 'water') { execLogWaterRun(p.ml); return true; }
+  if (p.kind === 'weight') { execLogWeightRun(p); return true; }
+  if (p.kind === 'food') { asstBubble('bot', t('exec.working')); execLogFoodRun(p.foodText, p.meal); return true; }
+  if (p.kind === 'week') { execWeekOpen(text); return true; }
+  return false;
+}
+async function execLogWaterRun(ml) {
+  const total = await waterAddToday(ml);
+  /* null = la escritura falló y waterAddToday ya conservó los
+     ml en la cola de pendientes del dispositivo: se dice tal
+     cual, nunca se finge un guardado en servidor. */
+  if (total == null) asstBubble('bot', t('exec.waterKept', { ml }));
+  else asstBubble('bot', t('exec.waterSaved', { ml, total }));
+}
+function execWeightLabel(data) {
+  try { const w = weightDisplayOf(data); if (w) return w; } catch {}
+  return fmt(data.weight) + ' kg';
+}
+async function execLogWeightRun(p) {
+  const uid = auth.currentUser && auth.currentUser.uid;
+  if (!uid) { asstBubble('bot', t('exec.mealError'), true); return; }
+  if (!(p.kg >= 20 && p.kg <= 400)) { asstBubble('bot', t('units.errWeightRange'), true); return; }
+  const date = todayISO();
+  const docId = uid + '_' + date;
+  /* La forma EXACTA del formulario de Progreso para un pesaje
+     simple (form-weight): se lee el registro previo y la
+     composición que ya tuviera se conserva — el dictado solo
+     trae el peso, como el guardado de solo-peso del formulario
+     con los porcentajes bloqueados. */
+  let prev = null;
+  try { if (Array.isArray(WEIGHTS)) prev = WEIGHTS.find(w => w.id === docId) || null; } catch {}
+  if (!prev) { try { const ps = await getDoc(doc(db, 'nutrition_weight', docId)); if (ps.exists()) prev = ps.data(); } catch {} }
+  const data = { ownerUid: uid, date, weight: p.kg, weightOriginal: p.orig, weightUnitOriginal: p.unit,
+    fat: prev ? Math.max(0, num(prev.fat)) : 0, muscle: prev ? Math.max(0, num(prev.muscle)) : 0,
+    water: prev ? Math.max(0, num(prev.water)) : 0, visceral: prev ? Math.max(0, num(prev.visceral)) : 0,
+    fatMethod: prev ? String(prev.fatMethod || '') : '', notes: prev ? String(prev.notes || '') : '',
+    updatedAt: serverTimestamp() };
+  if (prev) { for (const kk of ['skeletal', 'bone', 'protein', 'subcutaneous', 'smi', 'source', 'reportSrc', 'reportAt']) { if (prev[kk] !== undefined) data[kk] = prev[kk]; } }
+  try {
+    await setDoc(doc(db, 'nutrition_weight', docId), data);
+  } catch (e) {
+    try { const d2 = { ...data }; delete d2.updatedAt; pendWeightConserve(docId, d2, date); } catch {}
+    asstBubble('bot', t('exec.weightKept', { w: execWeightLabel(data) }));
+    return;
+  }
+  try { pendRemove('weight_' + docId); } catch {}
+  try {
+    if (Array.isArray(WEIGHTS)) {
+      const rec = { id: docId, date, weight: data.weight, weightOriginal: data.weightOriginal, weightUnitOriginal: data.weightUnitOriginal, fat: data.fat, muscle: data.muscle, water: data.water, visceral: data.visceral, notes: data.notes, fatMethod: data.fatMethod };
+      const ix = WEIGHTS.findIndex(w => w.id === docId);
+      if (ix >= 0) WEIGHTS[ix] = rec; else { WEIGHTS.push(rec); WEIGHTS.sort((a, b) => a.date < b.date ? -1 : 1); }
+    }
+  } catch {}
+  asstBubble('bot', t('exec.weightSaved', { w: execWeightLabel(data) }));
+}
+/* La comida por la tubería de la casa SIN interfaz: el mismo
+   recorrido de pendFlushAi (identificar → preguntas con la
+   respuesta por omisión «skipped» → calcular → documento con
+   su MISMA fórmula, con un aiState sintético que se restaura
+   sin pintar nada), con la fecha de hoy y el createdAt del
+   momento, como el guardado directo en vivo. Si la tubería
+   cae (puerta caída o tope), el registro se conserva con la
+   vía de pendientes de la casa (pendAdd tipo 'ai') y se dice;
+   si tampoco se puede conservar, error honesto y nada queda
+   guardado. Los macros JAMÁS se inventan en esta puerta. */
+async function execLogFoodRun(foodText, meal) {
+  const uid = auth.currentUser && auth.currentUser.uid;
+  if (!uid) { asstBubble('bot', t('exec.mealError'), true); return; }
+  const saveId = aiNewSaveId();
+  const item = { kind: 'ai', key: saveId, mode: 'text', meal, date: todayISO(), atMs: Date.now(), lang: LANG, descText: foodText };
+  const conserve = () => { try { return pendAdd(item); } catch { return false; } };
+  /* Nunca secuestrar una sesión de IA viva (la misma guarda de
+     pendFlushAi): si el análisis está en curso o su hoja está
+     abierta, el registro se conserva y sube solo después. */
+  if (aiState && (aiState.step === 'loading' || (typeof foodIsOpen === 'function' && foodIsOpen('food-ai')))) {
+    const kept = conserve();
+    asstBubble('bot', kept ? t('exec.mealKept', { food: foodText }) : t('exec.mealError'), !kept);
+    return;
+  }
+  let raw;
+  try { raw = await aiCall('/identify-text', { description: foodText, lang: LANG }); }
+  catch (e) { asstBubble('bot', (pendAiErrKind(e) && conserve()) ? t('exec.mealKept', { food: foodText }) : t('exec.mealError'), true); return; }
+  const r1 = aiShapeR1(raw);
+  if (!r1) { asstBubble('bot', t('exec.mealError'), true); return; }
+  r1.foods = aiMergeScaledDuplicates(r1.foods);
+  if (!r1.foods.length) { asstBubble('bot', t('exec.mealError'), true); return; }
+  const foods0 = r1.foods.map(aiFoodFromIdentify);
+  const answers = {};
+  (r1.questions || []).slice(0, 3).forEach(q => { answers[q.id] = 'skipped'; });
+  const calcFoods = foods0.filter(f => (f.name || '').trim()).map(f => {
+    const name = f.name.trim();
+    const out = { ...(f.src || {}), name, portion_g_estimate: Math.max(0, Math.round(aiEffGrams(f))), unit: f.unit === 'ml' ? 'ml' : 'g' };
+    if (!f.src || name !== (f.src.name || '') || !out.usda_query) out.usda_query = name;
+    return out;
+  });
+  if (!calcFoods.length) { asstBubble('bot', t('exec.mealError'), true); return; }
+  let r2;
+  try {
+    const raw2 = await aiCall('/calculate', { foods: calcFoods, answers, lang: LANG });
+    r2 = aiShapeR2(raw2);
+    if (!r2) { asstBubble('bot', t('exec.mealError'), true); return; }
+  } catch (e) { asstBubble('bot', (pendAiErrKind(e) && conserve()) ? t('exec.mealKept', { food: foodText }) : t('exec.mealError'), true); return; }
+  const prevState = aiState;
+  let data;
+  aiState = { mode: 'text', dataUrl: null, photos: null, thumbP: null,
+    descText: foodText, audioDataUrl: null, step: 'draft', r1, answers, other: {}, foods: foods0, r2,
+    errStage: 'identify', meal, metrics: null, metricsEdited: false, name: null, nameEdited: false,
+    cap: false, capLimit: null, disabled: false, doorDown: false, btWindow: false, btRenews: null,
+    saveError: false, saveId, split: null, pendKey: null, pendSaved: false };
+  try {
+    const tot = r2.totals || {};
+    const r1d = x => Math.round(num(x) * 10) / 10;
+    data = { ownerUid: uid, date: todayISO(), meal, food: aiSuggestedName(), qty: aiQtyString(),
+      kcal: Math.round(num(tot.kcal)), prot: r1d(tot.prot), carb: r1d(tot.carb), sugar: r1d(tot.sugar), fat: r1d(tot.fat),
+      source: 'ai-text',
+      ai: { model: r2.model || 'gemini', rangeKcal: Array.isArray(r2.rangeKcal) ? r2.rangeKcal : [Math.round(num(tot.kcal) * 0.85), Math.round(num(tot.kcal) * 1.15)] },
+      createdAt: serverTimestamp() };
+    const fib = fiberOf(tot); if (fib != null) data.fiber = fib;
+    const itemsCand = itemsIfSquare(aiItemsCandidate(), data); if (itemsCand) data.items = itemsCand;
+  } finally { aiState = prevState; }
+  try {
+    await setDoc(doc(db, 'nutrition_meals', saveId), data);
+  } catch (e) {
+    const d2 = { ...data }; delete d2.createdAt;
+    let kept = false;
+    try { kept = pendMealConserve([{ id: saveId, data: d2 }], meal, data.food); } catch {}
+    asstBubble('bot', kept ? t('exec.mealKept', { food: data.food }) : t('exec.mealError'), !kept);
+    return;
+  }
+  try { foodlibAutoCandidate(data); } catch {}
+  try { await loadAllKeepDate(todayISO()); } catch {}
+  asstBubble('bot', t('exec.mealSaved', { meal: mealName(meal), food: data.food, kcal: data.kcal, prot: fmt(data.prot) }));
+}
+
+/* ── PISO 4 · reorganizar la semana hablando ──
+   SEMÁNTICA DECLARADA: la propuesta es una PERMUTACIÓN de los
+   mismos objetos día del plan activo (ningún día se crea, se
+   pierde ni se duplica): «mover X al jueves» e «intercambiar
+   martes y viernes» se resuelven como el INTERCAMBIO de los dos
+   objetos día en el arreglo `days`. Al aplicar se escribe por
+   la vía canónica del editor (instantánea de la versión
+   anterior §6.4 + setDoc con merge de {days, updatedAt}): el
+   plan conserva su id y TODOS sus demás campos byte a byte —
+   startsAt NO se toca. El ancla de cada modo de resolución:
+   · weekday (las etiquetas nombran el día de semana): el mapa
+     sale de las etiquetas, así que los dos días intercambiados
+     intercambian TAMBIÉN el prefijo de día de semana de su
+     etiqueta (el resto de la etiqueta queda intacto);
+   · cfg (la configuración del alumno ancla posiciones) y
+     plancal (el calendario ancla ordinales desde startsAt):
+     la permutación del arreglo basta y las etiquetas viajan
+     con su día.
+   El mapa «esta semana queda así» de la propuesta se calcula
+   con las PROPIAS funciones de resolución de la app
+   (trainDayMap + planCalDayIndex) sobre el plan candidato, y
+   es exactamente el que rige los próximos 7 días al aplicar.
+   En modo rotación no hay ancla de semana: la frase no se
+   resuelve y se pide aclaración, sin escribir nada. */
+let WEEK = null;
+const EXEC_ZONE_GROUP = { piernas: 'Piernas', pierna: 'Piernas', legs: 'Piernas', leg: 'Piernas', pecho: 'Pecho', chest: 'Pecho', espalda: 'Espalda', back: 'Espalda', brazos: 'Brazos', brazo: 'Brazos', arms: 'Brazos', arm: 'Brazos', hombros: 'Hombros', hombro: 'Hombros', shoulders: 'Hombros', shoulder: 'Hombros', gluteos: 'Glúteos', gluteo: 'Glúteos', glutes: 'Glúteos', glute: 'Glúteos', abdomen: 'Core', abdominales: 'Core', abs: 'Core', core: 'Core', pantorrillas: 'Pantorrillas', pantorrilla: 'Pantorrillas', calves: 'Pantorrillas', calf: 'Pantorrillas' };
+function execWdMap() {
+  const m = {};
+  (typeof TRAIN_WD_ES !== 'undefined' ? TRAIN_WD_ES : []).forEach((w, i) => { m[w] = i; });
+  (typeof TRAIN_WD_EN !== 'undefined' ? TRAIN_WD_EN : []).forEach((w, i) => { m[w] = i; });
+  return m;
+}
+function execWeekLoose(norm) {
+  if (!/\b(intercambia\w*|mueve\w*|pasame|pasa\w*|move|swap|switch)\b/.test(norm)) return false;
+  if (/\b(lunes|martes|miercoles|jueves|viernes|sabado|domingo|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/.test(norm)) return true;
+  return Object.keys(EXEC_ZONE_GROUP).some(z => new RegExp('\\b' + z + '\\b').test(norm)) || /\bdia\b|\bday\b/.test(norm);
+}
+function execWeekMap7(plan) {
+  const cfg = (typeof PEND_CFG !== 'undefined' && PEND_CFG && !PEND_CFG.__error) ? PEND_CFG : null;
+  const tmap = trainDayMap(plan, cfg);
+  const today = todayISO();
+  const out = [];
+  for (let k = 0; k < 7; k++) {
+    const iso = addDaysISO(today, k);
+    let di = null;
+    if (tmap.pairs) { const v = tmap.pairs[new Date(iso + 'T12:00:00').getDay()]; di = v == null ? null : v; }
+    else if (tmap.mode === 'plancal') di = planCalDayIndex(plan, iso);
+    out.push({ iso, wd: new Date(iso + 'T12:00:00').getDay(), di });
+  }
+  return { mode: tmap.mode, days7: out };
+}
+function execWeekDayByName(ref, plan) {
+  const group = EXEC_ZONE_GROUP[ref] || null;
+  const days = (plan && plan.days) || [];
+  for (let i = 0; i < days.length; i++) {
+    const d = days[i];
+    const lab = asstRestrNorm((d && d.label) || '');
+    if (ref && lab.includes(ref)) return i;
+    if (group && lab.includes(asstRestrNorm(group))) return i;
+    for (const ex of ((d && d.exercises) || [])) {
+      const e = ex && ex.exerciseId && typeof LIB_BY_ID !== 'undefined' ? LIB_BY_ID[ex.exerciseId] : null;
+      if (e && group && e.grupo_muscular_es === group) return i;
+      if (ref && asstRestrNorm((ex && ex.name) || '').includes(ref)) return i;
+    }
+  }
+  return -1;
+}
+function execWeekLabelPrefix(label) {
+  const mm = String(label || '').match(/^(\S+)([\s\S]*)$/);
+  if (!mm) return null;
+  const wd = execWdMap()[asstRestrNorm(mm[1])];
+  return wd == null ? null : { word: mm[1], rest: mm[2] };
+}
+function execWeekResolve(text, plan) {
+  const norm = asstRestrNorm(text || '');
+  const cur = execWeekMap7(plan);
+  if (cur.mode === 'rotation') return null;
+  const refDi = ref => {
+    const wd = execWdMap()[ref];
+    if (wd != null) { const d = cur.days7.find(x => x.wd === wd); return d ? { di: d.di, rest: d.di == null } : { di: null, rest: true }; }
+    const di = execWeekDayByName(ref, plan);
+    return di >= 0 ? { di, rest: false } : null;
+  };
+  let srcDi = null, dstDi = null;
+  const swapM = norm.match(/\b(?:intercambia\w*|swap|switch)\s+(?:el\s+|la\s+|the\s+)?([a-z]+)\s+(?:y|and|con|with)\s+(?:el\s+|la\s+|the\s+)?([a-z]+)/);
+  const moveM = !swapM && norm.match(/\b(?:mueve\w*|pasame|pasa\w*|move)\s+(.+?)\s+(?:al|a|to)\s+(?:el\s+|la\s+|the\s+)?([a-z]+)\s*$/);
+  if (swapM) {
+    const a = refDi(swapM[1]), b = refDi(swapM[2]);
+    if (!a || !b) return null;
+    if (a.rest || b.rest) return { rest: true };
+    srcDi = a.di; dstDi = b.di;
+  } else if (moveM) {
+    const dst = refDi(moveM[2]);
+    if (!dst) return null;
+    if (dst.rest) return { rest: true };
+    const srcRef = moveM[1];
+    const wdW = srcRef.match(/\b(lunes|martes|miercoles|jueves|viernes|sabado|domingo|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/);
+    const zoneM = srcRef.match(/\bde\s+([a-z]+)/) || srcRef.match(/\b([a-z]+)\s+day\b/);
+    const a = wdW ? refDi(wdW[1]) : zoneM ? refDi(zoneM[1]) : refDi(srcRef.split(/\s+/).pop());
+    if (!a) return null;
+    if (a.rest) return { rest: true };
+    srcDi = a.di; dstDi = dst.di;
+  } else return null;
+  if (srcDi == null || dstDi == null || srcDi === dstDi) return null;
+  const newDays = (plan.days || []).slice();
+  const tmp = newDays[srcDi]; newDays[srcDi] = newDays[dstDi]; newDays[dstDi] = tmp;
+  if (cur.mode === 'weekday') {
+    const pa = execWeekLabelPrefix(newDays[srcDi] && newDays[srcDi].label);
+    const pb = execWeekLabelPrefix(newDays[dstDi] && newDays[dstDi].label);
+    if (!pa || !pb) return null;
+    newDays[srcDi] = { ...newDays[srcDi], label: pb.word + pa.rest };
+    newDays[dstDi] = { ...newDays[dstDi], label: pa.word + pb.rest };
+  }
+  const cand = { ...plan, days: newDays };
+  const after = execWeekMap7(cand);
+  const rows = after.days7.filter(x => x.di != null).map(x => {
+    const d = newDays[x.di] || {};
+    return { iso: x.iso, wd: x.wd, di: x.di, label: String(d.label || ((d.exercises && d.exercises[0] && d.exercises[0].name) || '')) };
+  });
+  return { newDays, rows };
+}
+async function execWeekOpen(text) {
+  try { asstEnsureData(); } catch {}
+  if (typeof ASST_DATA !== 'undefined' && ASST_DATA.loading) await ASST_DATA.loading.catch(() => {});
+  const pl = asstPlanLogs();
+  const plan = pl.plan;
+  if (!plan || !Array.isArray(plan.days) || !plan.days.length) { asstBubble('bot', t('asst.restrNoPlan'), true); return; }
+  const res = execWeekResolve(text, plan);
+  if (!res) { asstBubble('bot', t('exec.weekAsk')); return; }
+  if (res.rest) { asstBubble('bot', t('exec.weekRest')); return; }
+  WEEK = { plan, newDays: res.newDays, rows: res.rows };
+  execWeekHostSync();
+}
+function execWeekHostSync() {
+  const log = document.getElementById('asst-log');
+  if (!log) return;
+  let host = document.getElementById('asst-week-host');
+  if (!WEEK) { if (host) host.remove(); return; }
+  if (!host) { host = document.createElement('div'); host.id = 'asst-week-host'; host.className = 'asst-restr-host'; log.appendChild(host); }
+  const rows = WEEK.rows.map(r => {
+    const wdName = (DAYNAMES[LANG] || DAYNAMES.en)[(r.wd + 6) % 7];
+    return '<div class="restr-row"><div class="restr-row-main"><div class="restr-row-name">' + esc(wdName + ' ' + Number(r.iso.slice(8, 10))) + '</div>'
+      + '<div class="restr-row-spec">' + esc(r.label) + '</div></div></div>';
+  }).join('');
+  host.innerHTML = '<div class="swap-sheet-head"><span class="swap-sheet-title">' + esc(t('exec.weekTitle')) + '</span>'
+    + '<button type="button" class="swap-sheet-x" data-week-x aria-label="✕">✕</button></div>'
+    + '<div class="restr-rows">' + rows + '</div>'
+    + '<div class="restr-foot"><button type="button" class="btn-ghost restr-back-btn" data-week-edit>' + esc(t('orga.edit')) + '</button>'
+    + '<button type="button" class="btn-primary restr-apply-btn" data-week-apply>' + esc(t('orga.apply')) + '</button></div>';
+  host.querySelector('[data-week-x]').addEventListener('click', () => { WEEK = null; execWeekHostSync(); });
+  host.querySelector('[data-week-apply]').addEventListener('click', () => execWeekApply());
+  host.querySelector('[data-week-edit]').addEventListener('click', () => execWeekEdit());
+  const body = document.getElementById('asst-body'); if (body) body.scrollTop = body.scrollHeight;
+}
+async function execWeekApply() {
+  if (!WEEK) return;
+  const plan = WEEK.plan;
+  const newDays = WEEK.newDays;
+  try {
+    /* La vía canónica de guardado del editor: instantánea de
+       la versión anterior (§6.4) y setDoc con merge — solo
+       `days` y `updatedAt` cambian; id, startsAt y todos los
+       demás campos quedan byte a byte. */
+    const prev = await getDoc(doc(db, 'training_plans', plan.id));
+    if (prev.exists()) {
+      await addDoc(collection(db, 'training_plans'), { ...prev.data(), isSnapshot: true, sourcePlanId: plan.id, snapshotAt: serverTimestamp(), active: false });
+    }
+    await setDoc(doc(db, 'training_plans', plan.id), { days: newDays, updatedAt: serverTimestamp() }, { merge: true });
+  } catch (e) {
+    asstBubble('bot', t('restr.error'), true);
+    return;
+  }
+  try { if (typeof MY_PLAN !== 'undefined' && MY_PLAN && MY_PLAN.id === plan.id) MY_PLAN.days = newDays; } catch {}
+  try { if (typeof ASST_DATA !== 'undefined' && ASST_DATA.plan && ASST_DATA.plan.id === plan.id) ASST_DATA.plan.days = newDays; } catch {}
+  WEEK = null; execWeekHostSync();
+  asstBubble('bot', t('exec.weekApplied'));
+  try { await loadMyTraining(); } catch {}
+}
+function execWeekEdit() {
+  if (!WEEK) return;
+  const plan = WEEK.plan;
+  WEEK = null; execWeekHostSync();
+  asstClose();
+  openPlanEditor(auth.currentUser.uid, plan);
+}
+/* fin del bloque AUTH-636 */
 
 /* Lista EFECTIVA de un día: el plan con los cambios (el elegido
    ocupa el lugar del original heredando sus series × reps) y los
