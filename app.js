@@ -50814,6 +50814,7 @@ function propDetailLine(p) {
   if (p.type === 'plan21Next') return t('plan21.trayNext');
   if (p.type === 'prog22Start') return t('prog22.trayStart', { route: t('prog22.route.' + (p.route || 'standard')), freq: p.freq || '' });
   if (p.type === 'gfStart') return t('gf.trayStart');
+  if (p.type === 'ghStart') return t('gh.trayStart');
   if (p.type === 'prog22Review') return t('prog22.trayReview', { n: p.week || '' });
   return p.type === 'change'
     ? t('train.prop.changeLine', { old: p.targetName || '', ex: propExName(p), day: p.dayLabel || '' })
@@ -51066,6 +51067,7 @@ async function loadClientProposals(uid, plans, host) {
   box.querySelectorAll('[data-prop-p21apply]').forEach(b => b.onclick = async () => { await plan21ApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-p22apply]').forEach(b => b.onclick = async () => { await prog22ApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-gfapply]').forEach(b => b.onclick = async () => { await gfApplyForStudent(PROP_TRAY.uid); });
+  box.querySelectorAll('[data-prop-ghapply]').forEach(b => b.onclick = async () => { await ghApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-p21next]').forEach(b => b.onclick = () => { openPlanEditor(PROP_TRAY.uid, null); toast(t('plan21.trayNext')); });
   box.querySelectorAll('[data-prop-open]').forEach(b => b.onclick = () => {
     const p = list.find(x => x.id === b.dataset.propOpen); if (!p) return;
@@ -51117,6 +51119,7 @@ function propTrayCardHTML(p) {
       : p.type === 'plan21Start' ? `<button class="btn-primary btn-sm" data-prop-p21apply="${esc(p.id)}">${t('plan21.trayApply')}</button>`
       : p.type === 'prog22Start' ? `<button class="btn-primary btn-sm" data-prop-p22apply="${esc(p.id)}">${t('prog22.trayApply')}</button>`
       : p.type === 'gfStart' ? `<button class="btn-primary btn-sm" data-prop-gfapply="${esc(p.id)}">${t('gf.trayApply')}</button>`
+      : p.type === 'ghStart' ? `<button class="btn-primary btn-sm" data-prop-ghapply="${esc(p.id)}">${t('gh.trayApply')}</button>`
       : p.type === 'plan21Next' ? `<button class="btn-primary btn-sm" data-prop-p21next="${esc(p.id)}">${t('plan21.trayOpenEditor')}</button>`
       : (plan ? `<button class="btn-ghost btn-sm" data-prop-open="${esc(p.id)}">${t('train.prop.openEditor')}</button>` : `<span class="muted">${t('train.prop.planGone')}</span>`)) : ''}
   </div></div>`;
@@ -54024,6 +54027,318 @@ async function gfApplyForStudent(uid) {
   let built = gfBuild(inp, { days, mins });
   if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), days); } catch {} }
   await gfDumpToEditor(uid, built);
+}
+
+/* ════════════════════════════════════════════════════════════
+   AUTH-638 · RETO «GLÚTEO FUERTE EN CASA» — la versión en casa
+   del 637, sobre su mismo patrón: puerta fantasma en Retos
+   visible para todos, acceso GRATIS/PAGO configurable desde el
+   nacimiento (app_settings/challenges_access, clave propia
+   'gluteoCasa'; sin ajuste = gratis), asignación por
+   entrenador por la bandeja de propuestas (tipo 'ghStart') y
+   auto-inscripción del alumno autogestionado, días señalados
+   (mkd) al crear, puerta de salud NO saltable (planGateState)
+   y enlace corto compartible por la vía de siempre
+   (retoShortURL con el id 'gluteocasa').
+   EL RETO: 4 semanas × 4 días/semana EN CASA, sin equipo, con
+   SOLO los 8 ejercicios de casa de la biblioteca viva: peso
+   muerto a una pierna sin carga (E159, variante 0), puente en
+   pared con abducción (E254), patada de rana (E255), puente
+   con marcha (E074, variante 5), patada de burro sin banda
+   (E076, variante 0), elevación lateral de pierna recta en
+   cuadrupedia (E256), empuje de cadera de rodillas (E257) y
+   patada trasera dinámica con pierna recta (E213, variante
+   2). Dos sesiones que se alternan A-B-A-B cada semana, en
+   circuito (el formato del reel de origen: rondas con trabajo
+   y descansos cortos entre ejercicios y 1 min entre rondas).
+   PROGRESIÓN DECLARADA (GH_PROG, por semana, SOLO peso
+   corporal — jamás kilos): semana 1 suave (2 rondas × 10
+   repeticiones, 30 s entre ejercicios); semana 2 (3 rondas ×
+   12, 20 s); semana 3 (3 rondas × 15, 15 s); semana 4 plena
+   (4 rondas × 15, 15 s y 1 min entre rondas).
+   DISPONIBILIDAD: la persona elige sus 4 días y sus minutos
+   por día (20/30/45/60); con menos de 30 minutos cada sesión
+   nace sin su último ejercicio y con 20 minutos las rondas se
+   quedan en 2 — el plan lo declara en sus notas (gh.noteTrim).
+   Abierto a CUALQUIER nivel (el declarado de la 635 se lee y
+   se muestra). PRUEBA DE CRECIMIENTO: la misma caja de la 637
+   («Tomar medidas» → Progreso → Medidas; «Mis fotos» →
+   Progreso → Fotos). Sin sistema nuevo y SIN comida.
+   Nombres de sesión claros: «Glúteos en casa N» numerados a
+   lo largo del reto. Sin colecciones nuevas y con delta CERO
+   de reglas: el plan es un training_plans más
+   (genSource.kind 'gluteocasa', sourceRoutineId 'GLUTEOCASA')
+   y la propuesta viaja por nutrition_progress. ════════════ */
+const GH_TPL_ID = 'GLUTEOCASA';
+const GH_VERSION = 'v1';
+const GH_SESSIONS = {
+  A: [ { id: 'E159', vi: 0 }, { id: 'E254' }, { id: 'E076', vi: 0 }, { id: 'E257' } ],
+  B: [ { id: 'E074', vi: 5 }, { id: 'E255' }, { id: 'E256' }, { id: 'E213', vi: 2 } ]
+};
+const GH_PROG = [
+  { rounds: 2, reps: 10, rest: '30 s' },
+  { rounds: 3, reps: 12, rest: '20 s' },
+  { rounds: 3, reps: 15, rest: '15 s' },
+  { rounds: 4, reps: 15, rest: '15 s' } ];
+const GH_MINS = [20, 30, 45, 60];
+let GH_ACCESS = undefined;   /* undefined = sin leer · null = sin ajuste (gratis) · {mode} */
+async function ghAccessLoad() {
+  if (GH_ACCESS !== undefined) return GH_ACCESS;
+  try { const s = await getDoc(doc(db, 'app_settings', 'challenges_access')); GH_ACCESS = s.exists() ? (s.data() || null) : null; }
+  catch { GH_ACCESS = null; }
+  return GH_ACCESS;
+}
+function ghAccessMode() {
+  const m = GH_ACCESS && GH_ACCESS.gluteoCasa && GH_ACCESS.gluteoCasa.mode;
+  return m === 'paid' ? 'paid' : 'free';
+}
+async function ghSetAccess(mode) {
+  const me = chalMe(); if (!me) return false;
+  try {
+    await setDoc(doc(db, 'app_settings', 'challenges_access'), { gluteoCasa: { mode: mode === 'paid' ? 'paid' : 'free', updatedBy: me, updatedAt: serverTimestamp() } }, { merge: true });
+    GH_ACCESS = { ...(GH_ACCESS || {}), gluteoCasa: { mode: mode === 'paid' ? 'paid' : 'free' } };
+    return true;
+  } catch { return false; }
+}
+async function ghPaidOk(uid) {
+  if (ghAccessMode() === 'free') return true;
+  try { const s = await getDoc(doc(db, 'memberships', uid)); return s.exists() && (s.data() || {}).status === 'activa'; } catch { return false; }
+}
+function ghSessionDay(code, wk, mins) {
+  const prog = GH_PROG[Math.min(wk, 3)];
+  let slots = GH_SESSIONS[code].slice();
+  let trimmed = false;
+  if (mins < 30 && slots.length > 3) { slots = slots.slice(0, slots.length - 1); trimmed = true; }
+  const rounds = mins <= 20 ? Math.min(prog.rounds, 2) : prog.rounds;
+  if (mins <= 20 && rounds < prog.rounds) trimmed = true;
+  const exs = [];
+  for (const slot of slots) {
+    const e2 = LIB_BY_ID[slot.id] || null; if (!e2) continue;
+    let name = libNameOf(e2);
+    const ex = { name, sets: rounds, reps: String(prog.reps),
+      note: wk === 0 ? t('plan21.noteCalib') : '',
+      exerciseId: slot.id, photoUrl: e2.foto_url || '', videoUrl: (e2.video_youtube_url || e2.video_url) || '',
+      rest: prog.rest, rest_en: prog.rest, repsMin: prog.reps, repsMax: prog.reps, repsKind: 'reps',
+      warmup: exs.length === 0 ? (LANG === 'es' ? 'Series de aproximación' : 'Warm-up sets') : '', warmup_en: 'Warm-up sets' };
+    if (slot.vi != null) {
+      const v = Array.isArray(e2.variantes) ? e2.variantes[slot.vi] : null;
+      if (v && !v.es_estandar) { ex.variantIndex = slot.vi; ex.name = (LANG === 'es' ? v.nombre_es : v.nombre_en) || name; }
+    }
+    exs.push(ex);
+  }
+  return { exs, trimmed };
+}
+function ghBuild(inp, opts) {
+  opts = opts || {};
+  let avail = [...new Set((opts.days || []).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort((a, b) => a - b);
+  if (avail.length !== 4) avail = [1, 2, 4, 5];
+  const mins = GH_MINS.includes(opts.mins) ? opts.mins : 30;
+  const startISO = opts.startISO || plan21StartISO({ ...inp, udata: { ...(inp.udata || {}), availDays: avail } });
+  const seq = ['A', 'B', 'A', 'B'];
+  const days = [], notes = [];
+  let sessIx = 0, n = 0, trimmedAny = false;
+  for (let i = 0; i < 28; i++) {
+    const iso = planISOAddDays(startISO, i);
+    const wk = Math.floor(i / 7);
+    if (!avail.includes(plan21Weekday(iso))) { days.push({ label: t('plan21.restDay'), exercises: [], freeDay: true }); continue; }
+    const code = seq[sessIx % 4]; sessIx++;
+    const built = ghSessionDay(code, wk, mins);
+    if (built.trimmed) trimmedAny = true;
+    days.push({ label: t('gh.sess') + ' ' + (++n), exercises: built.exs });
+  }
+  if (trimmedAny) notes.push(t('gh.noteTrim'));
+  notes.push(t('gh.noteProg'));
+  notes.push(t('gh.circuitNote'));
+  return { days, startsAt: startISO, endsAt: planISOAddDays(startISO, 27), notes: notes.join(' · '),
+    hp: inp.hp, equipAssumed: false, availDays: avail, minsPerDay: mins };
+}
+async function ghCreatePlan(uid, built, birth) {
+  const gate = await planGateState(uid);
+  const hold = gate !== 'valid';
+  const data = {
+    clientUid: uid, title: t('gh.planTitle'), notes: built.notes, days: built.days,
+    active: false, startsAt: built.startsAt, endsAt: built.endsAt, sessionsPerWeek: 7, durationPreset: null,
+    createdBy: (birth && birth.createdBy) || uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    healthHold: hold, holdAuto: hold,
+    sourceRoutineId: GH_TPL_ID, sourceRoutineVersion: GH_VERSION,
+    genSource: { kind: 'gluteocasa', version: GH_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay },
+    ghState: 'proposed' };
+  if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
+  if (built.markedShift) data.markedShift = built.markedShift;
+  if (hold) data.holdSince = serverTimestamp();
+  const ref = await addDoc(collection(db, 'training_plans'), data);
+  return { id: ref.id, hold };
+}
+async function ghActivate(planId, uid) {
+  await setDoc(doc(db, 'training_plans', planId), { active: true, ghState: 'active', healthHold: false, holdAuto: false, updatedAt: serverTimestamp() }, { merge: true });
+  const others = await fetchPlans(uid);
+  for (const o of others) if (o.id !== planId && o.active === true) {
+    try { await setDoc(doc(db, 'training_plans', o.id), { active: false, updatedAt: serverTimestamp() }, { merge: true }); } catch {}
+  }
+}
+async function ghStateOf(uid) {
+  let plans = [];
+  try { plans = await fetchPlans(uid); } catch {}
+  const mine = plans.filter(p => p && p.genSource && p.genSource.kind === 'gluteocasa');
+  const today = todayISO();
+  for (const p of mine) {
+    if (p.active === true && p.healthHold !== true) return { state: 'active', plan: p };
+  }
+  for (const p of mine) {
+    if (p.healthHold === true) return { state: 'hold', plan: p };
+    if ((p.ghState || 'proposed') === 'proposed' && String(p.endsAt || '') >= today) return { state: 'proposed', plan: p };
+  }
+  if (mine.length) return { state: 'done', plan: mine[0] };
+  try {
+    const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
+    let pend = false;
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'ghStart' && v.status === 'pending') pend = true; });
+    if (pend) return { state: 'review', plan: null };
+  } catch {}
+  return { state: 'none', plan: null };
+}
+function ghDoorHTML() {
+  const st = (typeof CHAL !== 'undefined' && CHAL.gh) || { state: 'none' };
+  const mode = ghAccessMode();
+  let inner = '';
+  if (st.state === 'active' && st.plan) {
+    const dayIx = Math.round((Date.parse(todayISO() + 'T12:00:00') - Date.parse(String(st.plan.startsAt) + 'T12:00:00')) / 86400000);
+    const wk = Math.max(1, Math.min(4, Math.floor(Math.max(dayIx, 0) / 7) + 1));
+    inner = `<p class="p21-progress"><b>${esc(t('gh.stateActive', { n: wk }))}</b></p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ghview">${esc(t('gh.viewBtn'))}</button><button type="button" class="btn-ghost" data-chal-act="ghopen">${esc(t('gh.growthTitle'))}</button></div>`;
+  } else if (st.state === 'proposed') {
+    inner = `<p class="progress-hint">${esc(t('gh.stateProposed'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ghopen">${esc(t('gh.activateBtn'))}</button></div>`;
+  } else if (st.state === 'review') {
+    inner = `<p class="progress-hint">${esc(t('gh.stateReview'))}</p>`;
+  } else if (st.state === 'hold') {
+    inner = `<p class="progress-hint">${esc(t('gh.stateHold'))}</p>`;
+  } else if (st.state === 'done') {
+    inner = `<p class="chal-metric">${esc(t('gh.stateDone'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ghopen">${esc(t('gh.growthTitle'))}</button></div>`;
+  } else {
+    inner = `<p class="chal-metric">${esc(t('gh.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ghopen">${esc(t('gh.enterBtn'))}</button></div>`;
+  }
+  const share = chalCanManage() ? retoShareCardHTML('gluteocasa') : '';
+  return `<div class="chal-item chal-gh"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gh.name'))} · ${esc(t('gh.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gh.accessPaid') : t('gh.accessFree'))}</p>${inner}${share}</div>`;
+}
+/* ── LA PANTALLA DE GLÚTEO EN CASA (#gh-float): pantalla propia
+   con «Volver» fijo, como las demás de la casa. ── */
+let GH_UI = null;
+function ghClose() { const fl = $('gh-float'); if (fl) fl.style.display = 'none'; GH_UI = null; try { if (typeof NAV_TAB !== 'undefined' && NAV_TAB === 'challenges') chalLoad(true).then(() => { try { chalRenderPaint(); } catch {} }); } catch {} }
+async function ghOpen() {
+  const fl = $('gh-float'); if (!fl) return;
+  fl.style.display = '';
+  const bk = $('gh-back'); if (bk) bk.onclick = () => ghClose();
+  const body = $('gh-body'); if (body) body.innerHTML = `<div class="wempty compact">${esc(t('train.loading'))}</div>`;
+  const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  await libEnsure();
+  await ghAccessLoad();
+  const inp = await plan21FetchInputs(me);
+  const st = await ghStateOf(me);
+  const avail = plan21AvailDays(inp);
+  GH_UI = { inp, state: st, days: new Set(avail.length === 4 ? avail : [1, 2, 4, 5]), mins: 30, mkd: null, built: null, paidOk: await ghPaidOk(me) };
+  GH_UI.built = ghBuild(inp, { days: [...GH_UI.days], mins: GH_UI.mins });
+  GH_UI.mkd = mkdStepNew(me, inp.mkd, GH_UI.built);
+  ghPaint();
+}
+function ghGrowthHTML() {
+  return `<div class="p22-box"><p class="p22-route-n">${esc(t('gh.growthTitle'))}</p><p class="wiz-body">${esc(t('gh.growthBody'))}</p>
+  <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn-primary" id="gh-meas">${esc(t('gh.measBtn'))}</button><button type="button" class="btn-ghost" id="gh-photos">${esc(t('gh.photosBtn'))}</button></div></div>`;
+}
+function ghWireGrowth(body) {
+  const m = body.querySelector('#gh-meas'); if (m) m.onclick = () => { ghClose(); try { navOpenPage('progress'); progSetSub('medidas'); } catch {} };
+  const p = body.querySelector('#gh-photos'); if (p) p.onclick = () => { ghClose(); try { navOpenPage('progress'); progSetSub('fotos'); } catch {} };
+}
+function ghPaint() {
+  const body = $('gh-body'); if (!body || !GH_UI) return;
+  const U = GH_UI, st = U.state || { state: 'none' };
+  const tt = $('gh-title'); if (tt) tt.textContent = t('gh.sheetTitle');
+  if (st.state === 'proposed' && st.plan) {
+    body.innerHTML = `<div class="p22-box"><p class="p22-route-n">${esc(t('gh.planTitle'))}</p>
+      <p class="wiz-body">${esc(t('gh.proposedBody'))}</p>
+      <p class="progress-hint">${esc(t('plan21.sheetStart', { date: plan21DateLabel(st.plan.startsAt), date2: plan21DateLabel(st.plan.endsAt) }))}</p>
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="gh-activate">${esc(t('gh.activateBtn'))}</button></div></div>` + ghGrowthHTML();
+    const ab = $('gh-activate');
+    if (ab) ab.onclick = async () => { ab.disabled = true; const me = auth.currentUser && auth.currentUser.uid; try { await ghActivate(st.plan.id, me); toast(t('gh.activatedOk')); ghClose(); try { loadMyTraining(); } catch {} } catch { toast(t('train.saveError'), true); ab.disabled = false; } };
+    ghWireGrowth(body);
+    return;
+  }
+  if (st.state === 'review') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('gh.sentReview'))}</p></div>`; return; }
+  if (st.state === 'hold') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('plan21.startedHold'))}</p></div>` + ghGrowthHTML(); ghWireGrowth(body); return; }
+  if (st.state === 'active') { ghClose(); try { navOpenPage('train'); } catch {} return; }
+  if (st.state === 'done') { body.innerHTML = ghGrowthHTML(); ghWireGrowth(body); return; }
+  const lvl = lvlDeclaredOf(U.inp.udata);
+  const dayBtns = [1, 2, 3, 4, 5, 6, 0].map(wd => `<button type="button" class="wiz-chip${U.days.has(wd) ? ' sel' : ''}" data-gh-day="${wd}" aria-pressed="${U.days.has(wd)}">${esc(plan21DayName(wd))}</button>`).join('');
+  const minBtns = GH_MINS.map(m => `<button type="button" class="wiz-chip${U.mins === m ? ' sel' : ''}" data-gh-min="${m}" aria-pressed="${U.mins === m}">${esc(t('gh.minOpt', { n: m }))}</button>`).join('');
+  const sessList = (U.built ? U.built.days.filter(d => !d.freeDay) : []).map(d => `<p class="wiz-body">${esc(d.label)} · ${esc((d.exercises || []).map(e => e.name).join(' · '))}</p>`).join('');
+  const paidBlock = ghAccessMode() === 'paid' && !U.paidOk ? `<p class="wiz-body" style="color:#b45309">${esc(t('gh.paidNote'))}</p>` : '';
+  body.innerHTML = `
+    <p class="wiz-body">${esc(t('gh.intro'))}</p>
+    <p class="wiz-body">${esc(t('gh.levelLine', { lvl: lvl ? t('train.auto.lvl.' + lvl) : t('gh.levelAny') }))}</p>
+    <h3 class="wiz-h">${esc(t('gh.daysQ'))}</h3><div class="wiz-chips">${dayBtns}</div>
+    <h3 class="wiz-h">${esc(t('gh.minsQ'))}</h3><div class="wiz-chips">${minBtns}</div>
+    <div id="gh-mkd"></div>
+    <div class="p22-box"><p class="p22-route-n">${esc(t('gh.planTitle'))}</p>${sessList}</div>
+    ${ghGrowthHTML()}
+    ${paidBlock}
+    <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="gh-create"${ghAccessMode() === 'paid' && !U.paidOk ? ' disabled' : ''}>${esc(t('gh.createBtn'))}</button></div>`;
+  body.querySelectorAll('[data-gh-day]').forEach(b => b.onclick = () => { const wd = Number(b.dataset.ghDay); if (U.days.has(wd)) U.days.delete(wd); else U.days.add(wd); ghRebuild(); ghPaint(); });
+  body.querySelectorAll('[data-gh-min]').forEach(b => b.onclick = () => { U.mins = Number(b.dataset.ghMin); ghRebuild(); ghPaint(); });
+  const mkdBox = $('gh-mkd'); if (mkdBox && U.mkd) { mkdBox.innerHTML = mkdStepHTML(U.mkd); mkdStepWire(mkdBox, U.mkd, ghPaint); }
+  ghWireGrowth(body);
+  const cb = $('gh-create'); if (cb) cb.onclick = () => ghCreate();
+}
+function ghRebuild() {
+  const U = GH_UI; if (!U) return;
+  U.built = ghBuild(U.inp, { days: [...U.days], mins: U.mins });
+  if (U.mkd) U.mkd.built = U.built;
+}
+async function ghCreate() {
+  const U = GH_UI; if (!U) return;
+  const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  if (U.days.size !== 4) { toast(t('gh.daysNeed'), true); return; }
+  const btn = $('gh-create'); if (btn) { btn.disabled = true; btn.textContent = t('gh.creating'); }
+  try {
+    if (!plan21SelfManaged()) {
+      await setDoc(doc(db, 'nutrition_progress', `${me}_ghstart_${Date.now()}`), {
+        kind: 'planProposal', ownerUid: me, uid: me, planId: '', planTitle: t('gh.planTitle'),
+        type: 'ghStart', sourceTemplateId: GH_TPL_ID, days: [...U.days].sort((a, b) => a - b), mins: U.mins,
+        note: '', status: 'pending', createdAt: serverTimestamp() });
+      U.state = { state: 'review', plan: null };
+      toast(t('gh.sentReview'));
+      ghPaint();
+      return;
+    }
+    let built = ghBuild(U.inp, { days: [...U.days], mins: U.mins });
+    try { built = mkdAdjust(built, mkdBlockedDates(U.mkd), [...U.days]); } catch {}
+    const res = await ghCreatePlan(me, built, {});
+    U.state = { state: res.hold ? 'hold' : 'proposed', plan: { id: res.id, startsAt: built.startsAt, endsAt: built.endsAt } };
+    ghPaint();
+  } catch { toast(t('train.saveError'), true); if (btn) { btn.disabled = false; btn.textContent = t('gh.createBtn'); } }
+}
+async function ghDumpToEditor(uid, built) {
+  openPlanEditor(uid, null);
+  await libEnsure();
+  const daysBox = $('pl-days');
+  if (daysBox) { daysBox.innerHTML = ''; built.days.forEach(d => daysBox.appendChild(planDayRow(d))); }
+  if ($('pl-title')) $('pl-title').value = t('gh.planTitle');
+  if ($('pl-notes')) $('pl-notes').value = built.notes || '';
+  if ($('pl-start')) $('pl-start').value = built.startsAt;
+  if ($('pl-end')) $('pl-end').value = built.endsAt;
+  planCtx.genSource = { kind: 'gluteocasa', version: GH_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay };
+  planCtx.tplSource = { id: GH_TPL_ID, version: GH_VERSION };
+  planCtx.plan21Spw = 7;
+  planTouched = true;
+}
+async function ghApplyForStudent(uid) {
+  await libEnsure();
+  const inp = await plan21FetchInputs(uid);
+  let days = plan21AvailDays(inp), mins = 30, marked = null;
+  try {
+    const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'ghStart' && v.status === 'pending') { if (Array.isArray(v.days) && v.days.length === 4) days = v.days; if (GH_MINS.includes(v.mins)) mins = v.mins; if (v.marked && Array.isArray(v.marked.blocked) && v.marked.blocked.length) marked = v.marked; } });
+  } catch {}
+  let built = ghBuild(inp, { days, mins });
+  if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), days); } catch {} }
+  await ghDumpToEditor(uid, built);
 }
 
 /* --- La hoja de arranque del alumno (desde su catálogo, D6) --- */
@@ -75811,6 +76126,7 @@ const CHAL = {
   designMetric: 'train_days',
   p21: null,           // AUTH-505: estado del Plan 21 días en Retos (chalPlan21State)
   gf: null,            // AUTH-637: estado de Glúteo Fuerte en Retos (gfStateOf)
+  gh: null,            // AUTH-638: estado de Glúteo en Casa en Retos (ghStateOf)
   featured: undefined, // AUTH-518: ajuste del destacado (challenges_featured/current); undefined = aún no leído, null = sin ajuste (cae al Plan 21)
   userNames: {},       // AUTH-518: uid -> nombre visible (para «Asignado por»)
 };
@@ -76049,6 +76365,8 @@ async function chalLoad(force) {
        de nacimiento y la pestaña nunca se rompe por ella). */
     try { await gfAccessLoad(); } catch {}
     try { CHAL.gf = await gfStateOf(me); } catch { CHAL.gf = { state: 'none', plan: null }; }
+    try { await ghAccessLoad(); } catch {}
+    try { CHAL.gh = await ghStateOf(me); } catch { CHAL.gh = { state: 'none', plan: null }; }
     /* AUTH-586 (puntos 1 y 7): la inscripción de SOLO
        alimentación no crea plan de entrenamiento y el estado
        del plan no la veía: la tarjeta enseñaba «Empezar» a
@@ -77210,7 +77528,7 @@ function chalRenderPaint() {
      no se pinta como caja suelta debajo: va INTEGRADO dentro
      de la tarjeta del reto (chalP21CardDecorate), solo para
      admin/entrenador, como antes. */
-  body.innerHTML = chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '') + prog22DoorHTML() + gfDoorHTML();
+  body.innerHTML = chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '') + prog22DoorHTML() + gfDoorHTML() + ghDoorHTML();
   const st = CHAL.p21;
   if (st && st.state === 'active') chalP21AskPaint();
   if (st && st.state === 'done') chalP21DonePaint();
@@ -77337,6 +77655,8 @@ function chalActDispatch(el) {
      del plan, como el Reto. */
   else if (act === 'p22open') { prog22Open(); }
   else if (act === 'gfopen') { gfOpen(); }
+  else if (act === 'ghopen') { ghOpen(); }
+  else if (act === 'ghview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'gfview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'p22view') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'leave') chalLeave(id);

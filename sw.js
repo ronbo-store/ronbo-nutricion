@@ -55,7 +55,7 @@
  * app.js). La caché de imágenes NO se borra entre versiones: guarda
  * contenido ya visto, con su tope.
  */
-const SW_VERSION = '20261129-gluteo-fuerte';
+const SW_VERSION = '20261129-gluteo-casa';
 
 const CACHE_NAME = 'ronbofit-shell-' + SW_VERSION;
 const IMG_CACHE_NAME = 'ronbofit-img-v1';
@@ -63,12 +63,12 @@ const IMG_CACHE_MAX = 300;
 const SHELL_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261129-gluteo-fuerte',
-  './app.js?v=20261129-gluteo-fuerte',
-  './i18n-en.js?v=20261129-gluteo-fuerte',
-  './i18n-es.js?v=20261129-gluteo-fuerte',
-  './view-comms.js?v=20261129-gluteo-fuerte',
-  './view-library.js?v=20261129-gluteo-fuerte',
+  './styles.css?v=20261129-gluteo-casa',
+  './app.js?v=20261129-gluteo-casa',
+  './i18n-en.js?v=20261129-gluteo-casa',
+  './i18n-es.js?v=20261129-gluteo-casa',
+  './view-comms.js?v=20261129-gluteo-casa',
+  './view-library.js?v=20261129-gluteo-casa',
 
   './manifest.json',
   './icons/icon-192.png',
