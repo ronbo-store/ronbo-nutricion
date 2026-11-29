@@ -52580,7 +52580,7 @@ function plan21SessionDay(code, inp, fams, step, wk, used) {
       else { dropped = true; continue; }
     }
     if (used) used.add(id);
-    const e2 = LIB_BY_ID[id] || entry;
+    const e2 = LIB_BY_ID[id] || null;   /* AUTH-643 (S6): «entry» era una variable libre — en producción LIB_BY_ID[id] siempre existe y nunca se evaluaba, pero el sobre 578 moría con ReferenceError; el respaldo correcto es null, como en el resto de la casa */
     let reps, repsMin, repsMax, repsKind;
     if (role === 'time') { const b = plan21TimeBand(id === 'E088' ? 'plankSide' : (slot.time || 'plank'), step); reps = b[0] + '-' + b[1] + ' seg'; repsMin = b[0]; repsMax = b[1]; repsKind = 'time'; }
     /* AUTH-584 (H3): las filas de repeticiones nacen con las
