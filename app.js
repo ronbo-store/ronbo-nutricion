@@ -50813,6 +50813,7 @@ function propDetailLine(p) {
   if (p.type === 'plan21Start') return t('plan21.trayStart');
   if (p.type === 'plan21Next') return t('plan21.trayNext');
   if (p.type === 'prog22Start') return t('prog22.trayStart', { route: t('prog22.route.' + (p.route || 'standard')), freq: p.freq || '' });
+  if (p.type === 'gfStart') return t('gf.trayStart');
   if (p.type === 'prog22Review') return t('prog22.trayReview', { n: p.week || '' });
   return p.type === 'change'
     ? t('train.prop.changeLine', { old: p.targetName || '', ex: propExName(p), day: p.dayLabel || '' })
@@ -51064,6 +51065,7 @@ async function loadClientProposals(uid, plans, host) {
   });
   box.querySelectorAll('[data-prop-p21apply]').forEach(b => b.onclick = async () => { await plan21ApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-p22apply]').forEach(b => b.onclick = async () => { await prog22ApplyForStudent(PROP_TRAY.uid); });
+  box.querySelectorAll('[data-prop-gfapply]').forEach(b => b.onclick = async () => { await gfApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-p21next]').forEach(b => b.onclick = () => { openPlanEditor(PROP_TRAY.uid, null); toast(t('plan21.trayNext')); });
   box.querySelectorAll('[data-prop-open]').forEach(b => b.onclick = () => {
     const p = list.find(x => x.id === b.dataset.propOpen); if (!p) return;
@@ -51114,6 +51116,7 @@ function propTrayCardHTML(p) {
       ? `<button class="btn-primary btn-sm" data-prop-apply="${esc(p.id)}">${t('train.repeat.applyBtn')}</button>`
       : p.type === 'plan21Start' ? `<button class="btn-primary btn-sm" data-prop-p21apply="${esc(p.id)}">${t('plan21.trayApply')}</button>`
       : p.type === 'prog22Start' ? `<button class="btn-primary btn-sm" data-prop-p22apply="${esc(p.id)}">${t('prog22.trayApply')}</button>`
+      : p.type === 'gfStart' ? `<button class="btn-primary btn-sm" data-prop-gfapply="${esc(p.id)}">${t('gf.trayApply')}</button>`
       : p.type === 'plan21Next' ? `<button class="btn-primary btn-sm" data-prop-p21next="${esc(p.id)}">${t('plan21.trayOpenEditor')}</button>`
       : (plan ? `<button class="btn-ghost btn-sm" data-prop-open="${esc(p.id)}">${t('train.prop.openEditor')}</button>` : `<span class="muted">${t('train.prop.planGone')}</span>`)) : ''}
   </div></div>`;
@@ -53673,6 +53676,354 @@ function prog22PainHTML(ex, di, ei, v, pain) {
   if (!open) return `<div class="prog-sug">${fold}</div>`;
   const body = `<div class="prog-open"><div class="prog-tag">${esc(t('prog.tag'))}</div><div class="prog-title">${esc(t('prog22.painTitle'))}</div><p class="prog-why">${esc(t('prog22.painWhy', { zone: mpPainZoneLbl(pain.zone), n: pain.intensity }))}</p><div class="prog-btns"><button type="button" class="prog-apply" data-prog-apply="${keyDE}">${esc(t('prog.repeatBtn', { load: fmtMass(v.L) }))}</button><button type="button" class="prog-no" data-prog-no="${keyDE}">${esc(t('prog.notNow'))}</button></div><div class="prog-never">${esc(t('prog.neverAuto'))}</div></div>`;
   return `<div class="prog-sug">${fold}${body}</div>`;
+}
+
+/* ════════════════════════════════════════════════════════════
+   AUTH-637 · RETO «GLÚTEO FUERTE» (gimnasio) — diseño cerrado
+   por Ronald en el chat de Retos (2026-11-25, con su
+   «Constrúyelo») sobre el patrón vivo de retos de la casa
+   (Reto 21 / Progresión 22): puerta fantasma en Retos visible
+   para todos, acceso GRATIS/PAGO configurable desde el
+   nacimiento (app_settings/challenges_access, clave 'gluteo';
+   sin ajuste = gratis), asignación por entrenador por la
+   bandeja de propuestas (tipo 'gfStart') y auto-inscripción
+   del alumno autogestionado, días señalados (mkd) al crear,
+   puerta de salud NO saltable (planGateState: el plan nace en
+   espera hasta que la declaración de salud es válida) y
+   enlace corto compartible por la vía de siempre
+   (retoShortURL con el id 'gluteo').
+   EL RETO: 4 semanas × 4 días/semana de gimnasio, carga
+   pesada progresiva, abierto a CUALQUIER nivel (el nivel
+   declarado de la 635 se lee y se muestra; no excluye a
+   nadie). Estructura alternada P-B-P-B en la semana: día
+   PESADO (hip thrust, peso muerto rumano y sentadilla como
+   principales) y día de BOMBEO (puente, abducciones y patada
+   de glúteo). Los ejercicios salen de la biblioteca viva por
+   sus ids reales (E071/E073 hip thrust · E065/E066 peso
+   muerto rumano · E057/E058 sentadilla · E074 puente ·
+   E070 abducción · E069/E143/E076 patada de glúteo) con la
+   disciplina de candidatos por familia de la casa.
+   PROGRESIÓN DECLARADA (GF_PROG, por semana): la semana 1 es
+   el inicio suave (3 series, repeticiones altas y semilla de
+   carga al 85 %); las semanas 2–4 suben series y carga
+   (×1,00 / ×1,05 / ×1,10) y bajan las repeticiones de los
+   principales (10 → 8 → 8 → 6). La semilla de carga es la de
+   la casa (plan21SeedFor: solo con prueba física registrada;
+   sin prueba, ninguna sugerencia, como en el Reto 21).
+   DISPONIBILIDAD: la persona elige sus 4 días y sus minutos
+   por día (45/60/75/90); con menos de 60 minutos el día nace
+   sin su último ejercicio (el plan se organiza con ese
+   tiempo y lo declara en sus notas).
+   PRUEBA DE CRECIMIENTO: al inicio y al cierre la pantalla
+   invita a registrar el contorno de caderas/glúteos con
+   «Tomar medidas» (Progreso → Medidas, la medida 'caderas')
+   y las fotos con el comparador alineado existente
+   (Progreso → Fotos). Sin sistema nuevo y SIN comida.
+   Nombres de sesión claros por zona, sin jerga: «Glúteos
+   pesado N» / «Glúteos bombeo N» (EN: Glutes heavy/pump N).
+   Sin colecciones nuevas y con delta CERO de reglas: el plan
+   es un training_plans más (genSource.kind 'gluteo',
+   sourceRoutineId 'GLUTEO') y la propuesta viaja por
+   nutrition_progress como las de siempre. ════════════════ */
+const GF_TPL_ID = 'GLUTEO';
+const GF_VERSION = 'v1';
+const GF_SESSIONS = {
+  H: [
+    { pat: 'hipThrust', role: 'heavy', cands: [['maquinas', 'E071'], ['barra', 'E073']] },
+    { pat: 'rdl', role: 'heavy', cands: [['barra', 'E065'], ['mancuernas', 'E066']] },
+    { pat: 'squat', role: 'heavy', cands: [['barra', 'E057'], ['mancuernas', 'E058'], ['kb', 'E058']] },
+    { pat: 'kickback', role: 'pump', cands: [['maquinas', 'E069'], ['poleas', 'E143'], ['corporal', 'E076']] } ],
+  P: [
+    { pat: 'bridge', role: 'pump', cands: [['corporal', 'E074']] },
+    { pat: 'abduction', role: 'pump', cands: [['maquinas', 'E070']] },
+    { pat: 'kickback', role: 'pump', cands: [['poleas', 'E143'], ['maquinas', 'E069'], ['corporal', 'E076']] },
+    { pat: 'hipThrustLight', role: 'pump', cands: [['maquinas', 'E071'], ['barra', 'E073']] },
+    { pat: 'rdlLight', role: 'pump', cands: [['mancuernas', 'E066'], ['barra', 'E065']] } ]
+};
+const GF_PROG = [
+  { hs: 3, ps: 3, hr: 10, pr: 12, load: 0.85 },
+  { hs: 4, ps: 3, hr: 8, pr: 12, load: 1 },
+  { hs: 4, ps: 4, hr: 8, pr: 15, load: 1.05 },
+  { hs: 4, ps: 4, hr: 6, pr: 15, load: 1.1 } ];
+const GF_MINS = [45, 60, 75, 90];
+let GF_ACCESS = undefined;   /* undefined = sin leer · null = sin ajuste (gratis) · {mode} */
+async function gfAccessLoad() {
+  if (GF_ACCESS !== undefined) return GF_ACCESS;
+  try { const s = await getDoc(doc(db, 'app_settings', 'challenges_access')); GF_ACCESS = s.exists() ? (s.data() || null) : null; }
+  catch { GF_ACCESS = null; }
+  return GF_ACCESS;
+}
+function gfAccessMode() {
+  const m = GF_ACCESS && GF_ACCESS.gluteo && GF_ACCESS.gluteo.mode;
+  return m === 'paid' ? 'paid' : 'free';
+}
+async function gfSetAccess(mode) {
+  const me = chalMe(); if (!me) return false;
+  try {
+    await setDoc(doc(db, 'app_settings', 'challenges_access'), { gluteo: { mode: mode === 'paid' ? 'paid' : 'free', updatedBy: me, updatedAt: serverTimestamp() } }, { merge: true });
+    GF_ACCESS = { ...(GF_ACCESS || {}), gluteo: { mode: mode === 'paid' ? 'paid' : 'free' } };
+    return true;
+  } catch { return false; }
+}
+async function gfPaidOk(uid) {
+  if (gfAccessMode() === 'free') return true;
+  try { const s = await getDoc(doc(db, 'memberships', uid)); return s.exists() && (s.data() || {}).status === 'activa'; } catch { return false; }
+}
+function gfPick(slot, fams, used) {
+  const has = f => f === 'corporal' || (fams || []).includes(f);
+  const ordered = [...slot.cands.filter(c => has(c[0])), ...slot.cands.filter(c => !has(c[0]))];
+  const pool = [];
+  for (const c of ordered) if (!pool.includes(c[1])) pool.push(c[1]);
+  for (const id of pool) { const e = LIB_BY_ID[id]; if (e && e.foto_url && (!used || !used.has(id))) return id; }
+  for (const id of pool) { if (!used || !used.has(id)) return id; }
+  return pool[0] || '';
+}
+function gfRest(role) { return role === 'heavy' ? '2-3 min' : '60-90 s'; }
+function gfSessionDay(code, inp, fams, wk, used, mins) {
+  const prog = GF_PROG[Math.min(wk, 3)];
+  let slots = GF_SESSIONS[code].slice();
+  let trimmed = false;
+  if (mins < 60 && slots.length > 3) { slots = slots.slice(0, slots.length - 1); trimmed = true; }
+  const exs = [];
+  for (const slot of slots) {
+    const id = gfPick(slot, fams, used); if (!id) continue;
+    if (used) used.add(id);
+    const e2 = LIB_BY_ID[id] || null;
+    const sets = slot.role === 'heavy' ? prog.hs : prog.ps;
+    const reps = slot.role === 'heavy' ? prog.hr : prog.pr;
+    const ex = { name: e2 ? libNameOf(e2) : id, sets, reps: String(reps),
+      note: wk === 0 ? t('plan21.noteCalib') : '',
+      exerciseId: id, photoUrl: (e2 && e2.foto_url) || '', videoUrl: (e2 && (e2.video_youtube_url || e2.video_url)) || '',
+      rest: gfRest(slot.role), rest_en: gfRest(slot.role), repsMin: reps, repsMax: reps, repsKind: 'reps',
+      warmup: exs.length === 0 ? (LANG === 'es' ? 'Series de aproximación' : 'Warm-up sets') : '', warmup_en: 'Warm-up sets' };
+    const seed = plan21SeedFor(inp, e2);
+    if (seed != null) { ex.dictLoad = Math.round(seed * prog.load * 2) / 2; ex.dictLoadUnit = 'kg'; }
+    exs.push(ex);
+  }
+  return { exs, trimmed };
+}
+function gfBuild(inp, opts) {
+  opts = opts || {};
+  const fam = plan21Families(inp);
+  let avail = [...new Set((opts.days || []).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort((a, b) => a - b);
+  if (avail.length !== 4) avail = [1, 2, 4, 5];
+  const mins = GF_MINS.includes(opts.mins) ? opts.mins : 60;
+  const startISO = opts.startISO || plan21StartISO({ ...inp, udata: { ...(inp.udata || {}), availDays: avail } });
+  const seq = ['H', 'P', 'H', 'P'];
+  const days = [], notes = [];
+  let sessIx = 0, hN = 0, pN = 0, trimmedAny = false;
+  for (let i = 0; i < 28; i++) {
+    const iso = planISOAddDays(startISO, i);
+    const wk = Math.floor(i / 7);
+    if (!avail.includes(plan21Weekday(iso))) { days.push({ label: t('plan21.restDay'), exercises: [], freeDay: true }); continue; }
+    const code = seq[sessIx % 4]; sessIx++;
+    const used = new Set(days.slice(wk * 7).flatMap(d => (d.exercises || []).map(e => e.exerciseId)));
+    const built = gfSessionDay(code, inp, fam.fams, wk, used, mins);
+    if (built.trimmed) trimmedAny = true;
+    const n = code === 'H' ? ++hN : ++pN;
+    days.push({ label: t(code === 'H' ? 'gf.sessH' : 'gf.sessP') + ' ' + n, exercises: built.exs });
+  }
+  if (fam.assumed) notes.push(t('plan21.noteAssumedGym'));
+  if (trimmedAny) notes.push(t('gf.noteTrim'));
+  if (!plan21HasTests(inp)) notes.push(t('plan21.noteSeedNoTest'));
+  else if (!inp.hasWeight) notes.push(t('plan21.noteSeedNoWeight'));
+  notes.push(t('gf.noteProg'));
+  return { days, startsAt: startISO, endsAt: planISOAddDays(startISO, 27), notes: notes.join(' · '),
+    hp: inp.hp, equipAssumed: fam.assumed, availDays: avail, minsPerDay: mins };
+}
+async function gfCreatePlan(uid, built, birth) {
+  const gate = await planGateState(uid);
+  const hold = gate !== 'valid';
+  const data = {
+    clientUid: uid, title: t('gf.planTitle'), notes: built.notes, days: built.days,
+    active: false, startsAt: built.startsAt, endsAt: built.endsAt, sessionsPerWeek: 7, durationPreset: null,
+    createdBy: (birth && birth.createdBy) || uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    healthHold: hold, holdAuto: hold,
+    sourceRoutineId: GF_TPL_ID, sourceRoutineVersion: GF_VERSION,
+    genSource: { kind: 'gluteo', version: GF_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay },
+    gfState: 'proposed' };
+  if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
+  if (built.markedShift) data.markedShift = built.markedShift;
+  if (hold) data.holdSince = serverTimestamp();
+  const ref = await addDoc(collection(db, 'training_plans'), data);
+  return { id: ref.id, hold };
+}
+async function gfActivate(planId, uid) {
+  await setDoc(doc(db, 'training_plans', planId), { active: true, gfState: 'active', healthHold: false, holdAuto: false, updatedAt: serverTimestamp() }, { merge: true });
+  const others = await fetchPlans(uid);
+  for (const o of others) if (o.id !== planId && o.active === true) {
+    try { await setDoc(doc(db, 'training_plans', o.id), { active: false, updatedAt: serverTimestamp() }, { merge: true }); } catch {}
+  }
+}
+async function gfStateOf(uid) {
+  let plans = [];
+  try { plans = await fetchPlans(uid); } catch {}
+  const mine = plans.filter(p => p && p.genSource && p.genSource.kind === 'gluteo');
+  const today = todayISO();
+  for (const p of mine) {
+    if (p.active === true && p.healthHold !== true) return { state: 'active', plan: p };
+  }
+  for (const p of mine) {
+    if (p.healthHold === true) return { state: 'hold', plan: p };
+    if ((p.gfState || 'proposed') === 'proposed' && String(p.endsAt || '') >= today) return { state: 'proposed', plan: p };
+  }
+  if (mine.length) return { state: 'done', plan: mine[0] };
+  try {
+    const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
+    let pend = false;
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'gfStart' && v.status === 'pending') pend = true; });
+    if (pend) return { state: 'review', plan: null };
+  } catch {}
+  return { state: 'none', plan: null };
+}
+function gfDoorHTML() {
+  const st = (typeof CHAL !== 'undefined' && CHAL.gf) || { state: 'none' };
+  const mode = gfAccessMode();
+  let inner = '';
+  if (st.state === 'active' && st.plan) {
+    const dayIx = Math.round((Date.parse(todayISO() + 'T12:00:00') - Date.parse(String(st.plan.startsAt) + 'T12:00:00')) / 86400000);
+    const wk = Math.max(1, Math.min(4, Math.floor(Math.max(dayIx, 0) / 7) + 1));
+    inner = `<p class="p21-progress"><b>${esc(t('gf.stateActive', { n: wk }))}</b></p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="gfview">${esc(t('gf.viewBtn'))}</button><button type="button" class="btn-ghost" data-chal-act="gfopen">${esc(t('gf.growthTitle'))}</button></div>`;
+  } else if (st.state === 'proposed') {
+    inner = `<p class="progress-hint">${esc(t('gf.stateProposed'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="gfopen">${esc(t('gf.activateBtn'))}</button></div>`;
+  } else if (st.state === 'review') {
+    inner = `<p class="progress-hint">${esc(t('gf.stateReview'))}</p>`;
+  } else if (st.state === 'hold') {
+    inner = `<p class="progress-hint">${esc(t('gf.stateHold'))}</p>`;
+  } else if (st.state === 'done') {
+    inner = `<p class="chal-metric">${esc(t('gf.stateDone'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="gfopen">${esc(t('gf.growthTitle'))}</button></div>`;
+  } else {
+    inner = `<p class="chal-metric">${esc(t('gf.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="gfopen">${esc(t('gf.enterBtn'))}</button></div>`;
+  }
+  const share = chalCanManage() ? retoShareCardHTML('gluteo') : '';
+  return `<div class="chal-item chal-gf"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gf.name'))} · ${esc(t('gf.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gf.accessPaid') : t('gf.accessFree'))}</p>${inner}${share}</div>`;
+}
+/* ── LA PANTALLA DE GLÚTEO FUERTE (#gf-float): pantalla propia
+   con «Volver» fijo, como las demás de la casa. ── */
+let GF_UI = null;
+function gfClose() { const fl = $('gf-float'); if (fl) fl.style.display = 'none'; GF_UI = null; try { if (typeof NAV_TAB !== 'undefined' && NAV_TAB === 'challenges') chalLoad(true).then(() => { try { chalRenderPaint(); } catch {} }); } catch {} }
+async function gfOpen() {
+  const fl = $('gf-float'); if (!fl) return;
+  fl.style.display = '';
+  const bk = $('gf-back'); if (bk) bk.onclick = () => gfClose();
+  const body = $('gf-body'); if (body) body.innerHTML = `<div class="wempty compact">${esc(t('train.loading'))}</div>`;
+  const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  await libEnsure();
+  await gfAccessLoad();
+  const inp = await plan21FetchInputs(me);
+  const st = await gfStateOf(me);
+  const avail = plan21AvailDays(inp);
+  GF_UI = { inp, state: st, days: new Set(avail.length === 4 ? avail : [1, 2, 4, 5]), mins: 60, mkd: null, built: null, paidOk: await gfPaidOk(me) };
+  GF_UI.built = gfBuild(inp, { days: [...GF_UI.days], mins: GF_UI.mins });
+  GF_UI.mkd = mkdStepNew(me, inp.mkd, GF_UI.built);
+  gfPaint();
+}
+function gfGrowthHTML() {
+  return `<div class="p22-box"><p class="p22-route-n">${esc(t('gf.growthTitle'))}</p><p class="wiz-body">${esc(t('gf.growthBody'))}</p>
+  <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn-primary" id="gf-meas">${esc(t('gf.measBtn'))}</button><button type="button" class="btn-ghost" id="gf-photos">${esc(t('gf.photosBtn'))}</button></div></div>`;
+}
+function gfWireGrowth(body) {
+  const m = body.querySelector('#gf-meas'); if (m) m.onclick = () => { gfClose(); try { navOpenPage('progress'); progSetSub('medidas'); } catch {} };
+  const p = body.querySelector('#gf-photos'); if (p) p.onclick = () => { gfClose(); try { navOpenPage('progress'); progSetSub('fotos'); } catch {} };
+}
+function gfPaint() {
+  const body = $('gf-body'); if (!body || !GF_UI) return;
+  const U = GF_UI, st = U.state || { state: 'none' };
+  const tt = $('gf-title'); if (tt) tt.textContent = t('gf.sheetTitle');
+  if (st.state === 'proposed' && st.plan) {
+    body.innerHTML = `<div class="p22-box"><p class="p22-route-n">${esc(t('gf.planTitle'))}</p>
+      <p class="wiz-body">${esc(t('gf.proposedBody'))}</p>
+      <p class="progress-hint">${esc(t('plan21.sheetStart', { date: plan21DateLabel(st.plan.startsAt), date2: plan21DateLabel(st.plan.endsAt) }))}</p>
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="gf-activate">${esc(t('gf.activateBtn'))}</button></div></div>` + gfGrowthHTML();
+    const ab = $('gf-activate');
+    if (ab) ab.onclick = async () => { ab.disabled = true; const me = auth.currentUser && auth.currentUser.uid; try { await gfActivate(st.plan.id, me); toast(t('gf.activatedOk')); gfClose(); try { loadMyTraining(); } catch {} } catch { toast(t('train.saveError'), true); ab.disabled = false; } };
+    gfWireGrowth(body);
+    return;
+  }
+  if (st.state === 'review') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('gf.sentReview'))}</p></div>`; return; }
+  if (st.state === 'hold') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('plan21.startedHold'))}</p></div>` + gfGrowthHTML(); gfWireGrowth(body); return; }
+  if (st.state === 'active') { gfClose(); try { navOpenPage('train'); } catch {} return; }
+  if (st.state === 'done') { body.innerHTML = gfGrowthHTML(); gfWireGrowth(body); return; }
+  /* La ficha pública + el formulario de entrada: nivel
+     declarado (cualquiera puede entrar), días y minutos. */
+  const lvl = lvlDeclaredOf(U.inp.udata);
+  const dayBtns = [1, 2, 3, 4, 5, 6, 0].map(wd => `<button type="button" class="wiz-chip${U.days.has(wd) ? ' sel' : ''}" data-gf-day="${wd}" aria-pressed="${U.days.has(wd)}">${esc(plan21DayName(wd))}</button>`).join('');
+  const minBtns = GF_MINS.map(m => `<button type="button" class="wiz-chip${U.mins === m ? ' sel' : ''}" data-gf-min="${m}" aria-pressed="${U.mins === m}">${esc(t('gf.minOpt', { n: m }))}</button>`).join('');
+  const sessList = (U.built ? U.built.days.filter(d => !d.freeDay) : []).map(d => `<p class="wiz-body">${esc(d.label)} · ${esc((d.exercises || []).map(e => e.name).join(' · '))}</p>`).join('');
+  const paidBlock = gfAccessMode() === 'paid' && !U.paidOk ? `<p class="wiz-body" style="color:#b45309">${esc(t('gf.paidNote'))}</p>` : '';
+  body.innerHTML = `
+    <p class="wiz-body">${esc(t('gf.intro'))}</p>
+    <p class="wiz-body">${esc(t('gf.levelLine', { lvl: lvl ? t('train.auto.lvl.' + lvl) : t('gf.levelAny') }))}</p>
+    <h3 class="wiz-h">${esc(t('gf.daysQ'))}</h3><div class="wiz-chips">${dayBtns}</div>
+    <h3 class="wiz-h">${esc(t('gf.minsQ'))}</h3><div class="wiz-chips">${minBtns}</div>
+    <div id="gf-mkd"></div>
+    <div class="p22-box"><p class="p22-route-n">${esc(t('gf.planTitle'))}</p>${sessList}</div>
+    ${gfGrowthHTML()}
+    ${paidBlock}
+    <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="gf-create"${gfAccessMode() === 'paid' && !U.paidOk ? ' disabled' : ''}>${esc(t('gf.createBtn'))}</button></div>`;
+  body.querySelectorAll('[data-gf-day]').forEach(b => b.onclick = () => { const wd = Number(b.dataset.gfDay); if (U.days.has(wd)) U.days.delete(wd); else U.days.add(wd); gfRebuild(); gfPaint(); });
+  body.querySelectorAll('[data-gf-min]').forEach(b => b.onclick = () => { U.mins = Number(b.dataset.gfMin); gfRebuild(); gfPaint(); });
+  const mkdBox = $('gf-mkd'); if (mkdBox && U.mkd) { mkdBox.innerHTML = mkdStepHTML(U.mkd); mkdStepWire(mkdBox, U.mkd, gfPaint); }
+  gfWireGrowth(body);
+  const cb = $('gf-create'); if (cb) cb.onclick = () => gfCreate();
+}
+function gfRebuild() {
+  const U = GF_UI; if (!U) return;
+  U.built = gfBuild(U.inp, { days: [...U.days], mins: U.mins });
+  if (U.mkd) U.mkd.built = U.built;
+}
+async function gfCreate() {
+  const U = GF_UI; if (!U) return;
+  const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  if (U.days.size !== 4) { toast(t('gf.daysNeed'), true); return; }
+  const btn = $('gf-create'); if (btn) { btn.disabled = true; btn.textContent = t('gf.creating'); }
+  try {
+    if (!plan21SelfManaged()) {
+      /* Con entrenador: la propuesta espera su revisión por la
+         bandeja, como plan21Start/prog22Start (D-4 del patrón). */
+      await setDoc(doc(db, 'nutrition_progress', `${me}_gfstart_${Date.now()}`), {
+        kind: 'planProposal', ownerUid: me, uid: me, planId: '', planTitle: t('gf.planTitle'),
+        type: 'gfStart', sourceTemplateId: GF_TPL_ID, days: [...U.days].sort((a, b) => a - b), mins: U.mins,
+        note: '', status: 'pending', createdAt: serverTimestamp() });
+      U.state = { state: 'review', plan: null };
+      toast(t('gf.sentReview'));
+      gfPaint();
+      return;
+    }
+    let built = gfBuild(U.inp, { days: [...U.days], mins: U.mins });
+    try { built = mkdAdjust(built, mkdBlockedDates(U.mkd), [...U.days]); } catch {}
+    const res = await gfCreatePlan(me, built, {});
+    U.state = { state: res.hold ? 'hold' : 'proposed', plan: { id: res.id, startsAt: built.startsAt, endsAt: built.endsAt } };
+    gfPaint();
+  } catch { toast(t('train.saveError'), true); if (btn) { btn.disabled = false; btn.textContent = t('gf.createBtn'); } }
+}
+async function gfDumpToEditor(uid, built) {
+  openPlanEditor(uid, null);
+  await libEnsure();
+  const daysBox = $('pl-days');
+  if (daysBox) { daysBox.innerHTML = ''; built.days.forEach(d => daysBox.appendChild(planDayRow(d))); }
+  if ($('pl-title')) $('pl-title').value = t('gf.planTitle');
+  if ($('pl-notes')) $('pl-notes').value = built.notes || '';
+  if ($('pl-start')) $('pl-start').value = built.startsAt;
+  if ($('pl-end')) $('pl-end').value = built.endsAt;
+  planCtx.genSource = { kind: 'gluteo', version: GF_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay };
+  planCtx.tplSource = { id: GF_TPL_ID, version: GF_VERSION };
+  planCtx.plan21Spw = 7;
+  planTouched = true;
+}
+/* Aplicar desde la bandeja la propuesta gfStart aprobada:
+   el plan nace en el editor del entrenador, como prog22. */
+async function gfApplyForStudent(uid) {
+  await libEnsure();
+  const inp = await plan21FetchInputs(uid);
+  let days = plan21AvailDays(inp), mins = 60, marked = null;
+  try {
+    const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'gfStart' && v.status === 'pending') { if (Array.isArray(v.days) && v.days.length === 4) days = v.days; if (GF_MINS.includes(v.mins)) mins = v.mins; if (v.marked && Array.isArray(v.marked.blocked) && v.marked.blocked.length) marked = v.marked; } });
+  } catch {}
+  let built = gfBuild(inp, { days, mins });
+  if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), days); } catch {} }
+  await gfDumpToEditor(uid, built);
 }
 
 /* --- La hoja de arranque del alumno (desde su catálogo, D6) --- */
@@ -75459,6 +75810,7 @@ const CHAL = {
   justDone: [],        // retos completados en esta sesión (celebración)
   designMetric: 'train_days',
   p21: null,           // AUTH-505: estado del Plan 21 días en Retos (chalPlan21State)
+  gf: null,            // AUTH-637: estado de Glúteo Fuerte en Retos (gfStateOf)
   featured: undefined, // AUTH-518: ajuste del destacado (challenges_featured/current); undefined = aún no leído, null = sin ajuste (cae al Plan 21)
   userNames: {},       // AUTH-518: uid -> nombre visible (para «Asignado por»)
 };
@@ -75692,6 +76044,11 @@ async function chalLoad(force) {
        corresponde). Si la lectura falla, la puerta queda
        fantasma y la pestaña nunca se rompe por ella. */
     try { CHAL.p22 = await prog22StateOf(me); } catch { CHAL.p22 = { state: 'locked' }; }
+    /* AUTH-637: la puerta de Glúteo Fuerte (fantasma para todos;
+       si la lectura falla, la puerta queda en su estado abierto
+       de nacimiento y la pestaña nunca se rompe por ella). */
+    try { await gfAccessLoad(); } catch {}
+    try { CHAL.gf = await gfStateOf(me); } catch { CHAL.gf = { state: 'none', plan: null }; }
     /* AUTH-586 (puntos 1 y 7): la inscripción de SOLO
        alimentación no crea plan de entrenamiento y el estado
        del plan no la veía: la tarjeta enseñaba «Empezar» a
@@ -76853,7 +77210,7 @@ function chalRenderPaint() {
      no se pinta como caja suelta debajo: va INTEGRADO dentro
      de la tarjeta del reto (chalP21CardDecorate), solo para
      admin/entrenador, como antes. */
-  body.innerHTML = chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '') + prog22DoorHTML();
+  body.innerHTML = chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '') + prog22DoorHTML() + gfDoorHTML();
   const st = CHAL.p21;
   if (st && st.state === 'active') chalP21AskPaint();
   if (st && st.state === 'done') chalP21DonePaint();
@@ -76979,6 +77336,8 @@ function chalActDispatch(el) {
      pantalla de evaluación; «Ver mi plan» va a la pantalla
      del plan, como el Reto. */
   else if (act === 'p22open') { prog22Open(); }
+  else if (act === 'gfopen') { gfOpen(); }
+  else if (act === 'gfview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'p22view') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'leave') chalLeave(id);
   else if (act === 'abandon') chalAbandon(id);
