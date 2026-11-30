@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261129-reto21">
+<link rel="stylesheet" href="styles.css?v=20261129-elegieron">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2873,6 +2873,10 @@ cuando no hay declaración legible (decisión 5). -->
     <p class="progress-hint" id="stu589-hint-body" data-i18n="students.hint" style="display:none">Only the students assigned to you as their trainer — your trainer hat, and your single work surface for them. Your own training and meals stay in "Home".</p>
     <div id="students-viewbar"></div>
     <div id="students-list"><div class="wempty" data-i18n="access.loading">Loading…</div></div>
+    <!-- AUTH-649 (G4): bandeja «Te eligieron» del entrenador, solo
+         lectura; la pinta renderChosenTray desde la pasada de
+         loadStudents (sin lecturas ni escrituras nuevas). -->
+    <div id="chosen-box" style="display:none"></div>
   </div>
   </div><!-- /tab-students -->
 
@@ -3703,7 +3707,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261129-reto21"></script>
+<script type="module" src="app.js?v=20261129-elegieron"></script>
 
 </body>
 </html>

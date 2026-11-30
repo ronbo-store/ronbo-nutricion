@@ -15236,10 +15236,52 @@ async function loadStudents() {
   STUDENTS_LAST = { clients: students, chkByUid, alertsByUid, planByUid, weekByUid, lastByUid, lastWByUid, pendingFood, pendByUid, pendErrByUid, reqByUid: latestReqByUid, coachByUid, wchkByUid };
   renderStudentsViewbar();
   renderStudentsBody();
+  /* AUTH-649 (G4): la bandeja «Te eligieron» se pinta desde ESTA
+     misma pasada — la consulta por trainerUid ya trajo también a
+     los que esperan; cero lecturas nuevas. */
+  try { renderChosenTray(users, myUid); } catch {}
   /* Punto 93 (D2): la tarjeta «Mi atención» del entrenador vive al
      frente de esta sección y muestra SOLO sus propias cifras. */
   try { careMineMount(); } catch {}
   if (restoreY != null) requestAnimationFrame(() => { try { window.scrollTo(0, restoreY); } catch {} });
+}
+/* ============ AUTH-649 (G4) · BANDEJA «TE ELIGIERON» ============
+   Solo lectura para el entrenador, en su zona («Mis alumnos»):
+   lista a los alumnos EN ESPERA que lo eligieron como entrenador
+   al registrarse. La elección vive en users.trainerUid (el registro
+   la escribe con assignmentStatus 'assigned'; la espera es no estar
+   activo-asignado: cuenta sin aprobar —approved !== true, el caso
+   legado previo a AUTH-351— o assignmentStatus 'waiting'). La
+   asignación sigue siendo SOLO del administrador: esta bandeja no
+   aprueba, no asigna y NO ESCRIBE nada (sin ningún camino de
+   escritura: ni setDoc/updateDoc/deleteDoc/writeBatch/auditLog).
+   Lectura: ninguna nueva — consume el resultado de la consulta que
+   loadStudents ya hace, query(users, where('trainerUid','==',me)),
+   que las reglas vivas permiten al entrenador por su rama
+   «resource.data.trainerUid == request.auth.uid» (get y list),
+   sin exigir aprobación ni estado de asignación. El modelo es una
+   función PURA (chosenWaitingOf) para poder probarla sin red. */
+let CHOSEN_OPEN = false;   // la bandeja nace plegada (regla de crecimiento)
+let CHOSEN_LAST = [];      // última lista calculada (para re-pintar al plegar)
+function chosenWaitingOf(users, me) {
+  if (!me) return [];
+  return (users || []).filter(u => !!u && !u.isOwner
+    && u.role !== 'entrenador' && u.role !== 'administrador'
+    && u.trainerUid === me
+    && !(u.approved === true && u.assignmentStatus === 'assigned'));
+}
+function renderChosenTray(users, me) {
+  const box = $('chosen-box'); if (!box) return;
+  CHOSEN_LAST = chosenWaitingOf(users, me);
+  const n = CHOSEN_LAST.length;
+  box.style.display = '';
+  box.innerHTML = `<button type="button" class="prog569-line" id="chosen-fold-btn" aria-expanded="${CHOSEN_OPEN ? 'true' : 'false'}"><span class="p569-tx">${esc(t('chosen.title'))} (${n})</span><span class="p569-chev" aria-hidden="true">${CHOSEN_OPEN ? '▾' : '▸'}</span></button>`
+    + (CHOSEN_OPEN ? `<div id="chosen-body"><p class="progress-hint">${esc(t('chosen.hint'))}</p>`
+      + (n ? CHOSEN_LAST.map(u => `<div class="user-row"><div><b>${esc(u.name || '—')}</b><br><span class="muted">${esc(u.email || '')}</span></div></div>`).join('')
+           : `<div class="wempty">${esc(t('chosen.none'))}</div>`)
+      + `</div>` : '');
+  const fb = $('chosen-fold-btn');
+  if (fb) fb.onclick = () => { CHOSEN_OPEN = !CHOSEN_OPEN; renderChosenTray(CHOSEN_LAST.concat(), me); };
 }
 /* La ficha del cliente vive en «Clientes» (#client-detail y sus
    ids únicos de documento): desde «Mis alumnos» se salta a esa
