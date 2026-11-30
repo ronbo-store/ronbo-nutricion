@@ -12616,8 +12616,16 @@ function stuCumplModel(logs, plans) {
   const week = scan(mon, addDaysISO(mon, 6));
   let progress = null;
   const start = plan.startsAt ? String(plan.startsAt).slice(0, 10) : '';
+  const end = plan.endsAt ? String(plan.endsAt).slice(0, 10) : '';
   if (/^\d{4}-\d{2}-\d{2}$/.test(start) && start <= today) {
-    const p = scan(start, today);
+    /* AUTH-646: el denominador del avance es el TOTAL de
+       sesiones del plan generado — su ventana completa, con la
+       misma regla de conteo (careDayFor + día no libre) que
+       alimenta el «{s} sesiones en todo el plan» del detalle
+       (stuPlanProgressModel vía myplan.totalSessions). Antes
+       la ventana se cortaba en HOY y el mismo plan enseñaba
+       dos totales distintos según la superficie. */
+    const p = scan(start, /^\d{4}-\d{2}-\d{2}$/.test(end) && end >= start ? end : today);
     if (p.planned > 0) progress = { done: p.done, planned: p.planned, pct: Math.round(100 * p.done / p.planned) };
   }
   return { week: week.planned > 0 ? week : null, progress };
@@ -76354,6 +76362,13 @@ async function chalLoad(force) {
       try { const s = await getDocs(q); s.forEach(d => { const c = { id: d.id, ...d.data() }; if (!seen.has(c.id)) { seen.add(c.id); groups.push(c); } }); } catch {}
     }
     CHAL.groups = groups;
+    /* AUTH-646: Retos también es punto de evaluación de la
+       espera de salud (la misma pasada de loadMyTraining):
+       si la declaración se completó por otra vía, el plan en
+       espera se activa ANTES de calcular el estado — sin esto
+       la tarjeta seguía en «preparando» con la puerta ya
+       válida hasta que otra superficie evaluaba por ella. */
+    try { await planHoldEvaluate(me, { soloPropios: true }); } catch {}
     try { CHAL.p21 = await chalPlan21State(me); } catch { CHAL.p21 = null; }
     /* Progresión 22: el estado de la puerta fantasma (visible
        para todos los usuarios; la persona entra cuando le
@@ -77706,7 +77721,11 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 /* Apertura de la pantalla (desde switchTab): carga y pinta. */
 async function chalRender() {
   chalRenderPaint();
-  await chalLoad();
+  /* AUTH-646: entrar en la pestaña RELEE el estado (antes la
+     carga sin forzar era un no-op con CHAL.loaded y la tarjeta
+     conservaba el estado de la primera lectura de la sesión —
+     «preparando» eterno con el plan ya activo en los datos). */
+  await chalLoad(true);
   if (chalCanManage()) { await chalLoadStudents(); }
   chalRenderPaint();
   chalCardSyncPaint();
@@ -85537,6 +85556,14 @@ function fitDeltaTxt(cur, ref, test) {
 }
 function fitGoDecl() {
   mpSheetClose('mp-tests');
+  /* AUTH-646: si la batería vive ALOJADA en el asistente del
+     Reto 21 (FIT_HOST, AUTH-586 punto 9), su «hoja» no es
+     #mp-tests sino la pantalla del propio asistente
+     (#reto21-float): hay que retirarla de en medio, como hace
+     r21CoverStart al salir al acceso — sin esto, el toque
+     cambiaba de pestaña POR DEBAJO de la pantalla del reto y
+     el botón parecía no responder. */
+  if (typeof FIT_HOST !== 'undefined' && FIT_HOST) { const fl = $('reto21-float'); if (fl) fl.style.display = 'none'; }
   try { switchTab('admin'); } catch {}
   /* AUTH-597: el destino es el apartado de salud de Permisos,
      que nace recogido: se abre el panel y se despliega. */
