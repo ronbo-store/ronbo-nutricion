@@ -8767,3 +8767,11 @@ button.rcard-head.reco-fold-head { width: 100%; box-sizing: border-box; backgrou
   #sess-full.sf-l8 .sf-clockrow { display: none; }
   #sess-full.sf-l8 .sf-head-clock { display: inline; }
 }
+/* AUTH-651 · Entrada a retos: mascota flotante con bocadillo, tarjetas y hora exacta (toques ≥44px) */
+.entry-mascot{display:flex;gap:12px;align-items:flex-start;margin:12px 0}
+.entry-mascot-img{width:84px;height:auto;flex:0 0 auto}
+.entry-bubble{background:var(--card,#fff);border:2px solid #2e9e4f;border-radius:16px;padding:12px 14px;flex:1}
+.entry-bubble p{margin:0 0 8px}
+.entry-listen{min-height:44px}
+.entry-pubsub{font-weight:700;text-align:center}
+.wiz-time{min-height:48px;font-size:1.2rem}

@@ -54694,20 +54694,20 @@ function retoShareWire(root) {
    presenta con la casa (degradado y trofeo) mientras el reto no
    tenga imagen propia; cuando la tenga, ese hueco la enseña. */
 function r21PublicHTML() {
+  /* AUTH-651 (diseño aprobado 2026-11-27, maqueta 01): página pública del reto — marca, subtítulo, mascota con bocadillo y Escuchar, tres viñetas y UN SOLO botón «¿QUIERES SABER MÁS?». Sin «Registrarme» ni «Ya tengo cuenta» en esta superficie; sin «sin equipo». */
   return `<div class="rlink-brand"><span class="rlink-logo">RONBO.FIT</span><span class="rlink-slogan">${esc(t('auth.subtitle'))}</span></div>
-  <div class="rlink-art" aria-hidden="true"><span class="rlink-art-ic">🏆</span></div>
-  <div class="rlink-chips"><span class="chal-tag">🏆 ${esc(t('rlink.chalChip', { n: 21 }))}</span><span class="chal-tag rlink-free">${esc(t('rlink.freeChip'))}</span></div>
   <h3 class="wiz-h rlink-title">${esc(t('plan21.title'))}</h3>
-  <div class="wiz-body">
-    <div class="chal-inc"><p>💪 <b>${esc(t('chal.p21IncTrainB'))}</b> ${esc(t('chal.p21IncTrain'))}</p><p>🍽️ <b>${esc(t('chal.p21IncFoodB'))}</b> ${esc(t('chal.p21IncFood'))}</p></div>
-    <button type="button" class="rlink-fold" id="r21-routine-fold" aria-expanded="${R21.routineOpen ? 'true' : 'false'}"><span class="rlink-fold-t"><b>${esc(t('rlink.routineLine'))}</b> · ${esc(t('rlink.routineN', { n: PLAN21_SESSIONS.length }))}</span><span class="rlink-fold-a" aria-hidden="true">${R21.routineOpen ? '▾' : '›'}</span></button>
+  <p class="wiz-expl entry-pubsub">${esc(t('entry.pubSub'))}</p>
+  <div class="entry-mascot"><img class="entry-mascot-img" src="icons/ronbo-mascota.png" alt="Ronbo" loading="lazy" onerror="this.remove()">
+    <div class="entry-bubble"><p>${esc(t('entry.welcome'))}</p>
+    <button type="button" class="btn-ghost entry-listen" id="r21-entry-listen">${esc(t('entry.listen'))}</button></div></div>
+  <div class="wiz-body"><div class="chal-inc">
+    <p>🏋️ ${esc(t('entry.bullet1'))}</p><p>🍽️ ${esc(t('entry.bullet2'))}</p><p>💪 ${esc(t('entry.bullet3'))}</p></div>
+    <button type="button" class="rlink-fold" id="r21-routine-fold" aria-expanded="${R21.routineOpen ? 'true' : 'false'}"><span class="rlink-fold-t"><b>${esc(t('entry.routineLine'))}</b> · ${esc(t('rlink.routineN'))}</span><span class="rlink-fold-a" aria-hidden="true">${R21.routineOpen ? '▾' : '›'}</span></button>
     ${R21.routineOpen ? r21PublicSessionsHTML() : ''}
   </div>
   <div class="wiz-nav"><button type="button" class="btn-ghost r21-big" id="r21-prog-open">${esc(t('r10.viewProgram'))}</button></div>
-  ${R21.preLogin
-    ? `<div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="r21-go-cover">${esc(t('r10.registerBtn'))}</button></div>
-  <div class="wiz-nav"><button type="button" class="btn-ghost r21-big" id="r21-go-login">${esc(t('r10.haveAccount'))}</button></div>`
-    : `<div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="r21-go-cover">${esc(t('rlink.joinBtn'))}</button></div>`}
+  <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="r21-go-cover">${esc(t('entry.moreBtn'))}</button></div>
   <p class="wiz-note">${esc(t('rlink.publicFine'))}</p>`;
 }
 function r21PublicSessionsHTML() {
@@ -55083,20 +55083,27 @@ async function r21ProgramOpen(opts) {
   }
 }
 let R21 = null;
-const R21_DATA_ORDER = ['anio', 'peso', 'estatura', 'dias', 'equipo', 'meta'];
+const R21_DATA_ORDER = ['anio', 'peso', 'estatura', 'proposito', 'tiempo'];
+/* AUTH-651: propósitos de entrada (hasta 2; el primero es la meta principal) */
+const ENTRY_PURPOSES = ['weight', 'muscle', 'health', 'energy', 'look', 'sport', 'flex', 'habit', 'stress', 'start'];
+const ENTRY_MINS = [20, 30, 45, 60];
+const ENTRY_DECL_CONDS = [['heart', 'Problemas del corazón'], ['pressure', 'Hipertensión'], ['diabetes', 'Diabetes'], ['injuries', 'Lesiones articulares o musculares'], ['pregnancy', 'Embarazo'], ['other', 'Otra condición']];
+function entryTogglePurpose(list, key) { const a = [...(list || [])]; const i = a.indexOf(key); if (i >= 0) a.splice(i, 1); else if (a.length < 2 && ENTRY_PURPOSES.includes(key)) a.push(key); return a; }
+function entryRoutineWeek(days, mins) { const order = [1, 2, 3, 4, 5, 6, 0]; const sessKeys = ['entry.sessUpper1', 'entry.sessLegs1', 'entry.sessUpper2', 'entry.sessLegs2', 'entry.sessFull']; let n = 0; return order.map(wd => { const on = (days || []).includes(wd); return { wd, label: on ? sessKeys[n++ % sessKeys.length] : 'entry.rest', mins: on ? (mins || 30) : 0 }; }); }
+function entrySpeak(txt) { try { if (typeof asstSpeak === 'function') asstSpeak(txt); else if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(txt); u.lang = (typeof LANG !== 'undefined' && LANG === 'es') ? 'es' : 'en'; window.speechSynthesis.speak(u); } } catch {} }
 function r21MissingList(inp) {
   const u = (inp && inp.udata) || {}, a = (inp && inp.assessment) || {}, miss = [];
   if (!(Number(a.birthYear) > 0)) miss.push('anio');
   if (!(inp && inp.hasWeight)) miss.push('peso');
   if (!(Number(a.heightCm) > 0)) miss.push('estatura');
-  if (plan21AvailDays(inp).length < 4) miss.push('dias');
-  if (!Array.isArray(u.equipFamilies) || !u.equipFamilies.length) miss.push('equipo');
-  if (!['bajar', 'mantener', 'ganar'].includes(u.goalObjective || '')) miss.push('meta');
+  /* AUTH-651: sin pregunta de equipo y sin «qué quieres lograr»: el PROPÓSITO (hasta 2) y el TIEMPO (días + minutos + hora exacta) son los pasos nuevos. Quien entra por un reto nace ALUMNO: este asistente no escribe ningún rol. */
+  if (!Array.isArray(u.entryPurposes) || !u.entryPurposes.length) miss.push('proposito');
+  if (plan21AvailDays(inp).length < 4 || !ENTRY_MINS.includes(Number(u.entryTrainMins)) || !/^\d{2}:\d{2}$/.test(String(u.entryTrainTime || ''))) miss.push('tiempo');
   return R21_DATA_ORDER.filter(k => miss.includes(k));
 }
 function r21FreshState(source, preLogin) {
   return { source: source || 'retos', step: 'cover', preLogin: !!preLogin, steps: [], sidx: 0,
-    inp: null, days: new Set(), eq: new Set(), selObj: '', built: null,
+    inp: null, days: new Set(), eq: new Set(), selObj: '', purposes: [], mins: 30, time: '07:30', declConds: new Set(), declNone: false, declMore: false, built: null,
     activePlan: null, termsOk: false, busy: false, outcome: null, actError: false };
 }
 async function r21Open(source, opts) {
@@ -55208,6 +55215,9 @@ function r21Close() {
 }
 async function r21CoverStart(tab) {
   if (!R21 || R21.busy) return;
+  /* AUTH-651 (maqueta 02): antes del carrusel, la pantalla «¿Ya tienes cuenta?» vive DENTRO del asistente; solo la tarjeta «Sí» sale al acceso (y el carrusel vuelve prellenado), la tarjeta «No» sigue el carrusel y la cuenta se crea DESPUÉS (el registro de siempre, al terminar el recorrido pre-login). */
+  if (R21 && R21.preLogin && !tab && R21.step === 'cover') { R21.step = 'cuenta'; R21.steps = []; r21Paint(); return; }
+  if (tab === 'new') { try { sessionStorage.setItem('rf-reto-stage', 'datos'); } catch {} const fl2 = $('reto21-float'); if (fl2) fl2.style.display = 'none'; R21 = null; const tb2 = $('tab-register'); if (tb2) { try { tb2.click(); } catch {} } return; }
   if (R21.preLogin || !auth.currentUser) {
     /* Pantalla 2 (el logeo): debajo queda la pantalla de acceso
        de siempre; al entrar, retoLinkApply reanuda en los datos.
@@ -55229,11 +55239,13 @@ async function r21CoverStart(tab) {
    ajustes iniciales; y las condiciones. La barra y la
    numeración salen de esta misma lista. */
 function r21StepsBuild(miss, modes) {
+  /* AUTH-651: filtro → datos (con propósito y tiempo) → prueba física OPCIONAL → ejemplo «Así podría ser tu rutina» → declaración de salud simplificada (obligatoria, sin salto) → términos. */
   const steps = ['filtro', ...(miss || [])];
   if (!modes || modes.train) steps.push('test');
-  steps.push('ejemplo', 'terminos');
+  steps.push('ejemplo', 'salud', 'terminos');
   return steps;
 }
+function entryStepsBuild651(miss, modes) { return r21StepsBuild(miss, modes); }
 function r21ModeDerive() {
   const md = R21.modes || { train: true, food: true };
   return md.train && md.food ? 'both' : md.train ? 'train' : md.food ? 'food' : '';
@@ -55249,6 +55261,10 @@ async function r21EnterData() {
     R21.days = new Set(plan21AvailDays(inp));
     R21.eq = new Set(((inp.udata || {}).equipFamilies || []).filter(f => WIZ_EQ_FAMS.includes(f)));
     R21.selObj = (inp.udata || {}).goalObjective || '';
+    /* AUTH-651: PRELLENADO del usuario existente — propósito, minutos y hora guardados entran ya puestos en el carrusel. */
+    R21.purposes = [...(((inp.udata || {}).entryPurposes) || [])].filter(k => ENTRY_PURPOSES.includes(k)).slice(0, 2);
+    if (ENTRY_MINS.includes(Number((inp.udata || {}).entryTrainMins))) R21.mins = Number(inp.udata.entryTrainMins);
+    if (/^\d{2}:\d{2}$/.test(String((inp.udata || {}).entryTrainTime || ''))) R21.time = String(inp.udata.entryTrainTime);
     const miss = r21MissingList(inp);
     /* AUTH-586 (puntos 6 y 9): la pregunta de las casillas es
        el PASO 1 en TODAS las puertas (es un solo proceso de
@@ -55348,7 +55364,7 @@ async function r21DataNext() {
     await r21GotoStep(1);
     return;
   }
-  const saver = { anio: r21SaveYear, peso: r21SaveWeight, estatura: r21SaveHeight, dias: r21SaveDays, equipo: r21SaveEq, meta: r21SaveGoal }[R21.step];
+  const saver = { anio: r21SaveYear, peso: r21SaveWeight, estatura: r21SaveHeight, proposito: r21SavePurpose651, tiempo: r21SaveTime651, salud: r21SaveDecl651 }[R21.step];
   if (saver) {
     R21.busy = true;
     const okSave = await saver();
@@ -55357,7 +55373,7 @@ async function r21DataNext() {
   }
   await r21GotoStep(R21.sidx + 1);
 }
-async function r21DataSkip() { if (!R21 || R21.busy) return; await r21GotoStep(R21.sidx + 1); }
+async function r21DataSkip() { if (!R21 || R21.busy) return; /* AUTH-651: la declaración de salud NO se salta. */ if (R21.step === 'salud') { r21Paint(); return; } await r21GotoStep(R21.sidx + 1); }
 /* Las seis escrituras de datos: las mismas puertas y las mismas
    formas del asistente de arranque (AUTH-382). */
 async function r21SaveYear() {
@@ -55423,6 +55439,46 @@ async function r21SaveGoal() {
   try {
     await setDoc(doc(db, 'users', uid), { goalObjective: R21.selObj }, { merge: true });
     if (UDATA) UDATA.goalObjective = R21.selObj;
+  } catch (e) { failToast(e); return false; }
+  return true;
+}
+/* AUTH-651: el propósito se guarda en el documento del propio usuario (entryPurposes, orden = principal primero). Sin rol: la entrada a retos no escribe role/trainer/coach. */
+async function r21SavePurpose651() {
+  if (!R21.purposes || !R21.purposes.length) { toast(t('entry.purposeSub'), true); return false; }
+  const uid = auth.currentUser.uid;
+  try { await setDoc(doc(db, 'users', uid), { entryPurposes: [...R21.purposes] }, { merge: true }); if (UDATA) UDATA.entryPurposes = [...R21.purposes]; } catch (e) { failToast(e); return false; }
+  return true;
+}
+/* AUTH-651: días + minutos + hora EXACTA. La hora alimenta el mecanismo vivo del horario: nutrition_sched {uid}_schedprefs trainTimes[weekday] = {time, durMin} (el mismo campo que leen schedBuildInput/mishorSummary y el correo del plan del Worker de mensajes programados); también queda en users (entryTrainTime/entryTrainMins) y availDays. */
+async function r21SaveTime651() {
+  const el = $('r21-time'); if (el && el.value) R21.time = el.value;
+  if (R21.days.size < 4) { toast(t('plan21.sheetDaysMin'), true); return false; }
+  if (!ENTRY_MINS.includes(Number(R21.mins)) || !/^\d{2}:\d{2}$/.test(String(R21.time || ''))) return false;
+  const uid = auth.currentUser.uid, arr = WIZ_DAY_ORDER.filter(d => R21.days.has(d));
+  try {
+    await setDoc(doc(db, 'users', uid), { availDays: arr, entryTrainMins: Number(R21.mins), entryTrainTime: String(R21.time) }, { merge: true });
+    if (UDATA) { UDATA.availDays = arr; UDATA.entryTrainMins = Number(R21.mins); UDATA.entryTrainTime = String(R21.time); }
+    try {
+      const ref = schedPrefsRef(); const snap = await getDoc(ref); const cur = snap && snap.exists() ? (snap.data() || {}) : {};
+      const tt = { ...((cur && cur.trainTimes) || {}) };
+      for (const wd of arr) tt[String(wd)] = { time: String(R21.time), durMin: Number(R21.mins) };
+      await setDoc(ref, { trainTimes: tt }, { merge: true });
+      if (typeof SCHED_PREFS !== 'undefined' && SCHED_PREFS) SCHED_PREFS.trainTimes = tt;
+    } catch {}
+  } catch (e) { failToast(e); return false; }
+  return true;
+}
+/* AUTH-651: declaración simplificada — guarda con la MISMA forma de la casa (users/{uid}/healthDeclarations v{n}, state active) y evalúa los planes en espera, como saveDeclaration. */
+async function r21SaveDecl651() {
+  if (typeof activeDecl === 'function' && activeDecl()) return true;
+  if (!R21.declNone && !(R21.declConds && R21.declConds.size)) { R21.declErr = true; r21Paint(); return false; }
+  const uid = auth.currentUser.uid;
+  const conditions = R21.declNone ? [] : ENTRY_DECL_CONDS.filter(([k]) => R21.declConds.has(k)).map(([, v]) => v);
+  try {
+    const n = (typeof MY_DECLS !== 'undefined' ? MY_DECLS : []).reduce((m, d) => Math.max(m, d.version || 0), 0) + 1;
+    await setDoc(doc(declCol(uid), 'v' + n), { version: n, conditions, details: '', state: 'active', declaredAt: serverTimestamp(), updatedAt: serverTimestamp(), blockedAt: null });
+    try { MY_DECLS = await fetchDeclarations(uid); declLoadState = 'ok'; } catch {}
+    try { planHoldEvaluate(uid, { soloPropios: true }).catch(() => []); } catch {}
   } catch (e) { failToast(e); return false; }
   return true;
 }
@@ -55503,6 +55559,42 @@ function r21Paint() {
       ${R21.preLogin ? `<p class="wiz-note">${esc(t('r21.coverLoginNote'))}</p>` : ''}
       <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="r21-go-cover">${esc(t('r21.startBtn'))}</button></div></div>`;
     }
+  } else if (scr === 'cuenta') {
+    h += `<h3 class="wiz-h">${esc(t('entry.acctQ'))}</h3><div class="wiz-body">
+    <div class="entry-mascot"><img class="entry-mascot-img" src="icons/ronbo-mascota.png" alt="Ronbo" loading="lazy" onerror="this.remove()"><div class="entry-bubble"><p>${esc(t('entry.acctBubble'))}</p></div></div>
+    <div class="wiz-cards">
+      <button type="button" class="wiz-card" id="r21-acct-yes"><span class="wiz-card-tx"><b>${esc(t('entry.acctYes'))}</b><span class="wiz-card-sub">${esc(t('entry.acctYesSub'))}</span></span></button>
+      <button type="button" class="wiz-card" id="r21-acct-no"><span class="wiz-card-tx"><b>${esc(t('entry.acctNo'))}</b><span class="wiz-card-sub">${esc(t('entry.acctNoSub'))}</span></span></button>
+    </div></div>
+    <div class="wiz-nav"><button type="button" class="btn-ghost" id="r21-back">${esc(t('wiz.back'))}</button></div>`;
+  } else if (scr === 'proposito') {
+    const cards = ENTRY_PURPOSES.map(k => `<button type="button" class="wiz-card${R21.purposes.includes(k) ? ' on' : ''}" data-r21-purpose="${k}"><span class="wiz-card-t">${esc(t('entry.purp.' + k))}</span></button>`).join('');
+    h += `<div class="entry-mascot"><img class="entry-mascot-img" src="icons/ronbo-mascota.png" alt="Ronbo" loading="lazy" onerror="this.remove()"><div class="entry-bubble"><p>${esc(t('entry.purposeIntro'))}</p><button type="button" class="btn-ghost entry-listen" data-entry-listen="${esc(t('entry.purposeIntro'))}">${esc(t('entry.listen'))}</button></div></div>
+    <h3 class="wiz-h">${esc(t('entry.purposeQ'))}</h3><div class="wiz-body"><p class="wiz-expl">${esc(t('entry.purposeSub'))}</p>
+    <div class="wiz-cards">${cards}</div></div>
+    <div class="wiz-nav"><button type="button" class="btn-ghost" id="r21-back">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary" id="r21-go"${R21.purposes.length ? '' : ' disabled'}>${esc(t('entry.follow'))}</button></div>`;
+  } else if (scr === 'tiempo') {
+    const chips = WIZ_DAY_ORDER.map(d => `<button type="button" class="wiz-chip${R21.days.has(d) ? ' on' : ''}" data-r21-day="${d}">${esc(plan21DayName(d))}</button>`).join('');
+    const mins = ENTRY_MINS.map(m => `<button type="button" class="wiz-chip${Number(R21.mins) === m ? ' on' : ''}" data-r21-mins="${m}">${m} ${esc(t('entry.minUnit'))}</button>`).join('');
+    h += `<div class="entry-mascot"><img class="entry-mascot-img" src="icons/ronbo-mascota.png" alt="Ronbo" loading="lazy" onerror="this.remove()"><div class="entry-bubble"><p>${esc(t('entry.timeBubble'))}</p></div></div>
+    <div class="wiz-body"><h3 class="wiz-h">${esc(t('entry.daysQ'))}</h3><div class="wiz-chips">${chips}</div>
+    ${R21.days.size < 4 ? `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(t('plan21.sheetDaysMin'))}</p>` : ''}
+    <h3 class="wiz-h">${esc(t('entry.minsQ'))}</h3><div class="wiz-chips">${mins}</div>
+    <h3 class="wiz-h">${esc(t('entry.timeQ'))}</h3>
+    <p class="wiz-expl">🕐 <input type="time" id="r21-time" class="big-input wiz-time" value="${esc(R21.time || '07:30')}"></p>
+    <p class="wiz-note">${esc(t('entry.timeNote'))}</p></div>
+    <div class="wiz-nav"><button type="button" class="btn-ghost" id="r21-back">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary" id="r21-go"${(R21.days.size >= 4 && R21.time) ? '' : ' disabled'}>${esc(t('entry.follow'))}</button></div>`;
+  } else if (scr === 'salud') {
+    const conds = ENTRY_DECL_CONDS.map(([k]) => `<button type="button" class="wiz-card${R21.declConds.has(k) ? ' on' : ''}" data-r21-cond="${k}"><span class="wiz-card-t">${esc(t('entry.cond.' + k))}</span></button>`).join('');
+    h += `<div class="entry-mascot"><img class="entry-mascot-img" src="icons/ronbo-mascota.png" alt="Ronbo" loading="lazy" onerror="this.remove()"><div class="entry-bubble"><p>${esc(t('entry.declBubble'))}</p><button type="button" class="btn-ghost entry-listen" data-entry-listen="${esc(t('entry.declBubble'))}">${esc(t('entry.listen'))}</button></div></div>
+    <h3 class="wiz-h">${esc(t('entry.declTitle'))}</h3><div class="wiz-body">
+    <p class="wiz-expl">${esc(t('entry.declConsent'))}</p>
+    <button type="button" class="rlink-fold" id="r21-decl-fold" aria-expanded="${R21.declMore ? 'true' : 'false'}"><span class="rlink-fold-t">${esc(t('entry.declFull'))}</span><span class="rlink-fold-a" aria-hidden="true">${R21.declMore ? '▾' : '›'}</span></button>
+    ${R21.declMore ? `<div class="r21-terms">${t('terms.body')}</div>` : ''}
+    <div class="wiz-cards wiz-cards2">${conds}</div>
+    <button type="button" class="wiz-card${R21.declNone ? ' on' : ''}" id="r21-cond-none"><span class="wiz-card-t">${esc(t('entry.condNone'))}</span></button>
+    ${R21.declErr ? `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(t('entry.declNeed'))}</p>` : ''}</div>
+    <div class="wiz-nav"><button type="button" class="btn-ghost" id="r21-back">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary" id="r21-go">${esc(t('entry.declSave'))}</button></div>`;
   } else if (scr === 'filtro') {
     /* AUTH-586 (punto 6): DOS CASILLAS independientes en vez de
        las tres opciones de AUTH-572 — Entrenamiento y
@@ -55539,7 +55631,7 @@ function r21Paint() {
       testStatus = t('r10.testPartial', { list: missNames.join(', ') });
     } else testStatus = t('r10.testNone');
     h += `<h3 class="wiz-h">${esc(t('r10.testTitle'))}</h3>
-    <div class="wiz-body"><p class="wiz-expl">${esc(t('r10.testIntro'))}</p>
+    <div class="wiz-body"><div class="entry-mascot"><img class="entry-mascot-img" src="icons/ronbo-mascota.png" alt="Ronbo" loading="lazy" onerror="this.remove()"><div class="entry-bubble"><p>${esc(t('entry.testIntro'))}</p><button type="button" class="btn-ghost entry-listen" data-entry-listen="${esc(t('entry.testIntro'))}">${esc(t('entry.listen'))}</button></div></div><p class="wiz-expl">${esc(t('r10.testIntro'))}</p>
     <p class="wiz-expl"><b>${esc(testStatus)}</b></p>
     <div id="r21-test-host"></div></div>
     <div class="wiz-nav"><button type="button" class="btn-ghost" id="r21-back">${esc(t('wiz.back'))}</button><button type="button" class="btn-ghost" id="r21-skip">${esc(t('r21.skipBtn'))}</button><button type="button" class="btn-primary" id="r21-go">${esc(t('wiz.next'))}</button></div>`;
@@ -55579,7 +55671,12 @@ function r21Paint() {
       <p class="wiz-note">${esc(t('r21.skipGoal'))}</p></div>${r21NavHTML(null, !R21.selObj)}`;
   } else if (scr === 'ejemplo') {
     const b = R21.built;
-    h += `<h3 class="wiz-h">${esc(t('r21.exTitle'))}</h3><div class="wiz-body">`;
+    h += `<h3 class="wiz-h">${esc(t('entry.routineTitle'))}</h3><div class="wiz-body">`;
+    if (R21.mode !== 'food') {
+      const wk = entryRoutineWeek([...R21.days], R21.mins); const names = String(t('entry.dayNames')).split('|');
+      h += `<div class="entry-mascot"><img class="entry-mascot-img" src="icons/ronbo-mascota.png" alt="Ronbo" loading="lazy" onerror="this.remove()"><div class="entry-bubble"><p>${esc(t('entry.routineBubble', { mins: R21.mins }))}</p><button type="button" class="btn-ghost entry-listen" data-entry-listen="${esc(t('entry.routineBubble', { mins: R21.mins }))}">${esc(t('entry.listen'))}</button></div></div>`
+        + wk.map(d => `<div class="r21-day${d.mins ? '' : ' r21-rest'}"><b>${esc(names[(d.wd + 6) % 7] || '')}</b><span>${esc(t(d.label))}${d.mins ? ' · ' + d.mins + ' ' + esc(t('entry.minUnit')) : ''}</span></div>`).join('');
+    }
     if (b && R21.mode !== 'food') {
       h += `<p class="wiz-expl">${esc(b.form === 5 ? t('plan21.sheetForm5') : t('plan21.sheetForm4'))} · ${esc(t('plan21.sheetStart', { date: plan21DateLabel(b.startsAt), date2: plan21DateLabel(b.endsAt) }))}</p>`;
       /* AUTH-593 (pliegues nº 11): cada día de entrenamiento
@@ -55598,7 +55695,7 @@ function r21Paint() {
       h += r21AdjustHTML();
     }
     h += `${R21.mode === 'food' ? `<p class="wiz-expl">🍽️ ${esc(t('rlink.exFoodOnly'))}</p>` : R21.mode === 'train' ? '' : `<p class="wiz-expl">🥗 ${esc(t('r21.exFood'))}</p>`}<p class="wiz-note">${esc(t('r21.exSub'))}</p></div>
-      <div class="wiz-nav"><button type="button" class="btn-ghost" id="r21-back">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary" id="r21-begin">${esc(t('r21.exBegin'))}</button></div>`;
+      <div class="wiz-nav"><button type="button" class="btn-ghost" id="r21-back">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary" id="r21-begin">${esc(t('entry.likeBtn'))}</button></div>`;
   } else if (scr === 'terminos') {
     const ap = R21.activePlan;
     h += `<h3 class="wiz-h">${esc(t('r21.termsTitle'))}</h3><div class="wiz-body">
@@ -55641,7 +55738,17 @@ function r21Paint() {
 function r21Wire(body) {
   if (!body || !R21) return;
   const go = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
-  go('r21-go-cover', () => r21CoverStart(R21 && R21.preLogin ? 'register' : undefined));
+  go('r21-go-cover', () => r21CoverStart());
+  go('r21-acct-yes', () => r21CoverStart('login'));
+  go('r21-acct-no', () => r21CoverStart('new'));
+  go('r21-entry-listen', () => entrySpeak(t('entry.welcome')));
+  go('r21-decl-fold', () => { R21.declMore = !R21.declMore; r21Paint(); });
+  go('r21-cond-none', () => { R21.declNone = !R21.declNone; if (R21.declNone) R21.declConds.clear(); R21.declErr = false; r21Paint(); });
+  body.querySelectorAll('[data-entry-listen]').forEach(b => b.onclick = () => entrySpeak(b.dataset.entryListen));
+  body.querySelectorAll('[data-r21-purpose]').forEach(b => b.onclick = () => { R21.purposes = entryTogglePurpose(R21.purposes, b.dataset.r21Purpose); r21Paint(); });
+  body.querySelectorAll('[data-r21-mins]').forEach(b => b.onclick = () => { R21.mins = Number(b.dataset.r21Mins); r21Paint(); });
+  body.querySelectorAll('[data-r21-cond]').forEach(b => b.onclick = () => { const k = b.dataset.r21Cond; if (R21.declConds.has(k)) R21.declConds.delete(k); else { R21.declConds.add(k); R21.declNone = false; } R21.declErr = false; r21Paint(); });
+  const timeEl = $('r21-time'); if (timeEl) timeEl.onchange = () => { R21.time = timeEl.value; };
   /* AUTH-586 (punto 7): «Ya tengo cuenta · Iniciar sesión» abre
      la pantalla de acceso en su pestaña de entrar. */
   go('r21-go-login', () => r21CoverStart('login'));
