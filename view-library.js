@@ -29,7 +29,8 @@
  * libSubChipsHTML, libFacetSheetOpen,
  * libFacetCounted, libFacetBtnFace, libFacetBtnWire,
  * libFacetValueLabel, libThumbSrc, ytThumbOf, libCardOpen,
- * libOpenEditor, libMemPut, libMemDrop, libAssignOpen, coverSync), enlaces del SDK (auth, db,
+ * libOpenEditor, libMemPut, libMemDrop, libAssignOpen, coverSync,
+ * routinesList, routineScreenOpen, isAutonomousUser), enlaces del SDK (auth, db,
  * setDoc, deleteDoc, doc, serverTimestamp) y estado/constantes
  * (ROLE, LANG, LIB, LIB_BY_ID, LIB_OWN, LIB_PENDING, LIB_STATE,
  * LIBADM_WRITE_ENABLED, LIB_CAT_ORDER, LIB_LEVEL_ORDER) —. La
@@ -78,8 +79,26 @@ let LIB592_TRAY_OPEN = false;
 let LIB592_MINE_OPEN = false;
 async function renderLibrary() {
   const sec = $('library-section'); if (!sec) return;
-  if (ROLE !== 'administrador' && ROLE !== 'entrenador') { sec.style.display = 'none'; return; }
+  /* 664 (D1): el alumno AUTÓNOMO también entra en la vista —
+     pero SOLO ve el bloque «Rutinas»: todo lo de staff (cabecera
+     de aportes, explicación, bandeja, buscador, chips, filtros,
+     contador, catálogo y «Mis aportes») se oculta por DOM y no
+     se pinta nada de ello. */
+  const autonomous = ROLE !== 'administrador' && ROLE !== 'entrenador' && isAutonomousUser();
+  if (ROLE !== 'administrador' && ROLE !== 'entrenador' && !autonomous) { sec.style.display = 'none'; return; }
   sec.style.display = '';
+  if (autonomous) {
+    const subA = $('lib-role-sub'); if (subA) subA.textContent = '';
+    const hideA = (id) => { const el = $(id); if (el) el.style.display = 'none'; };
+    hideA('lib-admin-new'); hideA('lib592-hint-btn'); hideA('lib-hint');
+    hideA('lib-pending-box'); hideA('lib-admin-chips'); hideA('lib-admin-subchips');
+    hideA('lib-admin-count'); hideA('lib-admin-list'); hideA('lib-mine-box');
+    const qA = $('lib-admin-q'); if (qA) { const cA = qA.closest('.eval-actions'); if (cA) cA.style.display = 'none'; }
+    const fA = $('lib-admin-filters-btn'); if (fA) { const cF = fA.closest('.libcat-filters'); if (cF) cF.style.display = 'none'; }
+    await libEnsure();
+    libRenderRoutines();
+    return;
+  }
   const sub = $('lib-role-sub');
   if (sub) sub.textContent = t(ROLE === 'administrador' ? 'libcom.subAdmin' : 'libcom.subTrainer');
   const hint = $('lib-hint');
@@ -117,6 +136,7 @@ async function renderLibrary() {
   if (q && !q.dataset.wired) { q.dataset.wired = '1'; let qt = 0; q.addEventListener('input', () => { if (qt) clearTimeout(qt); qt = setTimeout(() => { qt = 0; libAdminListReset(); }, 150); }); }
   await libEnsure();
   LIBADM_SHOWN = LIB_CHUNK;
+  libRenderRoutines();
   libRenderTray();
   libAdminRenderList();
   libRenderMine();
@@ -166,6 +186,35 @@ function libRenderTray() {
   if (tb) tb.onclick = () => { LIB592_TRAY_OPEN = !LIB592_TRAY_OPEN; libRenderTray(); };
   box.querySelectorAll('[data-lib-approve]').forEach(b => b.onclick = () => libDecide(b.dataset.libApprove, true));
   box.querySelectorAll('[data-lib-reject]').forEach(b => b.onclick = () => libDecide(b.dataset.libReject, false));
+}
+/* 664 · BLOQUE «RUTINAS» (D1): nace PLEGADO en su línea
+   (patrón de pliegue de la casa, como la bandeja y «Mis
+   aportes») con su conteo; al desplegar, una tarjeta por
+   rutina con la foto de su primer ejercicio, su nombre y
+   objetivo ya resueltos por idioma desde el núcleo
+   (routinesList) y su conteo de ejercicios. El toque abre la
+   pantalla propia de la rutina en el núcleo. */
+let LIB664_ROUTINES_OPEN = false;
+async function libRenderRoutines() {
+  const box = $('lib-routines-box'); if (!box) return;
+  let list = [];
+  try { list = await routinesList(); } catch { list = []; }
+  let h = `<button type="button" class="prog569-line lib592-foldline" data-lib664-routines aria-expanded="${LIB664_ROUTINES_OPEN ? 'true' : 'false'}"><span class="p569-tx">${esc(t('routines.title'))} · ${list.length}</span><span class="p569-chev" aria-hidden="true">${LIB664_ROUTINES_OPEN ? '▴' : '▾'}</span></button>`;
+  if (LIB664_ROUTINES_OPEN) {
+    h += list.length ? list.map(r => `
+    <div class="user-row lib-ex-row lib-card-row rtn-card" data-lib664-routine="${esc(r.id)}" role="button" tabindex="0">
+      ${(r.firstExId && LIB_BY_ID[r.firstExId]) ? libCardMediaHTML(LIB_BY_ID[r.firstExId]) : `<div class="lib-thumb lib-thumb-soft" aria-hidden="true"><span class="lib-thumb-glyph">🏋️</span></div>`}
+      <div class="lib-card-main"><div><b>${esc(r.name)}</b>${r.objective ? `<br><span class="muted">${esc(r.objective)}</span>` : ''}<br><span class="muted">${esc(t('routines.exCount', { n: r.exCount }))}</span></div></div>
+    </div>`).join('') : `<div class="wempty">${esc(t('routines.empty'))}</div>`;
+  }
+  box.innerHTML = h;
+  const fb = box.querySelector('[data-lib664-routines]');
+  if (fb) fb.onclick = () => { LIB664_ROUTINES_OPEN = !LIB664_ROUTINES_OPEN; libRenderRoutines(); };
+  box.querySelectorAll('[data-lib664-routine]').forEach(c => {
+    const open = () => routineScreenOpen(c.dataset.lib664Routine);
+    c.onclick = open;
+    c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+  });
 }
 async function libDecide(id, approve) {
   if (ROLE !== 'administrador') return;
@@ -449,7 +498,7 @@ function libAdminShowMore() {
    (libViewRepaint): la revalidación del catálogo con la sección
    visible y el guardado de una ficha repintan bandeja, lista y
    aportes, como hacían las tres llamadas directas de antes. */
-function libViewRepaint() { libRenderTray(); libAdminRenderList(); libRenderMine(); }
+function libViewRepaint() { libRenderRoutines(); libRenderTray(); libAdminRenderList(); libRenderMine(); }
 
 /* Únicas exportaciones de la vista: las dos puertas que el núcleo
    conoce (renderLibrary para switchTab y libViewRepaint para la
