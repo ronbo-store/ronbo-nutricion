@@ -8775,3 +8775,30 @@ button.rcard-head.reco-fold-head { width: 100%; box-sizing: border-box; backgrou
 .entry-listen{min-height:44px}
 .entry-pubsub{font-weight:700;text-align:center}
 .wiz-time{min-height:48px;font-size:1.2rem}
+
+/* AUTH-666 · Señal de entrenamiento en vivo: franja flotante bajo el disco del Coach, anillos de estado y punto en la lista de Mis alumnos. Todo box-shadow/absoluto: sin mover layout. */
+#students-live-strip{position:fixed;z-index:45;display:flex;flex-direction:row;gap:8px;align-items:center;max-width:calc(100vw - 16px);overflow-x:auto;overflow-y:hidden;padding:6px 4px;pointer-events:none;-webkit-tap-highlight-color:transparent;scrollbar-width:none}
+#students-live-strip::-webkit-scrollbar{display:none}
+#students-live-strip .sls-ava{position:relative;flex:none;width:48px;height:48px;min-width:44px;min-height:44px;border:none;background:transparent;padding:2px;border-radius:50%;cursor:pointer;pointer-events:auto;display:flex;align-items:center;justify-content:center}
+#students-live-strip .sls-ava .srow-ava{width:44px;height:44px}
+#students-live-strip .sls-badge{position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;border:2px solid #fff;line-height:1}
+#students-live-strip .sls-badge.ok{background:#0d9488}
+#students-live-strip .sls-badge.part{background:#d97706}
+@keyframes slsPulseG{0%{box-shadow:0 0 0 0 rgba(43,255,98,.75)}70%{box-shadow:0 0 0 10px rgba(43,255,98,0)}100%{box-shadow:0 0 0 0 rgba(43,255,98,0)}}
+@keyframes slsPulseO{0%{box-shadow:0 0 0 0 rgba(255,138,30,.75)}70%{box-shadow:0 0 0 10px rgba(255,138,30,0)}100%{box-shadow:0 0 0 0 rgba(255,138,30,0)}}
+#students-live-strip .live-flash-g .srow-ava{box-shadow:0 0 0 3px #2bff62;animation:slsPulseG 1.2s ease-out infinite}
+#students-live-strip .live-flash-o .srow-ava{box-shadow:0 0 0 3px #ff8a1e;animation:slsPulseO 1.2s ease-out infinite}
+#students-live-strip .live-done .srow-ava{box-shadow:0 0 0 3px #0d9488}
+#students-live-strip .live-partial .srow-ava{box-shadow:0 0 0 3px #d97706}
+.srow-ava{position:relative}
+.stu-livedot{position:absolute;right:1px;bottom:1px;width:10px;height:10px;border-radius:50%;border:2px solid #fff;z-index:2;pointer-events:none}
+.cgrid-thumb .stu-livedot{right:5px;bottom:5px;width:12px;height:12px}
+@keyframes stuDotPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+.stu-livedot.g{background:#2bff62;animation:stuDotPulse 1.2s ease-in-out infinite}
+.stu-livedot.o{background:#ff8a1e;animation:stuDotPulse 1.2s ease-in-out infinite}
+body.nav-lock #students-live-strip{visibility:hidden;opacity:0;pointer-events:none}
+body.nav-lock.prog-page #students-live-strip,body.nav-lock.train-page #students-live-strip{visibility:visible;opacity:1}
+body.swap-sheet-open #students-live-strip{display:none !important}
+@media (prefers-reduced-motion: reduce){
+#students-live-strip .live-flash-g .srow-ava,#students-live-strip .live-flash-o .srow-ava,.stu-livedot.g,.stu-livedot.o{animation:none}
+}

@@ -6747,6 +6747,7 @@ onAuthStateChanged(auth, async user => {
        marca de entrada se borra (la próxima entrada decide
        de nuevo). */
     try { bubbleReset(); } catch {}
+    try { stuLiveWatchStopAll(); } catch {}
     stopUserDocWatch();
     /* AUTH-070: sin sesión también se capturan los enlaces de la
        URL y se pinta el aviso de confirmación pendiente, para que
@@ -10441,7 +10442,7 @@ function studentsRowHTML(u) {
      cambia; una entrada fresca a la vista nace con todas las
      fichas cerradas, como pide la restauración. */
   const alerts = (typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && STUDENTS_LAST.alertsByUid && STUDENTS_LAST.alertsByUid[u.id]) || [];
-  return `<button type="button" class="srow" data-stu="${u.id}">${stuAvatarHTML(u, name)}<span class="srow-main"><span class="srow-nameline"><span class="srow-name">${esc(name)}</span>${lvlChipHTML(u)}${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}</span><span class="srow-sub">${studentsSummary(u)}</span><span class="srow-assign">${assignRowLine(u)}</span></span>${studentsBadge(u)}<span class="srow-chev">›</span></button>`;
+  return `<button type="button" class="srow" data-stu="${u.id}">${stuAvatarDotHTML(u, name)}<span class="srow-main"><span class="srow-nameline"><span class="srow-name">${esc(name)}</span>${lvlChipHTML(u)}${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}</span><span class="srow-sub">${studentsSummary(u)}</span><span class="srow-assign">${assignRowLine(u)}</span></span>${studentsBadge(u)}<span class="srow-chev">›</span></button>`;
 }
 function studentsGridCellHTML(u) {
   const name = stuName(u);
@@ -10453,7 +10454,7 @@ function studentsGridCellHTML(u) {
      Clientes — su señal propia, fuera del número. */
   const ring = (err || alerts.length) ? '#dc2626' : n ? '#f59e0b' : '#0d9488';
   return `<button type="button" class="cgrid-cell" data-stu="${u.id}">
-    <span class="cgrid-thumb">${u.photoURL ? `<img src="${esc(u.photoURL)}" alt="">` : `<span class="mt-initials" style="background:${stuTint(u.id)};color:#134e4a">${esc(stuInitials(name).toUpperCase() || '·')}</span>`}<span class="cgrid-ring" style="border-color:${ring}"></span></span>
+    <span class="cgrid-thumb">${u.photoURL ? `<img src="${esc(u.photoURL)}" alt="">` : `<span class="mt-initials" style="background:${stuTint(u.id)};color:#134e4a">${esc(stuInitials(name).toUpperCase() || '·')}</span>`}<span class="cgrid-ring" style="border-color:${ring}"></span>${stuLiveDotHTML(u)}</span>
     <span class="cgrid-nameline"><span class="cgrid-name">${esc(name)}</span>${lvlChipHTML(u)}${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}</span>
     <span class="cgrid-cat" style="color:#6b7280">${studentsSummary(u)}</span>
     <span class="cgrid-assign">${assignRowLine(u)}</span>
@@ -10879,6 +10880,147 @@ let STU_LIVE = { uid: '', unsub: null, doc: null, plan: null, logs: [], cfg: nul
 function stuLiveStop() {
   if (STU_LIVE.unsub) { try { STU_LIVE.unsub(); } catch {} }
   STU_LIVE = { uid: '', unsub: null, doc: null, plan: null, logs: [], cfg: null, shown: false };
+}
+
+/* ════════════ AUTH-666 · SEÑAL DE ENTRENAMIENTO EN VIVO ════════════
+   Franja flotante bajo el disco del Coach (D1): por cada alumno
+   asignado, un vigilante lee su espejo training_live (get por alumno,
+   permitido al entrenador asignado) y su registro de hoy en
+   training_logs. La máquina de estados es PURA (stuLiveStateOf) y el
+   «visto» de la D5 vive SOLO en localStorage, por día: CERO
+   escrituras nuevas en Firestore y delta de reglas CERO. */
+let STU_LIVEW = { unsubs: {}, logUnsubs: {}, live: {}, log: {}, seen: {} };
+function stuLiveStateOf(liveDoc, logStatus, seen) {
+  if (logStatus === 'done') return seen ? 'none' : 'done';
+  if (logStatus === 'partial') return seen ? 'none' : 'partial';
+  if (logStatus === 'skipped') return 'none';
+  const d = liveDoc;
+  if (!d || d.date !== todayISO()) return 'none';
+  const list = d.list || [];
+  const checks = d.checks || {};
+  const curParts = String(d.cur || '0:0').split(':');
+  const diK = curParts[0];
+  const curEi = Number(curParts[1]) || 0;
+  const allDone = list.length > 0 && list.every((it, ei) => { const c = checks[diK + ':' + ei]; return !!(c && c.done === true); });
+  if (allDone) return 'last';
+  let nextItem = null;
+  for (let ei = curEi + 1; ei < list.length; ei++) { const c = checks[diK + ':' + ei]; if (!c || c.done !== true) { nextItem = list[ei]; break; } }
+  return nextItem ? 'training' : 'last';
+}
+function stuLiveSeenKey() { return 'stuLiveSeen:' + todayISO(); }
+function stuLiveSeenList() {
+  try { const a = JSON.parse(localStorage.getItem(stuLiveSeenKey()) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; }
+}
+function stuLiveMarkSeen(uid) {
+  try {
+    const key = stuLiveSeenKey();
+    const a = stuLiveSeenList();
+    if (!a.includes(uid)) a.push(uid);
+    localStorage.setItem(key, JSON.stringify(a));
+    Object.keys(localStorage).filter(k => k.indexOf('stuLiveSeen:') === 0 && k !== key).forEach(k => { try { localStorage.removeItem(k); } catch {} });
+  } catch {}
+}
+function stuLiveStateFor(uid) {
+  return stuLiveStateOf(STU_LIVEW.live[uid] || null, STU_LIVEW.log[uid] || null, stuLiveSeenList().includes(uid));
+}
+function stuAvatarDotHTML(u, name) {
+  const dot = stuLiveDotHTML(u);
+  if (!dot) return stuAvatarHTML(u, name);
+  return stuAvatarHTML(u, name).replace(/<\/span>$/, dot + '</span>');
+}
+function stuLiveDotHTML(u) {
+  try {
+    const st = stuLiveStateFor(u.id);
+    if (st === 'training') return '<span class="stu-livedot g" aria-hidden="true"></span>';
+    if (st === 'last') return '<span class="stu-livedot o" aria-hidden="true"></span>';
+  } catch {}
+  return '';
+}
+function stuLiveWatchSync() {
+  try {
+    const clients = (typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && STUDENTS_LAST.clients) || [];
+    const keep = {};
+    clients.forEach(u => {
+      const uid = u.id; keep[uid] = true;
+      if (!STU_LIVEW.unsubs[uid]) {
+        try {
+          STU_LIVEW.unsubs[uid] = onSnapshot(doc(db, 'training_live', uid), {
+            next: snap => { try { STU_LIVEW.live[uid] = (snap && snap.exists()) ? snap.data() : null; stuLiveStripPaint(); } catch {} },
+            error: () => {}
+          });
+        } catch {}
+      }
+      if (!STU_LIVEW.logUnsubs[uid]) {
+        try {
+          STU_LIVEW.logUnsubs[uid] = onSnapshot(query(collection(db, 'training_logs'), where('clientUid', '==', uid), where('date', '==', todayISO())), {
+            next: snap => { try { let st = null; snap.forEach(dd => { const v = trainLogStatus(dd.data()); if (v && v !== 'none') st = v; }); STU_LIVEW.log[uid] = st; stuLiveStripPaint(); } catch {} },
+            error: () => {}
+          });
+        } catch {}
+      }
+    });
+    Object.keys(STU_LIVEW.unsubs).forEach(uid => { if (!keep[uid]) { try { STU_LIVEW.unsubs[uid](); } catch {} delete STU_LIVEW.unsubs[uid]; delete STU_LIVEW.live[uid]; } });
+    Object.keys(STU_LIVEW.logUnsubs).forEach(uid => { if (!keep[uid]) { try { STU_LIVEW.logUnsubs[uid](); } catch {} delete STU_LIVEW.logUnsubs[uid]; delete STU_LIVEW.log[uid]; } });
+    stuLiveStripPaint();
+  } catch {}
+}
+function stuLiveWatchStopAll() {
+  try { Object.values(STU_LIVEW.unsubs).forEach(f => { try { f(); } catch {} }); } catch {}
+  try { Object.values(STU_LIVEW.logUnsubs).forEach(f => { try { f(); } catch {} }); } catch {}
+  STU_LIVEW = { unsubs: {}, logUnsubs: {}, live: {}, log: {}, seen: {} };
+  try { const strip = $('students-live-strip'); if (strip) { strip.style.display = 'none'; strip.innerHTML = ''; } } catch {}
+}
+function stuLiveStripPaint() {
+  try {
+    const strip = $('students-live-strip'); if (!strip) return;
+    const clients = (typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && STUDENTS_LAST.clients) || [];
+    const seen = stuLiveSeenList();
+    const items = [];
+    clients.forEach(u => {
+      const st = stuLiveStateOf(STU_LIVEW.live[u.id] || null, STU_LIVEW.log[u.id] || null, seen.includes(u.id));
+      if (st !== 'none') items.push({ u, st });
+    });
+    const order = { training: 0, last: 1, done: 2, partial: 3 };
+    items.sort((a, b) => order[a.st] - order[b.st]);
+    if (!items.length) { strip.style.display = 'none'; strip.innerHTML = ''; return; }
+    strip.setAttribute('aria-label', t('students.live.title'));
+    strip.innerHTML = items.map(({ u, st }) => {
+      const name = stuName(u);
+      const cls = st === 'training' ? 'live-flash-g' : st === 'last' ? 'live-flash-o' : st === 'done' ? 'live-done' : 'live-partial';
+      const lk = st === 'training' ? 'students.live.training' : st === 'last' ? 'students.live.last' : 'students.live.done';
+      const badge = st === 'done' ? '<span class="sls-badge ok" aria-hidden="true">✓</span>' : st === 'partial' ? '<span class="sls-badge part" aria-hidden="true">◐</span>' : '';
+      return `<button type="button" class="sls-ava ${cls}" data-sls="${u.id}" aria-label="${esc(name)} · ${esc(t(lk))}">${stuAvatarHTML(u, name)}${badge}</button>`;
+    }).join('');
+    strip.querySelectorAll('[data-sls]').forEach(b => { b.onclick = () => stuLiveStripTap(b.dataset.sls); });
+    stuLiveStripSync();
+  } catch {}
+}
+function stuLiveStripTap(uid) {
+  try {
+    const st = stuLiveStateFor(uid);
+    if (st === 'done' || st === 'partial') { stuLiveMarkSeen(uid); stuLiveStripPaint(); }
+  } catch {}
+  studentsRowTap(uid);
+}
+function stuLiveStripSync() {
+  try {
+    const strip = $('students-live-strip'); if (!strip) return;
+    const f = $('btn-asst-fab'); if (!f) return;
+    if (!strip.innerHTML) { strip.style.display = 'none'; return; }
+    let hidden = f.style.display === 'none';
+    try { const cs = window.getComputedStyle(f); if (cs.display === 'none' || cs.visibility === 'hidden') hidden = true; } catch {}
+    if (hidden) { strip.style.display = 'none'; return; }
+    const r = f.getBoundingClientRect();
+    if (!r || !r.width) { strip.style.display = 'none'; return; }
+    strip.style.display = '';
+    strip.style.top = (r.bottom + 6) + 'px';
+    const w = strip.offsetWidth || 0;
+    const cx = r.left + r.width / 2;
+    let left = cx - w / 2;
+    const maxLeft = Math.max(8, window.innerWidth - w - 8);
+    left = Math.max(8, Math.min(left, maxLeft));
+    strip.style.left = left + 'px';
+  } catch {}
 }
 function stuLiveWatch(uid, plan, logs, cfg) {
   try {
@@ -15243,6 +15385,8 @@ async function loadStudents() {
   /* Punto 93 (D2): la tarjeta «Mi atención» del entrenador vive al
      frente de esta sección y muestra SOLO sus propias cifras. */
   try { careMineMount(); } catch {}
+  /* AUTH-666: el vigilante de la señal en vivo se (re)sincroniza al final de cada pasada, con la lista ya poblada. */
+  try { stuLiveWatchSync(); } catch {}
   if (restoreY != null) requestAnimationFrame(() => { try { window.scrollTo(0, restoreY); } catch {} });
 }
 /* ============ AUTH-649 (G4) · BANDEJA «TE ELIGIERON» ============
@@ -27030,6 +27174,7 @@ function asstFabSync(tabName) {
   const f = $('btn-asst-fab'); if (!f) return;
   const off = (typeof AI_CTRL !== 'undefined') && AI_CTRL.known && !AI_CTRL.enabled;
   f.style.display = off ? 'none' : '';
+  try { stuLiveStripSync(); } catch {}
 }
 /* El plan y los registros del alumno: si Entrenamiento ya cargó,
    manda su memoria viva (MY_PLAN/MY_LOGS); si no, se cargan UNA vez
