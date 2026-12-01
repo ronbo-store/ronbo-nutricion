@@ -39446,13 +39446,17 @@ function sessDotsHTML(curChk, ck, flowSt, ex) {
    marcas «A» de la línea siguen marcando como siempre y
    los números se editan en la tarjeta por la puerta
    «Editar» de la línea, como los de las series de trabajo.
-   Solo en curso o en pausa, como la caja de la tarjeta. ═══ */
+   Solo en curso o en pausa, como la caja de la tarjeta.
+   673 (2026-12-01, decisiones de Ronald en el chat Auditoría):
+   el botón largo se envuelve a segunda línea por flex-wrap y
+   hace crecer la puerta; pasa a «+» de 44×44 al final de la
+   línea tras la píldora. ═══ */
 function sessWarmDoorHTML(curChk, ck, flowSt) {
   if (!curChk || (flowSt !== 'open' && flowSt !== 'paused')) return '';
   const w = (curChk.warmup && typeof curChk.warmup === 'object' && !Array.isArray(curChk.warmup)) ? curChk.warmup : { on: false, sets: [] };
   const n = Array.isArray(w.sets) ? w.sets.length : 0;
   const tog = `<button type="button" class="tf-warm-tog sf-warm-tog${w.on ? ' is-on' : ''}" data-sess-warm-tog="${ck}" aria-pressed="${w.on ? 'true' : 'false'}">${w.on ? t('train.start.yes') : t('train.start.no')}</button>`;
-  const add = (w.on && n < 12) ? `<button type="button" class="sf-warm-add" data-sess-warm-add="${ck}">${esc(t('train.start.warmupAdd'))}</button>` : '';
+  const add = (w.on && n < 12) ? `<button type="button" class="sf-warm-plus" data-sess-warm-add="${ck}" aria-label="${esc(t('train.start.warmupAdd'))}" title="${esc(t('train.start.warmupAdd'))}">+</button>` : '';
   return `<div class="sf-warmdoor"><span class="sf-warm-lab">🔥 ${esc(t('train.start.warmupTitle'))}</span>${tog}${add}</div>`;
 }
 /* ═══ AUTH-500 · EL BOTÓN DE VOZ DE LA LÍNEA (diseño
@@ -43695,9 +43699,15 @@ function tfWarmAutoApply(chk) {
     if (String(s.repsDone != null ? s.repsDone : '').trim() === '') s.repsDone = '20';
   });
 }
+/* 673 (2026-12-01, decisiones de Ronald en el chat Auditoría): el
+   «+» de añadir serie de aproximación vive al final de la línea del
+   encabezado, tras la píldora Sí/No, como «+» de 44×44; el botón
+   fantasma que iba bajo las filas desaparece. Añade directo con
+   tfWarmAddOp como siempre (tope 12, carga automática). */
 function trainFlowWarmCardHTML(ex, key, chk) {
   const w = (chk && chk.warmup && typeof chk.warmup === 'object' && !Array.isArray(chk.warmup)) ? chk.warmup : { on: false, sets: [] };
-  const head = `<div class="tf-warm-head"><span class="tf-warm-title">${t('train.start.warmupTitle')}</span><button type="button" class="tf-warm-tog${w.on ? ' is-on' : ''}" data-flow-warm-tog="${key}" aria-pressed="${w.on ? 'true' : 'false'}">${w.on ? t('train.start.yes') : t('train.start.no')}</button></div>`;
+  const add = (w.on && (Array.isArray(w.sets) ? w.sets.length : 0) < 12) ? `<button type="button" class="tf-warm-plus" data-flow-warm-add="${key}" aria-label="${esc(t('train.start.warmupAdd'))}" title="${esc(t('train.start.warmupAdd'))}">+</button>` : '';
+  const head = `<div class="tf-warm-head"><span class="tf-warm-title">${t('train.start.warmupTitle')}</span><button type="button" class="tf-warm-tog${w.on ? ' is-on' : ''}" data-flow-warm-tog="${key}" aria-pressed="${w.on ? 'true' : 'false'}">${w.on ? t('train.start.yes') : t('train.start.no')}</button>${add}</div>`;
   if (!w.on) return `<div class="tf-warm flow-warm">${head}</div>`;
   /* AUTH-495: el área plegada tras su «Terminar edición»
      (AUTH-513) es solo su línea de resumen, dentro de su
@@ -43710,9 +43720,8 @@ function trainFlowWarmCardHTML(ex, key, chk) {
   const rows = `<div class="tf-warm-rows">${(Array.isArray(w.sets) ? w.sets : []).map((s, wi) => `
     <div class="train-set-row"><span class="train-set-n">A${wi + 1}</span>
       <span class="tf-chips" data-tf-chips="cardw:${key}:${wi}">${tfChipsHTML('cardw:' + key, wi, s, wEx)}</span>
-      <button type="button" class="tf-warm-del" data-flow-warm-del="${key}:${wi}" aria-label="${t('train.start.warmupRemove')}">✕</button></div>`).join('')}</div>
-    ${(Array.isArray(w.sets) ? w.sets.length : 0) < 12 ? `<button type="button" class="btn-ghost btn-sm" data-flow-warm-add="${key}">${t('train.start.warmupAdd')}</button>` : ''}`;
-  /* AUTH-495: el botón de plegado cierra el área, tras «+ Añadir». */
+      <button type="button" class="tf-warm-del" data-flow-warm-del="${key}:${wi}" aria-label="${t('train.start.warmupRemove')}">✕</button></div>`).join('')}</div>`;
+  /* AUTH-495: el botón de plegado cierra el área, tras las filas (673: el «+» de añadir vive en el encabezado). */
   return `<div class="tf-warm flow-warm">${head}${idLine}${rows}${flowAreaDoneBtnHTML('warm', key)}</div>`;
 }
 /* EL REFRESCO DE LAS PASTILLAS DE APROXIMACIÓN tras un toque

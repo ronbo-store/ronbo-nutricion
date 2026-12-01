@@ -2188,6 +2188,7 @@ body { padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inse
 .tf-warm-title { font-size: 14px; font-weight: 700; color: #065f46; }
 .tf-warm-tog { margin-left: auto; flex: none; min-width: 64px; min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1.5px solid #0d9488; background: #fff; color: #0d9488; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }   /* PAQUETE «APROXIMACIÓN EN CURSO» (2026-11-25): la píldora Sí/No sube al mínimo de toque de la casa (44 px) — nació en ~35 px */
 .tf-warm-tog.is-on { background: #0d9488; color: #fff; }
+.tf-warm-plus { width: 44px; height: 44px; min-height: 44px; flex: none; padding: 0; border-radius: 50%; border: 1.5px dashed #0d9488; background: #fff; color: #0d9488; font: inherit; font-size: 22px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; } /* 673: «+» de aproximación en el encabezado de la tarjeta, tras la píldora */
 .tf-warm-rows { margin-top: 8px; }
 .tf-warm-del { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 1px solid #f3c2c2; background: #fff; color: #b3261e; font-size: 13px; line-height: 1; cursor: pointer; font-family: inherit; }
 /* Series añadidas y quitar de hoy (encargo 2026-10-30): el ✕ de
@@ -8721,11 +8722,11 @@ button.rcard-head.reco-fold-head { width: 100%; box-sizing: border-box; backgrou
    en su variante sobre fondo oscuro) y el «+ Añadir» — bajo la
    fila de círculos del ejercicio en curso. Todo toque ≥ 44 px,
    como manda la regla de crecimiento de la casa. ═══ */
-.sf-warmdoor { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.sf-warmdoor { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin-top: 10px; } /* 673: una sola línea — el «+» compacto ya no se envuelve */
 .sf-warm-lab { font-size: 13.5px; font-weight: 700; color: #fff; }
 .sf-warmdoor .tf-warm-tog { margin-left: 0; background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .45); color: #fff; }
 .sf-warmdoor .tf-warm-tog.is-on { background: #0d9488; border-color: #0d9488; color: #fff; }
-.sf-warm-add { min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1.5px dashed rgba(255, 255, 255, .5); background: transparent; color: #fff; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.sf-warm-plus { width: 44px; height: 44px; min-height: 44px; flex: none; padding: 0; border-radius: 50%; border: 1.5px dashed rgba(255, 255, 255, .5); background: transparent; color: #fff; font: inherit; font-size: 22px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; } /* 673: «+» de aproximación, círculo 44×44 al final de la línea */
 
 /* ═══ VISTA EN CURSO EN UNA SOLA PANTALLA (2026-11-27; diagnóstico
    cerrado del 2026-11-25, §5 — las palancas L2/L3/L5/L6/L7/L8 y la
