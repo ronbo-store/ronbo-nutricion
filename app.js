@@ -12344,7 +12344,7 @@ function stuChalBlockHTML(u) {
   const loaded = STU_CHAL.uid === u.id && !!STU_CHAL.states;
   const inner = !loaded
     ? `<div class="wempty">${esc(t('access.loading'))}</div>`
-    : (chalVigentesList().map(v => stuChalCardHTML(u, v)).join('') || `<div class="wempty">${esc(t('chal.assign.noneLive'))}</div>`);
+    : (achStuVigentesList().map(v => stuChalCardHTML(u, v)).join('') || `<div class="wempty">${esc(t('chal.assign.noneLive'))}</div>`);
   return `<div class="stu-plan-block stu-chal-block" id="stu-chal-block"><h3 class="history-title">${esc(t('students.chalBlock'))}</h3>${inner}</div>`;
 }
 /* AUTH-560: el texto de estado de un reto para ESTE alumno —
@@ -12400,12 +12400,16 @@ function stuChalCardHTML(u, v) {
   const st = (STU_CHAL.states && STU_CHAL.states[v.kind]) || { state: 'none', plan: null, dayIx: 0 };
   const stateTxt = stuChalStateTextHTML(st, false);
   const stateLine = stateTxt ? `<p class="stu-chal-state">${stateTxt}</p>` : '';
-  const btn = (!st.plan && stuChalCanAssign(u))
+  const btn = (!st.plan && v.kind === 'plan21' && stuChalCanAssign(u))
     ? `<button type="button" class="btn-primary stu-chal-btn" data-chal-assign-open="${esc(v.kind)}">${esc(t('chal.assign.btn'))}</button>` : '';
+  /* 642 · D7: línea de SOLO LECTURA con los hitos del reto del
+     alumno (ganados y pendientes), calculada con la misma
+     función pura que ve el alumno (achCompute). */
+  const achLine = (st.plan && STU_CHAL.achLogs) ? achStuLineHTML(achCfgOf(v.kind), st.plan, STU_CHAL.achLogs) : '';
   return `<div class="chal-item stu-chal-card">
     <div class="chal-item-head"><span class="chal-head-l"><b>${esc(t(v.titleKey))}</b></span><span class="chal-head-tags"><span class="chal-tag chal-tag-live">${esc(t('chal.assign.liveTag'))}</span><span class="chal-tag">${esc(t(v.tagKey))}</span></span></div>
     <p class="chal-metric">${esc(t(v.descKey))}</p>
-    ${stateLine}${btn}</div>`;
+    ${stateLine}${achLine}${btn}</div>`;
 }
 async function loadStudentChal(uid) {
   if (STU_CHAL.uid === uid && STU_CHAL.states) { stuChalWireCurrent(uid); return; }
@@ -12419,13 +12423,20 @@ async function loadStudentChal(uid) {
   for (let i = 0; i < 60 && STU_PLANS.loadingFor === uid; i++) await new Promise(r => setTimeout(r, 50));
   const plans = (STU_PLANS.uid === uid && STU_PLANS.plans) ? STU_PLANS.plans : null;
   const states = {};
-  for (const v of chalVigentesList()) {
-    if (v.kind === 'plan21') {
-      try { states.plan21 = await chalPlan21State(uid, plans); }
-      catch { states.plan21 = { state: 'none', plan: null, dayIx: 0 }; }
-    }
+  /* 642 · D7: el registro y la carga se amplían a los retos
+     cubiertos por los logros (lista hermana achStuVigentesList);
+     chalVigentesList y el flujo de asignar quedan intactos. */
+  for (const v of achStuVigentesList()) {
+    try {
+      if (v.kind === 'plan21') states.plan21 = await chalPlan21State(uid, plans);
+      else if (v.kind === 'gluteo') states.gluteo = await gfStateOf(uid);
+      else if (v.kind === 'gluteocasa') states.gluteocasa = await ghStateOf(uid);
+      else if (v.kind === 'prog22') states.prog22 = await prog22StateOf(uid);
+    } catch { states[v.kind] = { state: 'none', plan: null, dayIx: 0 }; }
   }
-  STU_CHAL = { uid, states, loadingFor: null };
+  let achLogs = null;
+  try { achLogs = await fetchLogs(uid); } catch {}
+  STU_CHAL = { uid, states, loadingFor: null, achLogs };
   if (STUDENTS_DETAIL !== uid) return;
   const blk = document.querySelector('#stu-chal-block');
   if (blk) {
@@ -42620,6 +42631,7 @@ async function trainCloseConfirm(plan, di) {
     delete TRAIN_CLOSING[closeKey];   /* AUTH-517: la secuencia terminó — la marca de arriba guarda la puerta desde aquí */
     sessPillTick();
     loadMyTraining();
+    try { achCelebAfterClose(plan, today); } catch {}   /* 642 · D2: celebración en vivo del hito que este cierre completa */
   };
   /* AUTH-517 · EL CANDADO, ESCRITURA: pasadas las guardas, la
      secuencia se compromete — la bandera cubre desde aquí la
@@ -53678,7 +53690,7 @@ function prog22DoorHTML() {
   } else {
     inner = `<p class="chal-metric">${esc(t('prog22.ghostNote'))}</p><p><span class="chal-tag">${esc(t('prog22.ghostChip'))}</span></p>`;
   }
-  return `<div class="chal-item chal-p22"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('prog22.name'))} · ${esc(t('prog22.tagline'))}</b></span></div><p class="chal-metric">${esc(t('prog22.subtitle'))}</p>${inner}</div>`;
+  return `<div class="chal-item chal-p22"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('prog22.name'))} · ${esc(t('prog22.tagline'))}</b></span></div><p class="chal-metric">${esc(t('prog22.subtitle'))}</p>${inner}${achOwnSectionHTML(achCfgOf('prog22'))}</div>`;
 }
 /* La puerta en la vista de Entrenamiento: vive en su propio
    hueco (#p22-door-slot) y solo se pinta cuando el plan del
@@ -53727,13 +53739,14 @@ function prog22Paint() {
   if (st.state === 'proposed' && st.plan) {
     body.innerHTML = `<div class="p22-box"><p class="p22-route-n">${esc(t('prog22.planTitle'))}</p>
       <p class="wiz-body">${esc(t('prog22.proposedBody', { freq: (st.plan.genSource || {}).freq || U.freq, route: t('prog22.route.' + ((st.plan.genSource || {}).route || 'standard')) }))}</p>
-      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="p22-activate">${esc(t('prog22.activateBtn'))}</button></div></div>`;
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="p22-activate">${esc(t('prog22.activateBtn'))}</button></div></div><div data-ach-float="prog22"></div>`;
+    try { achFillFloat('prog22', st.plan); } catch {}
     const ab = $('p22-activate');
     if (ab) ab.onclick = async () => { ab.disabled = true; const me = auth.currentUser && auth.currentUser.uid; try { await prog22Activate(st.plan.id, me); toast(t('prog22.activatedOk')); prog22Close(); try { loadMyTraining(); } catch {} try { if (typeof NAV_TAB !== 'undefined' && NAV_TAB === 'challenges') { await chalLoad(true); chalRenderPaint(); } } catch {} } catch { toast(t('train.saveError'), true); ab.disabled = false; } };
     return;
   }
   if (st.state === 'review') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('prog22.sentReview'))}</p></div>`; return; }
-  if (st.state === 'hold') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('plan21.startedHold'))}</p></div>`; return; }
+  if (st.state === 'hold') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('plan21.startedHold'))}</p></div><div data-ach-float="prog22"></div>`; try { achFillFloat('prog22', st.plan); } catch {} return; }
   if (st.state === 'active' && st.plan) { prog22Close(); try { navOpenPage('train'); } catch {} return; }
   /* La evaluación, en 3 pasos plegados (la regla de
      crecimiento de la casa: todo bloque nace en una línea). */
@@ -54302,7 +54315,7 @@ function gfDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('gf.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="gfopen">${esc(t('gf.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('gluteo') : '';
-  return `<div class="chal-item chal-gf"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gf.name'))} · ${esc(t('gf.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gf.accessPaid') : t('gf.accessFree'))}</p>${inner}${share}</div>`;
+  return `<div class="chal-item chal-gf"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gf.name'))} · ${esc(t('gf.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gf.accessPaid') : t('gf.accessFree'))}</p>${inner}${achOwnSectionHTML(achCfgOf('gluteo'))}${share}</div>`;
 }
 /* ── LA PANTALLA DE GLÚTEO FUERTE (#gf-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
@@ -54340,16 +54353,17 @@ function gfPaint() {
     body.innerHTML = `<div class="p22-box"><p class="p22-route-n">${esc(t('gf.planTitle'))}</p>
       <p class="wiz-body">${esc(t('gf.proposedBody'))}</p>
       <p class="progress-hint">${esc(t('plan21.sheetStart', { date: plan21DateLabel(st.plan.startsAt), date2: plan21DateLabel(st.plan.endsAt) }))}</p>
-      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="gf-activate">${esc(t('gf.activateBtn'))}</button></div></div>` + gfGrowthHTML();
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="gf-activate">${esc(t('gf.activateBtn'))}</button></div></div>` + gfGrowthHTML() + `<div data-ach-float="gluteo"></div>`;
+    try { achFillFloat('gluteo', st.plan); } catch {}
     const ab = $('gf-activate');
     if (ab) ab.onclick = async () => { ab.disabled = true; const me = auth.currentUser && auth.currentUser.uid; try { await gfActivate(st.plan.id, me); toast(t('gf.activatedOk')); gfClose(); try { loadMyTraining(); } catch {} } catch { toast(t('train.saveError'), true); ab.disabled = false; } };
     gfWireGrowth(body);
     return;
   }
   if (st.state === 'review') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('gf.sentReview'))}</p></div>`; return; }
-  if (st.state === 'hold') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('plan21.startedHold'))}</p></div>` + gfGrowthHTML(); gfWireGrowth(body); return; }
+  if (st.state === 'hold') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('plan21.startedHold'))}</p></div>` + gfGrowthHTML() + `<div data-ach-float="gluteo"></div>`; gfWireGrowth(body); try { achFillFloat('gluteo', st.plan); } catch {} return; }
   if (st.state === 'active') { gfClose(); try { navOpenPage('train'); } catch {} return; }
-  if (st.state === 'done') { body.innerHTML = gfGrowthHTML(); gfWireGrowth(body); return; }
+  if (st.state === 'done') { body.innerHTML = gfGrowthHTML() + `<div data-ach-float="gluteo"></div>`; gfWireGrowth(body); try { achFillFloat('gluteo', st.plan); } catch {} return; }
   /* La ficha pública + el formulario de entrada: nivel
      declarado (cualquiera puede entrar), días y minutos. */
   const lvl = lvlDeclaredOf(U.inp.udata);
@@ -54620,7 +54634,7 @@ function ghDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('gh.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ghopen">${esc(t('gh.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('gluteocasa') : '';
-  return `<div class="chal-item chal-gh"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gh.name'))} · ${esc(t('gh.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gh.accessPaid') : t('gh.accessFree'))}</p>${inner}${share}</div>`;
+  return `<div class="chal-item chal-gh"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gh.name'))} · ${esc(t('gh.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gh.accessPaid') : t('gh.accessFree'))}</p>${inner}${achOwnSectionHTML(achCfgOf('gluteocasa'))}${share}</div>`;
 }
 /* ── LA PANTALLA DE GLÚTEO EN CASA (#gh-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
@@ -54658,16 +54672,17 @@ function ghPaint() {
     body.innerHTML = `<div class="p22-box"><p class="p22-route-n">${esc(t('gh.planTitle'))}</p>
       <p class="wiz-body">${esc(t('gh.proposedBody'))}</p>
       <p class="progress-hint">${esc(t('plan21.sheetStart', { date: plan21DateLabel(st.plan.startsAt), date2: plan21DateLabel(st.plan.endsAt) }))}</p>
-      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="gh-activate">${esc(t('gh.activateBtn'))}</button></div></div>` + ghGrowthHTML();
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="gh-activate">${esc(t('gh.activateBtn'))}</button></div></div>` + ghGrowthHTML() + `<div data-ach-float="gluteocasa"></div>`;
+    try { achFillFloat('gluteocasa', st.plan); } catch {}
     const ab = $('gh-activate');
     if (ab) ab.onclick = async () => { ab.disabled = true; const me = auth.currentUser && auth.currentUser.uid; try { await ghActivate(st.plan.id, me); toast(t('gh.activatedOk')); ghClose(); try { loadMyTraining(); } catch {} } catch { toast(t('train.saveError'), true); ab.disabled = false; } };
     ghWireGrowth(body);
     return;
   }
   if (st.state === 'review') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('gh.sentReview'))}</p></div>`; return; }
-  if (st.state === 'hold') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('plan21.startedHold'))}</p></div>` + ghGrowthHTML(); ghWireGrowth(body); return; }
+  if (st.state === 'hold') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('plan21.startedHold'))}</p></div>` + ghGrowthHTML() + `<div data-ach-float="gluteocasa"></div>`; ghWireGrowth(body); try { achFillFloat('gluteocasa', st.plan); } catch {} return; }
   if (st.state === 'active') { ghClose(); try { navOpenPage('train'); } catch {} return; }
-  if (st.state === 'done') { body.innerHTML = ghGrowthHTML(); ghWireGrowth(body); return; }
+  if (st.state === 'done') { body.innerHTML = ghGrowthHTML() + `<div data-ach-float="gluteocasa"></div>`; ghWireGrowth(body); try { achFillFloat('gluteocasa', st.plan); } catch {} return; }
   const lvl = lvlDeclaredOf(U.inp.udata);
   const dayBtns = [1, 2, 3, 4, 5, 6, 0].map(wd => `<button type="button" class="wiz-chip${U.days.has(wd) ? ' sel' : ''}" data-gh-day="${wd}" aria-pressed="${U.days.has(wd)}">${esc(plan21DayName(wd))}</button>`).join('');
   const minBtns = GH_MINS.map(m => `<button type="button" class="wiz-chip${U.mins === m ? ' sel' : ''}" data-gh-min="${m}" aria-pressed="${U.mins === m}">${esc(t('gh.minOpt', { n: m }))}</button>`).join('');
@@ -77443,6 +77458,265 @@ function chal593WireRepoFolds(scope) {
     };
   });
 }
+
+/* ═══ 642 · ÍNDICE DE LOGROS POR RETO (diseño cerrado D1–D8,
+   palabra de Ronald 2026-12-01) ═══════════════════════════════
+   Base común de 5 hitos para TODOS los retos-programa vivos
+   (D1/D5) + UN hito propio del Reto 21 (D6). El cálculo es AL
+   PINTAR, desde los registros existentes (training_logs leídos
+   con fetchLogs / MY_LOGS_ALL): SIN migración, SIN dato nuevo
+   en Firestore y con delta de reglas CERO. Día entrenado que
+   cuenta (D4) = trainLogStatus(log) en done|partial — la
+   definición canónica de la casa (la de la 666/667) — con
+   emparejamiento por planId + fecha (startsAt + i). NO se usa
+   CHAL.ownData.trainDates (solo done, sin planId ni parciales).
+   Definiciones finas adoptadas (declaradas en el informe):
+   · D5.2 «Vas en serio»: entrenados ≥ ceil(trainTotal/2).
+   · D5.3 «Mitad del camino»: día de programa en curso ≥ mitad
+     de los días del programa (dayIx ≥ floor(progDays/2)) o
+     programa terminado.
+   · D5.4 «Recta final»: dentro de los últimos 7 días del
+     programa (dayIx ≥ progDays−7) o programa terminado.
+   · D5.5 «¡Reto completado!»: programa terminado (hoy > endsAt
+     o todos los días de entrenamiento resueltos) Y entrenados
+     ≥ ceil(trainTotal/2); con menos de la mitad queda pendiente
+     visible, no ganado.
+   · D6 (solo Reto 21): racha de 4 días de entrenamiento del
+     programa consecutivos entrenados; los freeDay (descansos
+     del patrón del plan, que ES el respeto a los días
+     declarados) no rompen; un día de entrenamiento pasado sin
+     log cerrado sí rompe; hoy sin cerrar no rompe.
+   Celebración (D2/D8): patrón de la celebración de día
+   completado de AUTH-521 (el brief la cita como «patrón 627»;
+   en código 627 es el aviso de 30 s del cardio y la celebración
+   es AUTH-521: sessDayDoneHook/sessCelebHTML). Marca LOCAL por
+   persona/reto/plan al estilo de la 666 (stuLiveSeen):
+   localStorage «achCelebSeen:<uid>:<kind>:<planId>», nada en
+   Firestore. Mecanismo D8 exacto: la PRIMERA pintura del índice
+   tras publicar SIEMBRA la marca con los hitos ya ganados (sin
+   celebrar: retroactividad sin celebración); el cierre de un
+   día celebra SOLO los hitos que ese cierre completa (ganados
+   tras el cierre y no ganados con los registros anteriores a
+   la fecha cerrada), escribiendo la marca ANTES de pintar la
+   celebración; la pintura de Retos celebra cualquier hito
+   ganado aún no marcado cuando la marca ya existía. ═══════ */
+let ACH_FOLD_OPEN = {};
+const ACH_ID_KEYS = { start: 'ach.start', serious: 'ach.serious', halfway: 'ach.halfway', final: 'ach.final', complete: 'ach.complete', streak4: 'ach.streak4' };
+/* Lista HERMANA de retos cubiertos por los logros: NO toca
+   chalVigentesList (la asignación del entrenador queda como
+   está); la identidad es el genSource.kind vivo. Progresión 22
+   entra SOLO con la base común (declarado en el informe). */
+function achChallengesList() {
+  return [
+    { kind: 'plan21', genKind: 'plan21', titleKey: 'plan21.title' },
+    { kind: 'gluteo', genKind: 'gluteo', titleKey: 'gf.name' },
+    { kind: 'gluteocasa', genKind: 'gluteocasa', titleKey: 'gh.name' },
+    { kind: 'prog22', genKind: 'prog22', titleKey: 'prog22.name' }
+  ];
+}
+function achCfgOf(kind) { return achChallengesList().find(c => c.kind === kind || c.genKind === kind) || null; }
+function achIsTrainDay(d) { return !!(d && !d.freeDay && Array.isArray(d.exercises) && d.exercises.length); }
+/* CÁLCULO PURO (ejercitable por la batería propia): plan +
+   registros + hoy → contadores y hitos ganados. */
+function achCompute(plan, logs, todayStr) {
+  const won0 = { start: false, serious: false, halfway: false, final: false, complete: false, streak4: false };
+  if (!plan || !Array.isArray(plan.days) || !plan.days.length || !plan.startsAt) return { progDays: 0, trainTotal: 0, trained: 0, dayIx: -1, halfTrain: 0, streakMax: 0, won: won0 };
+  const today = todayStr || todayISO();
+  const progDays = plan.days.length;
+  const dayIx = Math.round((Date.parse(today + 'T12:00:00') - Date.parse(String(plan.startsAt) + 'T12:00:00')) / 86400000);
+  const trainIdx = [];
+  plan.days.forEach((d, i) => { if (achIsTrainDay(d)) trainIdx.push(i); });
+  const trainTotal = trainIdx.length;
+  const trainedIdx = new Set(), resolvedIdx = new Set();
+  (logs || []).forEach(l => {
+    if (!l || l.planId !== plan.id) return;
+    const st = trainLogStatus(l);
+    if (st === 'none') return;
+    let ix = -1;
+    if (l.date) { const f = trainIdx.find(i => planISOAddDays(plan.startsAt, i) === l.date); if (f !== undefined) ix = f; }
+    if (ix < 0 && Number.isInteger(l.dayIndex) && trainIdx.includes(l.dayIndex)) ix = l.dayIndex;
+    if (ix < 0) return;
+    resolvedIdx.add(ix);
+    if (st === 'done' || st === 'partial') trainedIdx.add(ix);
+  });
+  const trained = trainIdx.filter(i => trainedIdx.has(i)).length;
+  const halfTrain = Math.ceil(trainTotal / 2);
+  let cur = 0, streakMax = 0;
+  trainIdx.forEach(i => {
+    if (trainedIdx.has(i)) { cur++; if (cur > streakMax) streakMax = cur; }
+    else if (planISOAddDays(plan.startsAt, i) < today) cur = 0;
+  });
+  const finishedByCalendar = plan.endsAt ? (today > String(plan.endsAt)) : (dayIx >= progDays);
+  const allTrainResolved = trainTotal > 0 && trainIdx.every(i => resolvedIdx.has(i) || planISOAddDays(plan.startsAt, i) < today);
+  const won = {
+    start: trained >= 1,
+    serious: trainTotal > 0 && trained >= halfTrain,
+    halfway: dayIx >= Math.floor(progDays / 2) || finishedByCalendar,
+    final: dayIx >= progDays - 7 || finishedByCalendar,
+    complete: trainTotal > 0 && (finishedByCalendar || allTrainResolved) && trained >= halfTrain,
+    streak4: streakMax >= 4
+  };
+  return { progDays, trainTotal, trained, dayIx, halfTrain, streakMax, won };
+}
+function achListFor(plan, res) {
+  const out = ['start', 'serious', 'halfway', 'final', 'complete'].map(id => ({ id, titleKey: ACH_ID_KEYS[id], won: !!(res && res.won && res.won[id]) }));
+  if (plan && plan.genSource && plan.genSource.kind === 'plan21') out.push({ id: 'streak4', titleKey: ACH_ID_KEYS.streak4, won: !!(res && res.won && res.won.streak4) });
+  return out;
+}
+/* Marca local de celebración (D2/D8), al estilo de la 666. */
+function achSeenKey(uid, kind, planId) { return 'achCelebSeen:' + uid + ':' + kind + ':' + planId; }
+function achSeenRaw(uid, kind, planId) { try { return localStorage.getItem(achSeenKey(uid, kind, planId)); } catch { return null; } }
+function achSeenList(uid, kind, planId) { try { const a = JSON.parse(achSeenRaw(uid, kind, planId) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
+function achSeenWrite(uid, kind, planId, ids) { try { localStorage.setItem(achSeenKey(uid, kind, planId), JSON.stringify([...new Set(ids)])); } catch {} }
+function achSeedSeen(uid, cfg, plan, res) {
+  if (!uid || !cfg || !plan) return;
+  if (achSeenRaw(uid, cfg.kind, plan.id) !== null) return;
+  achSeenWrite(uid, cfg.kind, plan.id, achListFor(plan, res).filter(h => h.won).map(h => h.id));
+}
+function achMarkWon(uid, cfg, plan, res) {
+  if (!uid || !cfg || !plan) return;
+  achSeenWrite(uid, cfg.kind, plan.id, [...achSeenList(uid, cfg.kind, plan.id), ...achListFor(plan, res).filter(h => h.won).map(h => h.id)]);
+}
+function achNewlyWon(resBefore, resAfter, plan) {
+  return achListFor(plan, resAfter).filter(h => h.won && !(resBefore && resBefore.won && resBefore.won[h.id])).map(h => h.id);
+}
+/* Pliegue propio de la sección (patrón vivo chal593 de Retos,
+   con estado y atributos propios para no colisionar). */
+function achFoldLineHTML(key, title, open, datum) {
+  return `<button type="button" class="prog569-line chal593-line ach-line" data-ach-fold="${esc(key)}" aria-expanded="${open ? 'true' : 'false'}"><span class="p569-tx">🏆 ${esc(title)}${datum ? ` · ${esc(datum)}` : ''}</span><span class="p569-chev" aria-hidden="true">${open ? '▴' : '▾'}</span></button>`;
+}
+function achFoldBodyHTML(key, open, inner) {
+  return `<div data-ach-body="${esc(key)}"${open ? '' : ' style="display:none"'}>${inner}</div>`;
+}
+function achWireFolds(scope) {
+  if (!scope) return;
+  scope.querySelectorAll('[data-ach-fold]').forEach(b => {
+    b.onclick = () => {
+      const key = b.dataset.achFold;
+      const open = !ACH_FOLD_OPEN[key];
+      ACH_FOLD_OPEN[key] = open;
+      b.setAttribute('aria-expanded', open ? 'true' : 'false');
+      const chev = b.querySelector('.p569-chev'); if (chev) chev.textContent = open ? '▴' : '▾';
+      const body = scope.querySelector(`[data-ach-body="${key}"]`);
+      if (body) body.style.display = open ? '' : 'none';
+    };
+  });
+}
+/* D3: la sección «Mis logros», nacida PLEGADA en una línea, con
+   ganados marcados y pendientes visibles (puertas fantasma). */
+function achSectionHTML(cfg, plan, logs) {
+  if (!cfg || !plan) return '';
+  const res = achCompute(plan, logs || []);
+  const list = achListFor(plan, res);
+  const n = list.filter(h => h.won).length;
+  const key = 'ach:' + cfg.kind + ':' + plan.id;
+  const open = !!ACH_FOLD_OPEN[key];
+  const rows = list.map(h => `<div class="ach-row ${h.won ? 'ach-won' : 'ach-todo'}"><span class="ach-ic" aria-hidden="true">${h.won ? '✅' : '⏳'}</span><span class="ach-name">${esc(t(h.titleKey))}</span><span class="ach-tag">${esc(t(h.won ? 'ach.won' : 'ach.pending'))}</span></div>`).join('');
+  const foot = n === list.length ? `<p class="ach-sub">${esc(t('ach.allDone'))}</p>` : `<p class="ach-sub">${esc(t('ach.sub'))} · ${esc(t('ach.ofTrain', { n: res.trained, m: res.trainTotal }))}</p>`;
+  const inner = `<div class="ach-box"><div data-ach-celeb="${esc(cfg.kind)}"></div>${rows}${foot}</div>`;
+  return achFoldLineHTML(key, t('ach.title'), open, t('ach.count', { n, m: list.length })) + achFoldBodyHTML(key, open, inner);
+}
+function achOwnPlan(cfg) {
+  try {
+    if (!cfg || typeof CHAL === 'undefined') return null;
+    if (cfg.kind === 'plan21') return (CHAL.p21 && CHAL.p21.plan) || null;
+    if (cfg.kind === 'gluteo') return (CHAL.gf && CHAL.gf.plan) || null;
+    if (cfg.kind === 'gluteocasa') return (CHAL.gh && CHAL.gh.plan) || null;
+    if (cfg.kind === 'prog22') return (CHAL.p22 && CHAL.p22.plan) || null;
+  } catch {}
+  return null;
+}
+function achOwnSectionHTML(cfg) {
+  const plan = achOwnPlan(cfg);
+  if (!plan) return '';
+  const logs = (typeof MY_LOGS_ALL !== 'undefined' && Array.isArray(MY_LOGS_ALL)) ? MY_LOGS_ALL : [];
+  return achSectionHTML(cfg, plan, logs);
+}
+/* D2: la celebración en pantalla, con la superficie de AUTH-521
+   (mascota de la rotación por fecha + confeti determinista). */
+function achCelebHTML(cfg, ids) {
+  const iso = todayISO();
+  const url = (typeof SESS_CELEB_URLS !== 'undefined' && SESS_CELEB_URLS.length) ? SESS_CELEB_URLS[sessCelebIdxFor(iso)] : '';
+  const names = (ids || []).map(id => `<div class="ach-celeb-name">🏆 ${esc(t(ACH_ID_KEYS[id] || 'ach.title'))}</div>`).join('');
+  return `<div class="sf-celeb ach-celeb"><div class="sf-celeb-confetti" aria-hidden="true">${sessCelebConfetti(iso)}</div><div class="sf-celeb-bubble">${esc(t('ach.celebrate'))}</div>${url ? `<div class="sf-celeb-scene"><img src="${url}" alt="" loading="lazy" onerror="this.remove()"></div>` : ''}<div class="ach-celeb-names">${names}</div></div>`;
+}
+/* Tras pintar Retos: siembra D8 (primera vez, sin celebrar) y,
+   si la marca ya existía, celebra en su hueco lo recién ganado
+   que aún no se hubiera marcado (marca ANTES de pintar). */
+async function achCelebRunOwn() {
+  try {
+    const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+    let logs = [];
+    try { logs = await fetchLogs(me); } catch { return; }
+    for (const cfg of achChallengesList()) {
+      const plan = achOwnPlan(cfg); if (!plan) continue;
+      const res = achCompute(plan, logs);
+      const rawBefore = achSeenRaw(me, cfg.kind, plan.id);
+      achSeedSeen(me, cfg, plan, res);
+      if (rawBefore === null) continue;
+      const seen = achSeenList(me, cfg.kind, plan.id);
+      const fresh = achListFor(plan, res).filter(h => h.won && !seen.includes(h.id)).map(h => h.id);
+      if (fresh.length) {
+        achMarkWon(me, cfg, plan, res);
+        const host = document.querySelector(`[data-ach-celeb="${cfg.kind}"]`);
+        if (host) host.innerHTML = achCelebHTML(cfg, fresh);
+      }
+    }
+  } catch {}
+}
+/* D2 en vivo: al cerrar un día, celebra SOLO lo que ese cierre
+   completa (antes/después sobre la fecha cerrada) — así lo ya
+   ganado por historial nunca se celebra (D8). */
+async function achCelebAfterClose(plan, closedISO) {
+  try {
+    if (!plan || !plan.genSource) return;
+    const cfg = achCfgOf(plan.genSource.kind); if (!cfg) return;
+    const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+    const logs = await fetchLogs(me);
+    const resAfter = achCompute(plan, logs);
+    const resBefore = achCompute(plan, (logs || []).filter(l => !(l && l.planId === plan.id && l.date === closedISO)));
+    const fresh = achNewlyWon(resBefore, resAfter, plan);
+    achMarkWon(me, cfg, plan, resAfter);
+    if (fresh.length) {
+      const host = $('p21-slot');
+      if (host) { const div = document.createElement('div'); div.innerHTML = achCelebHTML(cfg, fresh); host.prepend(div); }
+    }
+  } catch {}
+}
+/* Rellena el hueco de logros de las pantallas propias (GF/GH/
+   P22) con lectura fresca de registros y siembra D8. */
+async function achFillFloat(kind, plan) {
+  try {
+    const cfg = achCfgOf(kind); if (!cfg || !plan) return;
+    const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+    let logs = [];
+    try { logs = await fetchLogs(me); } catch {}
+    const host = document.querySelector(`[data-ach-float="${kind}"]`); if (!host) return;
+    host.innerHTML = achSectionHTML(cfg, plan, logs);
+    achWireFolds(host);
+    achSeedSeen(me, cfg, plan, achCompute(plan, logs));
+  } catch {}
+}
+/* D7: lista de retos de la FICHA (hermana de la de logros, con
+   la forma que stuChalCardHTML consume) y su línea de solo
+   lectura — la MISMA función pura que ve el alumno. */
+function achStuVigentesList() {
+  return [
+    { kind: 'plan21', id: PLAN21_TPL_ID, titleKey: 'plan21.title', descKey: 'chal.p21Desc', tagKey: 'chal.p21Tag' },
+    { kind: 'gluteo', id: GF_TPL_ID, titleKey: 'gf.name', descKey: 'gf.subtitle', tagKey: 'gf.tagline' },
+    { kind: 'gluteocasa', id: GH_TPL_ID, titleKey: 'gh.name', descKey: 'gh.subtitle', tagKey: 'gh.tagline' },
+    { kind: 'prog22', id: PROG22_TPL_ID, titleKey: 'prog22.name', descKey: 'prog22.subtitle', tagKey: 'prog22.tagline' }
+  ];
+}
+function achStuLineHTML(cfg, plan, logs) {
+  if (!cfg || !plan) return '';
+  const res = achCompute(plan, logs || []);
+  const list = achListFor(plan, res);
+  const n = list.filter(h => h.won).length;
+  const parts = list.map(h => `${h.won ? '✅' : '⏳'} ${t(h.titleKey)}`).join(' · ');
+  return `<p class="ach-stu-line">🏆 ${esc(t('ach.stuTitle'))} · ${esc(t('ach.count', { n, m: list.length }))}<br>${esc(parts)}</p>`;
+}
+
 function chalSheetResolve() {
   const S = CHAL_SHEET; if (!S) return null;
   if (S.catId) {
@@ -78204,18 +78478,18 @@ function chalP21HeroHTML() {
     let nSess = 0;
     const td = (CHAL.ownData && CHAL.ownData.trainDates) || new Set();
     td.forEach(iso => { if (iso >= plan.startsAt && iso <= plan.endsAt) nSess++; });
-    return `<div class="chal-hero chal-donecard"><img class="chal-done-face" src="${face}" alt="" aria-hidden="true" onerror="this.remove()"><div class="chal-done-ttl">${esc(t('plan21.finished'))}</div><p class="chal-done-sub">${esc(t('chal.p21DoneSub'))}</p><div class="chal-sum"><div>📅 ${esc(t('chal.p21SumDays'))}</div><div>🏋️ ${esc(t('chal.p21SumSessions', { n: nSess }))}</div><div>🗓️ ${esc(t('chal.p21SumWeeks'))}</div></div><div class="chal-nextcard"><div class="chal-next-ttl">${esc(t('plan21.exitTitle'))}</div><p class="chal-next-body">${esc(t('plan21.exitBody'))}</p><div id="chal-p21-exit-wrap"><button type="button" class="btn-primary chal-hero-btn" id="chal-p21-exit">${esc(t('plan21.exitBtn'))}</button></div></div></div>`;
+    return `<div class="chal-hero chal-donecard"><img class="chal-done-face" src="${face}" alt="" aria-hidden="true" onerror="this.remove()"><div class="chal-done-ttl">${esc(t('plan21.finished'))}</div><p class="chal-done-sub">${esc(t('chal.p21DoneSub'))}</p><div class="chal-sum"><div>📅 ${esc(t('chal.p21SumDays'))}</div><div>🏋️ ${esc(t('chal.p21SumSessions', { n: nSess }))}</div><div>🗓️ ${esc(t('chal.p21SumWeeks'))}</div></div><div class="chal-nextcard"><div class="chal-next-ttl">${esc(t('plan21.exitTitle'))}</div><p class="chal-next-body">${esc(t('plan21.exitBody'))}</p><div id="chal-p21-exit-wrap"><button type="button" class="btn-primary chal-hero-btn" id="chal-p21-exit">${esc(t('plan21.exitBtn'))}</button></div></div></div>` + achOwnSectionHTML(achCfgOf('plan21'));
   }
   /* Momento 2 — en curso: día, barra, la semana y la pregunta D9
      en su momento (la rellena chalP21AskPaint). */
   if (st.state === 'active' && st.plan) {
     const plan = st.plan, dayIx = st.dayIx;
     if (dayIx < 0) {
-      return `<div class="chal-hero">${head}${chalP21AssignedByHTML(st)}<p class="chal-hero-hint">${esc(t('plan21.sheetStart', { date: plan21DateLabel(plan.startsAt), date2: plan21DateLabel(plan.endsAt) }))}</p><button type="button" class="btn-primary chal-hero-btn" data-chal-act="p21view">${esc(t('chal.p21ViewBtn'))}</button></div>`;
+      return `<div class="chal-hero">${head}${chalP21AssignedByHTML(st)}<p class="chal-hero-hint">${esc(t('plan21.sheetStart', { date: plan21DateLabel(plan.startsAt), date2: plan21DateLabel(plan.endsAt) }))}</p><button type="button" class="btn-primary chal-hero-btn" data-chal-act="p21view">${esc(t('chal.p21ViewBtn'))}</button></div>` + achOwnSectionHTML(achCfgOf('plan21'));
     }
     const wk = Math.floor(dayIx / 7) + 1;
     const pct = Math.round((dayIx + 1) / 21 * 100);
-    return `<div class="chal-hero"><div class="chal-kick">${esc(t('chal.p21ActiveKick'))}</div><h3 class="chal-hero-name">${esc(t('plan21.title'))}</h3><div class="chal-big">${esc(t('plan21.dayOf', { x: dayIx + 1 }))}</div><div class="chal-hbar"><i style="width:${pct}%"></i></div><div class="chal-bar-lbl"><span>${esc(t('chal.p21WeekOf', { w: wk }))}</span><span>${esc(t('chal.p21PctDone', { p: pct }))}</span></div>${chalP21AssignedByHTML(st)}${chalP21WeekHTML(plan, dayIx)}${dayIx >= 7 && dayIx <= 20 ? `<div id="chal-p21-ask"></div>` : ''}${wk < 3 ? `<div class="chal-next">${esc(t('chal.p21NextWeek', { w: wk + 1 }))}</div>` : ''}<button type="button" class="btn-primary chal-hero-btn" data-chal-act="p21view">${esc(t('chal.p21ViewBtn'))}</button></div>`;
+    return `<div class="chal-hero"><div class="chal-kick">${esc(t('chal.p21ActiveKick'))}</div><h3 class="chal-hero-name">${esc(t('plan21.title'))}</h3><div class="chal-big">${esc(t('plan21.dayOf', { x: dayIx + 1 }))}</div><div class="chal-hbar"><i style="width:${pct}%"></i></div><div class="chal-bar-lbl"><span>${esc(t('chal.p21WeekOf', { w: wk }))}</span><span>${esc(t('chal.p21PctDone', { p: pct }))}</span></div>${chalP21AssignedByHTML(st)}${chalP21WeekHTML(plan, dayIx)}${dayIx >= 7 && dayIx <= 20 ? `<div id="chal-p21-ask"></div>` : ''}${wk < 3 ? `<div class="chal-next">${esc(t('chal.p21NextWeek', { w: wk + 1 }))}</div>` : ''}<button type="button" class="btn-primary chal-hero-btn" data-chal-act="p21view">${esc(t('chal.p21ViewBtn'))}</button></div>` + achOwnSectionHTML(achCfgOf('plan21'));
   }
   /* Momento 1 — sin empezar: qué incluye en dos líneas, la rutina
      en miniatura y el botón grande que abre LA MISMA hoja de
@@ -78289,6 +78563,8 @@ function chalRenderPaint() {
      de la tarjeta del reto (chalP21CardDecorate), solo para
      admin/entrenador, como antes. */
   body.innerHTML = chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '') + prog22DoorHTML() + gfDoorHTML() + ghDoorHTML();
+  try { achWireFolds(body); } catch {}
+  try { achCelebRunOwn(); } catch {}
   const st = CHAL.p21;
   if (st && st.state === 'active') chalP21AskPaint();
   if (st && st.state === 'done') chalP21DonePaint();

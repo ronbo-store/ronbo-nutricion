@@ -8836,3 +8836,18 @@ body.swap-sheet-open #students-live-strip{display:none !important}
 .rtn-opts{display:flex;flex-direction:column;gap:8px}
 .rtn-optbtn{min-height:48px;text-align:left;width:100%}
 .addx-note{font-size:13px;padding:2px 2px 0}
+
+/* ═══ 642 · ÍNDICE DE LOGROS POR RETO ═══ */
+.ach-box{padding:4px 2px 8px}
+.ach-row{display:flex;gap:10px;align-items:center;padding:9px 2px;border-top:1px solid var(--hatch-widget-border,#eef3f6);min-height:44px;box-sizing:border-box}
+.ach-row:first-child{border-top:0}
+.ach-ic{font-size:19px;line-height:1.2;flex:0 0 auto}
+.ach-name{flex:1 1 auto;min-width:0;overflow-wrap:break-word;font-weight:600}
+.ach-row.ach-todo .ach-name{opacity:.62;font-weight:500}
+.ach-tag{flex:0 0 auto;font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--hatch-widget-border,#d7e0e6)}
+.ach-row.ach-won .ach-tag{background:#dcfce7;border-color:#86efac;color:#166534}
+.ach-sub{margin:8px 2px 2px;font-size:13px;opacity:.75;overflow-wrap:break-word}
+.ach-celeb{margin:10px 0}
+.ach-celeb-names{margin-top:8px;display:flex;flex-direction:column;gap:6px;align-items:center}
+.ach-celeb-name{font-weight:700;font-size:17px;overflow-wrap:break-word;text-align:center}
+.ach-stu-line{margin:8px 0 2px;font-size:13.5px;line-height:1.55;overflow-wrap:break-word}
