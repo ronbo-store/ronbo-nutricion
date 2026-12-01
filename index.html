@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261201-armado">
+<link rel="stylesheet" href="styles.css?v=20261201-rutinas">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2484,6 +2484,18 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="train-ex-float-body"></div>
   </div>
 
+  <!-- 664 · PANTALLA PROPIA DE LA RUTINA: el mismo molde de
+       #train-ex-float; el cuerpo lo pinta el núcleo
+       (routineScreenOpen) con su «‹ Volver», la sesión en orden
+       y las acciones «Hacerla hoy» / «Asignar». -->
+  <div class="act-float act-sheet" id="routine-float" style="display:none" role="dialog">
+    <div class="pend-head">
+      <h2 id="routine-float-title"></h2>
+      <button type="button" class="pend-close" id="btn-routine-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div id="routine-float-body"></div>
+  </div>
+
   <!-- HOJA DE ASIGNACIÓN (paquete Día accionable + Asignar,
        2026-10-30): el botón «Asignar» de la tarjeta de la Biblioteca
        abre esta hoja y elige, por pasos, rutina (la propia o la de
@@ -2816,6 +2828,9 @@ cuando no hay declaración legible (decisión 5). -->
     </div>
     <button type="button" class="prog569-line lib592-hintline" id="lib592-hint-btn" aria-expanded="false"><span class="p569-tx" data-i18n="lib592.whatIs">What is this view?</span><span class="p569-chev" aria-hidden="true">▾</span></button>
     <p class="progress-hint" id="lib-hint" data-i18n="libadm.hint" style="display:none">The library that feeds the plan editor. Everyone reads it; trainers contribute new exercises and the administrator approves them before they appear for everyone. Edits apply to the library itself — plans already saved keep their own copies.</p>
+    <!-- 664: bloque «Rutinas» de la Biblioteca — lo pinta la
+         vista (libRenderRoutines): nace plegado en su línea. -->
+    <div id="lib-routines-box"></div>
     <div id="lib-pending-box" style="display:none"></div>
     <div class="eval-actions" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
       <label class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="lib-admin-q" data-i18n-ph="libadm.search" placeholder="Search by name, muscle group or equipment…" autocomplete="off"></label>
@@ -3709,7 +3724,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261201-armado"></script>
+<script type="module" src="app.js?v=20261201-rutinas"></script>
 
 </body>
 </html>

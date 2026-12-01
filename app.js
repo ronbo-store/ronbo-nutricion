@@ -839,6 +839,13 @@ async function escPoolTrainersFromProfiles(modality) {
 function selfTrainedOf(u) {
   return !!u && u.purpose === 'cuenta' && !u.trainerUid;
 }
+/* 664 (D1): el ALUMNO AUTÓNOMO — rol usuario que entrena por su
+   cuenta (selfTrainedOf sobre su propio documento). Es la puerta
+   del apartado «Rutinas» de la Biblioteca: la pastilla y el
+   enrutado lo admiten, y la vista le muestra SOLO ese bloque. */
+function isAutonomousUser() {
+  return ROLE === 'usuario' && typeof UDATA !== 'undefined' && !!UDATA && selfTrainedOf(UDATA);
+}
 /* La relación local (MY_REL) de un alumno autónomo se lee sin
    modalidad y fuera de la espera: su relación heredada — o la
    derivada del espejo — puede traer la modalidad sembrada al nacer
@@ -6649,7 +6656,7 @@ function applyRoleTabs() {
      (AUTH-2026-11-08-299): su puerta vive en Administración →
      Personas, solo del administrador, como la pastilla de antes. */
   const libTabBtn = document.querySelector('.main-tab[data-tab="library"]');
-  if (libTabBtn) libTabBtn.style.display = (ROLE === 'administrador' || ROLE === 'entrenador') ? '' : 'none';
+  if (libTabBtn) libTabBtn.style.display = (ROLE === 'administrador' || ROLE === 'entrenador' || isAutonomousUser()) ? '' : 'none';
   /* «Mi perfil» (AUTH-2026-11-06-286, orden de Ronald en el chat
      RONBO.NUTRI 2026-11-06 13:08 CST: «Todos los usuarios tienen
      que tener el botón de perfil»): la pastilla es de TODOS los
@@ -23286,6 +23293,11 @@ const VIEW_HOST_GETTERS = {
      puerta; coverSync le da la misma disciplina de tapas que a
      las hojas del núcleo. */
   libAssignOpen: () => libAssignOpen, coverSync: () => coverSync,
+  /* 664: el apartado «Rutinas» de la vista Biblioteca lee del
+     núcleo su lista ya resuelta por idioma y abre la pantalla
+     propia de la rutina; la autonomía decide la rama de la vista. */
+  routinesList: () => routinesList, routineScreenOpen: () => routineScreenOpen,
+  isAutonomousUser: () => isAutonomousUser,
 };
 for (const _vk of Object.keys(VIEW_HOST_GETTERS)) {
   if (!Object.prototype.hasOwnProperty.call(globalThis, _vk)) {
@@ -34276,9 +34288,15 @@ function trainAddBuildRows(plan, di, iso, tpl, dayIdx) {
        la estándar. Como ya hacen el dictado y la foto. */
     const teV = (entry && Number.isInteger(te.variantIndex) && Array.isArray(entry.variantes)) ? entry.variantes[te.variantIndex] : null;
     const rowVi = (teV && !teV.es_estandar) ? te.variantIndex : null;
+    /* 664 (D3, trasplante sobre la 671): la nota del ítem viaja
+       a la fila de revisión (tplItemPour); la variante la fija
+       la lógica de la 671 de justo arriba, que la valida contra
+       la ficha viva (existe y no es la estándar). */
+    const pour = tplItemPour(te);
     return {
       exerciseId: te.exerciseId || '',
       variantIndex: rowVi,
+      note: pour.nota || '',
       name: entry ? libNameOf(entry) : (te.nombre_libre || te.exerciseId || ''),
       sets: te.series != null ? String(te.series) : '',
       reps: te.repeticiones != null ? String(te.repeticiones) : '',
@@ -34309,9 +34327,10 @@ function trainAddReviewHTML() {
   h += rows.map((r, i) => `
     <div class="dict-row" data-addx-row="${i}">
       <div class="dict-row-head">
-        <span class="swap-card-main"><span class="swap-card-name">${esc(r.name)}</span>${r.inDay ? `<span class="train-mark">${esc(t('addx.inDay'))}</span>` : ''}</span>
+        <span class="swap-card-main"><span class="swap-card-name">${esc(r.exerciseId ? (trainExName({ exerciseId: r.exerciseId, variantIndex: r.variantIndex }) || r.name) : r.name)}</span>${r.inDay ? `<span class="train-mark">${esc(t('addx.inDay'))}</span>` : ''}</span>
         ${r.inDay ? '' : `<button type="button" class="dict-rm" data-addx-rm="${i}" aria-label="${esc(t('dict.remove'))}">✕</button>`}
       </div>
+      ${r.note ? `<div class="addx-note muted">${esc(r.note)}</div>` : ''}
       ${r.inDay ? '' : `<div class="dict-nums">
         <span class="dict-num"><label>${esc(t('dict.sets'))}</label><span class="addx-sets"><button type="button" class="addx-step" data-addx-minus="${i}" aria-label="−">−</button><input type="number" inputmode="numeric" min="0" max="30" data-addx-num="${i}:sets" value="${esc(r.sets)}"><button type="button" class="addx-step" data-addx-plus="${i}" aria-label="+">+</button></span></span>
         <span class="dict-num"><label>${esc(t('dict.reps'))}</label><input type="text" data-addx-num="${i}:reps" value="${esc(r.reps)}"></span>
@@ -34390,6 +34409,8 @@ function trainAddApply() {
   const fresh = rows.filter(r => !swapEffHasForm(plan, di, r.exerciseId, r.variantIndex != null ? r.variantIndex : -1, C.iso));
   for (const r of fresh) {
     const rec = { exerciseId: r.exerciseId, name: r.name, sets: String(r.sets || ''), reps: String(r.reps || '') };
+    /* 671 + 664 (D3): la forma que la plantilla trae entra en el
+       registro de sesión (trainEffectiveList la recoge de added). */
     if (r.variantIndex != null) rec.variantIndex = r.variantIndex;
     const lv = parseFloat(String(r.load || '').replace(',', '.'));
     if (isFinite(lv) && lv > 0) { rec.load = lv; rec.loadUnit = r.loadUnit === 'lb' ? 'lb' : 'kg'; }
@@ -49295,13 +49316,17 @@ function trainFloatOpen(plan, logs, di, ei, mode, iso) {
    misma lectura de siempre (fetchLogs de su propio uid); si su
    vista de entrenamiento ya la hizo, MY_LOGS_ALL la trae y no se
    lee nada más. */
-async function libCardOpen(id) {
+async function libCardOpen(id, vi) {
   const fl = $('train-ex-float');
   if (!fl) return;
   try { await libEnsure(); } catch {}
   const entry = LIB_BY_ID[id];
   if (!entry) return;
   const ex = { exerciseId: id, name: libNameOf(entry) };
+  /* 664: la ficha puede abrirse YA en una variante (la pantalla
+     de la rutina abre la forma que la rutina usa); sin vi entero,
+     la apertura es byte a byte la de siempre. */
+  if (Number.isInteger(vi)) ex.variantIndex = vi;
   $('train-ex-float-title').textContent = libNameOf(entry);
   let all = MY_LOGS_ALL;
   if (!all) { try { all = await fetchLogs(auth.currentUser.uid); MY_LOGS_ALL = all; } catch { all = []; } }
@@ -52161,13 +52186,20 @@ function planAiTplDays(tpl) {
       if (te.exerciseId && LIB_BY_ID[te.exerciseId]) {
         const e2 = LIB_BY_ID[te.exerciseId];
         const ex = { name: libField(e2, 'nombre') || te.exerciseId, sets: String(te.series != null ? te.series : ''), reps: String(te.repeticiones != null ? te.repeticiones : ''), note: '', exerciseId: te.exerciseId, photoUrl: e2.foto_url || '', videoUrl: e2.video_youtube_url || '' };
+        /* 664 (D3): mismo vertido que tplApply (tplItemPour). */
+        const pourAi = tplItemPour(te);
+        if (pourAi.variantIndex !== undefined) ex.variantIndex = pourAi.variantIndex;
+        if (pourAi.nota) ex.note = pourAi.nota;
         const rest = LANG === 'es' ? (te.descanso_es || te.descanso_en || '') : (te.descanso_en || te.descanso_es || '');
         if (rest) { if (LANG === 'es') ex.rest = rest; else ex.rest_en = rest; }
         const warm = LANG === 'es' ? (te.aproximacion_es || te.aproximacion_en || '') : (te.aproximacion_en || te.aproximacion_es || '');
         if (warm) { if (LANG === 'es') ex.warmup = warm; else ex.warmup_en = warm; }
         exercises.push(ex);
       } else if (te.nombre_libre) {
-        exercises.push({ name: te.nombre_libre, sets: String(te.series != null ? te.series : ''), reps: String(te.repeticiones != null ? te.repeticiones : ''), note: '' });
+        const exFree = { name: te.nombre_libre, sets: String(te.series != null ? te.series : ''), reps: String(te.repeticiones != null ? te.repeticiones : ''), note: '' };
+        const pourFree = tplItemPour(te);
+        if (pourFree.nota) exFree.note = pourFree.nota;
+        exercises.push(exFree);
       }
     }
     if (exercises.length) days.push({ label: tplField(d, 'dia_nombre') || '', exercises });
@@ -59785,6 +59817,20 @@ function tplEditorIsDirty() {
   if (document.querySelectorAll('#pl-days .pl-day').length > 1) return true;
   return [...document.querySelectorAll('#pl-days .pl-ex-name')].some(i => i.value.trim());
 }
+/* 664 (D3): EL VERTIDO DE UN ÍTEM DE PLANTILLA — helper puro y
+   único para que TODOS los vertidos traten igual el ítem: la
+   variante elegida en el dato (variantIndex, solo si es entero)
+   y la nota bilingüe del ítem (nota_<idioma>, con nota_es de
+   respaldo). Sin variantIndex ni nota, devuelve {} y el ítem se
+   comporta byte a byte como antes del campo (los 222 ítems vivos
+   sin variantIndex no cambian). */
+function tplItemPour(te) {
+  const out = {};
+  if (te && Number.isInteger(te.variantIndex)) out.variantIndex = te.variantIndex;
+  const nota = te ? (te['nota_' + LANG] || te.nota_es || '') : '';
+  if (nota) out.nota = nota;
+  return out;
+}
 async function tplApply(id) {
   const tpl = TPL_BY_ID[id];
   if (!tpl) return;
@@ -59816,6 +59862,13 @@ async function tplApply(id) {
         rest: te.descanso_es || '', rest_en: te.descanso_en || '',
         warmup: te.aproximacion_es || '', warmup_en: te.aproximacion_en || '',
       };
+      /* 664 (D3): la variante del dato viaja al ejercicio
+         (planDayRow la deja en _extra de la fila y el guardado
+         la restituye al plan) y la nota del ítem entra como la
+         nota del ejercicio, en vez del '' fijo de antes. */
+      const pour = tplItemPour(te);
+      if (pour.variantIndex !== undefined) mapped.variantIndex = pour.variantIndex;
+      if (pour.nota) mapped.note = pour.nota;
       /* PLANTILLA DE UN DÍA (2026-11-25): la carga guardada en la
          plantilla viaja al ejercicio — planDayRow la deja en
          _extra de la fila y el guardado del editor la restituye
@@ -59967,6 +60020,221 @@ function tplN09RenderSave() {
 /* Recoge el borrador del editor en el FORMATO de plantilla (el
    inverso de tplApply): filas vinculadas guardan su exerciseId; las
    de texto libre guardan nombre_libre para no perder el texto. */
+/* ================= 664 · APARTADO «RUTINAS» DE LA BIBLIOTECA =================
+   Decisiones de Ronald (2026-12-01, D1 y D5): el apartado lo ven
+   el administrador, los entrenadores y el alumno AUTÓNOMO (sin
+   entrenador); la rutina es una plantilla de routine_templates
+   con el marcador seccionRutinas === true, legible por
+   tplCanRead como cualquier plantilla. Su pantalla es PROPIA
+   (#routine-float, molde de #train-ex-float) con «‹ Volver», y
+   sus dos acciones reutilizan la maquinaria viva: «Hacerla hoy»
+   vierte con trainAddBuildRows + la capa de sesión de siempre
+   (trainEditsWrite), y «Asignar» escribe en el plan del alumno
+   con el patrón exacto de libAssignDoConfirm (relectura fresca,
+   instantánea previa y setDoc fusionado). Delta de reglas CERO:
+   routine_templates ya es legible por todos y los destinos ya
+   escriben por los caminos existentes. */
+function routineIsSection(tpl) {
+  return !!tpl && tpl.seccionRutinas === true && tplCanRead(tpl);
+}
+/* La lista del apartado, YA resuelta por idioma para la vista:
+   la vista no conoce tplField; recibe nombre, objetivo, conteo
+   de ejercicios del día 0 y la primera ficha (su foto manda en
+   la tarjeta, vía libCardMediaHTML sobre LIB_BY_ID). */
+async function routinesList() {
+  await tplEnsure();
+  return (TPL || []).filter(routineIsSection).map(tpl => {
+    const day0 = (tpl.days || [])[0] || {};
+    const exs = day0.exercises || [];
+    const first = exs.find(e => e && e.exerciseId);
+    return {
+      id: tpl.id,
+      name: tplField(tpl, 'nombre'),
+      objective: tplField(tpl, 'objetivo'),
+      exCount: exs.length,
+      firstExId: first ? first.exerciseId : '',
+    };
+  });
+}
+function routineScreenClose() {
+  const fl = $('routine-float');
+  if (!fl) return;
+  fl.classList.add('is-closing');
+  setTimeout(() => { fl.style.display = 'none'; fl.classList.remove('is-closing'); fl.classList.remove('is-open'); }, 170);
+  try { coverSync(); } catch {}
+}
+async function routineScreenOpen(tplId) {
+  const fl = $('routine-float');
+  if (!fl) return;
+  await tplEnsure();
+  try { await libEnsure(); } catch {}
+  const tpl = TPL_BY_ID[tplId];
+  if (!tpl || !routineIsSection(tpl)) return;
+  const title = $('routine-float-title');
+  if (title) title.textContent = tplField(tpl, 'nombre');
+  const body = $('routine-float-body');
+  if (!body) return;
+  const day0 = (tpl.days || [])[0] || {};
+  const split = tplField(tpl, 'estructura');
+  const src = tplField(tpl, 'fuente') || tplField(tpl, 'notas');
+  const obj = tplField(tpl, 'objetivo');
+  let h = `<button type="button" class="btn-ghost rtn-back" data-rtn-back="1">${esc(t('routines.back'))}</button>`;
+  if (obj) h += `<p class="rtn-obj">${esc(obj)}</p>`;
+  if (split) h += `<div class="rtn-split"><span class="rtn-split-lab">${esc(t('routines.split'))}</span> ${esc(split)}</div>`;
+  h += `<div class="rtn-rows">` + (day0.exercises || []).map(te => {
+    const pour = tplItemPour(te);
+    const exItem = { exerciseId: te.exerciseId || '' };
+    if (pour.variantIndex !== undefined) exItem.variantIndex = pour.variantIndex;
+    const photo = te.exerciseId ? trainExPhoto(exItem) : '';
+    const sets = te.series != null ? String(te.series) : '';
+    const reps = te.repeticiones != null ? String(te.repeticiones) : '';
+    const dose = reps ? (sets ? sets + ' × ' + reps : reps) : (sets ? sets + ' series' : '');
+    return `<div class="rtn-row" data-rtn-ex="${esc(te.exerciseId || '')}"${pour.variantIndex !== undefined ? ` data-rtn-vi="${pour.variantIndex}"` : ''} role="button" tabindex="0">
+      ${photo ? `<img class="rtn-thumb" src="${esc(photo)}" alt="" loading="lazy" decoding="async">` : `<div class="rtn-thumb rtn-thumb-soft" aria-hidden="true">🏋️</div>`}
+      <div class="rtn-main"><div class="rtn-name">${esc(te.exerciseId ? (trainExName(exItem) || te.nombre_libre || te.exerciseId) : (te.nombre_libre || ''))}</div>
+      ${dose ? `<div class="rtn-dose">${esc(dose)}</div>` : ''}${pour.nota ? `<div class="rtn-note">${esc(pour.nota)}</div>` : ''}</div>
+    </div>`;
+  }).join('') + `</div>`;
+  if (src) h += `<p class="rtn-source">${esc(t('routines.source'))}: ${esc(src)}</p>`;
+  h += `<div class="rtn-actions"><button type="button" class="btn-primary rtn-bigbtn" data-rtn-today="1">${esc(t('routines.doToday'))}</button>`;
+  if (ROLE === 'entrenador' || ROLE === 'administrador') h += `<button type="button" class="btn-ghost rtn-bigbtn" data-rtn-assign="1">${esc(t('routines.assign'))}</button>`;
+  h += `</div>`;
+  body.innerHTML = h;
+  const back = body.querySelector('[data-rtn-back]');
+  if (back) back.onclick = () => routineScreenClose();
+  body.querySelectorAll('[data-rtn-ex]').forEach(row => {
+    const open = () => { const id = row.dataset.rtnEx; if (!id) return; const vi = row.dataset.rtnVi != null ? Number(row.dataset.rtnVi) : undefined; libCardOpen(id, Number.isInteger(vi) ? vi : undefined); };
+    row.onclick = open;
+    row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+  });
+  const todayBtn = body.querySelector('[data-rtn-today]');
+  if (todayBtn) todayBtn.onclick = () => routineDoToday(tplId);
+  const assignBtn = body.querySelector('[data-rtn-assign]');
+  if (assignBtn) assignBtn.onclick = () => routineAssignOpen(tplId);
+  const closeBtn = $('btn-routine-close');
+  if (closeBtn && !closeBtn.dataset.wired) { closeBtn.dataset.wired = '1'; closeBtn.onclick = () => routineScreenClose(); }
+  fl.classList.remove('is-closing');
+  fl.classList.add('is-open');
+  fl.style.display = 'block';
+  try { coverSync(); } catch {}
+}
+/* «HACERLA HOY» (D5): la rutina entra en MI día de hoy — el del
+   mapa del plan activo, o un día extra si hoy no mapea — por la
+   capa de sesión de siempre, con el candado antiduplicados por
+   ficha (trainAddBuildRows marca inDay y aquí se repite el
+   filtro contra la lista efectiva antes de guardar). Sin plan
+   activo o con hoy ya cerrado, avisa y no vierte nada. */
+async function routineDoToday(tplId) {
+  const tpl = TPL_BY_ID[tplId];
+  if (!tpl || !auth.currentUser) return;
+  try { await libEnsure(); } catch {}
+  const iso = todayISO();
+  let plans = [];
+  try { plans = await fetchPlans(auth.currentUser.uid); } catch {}
+  const plan = (plans || []).find(p => p.active === true) || null;
+  if (!plan) { toast(t('lib.assign.noPlan'), true); return; }
+  let logs = [];
+  try { logs = await fetchLogs(auth.currentUser.uid); } catch {}
+  if (logs.some(l => l.date === iso && l.planId === plan.id)) { toast(t('routines.todayClosed'), true); return; }
+  let di = await libAssignMappedDi(plan, logs);
+  if (di == null) { trainBaseWrite(plan.id, { kind: 'extra' }, iso); di = -1; }
+  trainAddBuildRows(plan, di, iso, tpl, 0);
+  const rows = (TRAIN_ADD_ROWS || []).filter(r => !r.inDay && r.exerciseId);
+  TRAIN_ADD_ROWS = null;
+  if (!rows.length) { toast(t('addx.noneLeft')); return; }
+  const ed = trainEditsRead(plan.id, iso) || { swaps: {}, added: [] };
+  if (!ed.swaps || typeof ed.swaps !== 'object') ed.swaps = {};
+  if (!Array.isArray(ed.added)) ed.added = [];
+  const fresh = rows.filter(r => !swapEffHasForm(plan, di, r.exerciseId, r.variantIndex != null ? r.variantIndex : -1, iso));
+  for (const r of fresh) {
+    const rec = { exerciseId: r.exerciseId, name: r.name, sets: String(r.sets || ''), reps: String(r.reps || '') };
+    if (Number.isInteger(r.variantIndex)) rec.variantIndex = r.variantIndex;
+    ed.added.push(rec);
+  }
+  if (!fresh.length) { toast(t('addx.noneLeft')); return; }
+  if (!trainEditsWrite(plan.id, ed, iso)) { toast(t('common.error'), true); return; }
+  routineScreenClose();
+  toast(t('addx.done'));
+  try { trainDayRepaint(); } catch {}
+  try { switchTab('track'); } catch {}
+}
+/* «ASIGNAR» (D5, solo entrenador/administrador): dentro de la
+   misma pantalla — elegir alumno (el alcance de libAssignClients)
+   y luego el día de SU plan activo; el vertido escribe con el
+   patrón exacto de libAssignDoConfirm. En este destino NO existe
+   sistema de advertencia de carga: no se inventa ninguno. */
+async function routineAssignOpen(tplId) {
+  const body = $('routine-float-body');
+  if (!body) return;
+  const title = $('routine-float-title');
+  if (title) title.textContent = t('routines.assignTitle');
+  if (!LASIGN) LASIGN = { exId: '', step: 'who', who: 'me', clients: null, plan: null, clientPlan: null, mappedDi: null, closedToday: false, hasTrainer: false, dest: null, dayIdx: null, tplId: null, tplDayIdx: null };
+  let h = `<button type="button" class="btn-ghost rtn-back" data-rtn-back2="1">${esc(t('routines.back'))}</button><div class="rtn-assign-q">${esc(t('routines.assignTitle'))}</div><div class="wempty">${esc(t('access.loading'))}</div>`;
+  body.innerHTML = h;
+  const back0 = body.querySelector('[data-rtn-back2]');
+  if (back0) back0.onclick = () => routineScreenOpen(tplId);
+  let clients = [];
+  try { clients = await libAssignClients(); } catch { clients = []; }
+  if (!clients.length) { body.innerHTML = `<button type="button" class="btn-ghost rtn-back" data-rtn-back2="1">${esc(t('routines.back'))}</button><div class="wempty">${esc(t('lib.assign.clientsEmpty'))}</div>`; }
+  else {
+    body.innerHTML = `<button type="button" class="btn-ghost rtn-back" data-rtn-back2="1">${esc(t('routines.back'))}</button><div class="rtn-assign-q">${esc(t('routines.assignTitle'))}</div><div class="rtn-opts">`
+      + clients.map(u => `<button type="button" class="btn-ghost rtn-optbtn" data-rtn-client="${esc(u.id)}">${esc(u.name || u.email || '—')}</button>`).join('') + `</div>`;
+  }
+  const back = body.querySelector('[data-rtn-back2]');
+  if (back) back.onclick = () => routineScreenOpen(tplId);
+  body.querySelectorAll('[data-rtn-client]').forEach(b => b.onclick = () => routineAssignDays(tplId, b.dataset.rtnClient));
+}
+async function routineAssignDays(tplId, cid) {
+  const body = $('routine-float-body');
+  if (!body) return;
+  let plans = [];
+  try { plans = await fetchPlans(cid); } catch {}
+  const plan = (plans || []).find(p => p.active === true) || null;
+  let h = `<button type="button" class="btn-ghost rtn-back" data-rtn-back3="1">${esc(t('routines.back'))}</button><div class="rtn-assign-q">${esc(t('routines.pickDay'))}</div>`;
+  if (!plan) h += `<div class="wempty">${esc(t('lib.assign.noPlan'))}</div>`;
+  else h += `<div class="rtn-opts">` + (plan.days || []).map((d, di) => `<button type="button" class="btn-ghost rtn-optbtn" data-rtn-day="${di}">${esc(d.label || ('Día ' + (di + 1)))} <span class="muted">· ${esc(t('train.exCount', { n: (d.exercises || []).length }))}</span></button>`).join('') + `</div>`;
+  body.innerHTML = h;
+  const back = body.querySelector('[data-rtn-back3]');
+  if (back) back.onclick = () => routineAssignOpen(tplId);
+  if (plan) body.querySelectorAll('[data-rtn-day]').forEach(b => b.onclick = () => routineAssignDo(tplId, plan, Number(b.dataset.rtnDay)));
+}
+async function routineAssignDo(tplId, plan, di) {
+  const tpl = TPL_BY_ID[tplId];
+  if (!tpl || !plan) return;
+  try {
+    try { await libEnsure(); } catch {}
+    const ref = doc(db, 'training_plans', plan.id);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('plan-not-found');
+    const prev = snap.data();
+    const days = JSON.parse(JSON.stringify(prev.days || []));
+    if (!days[di] || !Array.isArray(days[di].exercises)) throw new Error('day-not-found');
+    const day0 = (tpl.days || [])[0] || {};
+    const incoming = (day0.exercises || []).map(te => {
+      const entry = te.exerciseId ? (LIB_BY_ID[te.exerciseId] || null) : null;
+      const e = {
+        name: entry ? libNameOf(entry) : (te.nombre_libre || te.exerciseId || ''),
+        sets: te.series != null ? String(te.series) : '', reps: te.repeticiones != null ? String(te.repeticiones) : '', note: '',
+        exerciseId: te.exerciseId || '',
+      };
+      /* 664 (D3): el mismo vertido de tplApply (tplItemPour). */
+      const pour = tplItemPour(te);
+      if (pour.variantIndex !== undefined) e.variantIndex = pour.variantIndex;
+      if (pour.nota) e.note = pour.nota;
+      if (entry && entry.foto_url) e.photoUrl = entry.foto_url;
+      if (entry && entry.video_youtube_url) e.videoUrl = entry.video_youtube_url;
+      return e;
+    });
+    const dd = planDedupList(days[di].exercises, incoming);
+    days[di].exercises = [...days[di].exercises, ...dd.kept];
+    await addDoc(collection(db, 'training_plans'), { ...prev, isSnapshot: true, sourcePlanId: plan.id, snapshotAt: serverTimestamp(), active: false });
+    await setDoc(ref, { days, updatedAt: serverTimestamp() }, { merge: true });
+    routineScreenClose();
+    toast(t('routines.assignedDone'));
+    if (dd.omitted.length) planDupToastOmitted(dd.omitted.length);
+  } catch (e) { failToast(e); }
+}
+
 function tplCollectDraft() {
   const title = (($('pl-title') || {}).value || '').trim();
   const days = [], session = [];
@@ -59986,6 +60254,10 @@ function tplCollectDraft() {
       if (restEn) te.descanso_en = restEn;
       if (warm) te.aproximacion_es = warm;
       if (warmEn) te.aproximacion_en = warmEn;
+      /* 664 (D3): la variante de la fila vive en _extra (como
+         dictLoad en edex): al guardar la plantilla se rescata. */
+      const xtraC = r._extra || {};
+      if (Number.isInteger(xtraC.variantIndex)) te.variantIndex = xtraC.variantIndex;
       exercises.push(te);
     });
     if (!exercises.length && dEl._freeDay !== true) return;
@@ -60081,6 +60353,9 @@ function edexTplCollectDay(dEl) {
        mismo peso (tplApply y trainAddBuildRows la leen). */
     const xtra = r._extra || {};
     if (typeof xtra.dictLoad === 'number' && xtra.dictLoad > 0) { te.dictLoad = xtra.dictLoad; te.dictLoadUnit = xtra.dictLoadUnit === 'lb' ? 'lb' : 'kg'; }
+    /* 664 (D3): la variante elegida en la fila viaja también a
+       la plantilla de un día, como la carga. */
+    if (Number.isInteger(xtra.variantIndex)) te.variantIndex = xtra.variantIndex;
     exercises.push(te);
   });
   const tplDay = { dia_num: 1, dia_nombre_es: label, dia_nombre_en: label, exercises: dEl._freeDay === true ? [] : exercises };
@@ -62634,7 +62909,7 @@ function switchTab(name) {
   if (IS_OWNER && (name === 'access' || name === 'trainers')) loadAdmin();
   if (ROLE !== 'usuario' && name === 'clients') loadClients();
   if ((ROLE === 'administrador' || ROLE === 'entrenador') && name === 'students') loadStudents();
-  if ((ROLE === 'administrador' || ROLE === 'entrenador') && name === 'library') renderLibrary();
+  if ((ROLE === 'administrador' || ROLE === 'entrenador' || isAutonomousUser()) && name === 'library') renderLibrary();
   if (name === 'profile') renderProfileView();
   /* «Administración» (AUTH-2026-10-28-069): la zona se pinta al
      ABRIR su vista — perezosa, como cuando vivía en «Mi perfil»:

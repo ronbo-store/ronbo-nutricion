@@ -8809,3 +8809,29 @@ body.swap-sheet-open #students-live-strip{display:none !important}
 @media (prefers-reduced-motion: reduce){
 #students-live-strip .live-flash-g .srow-ava,#students-live-strip .live-flash-o .srow-ava,.stu-livedot.g,.stu-livedot.o{animation:none}
 }
+
+/* ═══ 664 · APARTADO «RUTINAS» (prefijo .rtn-) ═══
+   La línea del bloque reutiliza .prog569-line/.lib592-foldline;
+   aquí viven solo la tarjeta de la lista, la pantalla propia de
+   la rutina (filas con foto 84×84 como libCardMediaHTML), la
+   tira del reparto y los botones grandes de acción (≥48 px). */
+.rtn-card{cursor:pointer}
+.rtn-back{min-height:44px;margin-bottom:6px}
+.rtn-obj{font-size:15px;font-weight:600;margin:4px 0 10px}
+.rtn-split{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:9px 12px;font-size:14px;margin:0 0 12px}
+.rtn-split-lab{font-weight:700}
+.rtn-rows{display:flex;flex-direction:column;gap:8px}
+.rtn-row{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line,#d8e2de);border-radius:12px;padding:8px;cursor:pointer;min-height:100px;box-sizing:border-box}
+.rtn-thumb{width:84px;height:84px;object-fit:cover;border-radius:10px;flex:none;background:#f1f5f9}
+.rtn-thumb-soft{display:flex;align-items:center;justify-content:center;font-size:30px}
+.rtn-main{flex:1;min-width:0}
+.rtn-name{font-weight:700;font-size:15px}
+.rtn-dose{font-size:14px;color:#0d9488;font-weight:600;margin-top:2px}
+.rtn-note{font-size:13px;color:var(--muted,#64748b);margin-top:2px}
+.rtn-source{font-size:13px;color:var(--muted,#64748b);margin:12px 0 4px}
+.rtn-actions{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.rtn-bigbtn{min-height:52px;font-size:16px;width:100%}
+.rtn-assign-q{font-weight:700;font-size:15px;margin:6px 0 10px}
+.rtn-opts{display:flex;flex-direction:column;gap:8px}
+.rtn-optbtn{min-height:48px;text-align:left;width:100%}
+.addx-note{font-size:13px;padding:2px 2px 0}
