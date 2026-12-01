@@ -2433,6 +2433,7 @@ export default {
   'train.swap.resultsTitle': 'Results', 'train.swap.noResults': 'No exercises match that search.',
   'train.swap.presetEmpty': 'There are no exercises of this type in the library yet.',
   'train.swap.allGroups': 'See the whole library',
+  'train.swap.pickGroupHint': 'Tap a muscle group to see its exercises',
   'train.swap.groupsTitle': 'Muscle groups',
   'train.swap.legsGroup': 'Legs',
   'train.swap.adductors': 'Adductors',
