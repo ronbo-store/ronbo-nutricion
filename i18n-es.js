@@ -2430,6 +2430,7 @@ export default {
   'train.swap.resultsTitle': 'Resultados', 'train.swap.noResults': 'Ningún ejercicio coincide con esa búsqueda.',
   'train.swap.presetEmpty': 'Todavía no hay ejercicios de este tipo en la biblioteca.',
   'train.swap.allGroups': 'Ver toda la biblioteca',
+  'train.swap.pickGroupHint': 'Toca un grupo muscular para ver sus ejercicios',
   'train.swap.groupsTitle': 'Grupos musculares',
   'train.swap.legsGroup': 'Piernas',
   'train.swap.adductors': 'Aductores',

@@ -34212,6 +34212,7 @@ async function trainAddChoose(kind, plan, di, iso) {
     SWAP_PRESET_GROUP = null;
     SWAP_NAV_GROUP = null;
     SWAP_NAV_POINT = null;
+    SWAP_SHOW_ALL = false;   /* PAQUETE 671: la hoja nace solo con los grupos */
     trainDayRepaint();
   }
 }
@@ -34268,8 +34269,16 @@ function trainAddBuildRows(plan, di, iso, tpl, dayIdx) {
   const day = (tpl.days || [])[dayIdx] || {};
   TRAIN_ADD_ROWS = (day.exercises || []).map(te => {
     const entry = te.exerciseId ? (LIB_BY_ID[te.exerciseId] || null) : null;
+    /* PAQUETE 671 (2026-12-01): la fila CONSERVA la forma que
+       la plantilla trae (su variantIndex, si resuelve a una
+       variante no estándar de la ficha) — hasta este paquete
+       la fila perdía la forma y la plantilla solo podía traer
+       la estándar. Como ya hacen el dictado y la foto. */
+    const teV = (entry && Number.isInteger(te.variantIndex) && Array.isArray(entry.variantes)) ? entry.variantes[te.variantIndex] : null;
+    const rowVi = (teV && !teV.es_estandar) ? te.variantIndex : null;
     return {
       exerciseId: te.exerciseId || '',
+      variantIndex: rowVi,
       name: entry ? libNameOf(entry) : (te.nombre_libre || te.exerciseId || ''),
       sets: te.series != null ? String(te.series) : '',
       reps: te.repeticiones != null ? String(te.repeticiones) : '',
@@ -34280,9 +34289,13 @@ function trainAddBuildRows(plan, di, iso, tpl, dayIdx) {
          ed.added.load → trainEffectiveList). */
       load: (typeof te.dictLoad === 'number' && te.dictLoad > 0) ? String(te.dictLoad) : '',
       loadUnit: (typeof te.dictLoad === 'number' && te.dictLoad > 0) ? (te.dictLoadUnit === 'lb' ? 'lb' : 'kg') : UNIT_PREFS.mass,
-      /* Lo que ya vive en el día (por ficha, candado D1) se
-         marca y NO se incorpora: la rutina se conserva. */
-      inDay: (di != null && te.exerciseId) ? swapEffHasId(plan, di, te.exerciseId, iso) : false
+      /* Lo que ya vive en el día se marca y NO se incorpora:
+         la rutina se conserva. PAQUETE 671: la marca es por
+         la FORMA EXACTA de la fila (su variantIndex, o la
+         estándar) — sustituye al «por ficha» de D1 en este
+         panel: una variante de la plantilla entra aunque la
+         estándar de su ficha ya viva en el día. */
+      inDay: (di != null && te.exerciseId) ? swapEffHasForm(plan, di, te.exerciseId, rowVi != null ? rowVi : -1, iso) : false
     };
   });
   TRAIN_ADD_ERR = false;
@@ -34368,11 +34381,16 @@ function trainAddApply() {
   const ed = trainEditsRead(plan.id, C.iso) || { swaps: {}, added: [] };
   if (!ed.swaps || typeof ed.swaps !== 'object') ed.swaps = {};
   if (!Array.isArray(ed.added)) ed.added = [];
-  /* Segundo candado D1 (como en el selector y el dictado): lo
-     que ya vive en el día no se duplica al guardar. */
-  const fresh = rows.filter(r => !swapEffHasId(plan, di, r.exerciseId, C.iso));
+  /* Segundo candado (como en el selector y el dictado): lo
+     que ya vive en el día no se duplica al guardar.
+     PAQUETE 671: por FORMA EXACTA, como en las demás puertas
+     del panel (sustituye al por ficha de D1 aquí), y el
+     registro conserva el variantIndex de la fila — la forma
+     que la plantilla trae es la que entra al día. */
+  const fresh = rows.filter(r => !swapEffHasForm(plan, di, r.exerciseId, r.variantIndex != null ? r.variantIndex : -1, C.iso));
   for (const r of fresh) {
     const rec = { exerciseId: r.exerciseId, name: r.name, sets: String(r.sets || ''), reps: String(r.reps || '') };
+    if (r.variantIndex != null) rec.variantIndex = r.variantIndex;
     const lv = parseFloat(String(r.load || '').replace(',', '.'));
     if (isFinite(lv) && lv > 0) { rec.load = lv; rec.loadUnit = r.loadUnit === 'lb' ? 'lb' : 'kg'; }
     ed.added.push(rec);
@@ -34974,6 +34992,19 @@ let SWAP_PRESET_GROUP = null;
    navegación. Solo modo «agregar», como la parrilla. */
 let SWAP_NAV_GROUP = null;
 let SWAP_NAV_POINT = null;
+/* PAQUETE 671 (2026-12-01): la puerta DELIBERADA a la
+   biblioteca entera desplegada. Hasta este paquete, la hoja
+   en modo «agregar» NACÍA con todas las secciones pintadas
+   (el retorno final de swapSheetResultsHTML sin estado de
+   navegación): Ronald reportó que la vista «viene posicionada
+   en Piernas pero no muestra las piernas, simplemente nace
+   con otros ejercicios». Desde este paquete la hoja nace
+   SOLO con los grupos y la biblioteca entera se despliega
+   únicamente cuando la persona toca «Ver toda la biblioteca»
+   bajo la parrilla (este estado en true). Nace apagado en
+   cada apertura y lo apaga cualquier gesto de navegación,
+   atajo, búsqueda o cierre de la hoja. Solo modo «agregar». */
+let SWAP_SHOW_ALL = false;
 /* AUTH-340: ids de los ejercicios YA presentes en la lista
    efectiva de la sesión vista (plan + cambios + agregados). Lo
    calcula swapSheetResultsHTML en modo «agregar» y lo lee
@@ -35001,11 +35032,38 @@ let SWAP_EFF_IDS = null;
    variante del mismo ejercicio) sigue permitido y no pasa por
    este candado. SWAP_EFF_FORMS y swapFormKey se conservan
    porque la clave de forma sigue identificando formas en la
-   lista efectiva y en lectores vecinos. */
+   lista efectiva y en lectores vecinos.
+   ── PAQUETE 671 (2026-12-01; palabra nueva de Ronald en el
+   chat Biblioteca): D1 queda SUSTITUIDA en el panel «Añadir
+   ejercicios a mi rutina» — «las variantes no dependen de
+   su estándar ni están atadas a él; debería poder elegirlas
+   individualmente». El candado del «agregar» VUELVE a la
+   FORMA EXACTA de CAND-527, reutilizando esta maquinaria
+   conservada (SWAP_EFF_FORMS / swapFormKey / swapEffFormsOf,
+   vía swapEffHasForm): en las tarjetas, en las guardas de
+   escritura del selector y en las otras tres puertas del
+   panel (dictado, foto y plantillas). La misma forma dos
+   veces sigue bloqueada; agregar una variante agrega SOLO
+   esa variante y la estándar SOLO ella. El modo «cambiar»
+   no se toca: sus guardas conservan su criterio
+   (swapEffHasIdOther). D2, D3 y D4 intactos; el modelo V-1
+   (variantes dentro de la ficha) no se toca: cambia la
+   selección, no el almacenamiento. */
 let SWAP_EFF_FORMS = null;
 function swapFormKey(id, vi) { return id ? id + '|' + (Number.isInteger(vi) ? vi : -1) : null; }
 function swapEffFormsOf(plan, di, iso) {
   return new Set(trainEffectiveList(plan, di, iso).map(it => (it && it.ex) ? swapFormKey(it.ex.exerciseId, it.ex.variantIndex) : null).filter(Boolean));
+}
+/* PAQUETE 671 (2026-12-01): el candado del «agregar» por
+   FORMA EXACTA — true solo si ESA forma (la ficha con ese
+   variantIndex; -1 = la estándar) ya vive en la lista
+   efectiva del día. Es la pregunta que leen las guardas de
+   escritura del panel «Añadir ejercicios a mi rutina»
+   (selector, dictado, foto y plantillas) desde que la
+   palabra de Ronald sustituyó a D1 en ese panel. */
+function swapEffHasForm(plan, di, id, vi, iso) {
+  if (!id) return false;
+  return swapEffFormsOf(plan, di, iso).has(swapFormKey(id, vi));
 }
 /* FIX-LISTA (2026-11-24) · DECISIÓN D1 DE RONALD (11:18,
    acepta la recomendación): «repetido» en un día se cuenta
@@ -35024,7 +35082,12 @@ function swapEffFormsOf(plan, di, iso) {
    conjunto por ficha que swapSheetResultsHTML ya calcula),
    las guardas de escritura de agregar y de cambiar de los
    tres caminos de la hoja, y el dictado. La vía de la foto
-   de máquina ya contaba por ficha (AUTH-370). */
+   de máquina ya contaba por ficha (AUTH-370).
+   ── PAQUETE 671 (2026-12-01): este candado POR FICHA queda
+   SUSTITUIDO en el panel de agregar por el de FORMA EXACTA
+   (swapEffHasForm) — ver el capítulo 671 sobre
+   SWAP_EFF_FORMS. swapEffHasId se conserva, con su
+   historial, para cualquier lector que quede. */
 function swapEffHasId(plan, di, id, iso) {
   if (!id) return false;
   return trainEffectiveList(plan, di, iso).some(it => it && it.ex && it.ex.exerciseId === id);
@@ -35147,8 +35210,18 @@ function swapCardHTML(ex, opts) {
      tarjeta marcada NO se desactiva del todo — su toque abre el
      panel de formas (donde TODAS las formas nacen «✓ Añadido»
      desactivadas) y la persona puede volver sin agregar; sin
-     variantes no hay panel y la tarjeta nace desactivada. */
-  const inSession = !!(TRAIN_PICK && TRAIN_PICK.kind === 'add' && SWAP_EFF_IDS && SWAP_EFF_IDS.has(ex.id));
+     variantes no hay panel y la tarjeta nace desactivada.
+     PAQUETE 671 (2026-12-01): la palabra nueva de Ronald
+     sustituye a D1 en este panel — el candado vuelve a la
+     FORMA EXACTA: esta tarjeta (la forma estándar) nace
+     marcada solo si la ESTÁNDAR es la forma presente en el
+     día (SWAP_EFF_FORMS, clave con vi -1); si la presente es
+     una variante, la tarjeta nace libre y su toque abre el
+     panel, donde solo esa variante nace marcada. El matiz
+     del panel se conserva: marcada con variantes, la tarjeta
+     no se desactiva del todo (abre el panel); sin variantes
+     y marcada, nace desactivada. */
+  const inSession = !!(TRAIN_PICK && TRAIN_PICK.kind === 'add' && SWAP_EFF_FORMS && SWAP_EFF_FORMS.has(swapFormKey(ex.id, -1)));
   const lockHard = inSession && !(TRAIN_PICK && TRAIN_PICK.kind === 'add' && swapPickableVariants(ex).length);
   /* ELEGIR-AGREGAR (2026-11-24; maqueta aprobada por Ronald el
      2026-11-24 11:05 CST — su veredicto sobre AUTH-424: la
@@ -35172,9 +35245,10 @@ function swapCardHTML(ex, opts) {
      formas, o teclear el nombre exacto en el buscador. Cada forma
      es la tarjeta de siempre (swapVariantPickCardHTML, la de los
      aciertos del buscador) y guarda por el camino de siempre
-     (swapSheetApplyVariantPick, con el candado POR FICHA de la
-     decisión D1: si cualquier forma de la ficha ya está en el
-     día, todas sus formas nacen desactivadas). La tarjeta base
+     (swapSheetApplyVariantPick, con el candado POR FORMA
+     EXACTA del paquete 671 — sustituye al por ficha de D1:
+     solo la forma ya presente en el día nace desactivada).
+     La tarjeta base
      dice «Agregar» y el panel de formas es la puerta a las
      formas; en «cambiar» y en «warm» nada cambia. */
   if (TRAIN_PICK && TRAIN_PICK.kind === 'add') {
@@ -35207,20 +35281,30 @@ function swapVariantCardHTML(entry, v, vi) {
    nace desactivada «✓ Añadido», como las demás (AUTH-340; el
    candado es POR FICHA desde la decisión D1 de Ronald,
    2026-11-24 11:18 CST, que sustituye al de forma exacta de
-   CAND-527). */
+   CAND-527).
+   PAQUETE 671 (2026-12-01): la palabra nueva de Ronald
+   sustituye a D1 en este panel — el candado vuelve a ser la
+   FORMA EXACTA de CAND-527: nace desactivada solo la tarjeta
+   de la forma que ya está en el día; las demás formas de la
+   misma ficha nacen disponibles, con su «Agregar». */
 function swapVariantPickCardHTML(entry, v, vi) {
   const name = v ? libNameOf(entry) + ' — ' + libField(v, 'nombre') : libNameOf(entry);
   const sub = v ? [libField(v, 'cambio'), libField(v, 'enfasis')].filter(Boolean).join(' · ')
     : [libField(entry, 'equipo'), libField(entry, 'nivel')].filter(Boolean).join(' · ');
   const photo = (v && v.foto_url) || entry.foto_url || '';
   const th = !photo ? ytThumbOf((v && v.video_youtube_url) || entry.video_youtube_url) : '';
-  /* D1 (2026-11-24): el candado de la tarjeta de forma es POR
-     FICHA (SWAP_EFF_IDS) — si cualquier forma de la ficha ya
-     está en el día, TODAS sus formas nacen desactivadas, en la
-     lista y en el panel. El modo «cambiar» no conoce este
-     candado: cambiar de forma dentro del mismo puesto (incluso
-     a una variante del mismo ejercicio) sigue permitido. */
-  const inSession = !!(TRAIN_PICK && TRAIN_PICK.kind === 'add' && SWAP_EFF_IDS && SWAP_EFF_IDS.has(entry.id));
+  /* PAQUETE 671 (2026-12-01): el candado de la tarjeta de
+     forma es la FORMA EXACTA (SWAP_EFF_FORMS, la clave de
+     esta forma: vi, con -1 para la estándar) — solo la forma
+     ya presente en el día nace desactivada, en la lista y en
+     el panel; sustituye al candado POR FICHA de D1
+     (2026-11-24), que marcaba TODAS las formas de la ficha
+     en cuanto una sola estaba en el día (el reporte de
+     Ronald: «quedan como elegidas todas»). El modo «cambiar»
+     no conoce este candado: cambiar de forma dentro del
+     mismo puesto (incluso a una variante del mismo
+     ejercicio) sigue permitido. */
+  const inSession = !!(TRAIN_PICK && TRAIN_PICK.kind === 'add' && SWAP_EFF_FORMS && SWAP_EFF_FORMS.has(swapFormKey(entry.id, vi)));
   const btn = inSession ? t('train.n09.mybAddedBtn') : (TRAIN_PICK && TRAIN_PICK.kind === 'warm' ? t('train.warm.pickBtn') : (TRAIN_PICK && TRAIN_PICK.kind === 'add' ? t('train.swap.addBtn') : t('train.custom.swap')));
   const tag = v ? `<span class="swap-card-tag">${esc(t('train.swap.variantTag'))}</span>` : `<span class="swap-card-tag">${esc(t('plan.variantStd'))}</span>`;
   return `<button type="button" class="swap-card swap-card-variant${inSession ? ' is-added' : ''}" data-swap-variant-pick="${esc(entry.id)}" data-swap-variant-vi="${vi}"${inSession ? ' disabled aria-disabled="true"' : ''}>
@@ -35237,7 +35321,8 @@ function swapVariantPickCardHTML(entry, v, vi) {
    forma lo cambias?»). Las filas son las tarjetas de forma de
    siempre (swapVariantPickCardHTML: foto — la de la base cuando la
    variante no tiene —, descripción corta real, etiqueta «Forma
-   estándar»/«Variante» y el candado por ficha de D1), con el
+   estándar»/«Variante» y el candado por forma exacta del
+   paquete 671 — era el por ficha de D1), con el
    botón grande de la maqueta (≥48 px, CSS .swap-forms). El mismo
    panel sirve al modo «cambiar» y al «cambiar sobre un añadido»:
    tocar una forma aplica el cambio por swapSheetApplyVariantPick. */
@@ -35333,6 +35418,24 @@ function swapSheetResultsHTML(plan, di, iso) {
     const secs = libSections(LIB).filter(sec => sec.key === gKey);
     if (!secs.length) return `<p class="progress-hint">${esc(t('train.swap.presetEmpty'))}</p>`;
     return secs.map(sec => `<div class="swap-sec-title">${esc(sec.label)}</div>` + sec.items.map(ex => swapCardHTML(ex)).join('')).join('');
+  }
+  /* PAQUETE 671 (2026-12-01): en modo «agregar», SIN estado
+     de navegación (ni grupo, ni punto, ni atajo, ni búsqueda
+     — las ramas de arriba ya devolvieron lo suyo) y sin la
+     puerta deliberada abierta (SWAP_SHOW_ALL), los
+     resultados nacen VACÍOS de ejercicios — solo la línea de
+     ayuda bajo la parrilla. Hasta este paquete este estado
+     caía en el retorno final y la hoja nacía con TODA la
+     biblioteca desplegada (el reporte de Ronald: «viene
+     posicionada en Piernas pero la vista no muestra las
+     piernas, simplemente nace con otros ejercicios»). La
+     biblioteca entera queda solo tras el toque expreso en
+     «Ver toda la biblioteca» (SWAP_SHOW_ALL). Los modos
+     «cambiar» y «cambiar sobre un añadido» conservan su
+     nacimiento de siempre: no entran en esta rama (su
+     retorno final es el de abajo, como hasta hoy). */
+  if (TRAIN_PICK && TRAIN_PICK.kind === 'add' && !SWAP_SHOW_ALL) {
+    return `<p class="progress-hint">${esc(t('train.swap.pickGroupHint'))}</p>`;
   }
   return libSections(LIB).map(sec => {
     const items = sec.items.filter(ex => !tEntry || ex.id !== tEntry.id);
@@ -35478,8 +35581,14 @@ function swapSheetApply(plan, di, entry, iso) {
   /* FIX-LISTA · D1 (2026-11-24): el segundo candado cuenta
      POR FICHA — cualquier forma de la ficha ya presente en
      el día bloquea el agregado de la base; sustituye al
-     candado por forma exacta de CAND-527. */
-  const addedNew = !swapEffHasId(plan, di, entry.id, iso);
+     candado por forma exacta de CAND-527.
+     PAQUETE 671 (2026-12-01): la palabra nueva de Ronald
+     sustituye a D1 en este panel — el candado vuelve a la
+     FORMA EXACTA: solo la forma estándar ya presente en el
+     día bloquea el agregado de la base (swapEffHasForm con
+     vi -1); una variante presente NO bloquea a la estándar
+     ni la estándar a las variantes. */
+  const addedNew = !swapEffHasForm(plan, di, entry.id, -1, iso);
   if (addedNew) ed.added.push({ exerciseId: entry.id, name: libNameOf(entry), sets: '', reps: '' });
   const okAdd = trainEditsWrite(plan.id, ed, iso);
   if (addedNew) {
@@ -35529,7 +35638,10 @@ function swapSheetApplyVariant(plan, di, entry, vi, iso) {
    variantIndex y la hoja se queda abierta (con el candado de
    duplicados de AUTH-340 — POR FICHA desde la decisión D1 de
    2026-11-24: si cualquier forma de la ficha ya está en el
-   día, ninguna otra forma de esa ficha entra en otro puesto);
+   día, ninguna otra forma de esa ficha entra en otro puesto;
+   POR FORMA EXACTA desde el paquete 671, 2026-12-01, que
+   sustituye a D1 en este panel por la palabra nueva de
+   Ronald);
    en «cambiar» escribe swaps[slot] con variantIndex; en
    «cambiar sobre un añadido» sustituye en su puesto conservando
    series/reps/peso y con su candado de duplicados. vi = -1, un
@@ -35541,11 +35653,14 @@ function swapSheetApplyVariantPick(plan, di, entry, vi, iso) {
   const withVar = !!(v && !v.es_estandar && libField(v, 'nombre'));
   if (TRAIN_PICK.kind === 'add') {
     const ed = trainEditsRead(plan.id, iso) || { swaps: {}, added: [] };
-    /* FIX-LISTA · D1 (2026-11-24): el candado cuenta POR
-       FICHA — cualquier forma de la ficha ya presente en el
-       día bloquea el agregado de esta forma; sustituye al
-       candado por forma exacta de CAND-527. */
-    const addedNewV = !swapEffHasId(plan, di, entry.id, iso);
+    /* PAQUETE 671 (2026-12-01): el candado cuenta POR FORMA
+       EXACTA — solo ESTA forma ya presente en el día bloquea
+       su agregado (la estándar es la forma sin variantIndex,
+       vi -1); sustituye al candado POR FICHA de D1
+       (2026-11-24), que bloqueaba todas las formas de la
+       ficha en cuanto una sola estaba en el día. Agregar una
+       variante agrega SOLO esa variante. */
+    const addedNewV = !swapEffHasForm(plan, di, entry.id, withVar ? vi : -1, iso);
     if (addedNewV) {
       const rec = { exerciseId: entry.id, name: libNameOf(entry), sets: '', reps: '' };
       if (withVar) rec.variantIndex = vi;
@@ -35679,7 +35794,19 @@ function libGroupGridHTML(activeKey, btnAttr, clearAttr) {
    la línea «← Ver toda la biblioteca» sigue bajo la parrilla
    con un atajo activo. Solo modo «agregar», como la maqueta.
    Las demás superficies de libGroupGridHTML (dictado, foto y
-   constructor) conservan la parrilla de AUTH-543 intacta. */
+   constructor) conservan la parrilla de AUTH-543 intacta.
+   PAQUETE 671 (2026-12-01): dos cambios de Ronald sobre esta
+   parrilla — (1) el botón «Piernas» YA NO nace relleno: el
+   relleno permanente de is-super (styles.css) desaparece y
+   todos los botones comparten el mismo estilo en reposo,
+   porque relleno parecía «posicionado en Piernas» sin
+   estarlo; la clase is-super se conserva como marca del
+   supergrupo, sin efecto visual propio. (2) Sin atajo
+   fijado, la línea bajo la parrilla es la PUERTA DELIBERADA
+   «← Ver toda la biblioteca» (data-swap-group-all): solo su
+   toque despliega la biblioteca entera (SWAP_SHOW_ALL); con
+   un atajo activo sigue siendo la línea de limpieza de
+   siempre (data-swap-group-clear). */
 function swapNavCount(key) {
   const counts = libGroupCounts(LIB);
   if (libIsSuperGroup(key)) return LIB_SUPER_GROUPS[key].reduce((a, s) => a + (counts.get(s) || 0), 0);
@@ -35702,7 +35829,9 @@ function swapGroupsHTML() {
     const on = !!SWAP_PRESET_GROUP && g.key === SWAP_PRESET_GROUP;
     return `<button type="button" class="swap-group-btn${on ? ' is-active' : ''}${g.subs ? ' is-super' : ''}" data-swap-group="${esc(g.key)}" aria-pressed="${on ? 'true' : 'false'}">${esc(g.label)} <span class="swap-group-n">${g.n}</span>${on ? ' ✓' : ''}</button>`;
   }).join('');
-  const all = SWAP_PRESET_GROUP ? `<div class="swap-presets-all"><button type="button" class="swap-preset-all" data-swap-group-clear="1">← ${esc(t('train.swap.allGroups'))}</button></div>` : '';
+  const all = SWAP_PRESET_GROUP
+    ? `<div class="swap-presets-all"><button type="button" class="swap-preset-all" data-swap-group-clear="1">← ${esc(t('train.swap.allGroups'))}</button></div>`
+    : (!SWAP_SHOW_ALL ? `<div class="swap-presets-all"><button type="button" class="swap-preset-all" data-swap-group-all="1">← ${esc(t('train.swap.allGroups'))}</button></div>` : '');
   return `<div class="swap-groups-label">${esc(t('train.swap.groupsTitle'))}</div><div class="swap-groups-grid">${btns}</div>${all}`;
 }
 /* AUTH-340: la cuenta del pie del selector en modo «agregar» —
@@ -35761,6 +35890,7 @@ function swapSheetWireResults(plan, di, iso) {
     SWAP_PRESET_GROUP = b.dataset.swapPreset || null;
     SWAP_NAV_GROUP = null;
     SWAP_NAV_POINT = null;
+    SWAP_SHOW_ALL = false;
     SWAP_ADD_FORMS_ID = null;
     SWAP_QUERY = '';
     const sI = sheet.querySelector('#swap-search'); if (sI) sI.value = '';
@@ -35770,6 +35900,7 @@ function swapSheetWireResults(plan, di, iso) {
     SWAP_PRESET_GROUP = null;
     SWAP_NAV_GROUP = null;
     SWAP_NAV_POINT = null;
+    SWAP_SHOW_ALL = false;
     SWAP_ADD_FORMS_ID = null;
     swapSheetRepaintResults(plan, di, iso);
   });
@@ -35786,6 +35917,7 @@ function swapSheetWireResults(plan, di, iso) {
     const k = b.dataset.swapGroup || null;
     if (k && SWAP_PRESET_GROUP === k) SWAP_PRESET_GROUP = null;
     else if (k) { SWAP_NAV_GROUP = k; SWAP_NAV_POINT = null; SWAP_PRESET_GROUP = null; }
+    SWAP_SHOW_ALL = false;
     SWAP_ADD_FORMS_ID = null;
     SWAP_QUERY = '';
     const sI = sheet.querySelector('#swap-search'); if (sI) sI.value = '';
@@ -35795,22 +35927,35 @@ function swapSheetWireResults(plan, di, iso) {
     SWAP_PRESET_GROUP = null;
     SWAP_NAV_GROUP = null;
     SWAP_NAV_POINT = null;
+    SWAP_SHOW_ALL = false;
+    SWAP_ADD_FORMS_ID = null;
+    swapSheetRepaintResults(plan, di, iso);
+  });
+  /* PAQUETE 671: la puerta deliberada — solo este toque
+     despliega la biblioteca entera bajo la parrilla
+     (SWAP_SHOW_ALL); cualquier otro gesto de navegación la
+     cierra, como se ve en los manejadores vecinos. */
+  sheet.querySelectorAll('[data-swap-group-all]').forEach(b => b.onclick = () => {
+    SWAP_SHOW_ALL = true;
     SWAP_ADD_FORMS_ID = null;
     swapSheetRepaintResults(plan, di, iso);
   });
   sheet.querySelectorAll('[data-swap-nav-back]').forEach(b => b.onclick = () => {
     SWAP_NAV_GROUP = null;
     SWAP_NAV_POINT = null;
+    SWAP_SHOW_ALL = false;
     SWAP_ADD_FORMS_ID = null;
     swapSheetRepaintResults(plan, di, iso);
   });
   sheet.querySelectorAll('[data-swap-nav-back-point]').forEach(b => b.onclick = () => {
     SWAP_NAV_POINT = null;
+    SWAP_SHOW_ALL = false;
     SWAP_ADD_FORMS_ID = null;
     swapSheetRepaintResults(plan, di, iso);
   });
   sheet.querySelectorAll('[data-swap-point]').forEach(b => b.onclick = () => {
     SWAP_NAV_POINT = b.dataset.swapPoint || null;
+    SWAP_SHOW_ALL = false;
     SWAP_ADD_FORMS_ID = null;
     swapSheetRepaintResults(plan, di, iso);
   });
@@ -35843,6 +35988,7 @@ function swapSheetSync(plan, di, iso) {
     SWAP_PRESET_GROUP = null;
     SWAP_NAV_GROUP = null;
     SWAP_NAV_POINT = null;
+    SWAP_SHOW_ALL = false;
     SWAP_ADD_FORMS_ID = null;
     if (old) old.remove();
     document.body.classList.remove('swap-sheet-open');
@@ -35892,7 +36038,7 @@ function swapSheetSync(plan, di, iso) {
     <div id="swap-groups-slot">${swapGroupsHTML()}</div>
     <div id="swap-results" class="pick-results">${swapSheetResultsHTML(plan, di, iso)}</div>
     ${TRAIN_PICK.kind === 'add' ? `<div class="myb-pick-foot"><span class="myb-pick-count" id="swap-pick-count">${esc(swapPickCountText(plan, iso))}</span><button type="button" class="myb-pick-done" data-swap-close="1">${esc(t('train.n09.mybDone'))}</button></div>` : ''}`;
-  sheet.querySelectorAll('[data-swap-close]').forEach(b => b.onclick = () => { TRAIN_PICK = null; SWAP_QUERY = ''; trainDayRepaint(); });
+  sheet.querySelectorAll('[data-swap-close]').forEach(b => b.onclick = () => { TRAIN_PICK = null; SWAP_QUERY = ''; SWAP_SHOW_ALL = false; trainDayRepaint(); });
   /* AUTH-370: la puerta del escáner de máquinas DENTRO del
      selector, en modo «agregar» — corre la identificación de
      siempre (mphSheetOpen, AUTH-304: la misma puerta de IA y su
@@ -35902,7 +36048,7 @@ function swapSheetSync(plan, di, iso) {
      queda abierto. */
   sheet.querySelectorAll('[data-swap-scan]').forEach(b => b.onclick = () => {
     if (typeof LIB === 'undefined' || !LIB || !LIB.length) { toast(t('train.lib.unavailable'), true); return; }
-    TRAIN_PICK = null; SWAP_QUERY = ''; SWAP_PRESET_GROUP = null; SWAP_NAV_GROUP = null; SWAP_NAV_POINT = null;
+    TRAIN_PICK = null; SWAP_QUERY = ''; SWAP_PRESET_GROUP = null; SWAP_NAV_GROUP = null; SWAP_NAV_POINT = null; SWAP_SHOW_ALL = false;
     swapSheetSync(null);
     mphSheetOpen(plan, di, iso);
   });
@@ -35910,6 +36056,7 @@ function swapSheetSync(plan, di, iso) {
   const search = sheet.querySelector('#swap-search');
   if (search) search.oninput = () => {
     SWAP_QUERY = search.value;
+    SWAP_SHOW_ALL = false;   /* PAQUETE 671: buscar (y borrar la búsqueda) vuelve al nacimiento por grupos */
     SWAP_ADD_FORMS_ID = null;
     /* P5: buscar repinta por la vía reconciliada de la hoja
        (antes sustituía los resultados con innerHTML a cada
@@ -36260,12 +36407,22 @@ function dictSheetApply() {
      cuya ficha ya está en el día (en cualquier forma) o ya
      entró en este mismo dictado no se agrega dos veces. Si
      no queda ninguna fila nueva, se avisa y la hoja sigue
-     abierta, como en las guardas del selector. */
-  const idsEnDia = new Set(trainEffectiveList(D.plan, D.di, D.iso).map(it => (it && it.ex) ? it.ex.exerciseId : null).filter(Boolean));
+     abierta, como en las guardas del selector.
+     PAQUETE 671 (2026-12-01): la palabra nueva de Ronald
+     sustituye a D1 en este panel — el candado cuenta POR
+     FORMA EXACTA (la clave swapFormKey de la forma que la
+     fila va a guardar: su variantIndex si la fila trae una
+     variante válida; la estándar, -1, en otro caso): dictar
+     una variante de una ficha cuya estándar ya está en el
+     día SÍ entra; dictar la forma ya presente, no. */
+  const formsEnDia = new Set(trainEffectiveList(D.plan, D.di, D.iso).map(it => (it && it.ex) ? swapFormKey(it.ex.exerciseId, it.ex.variantIndex) : null).filter(Boolean));
   const okRows = [];
   for (const r of D.rows) {
-    if (r.status !== 'ok' || !r.entry || idsEnDia.has(r.entry.id)) continue;
-    idsEnDia.add(r.entry.id);
+    if (r.status !== 'ok' || !r.entry) continue;
+    const rv = r.vi != null && Array.isArray(r.entry.variantes) ? r.entry.variantes[r.vi] : null;
+    const fKey = swapFormKey(r.entry.id, (rv && !rv.es_estandar && Number.isInteger(r.vi)) ? r.vi : -1);
+    if (formsEnDia.has(fKey)) continue;
+    formsEnDia.add(fKey);
     okRows.push(r);
   }
   if (!okRows.length) { if (D.rows.some(r => r.status === 'ok' && r.entry)) toast(t('train.pick.inSession')); return; }
@@ -36695,10 +36852,16 @@ function mphDraftData(r, photoUrl) {
 /* AUTH-370 · Candado de duplicados del alta por foto de máquina
    (espejo del de AUTH-340 en swapSheetApply): el ejercicio de la
    máquina identificada que YA está en la lista efectiva del día
-   no se agrega dos veces. */
-function mphAlreadyInSession(plan, di, iso, entryId) {
+   no se agrega dos veces.
+   PAQUETE 671 (2026-12-01): como en las demás puertas del
+   panel, el candado pasa a la FORMA EXACTA (sustituye al por
+   ficha en este panel): vi es el variantIndex de la forma
+   identificada, o -1 si es la estándar — solo esa forma ya
+   presente bloquea el alta. */
+function mphAlreadyInSession(plan, di, iso, entryId, vi) {
   if (!plan || !entryId) return false;
-  return trainEffectiveList(plan, di, iso).some(it => it && it.ex && it.ex.exerciseId === entryId);
+  const key = swapFormKey(entryId, vi);
+  return trainEffectiveList(plan, di, iso).some(it => it && it.ex && swapFormKey(it.ex.exerciseId, it.ex.variantIndex) === key);
 }
 function mphPushAdded(D, rec0) {
   const ed = trainEditsRead(D.plan.id, D.iso) || { swaps: {}, added: [] };
@@ -36728,14 +36891,17 @@ async function mphSheetApply() {
        vivió solo en memoria dentro de la petición al Worker. */
     /* AUTH-370: si el ejercicio de la máquina identificada YA está
        en la sesión de ese día, no se duplica (la regla de la
-       casa): se avisa y se vuelve a la sesión, sin agregar nada. */
-    if (mphAlreadyInSession(D.plan, D.di, D.iso, r.entry.id)) {
+       casa): se avisa y se vuelve a la sesión, sin agregar nada.
+       PAQUETE 671: la comparación es por la FORMA identificada
+       (su variantIndex válido, o la estándar) — la misma forma
+       exacta, no cualquier forma de la ficha. */
+    const v = r.vi != null && Array.isArray(r.entry.variantes) ? r.entry.variantes[r.vi] : null;
+    if (mphAlreadyInSession(D.plan, D.di, D.iso, r.entry.id, (v && !v.es_estandar && Number.isInteger(r.vi)) ? r.vi : -1)) {
       mphSheetClose();
       trainDayRepaint();
       toast(t('train.pick.inSession'));
       return;
     }
-    const v = r.vi != null && Array.isArray(r.entry.variantes) ? r.entry.variantes[r.vi] : null;
     const mphName = v && !v.es_estandar ? libNameOf(r.entry) + ' — ' + libField(v, 'nombre') : libNameOf(r.entry);
     const okPhoto = mphPushAdded(D, {
       exerciseId: r.entry.id,
@@ -50943,6 +51109,7 @@ function trainTodayWire(box, W) {
     SWAP_PRESET_GROUP = null;
     SWAP_NAV_GROUP = null;
     SWAP_NAV_POINT = null;
+    SWAP_SHOW_ALL = false;   /* PAQUETE 671: la hoja nace solo con los grupos */
     trainDayRepaint();
     setTimeout(() => { const tc = $('train-custom-tools'); if (tc) tc.scrollIntoView({ block: 'start' }); }, 80);
   });
