@@ -12431,6 +12431,7 @@ async function loadStudentChal(uid) {
       if (v.kind === 'plan21') states.plan21 = await chalPlan21State(uid, plans);
       else if (v.kind === 'gluteo') states.gluteo = await gfStateOf(uid);
       else if (v.kind === 'gluteocasa') states.gluteocasa = await ghStateOf(uid);
+      else if (v.kind === 'lumbar14') states.lumbar14 = await lbStateOf(uid);
       else if (v.kind === 'prog22') states.prog22 = await prog22StateOf(uid);
     } catch { states[v.kind] = { state: 'none', plan: null, dayIx: 0 }; }
   }
@@ -51223,6 +51224,7 @@ function propDetailLine(p) {
   if (p.type === 'prog22Start') return t('prog22.trayStart', { route: t('prog22.route.' + (p.route || 'standard')), freq: p.freq || '' });
   if (p.type === 'gfStart') return t('gf.trayStart');
   if (p.type === 'ghStart') return t('gh.trayStart');
+  if (p.type === 'lbStart') return t('lb.trayStart');
   if (p.type === 'prog22Review') return t('prog22.trayReview', { n: p.week || '' });
   return p.type === 'change'
     ? t('train.prop.changeLine', { old: p.targetName || '', ex: propExName(p), day: p.dayLabel || '' })
@@ -51476,6 +51478,7 @@ async function loadClientProposals(uid, plans, host) {
   box.querySelectorAll('[data-prop-p22apply]').forEach(b => b.onclick = async () => { await prog22ApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-gfapply]').forEach(b => b.onclick = async () => { await gfApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-ghapply]').forEach(b => b.onclick = async () => { await ghApplyForStudent(PROP_TRAY.uid); });
+  box.querySelectorAll('[data-prop-lbapply]').forEach(b => b.onclick = async () => { await lbApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-p21next]').forEach(b => b.onclick = () => { openPlanEditor(PROP_TRAY.uid, null); toast(t('plan21.trayNext')); });
   box.querySelectorAll('[data-prop-open]').forEach(b => b.onclick = () => {
     const p = list.find(x => x.id === b.dataset.propOpen); if (!p) return;
@@ -51528,6 +51531,7 @@ function propTrayCardHTML(p) {
       : p.type === 'prog22Start' ? `<button class="btn-primary btn-sm" data-prop-p22apply="${esc(p.id)}">${t('prog22.trayApply')}</button>`
       : p.type === 'gfStart' ? `<button class="btn-primary btn-sm" data-prop-gfapply="${esc(p.id)}">${t('gf.trayApply')}</button>`
       : p.type === 'ghStart' ? `<button class="btn-primary btn-sm" data-prop-ghapply="${esc(p.id)}">${t('gh.trayApply')}</button>`
+      : p.type === 'lbStart' ? `<button class="btn-primary btn-sm" data-prop-lbapply="${esc(p.id)}">${t('lb.trayApply')}</button>`
       : p.type === 'plan21Next' ? `<button class="btn-primary btn-sm" data-prop-p21next="${esc(p.id)}">${t('plan21.trayOpenEditor')}</button>`
       : (plan ? `<button class="btn-ghost btn-sm" data-prop-open="${esc(p.id)}">${t('train.prop.openEditor')}</button>` : `<span class="muted">${t('train.prop.planGone')}</span>`)) : ''}
   </div></div>`;
@@ -54757,6 +54761,299 @@ async function ghApplyForStudent(uid) {
   let built = ghBuild(inp, { days, mins });
   if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), days); } catch {} }
   await ghDumpToEditor(uid, built);
+}
+
+/* ════════════════════════════════════════════════════════════
+   AUTH-643 · RETO «LUMBAR 14» — sobre el mismo patrón de la
+   637/638: puerta fantasma en Retos visible para todos, acceso
+   GRATIS/PAGO configurable desde el nacimiento
+   (app_settings/challenges_access, clave propia 'lumbar14';
+   sin ajuste = gratis), asignación por entrenador por la
+   bandeja de propuestas (tipo 'lbStart') y auto-inscripción
+   del alumno autogestionado, días señalados (mkd) al crear,
+   puerta de salud NO saltable (planGateState) y enlace corto
+   compartible por la vía de siempre (retoShortURL con el id
+   'lumbar14').
+   EL RETO (diseño cerrado de Ronald, 2026-11-25): 14 días,
+   sesión DIARIA, los 12 ejercicios TODOS los días en este
+   orden fijo, 30–45 s cada uno: rotación de columna sentado
+   (E207), mariposa sentada (E208), extensión suave de columna
+   (E209, forma base), perro boca abajo (E210), zancada baja
+   (E211, forma base), estiramiento posterior sentado (E212),
+   zancada con brazos elevados (E211, variante índice 0),
+   movilidad de cadera en cuadrupedia (E213, forma base),
+   gato-vaca (E214), figura 4 acostado (E215), sentadilla
+   profunda mantenida (E216) y postura de descanso (E217).
+   Reto independiente que CONVIVE con la fuerza: no reemplaza
+   el plan de fuerza de la persona.
+   DISPONIBILIDAD (regla de la casa para retos diarios,
+   2026-11-27): el registro pregunta los minutos por día
+   (10/15/20/30) y la sesión se organiza con ese tiempo —
+   REGLA ADOPTADA Y DECLARADA: 10–15 min → 1 vuelta con
+   sostenes de 30 s; 20 min → 1 vuelta con sostenes de 45 s;
+   30 min → 2 vueltas con sostenes de 45 s (la sesión base de
+   12 × 30–45 s dura ≈ 8–10 min con transiciones).
+   Abierto a CUALQUIER nivel (el declarado de la 635 se lee y
+   se muestra). PRUEBA DE CRECIMIENTO: la misma caja de la
+   637/638 («Tomar medidas» → Progreso → Medidas; «Mis fotos»
+   → Progreso → Fotos). Sin sistema nuevo y SIN comida.
+   Nombre de sesión claro, sin argot: «Columna y cadera N»
+   numerado a lo largo del reto. Sin colecciones nuevas y con
+   delta CERO de reglas: el plan es un training_plans más
+   (genSource.kind 'lumbar14', sourceRoutineId 'LUMBAR14')
+   y la propuesta viaja por nutrition_progress. Logros 642:
+   registrado en achChallengesList con la base común SOLO
+   (sin hito propio). ════════════ */
+const LB_TPL_ID = 'LUMBAR14';
+const LB_VERSION = 'v1';
+const LB_ORDER = [ { id: 'E207' }, { id: 'E208' }, { id: 'E209' }, { id: 'E210' }, { id: 'E211' }, { id: 'E212' }, { id: 'E211', vi: 0 }, { id: 'E213' }, { id: 'E214' }, { id: 'E215' }, { id: 'E216' }, { id: 'E217' } ];
+const LB_MINS = [10, 15, 20, 30];
+let LB_ACCESS = undefined;   /* undefined = sin leer · null = sin ajuste (gratis) · {mode} */
+async function lbAccessLoad() {
+  if (LB_ACCESS !== undefined) return LB_ACCESS;
+  try { const s = await getDoc(doc(db, 'app_settings', 'challenges_access')); LB_ACCESS = s.exists() ? (s.data() || null) : null; }
+  catch { LB_ACCESS = null; }
+  return LB_ACCESS;
+}
+function lbAccessMode() {
+  const m = LB_ACCESS && LB_ACCESS.lumbar14 && LB_ACCESS.lumbar14.mode;
+  return m === 'paid' ? 'paid' : 'free';
+}
+async function lbSetAccess(mode) {
+  const me = chalMe(); if (!me) return false;
+  try {
+    await setDoc(doc(db, 'app_settings', 'challenges_access'), { lumbar14: { mode: mode === 'paid' ? 'paid' : 'free', updatedBy: me, updatedAt: serverTimestamp() } }, { merge: true });
+    LB_ACCESS = { ...(LB_ACCESS || {}), lumbar14: { mode: mode === 'paid' ? 'paid' : 'free' } };
+    return true;
+  } catch { return false; }
+}
+async function lbPaidOk(uid) {
+  if (lbAccessMode() === 'free') return true;
+  try { const s = await getDoc(doc(db, 'memberships', uid)); return s.exists() && (s.data() || {}).status === 'activa'; } catch { return false; }
+}
+function lbHoldFor(mins) { return mins >= 20 ? 45 : 30; }
+function lbRoundsFor(mins) { return mins >= 30 ? 2 : 1; }
+function lbSessionDay(mins, first) {
+  const hold = lbHoldFor(mins), rounds = lbRoundsFor(mins);
+  const exs = [];
+  for (const slot of LB_ORDER) {
+    const e2 = LIB_BY_ID[slot.id] || null; if (!e2) continue;
+    let name = libNameOf(e2);
+    const ex = { name, sets: rounds, reps: hold + ' seg',
+      note: first ? t('plan21.noteCalib') : '',
+      exerciseId: slot.id, photoUrl: e2.foto_url || '', videoUrl: (e2.video_youtube_url || e2.video_url) || '',
+      rest: '10 s', rest_en: '10 s', repsMin: hold, repsMax: hold, repsKind: 'time',
+      warmup: exs.length === 0 ? (LANG === 'es' ? 'Series de aproximación' : 'Warm-up sets') : '', warmup_en: 'Warm-up sets' };
+    if (slot.vi != null) {
+      const v = Array.isArray(e2.variantes) ? e2.variantes[slot.vi] : null;
+      if (v && !v.es_estandar) { ex.variantIndex = slot.vi; ex.name = (LANG === 'es' ? v.nombre_es : v.nombre_en) || name; }
+    }
+    exs.push(ex);
+  }
+  return { exs };
+}
+function lbBuild(inp, opts) {
+  opts = opts || {};
+  const mins = LB_MINS.includes(opts.mins) ? opts.mins : 15;
+  const avail = [0, 1, 2, 3, 4, 5, 6];
+  const startISO = opts.startISO || plan21StartISO({ ...inp, udata: { ...(inp.udata || {}), availDays: avail } });
+  const days = [], notes = [];
+  let n = 0;
+  for (let i = 0; i < 14; i++) {
+    const built = lbSessionDay(mins, i === 0);
+    days.push({ label: t('lb.sess') + ' ' + (++n), exercises: built.exs });
+  }
+  notes.push(t('lb.noteTrim'));
+  notes.push(t('lb.noteProg'));
+  notes.push(t('lb.circuitNote'));
+  notes.push(t('lb.noteDaily'));
+  return { days, startsAt: startISO, endsAt: planISOAddDays(startISO, 13), notes: notes.join(' · '),
+    hp: inp.hp, equipAssumed: false, availDays: avail, minsPerDay: mins };
+}
+async function lbCreatePlan(uid, built, birth) {
+  const gate = await planGateState(uid);
+  const hold = gate !== 'valid';
+  const data = {
+    clientUid: uid, title: t('lb.planTitle'), notes: built.notes, days: built.days,
+    active: false, startsAt: built.startsAt, endsAt: built.endsAt, sessionsPerWeek: 7, durationPreset: null,
+    createdBy: (birth && birth.createdBy) || uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    healthHold: hold, holdAuto: hold,
+    sourceRoutineId: LB_TPL_ID, sourceRoutineVersion: LB_VERSION,
+    genSource: { kind: 'lumbar14', version: LB_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay },
+    lbState: 'proposed' };
+  if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
+  if (built.markedShift) data.markedShift = built.markedShift;
+  if (hold) data.holdSince = serverTimestamp();
+  const ref = await addDoc(collection(db, 'training_plans'), data);
+  return { id: ref.id, hold };
+}
+async function lbActivate(planId, uid) {
+  await setDoc(doc(db, 'training_plans', planId), { active: true, lbState: 'active', healthHold: false, holdAuto: false, updatedAt: serverTimestamp() }, { merge: true });
+  const others = await fetchPlans(uid);
+  for (const o of others) if (o.id !== planId && o.active === true) {
+    try { await setDoc(doc(db, 'training_plans', o.id), { active: false, updatedAt: serverTimestamp() }, { merge: true }); } catch {}
+  }
+}
+async function lbStateOf(uid) {
+  let plans = [];
+  try { plans = await fetchPlans(uid); } catch {}
+  const mine = plans.filter(p => p && p.genSource && p.genSource.kind === 'lumbar14');
+  const today = todayISO();
+  for (const p of mine) {
+    if (p.active === true && p.healthHold !== true) return { state: 'active', plan: p };
+  }
+  for (const p of mine) {
+    if (p.healthHold === true) return { state: 'hold', plan: p };
+    if ((p.lbState || 'proposed') === 'proposed' && String(p.endsAt || '') >= today) return { state: 'proposed', plan: p };
+  }
+  if (mine.length) return { state: 'done', plan: mine[0] };
+  try {
+    const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
+    let pend = false;
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'lbStart' && v.status === 'pending') pend = true; });
+    if (pend) return { state: 'review', plan: null };
+  } catch {}
+  return { state: 'none', plan: null };
+}
+function lbDoorHTML() {
+  const st = (typeof CHAL !== 'undefined' && CHAL.lb) || { state: 'none' };
+  const mode = lbAccessMode();
+  let inner = '';
+  if (st.state === 'active' && st.plan) {
+    const dayIx = Math.round((Date.parse(todayISO() + 'T12:00:00') - Date.parse(String(st.plan.startsAt) + 'T12:00:00')) / 86400000);
+    const dn = Math.max(1, Math.min(14, Math.max(dayIx, 0) + 1));
+    inner = `<p class="p21-progress"><b>${esc(t('lb.stateActive', { n: dn }))}</b></p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="lbview">${esc(t('lb.viewBtn'))}</button><button type="button" class="btn-ghost" data-chal-act="lbopen">${esc(t('lb.growthTitle'))}</button></div>`;
+  } else if (st.state === 'proposed') {
+    inner = `<p class="progress-hint">${esc(t('lb.stateProposed'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="lbopen">${esc(t('lb.activateBtn'))}</button></div>`;
+  } else if (st.state === 'review') {
+    inner = `<p class="progress-hint">${esc(t('lb.stateReview'))}</p>`;
+  } else if (st.state === 'hold') {
+    inner = `<p class="progress-hint">${esc(t('lb.stateHold'))}</p>`;
+  } else if (st.state === 'done') {
+    inner = `<p class="chal-metric">${esc(t('lb.stateDone'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="lbopen">${esc(t('lb.growthTitle'))}</button></div>`;
+  } else {
+    inner = `<p class="chal-metric">${esc(t('lb.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="lbopen">${esc(t('lb.enterBtn'))}</button></div>`;
+  }
+  const share = chalCanManage() ? retoShareCardHTML('lumbar14') : '';
+  return `<div class="chal-item chal-lb"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('lb.name'))} · ${esc(t('lb.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('lb.accessPaid') : t('lb.accessFree'))}</p>${inner}${share}</div>`;
+}
+/* ── LA PANTALLA DEL RETO LUMBAR (#lb-float): pantalla propia
+   con «Volver» fijo, como las demás de la casa. ── */
+let LB_UI = null;
+function lbClose() { const fl = $('lb-float'); if (fl) fl.style.display = 'none'; LB_UI = null; try { if (typeof NAV_TAB !== 'undefined' && NAV_TAB === 'challenges') chalLoad(true).then(() => { try { chalRenderPaint(); } catch {} }); } catch {} }
+async function lbOpen() {
+  const fl = $('lb-float'); if (!fl) return;
+  fl.style.display = '';
+  const bk = $('lb-back'); if (bk) bk.onclick = () => lbClose();
+  const body = $('lb-body'); if (body) body.innerHTML = `<div class="wempty compact">${esc(t('train.loading'))}</div>`;
+  const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  await libEnsure();
+  await lbAccessLoad();
+  const inp = await plan21FetchInputs(me);
+  const st = await lbStateOf(me);
+  LB_UI = { inp, state: st, mins: 15, mkd: null, built: null, paidOk: await lbPaidOk(me) };
+  LB_UI.built = lbBuild(inp, { mins: LB_UI.mins });
+  LB_UI.mkd = mkdStepNew(me, inp.mkd, LB_UI.built);
+  lbPaint();
+}
+function lbGrowthHTML() {
+  return `<div class="p22-box"><p class="p22-route-n">${esc(t('lb.growthTitle'))}</p><p class="wiz-body">${esc(t('lb.growthBody'))}</p>
+  <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn-primary" id="lb-meas">${esc(t('lb.measBtn'))}</button><button type="button" class="btn-ghost" id="lb-photos">${esc(t('lb.photosBtn'))}</button></div></div>`;
+}
+function lbWireGrowth(body) {
+  const m = body.querySelector('#lb-meas'); if (m) m.onclick = () => { lbClose(); try { navOpenPage('progress'); progSetSub('medidas'); } catch {} };
+  const p = body.querySelector('#lb-photos'); if (p) p.onclick = () => { lbClose(); try { navOpenPage('progress'); progSetSub('fotos'); } catch {} };
+}
+function lbPaint() {
+  const body = $('lb-body'); if (!body || !LB_UI) return;
+  const U = LB_UI, st = U.state || { state: 'none' };
+  const tt = $('lb-title'); if (tt) tt.textContent = t('lb.sheetTitle');
+  if (st.state === 'proposed' && st.plan) {
+    body.innerHTML = `<div class="p22-box"><p class="p22-route-n">${esc(t('lb.planTitle'))}</p>
+      <p class="wiz-body">${esc(t('lb.proposedBody'))}</p>
+      <p class="progress-hint">${esc(t('plan21.sheetStart', { date: plan21DateLabel(st.plan.startsAt), date2: plan21DateLabel(st.plan.endsAt) }))}</p>
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="lb-activate">${esc(t('lb.activateBtn'))}</button></div></div>` + lbGrowthHTML() + `<div data-ach-float="lumbar14"></div>`;
+    try { achFillFloat('lumbar14', st.plan); } catch {}
+    const ab = $('lb-activate');
+    if (ab) ab.onclick = async () => { ab.disabled = true; const me = auth.currentUser && auth.currentUser.uid; try { await lbActivate(st.plan.id, me); toast(t('lb.activatedOk')); lbClose(); try { loadMyTraining(); } catch {} } catch { toast(t('train.saveError'), true); ab.disabled = false; } };
+    lbWireGrowth(body);
+    return;
+  }
+  if (st.state === 'review') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('lb.sentReview'))}</p></div>`; return; }
+  if (st.state === 'hold') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('plan21.startedHold'))}</p></div>` + lbGrowthHTML() + `<div data-ach-float="lumbar14"></div>`; lbWireGrowth(body); try { achFillFloat('lumbar14', st.plan); } catch {} return; }
+  if (st.state === 'active') { lbClose(); try { navOpenPage('train'); } catch {} return; }
+  if (st.state === 'done') { body.innerHTML = lbGrowthHTML() + `<div data-ach-float="lumbar14"></div>`; lbWireGrowth(body); try { achFillFloat('lumbar14', st.plan); } catch {} return; }
+  const lvl = lvlDeclaredOf(U.inp.udata);
+  const minBtns = LB_MINS.map(m => `<button type="button" class="wiz-chip${U.mins === m ? ' sel' : ''}" data-lb-min="${m}" aria-pressed="${U.mins === m}">${esc(t('lb.minOpt', { n: m }))}</button>`).join('');
+  const sessList = (U.built ? U.built.days : []).map(d => `<p class="wiz-body">${esc(d.label)} · ${esc((d.exercises || []).map(e => e.name).join(' · '))}</p>`).join('');
+  const paidBlock = lbAccessMode() === 'paid' && !U.paidOk ? `<p class="wiz-body" style="color:#b45309">${esc(t('lb.paidNote'))}</p>` : '';
+  body.innerHTML = `
+    <p class="wiz-body">${esc(t('lb.intro'))}</p>
+    <p class="wiz-body">${esc(t('lb.levelLine', { lvl: lvl ? t('train.auto.lvl.' + lvl) : t('lb.levelAny') }))}</p>
+    <p class="wiz-body">${esc(t('lb.dailyLine'))}</p>
+    <h3 class="wiz-h">${esc(t('lb.minsQ'))}</h3><div class="wiz-chips">${minBtns}</div>
+    <div id="lb-mkd"></div>
+    <div class="p22-box"><p class="p22-route-n">${esc(t('lb.planTitle'))}</p>${sessList}</div>
+    ${lbGrowthHTML()}
+    ${paidBlock}
+    <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="lb-create"${lbAccessMode() === 'paid' && !U.paidOk ? ' disabled' : ''}>${esc(t('lb.createBtn'))}</button></div>`;
+  body.querySelectorAll('[data-lb-min]').forEach(b => b.onclick = () => { U.mins = Number(b.dataset.lbMin); lbRebuild(); lbPaint(); });
+  const mkdBox = $('lb-mkd'); if (mkdBox && U.mkd) { mkdBox.innerHTML = mkdStepHTML(U.mkd); mkdStepWire(mkdBox, U.mkd, lbPaint); }
+  lbWireGrowth(body);
+  const cb = $('lb-create'); if (cb) cb.onclick = () => lbCreate();
+}
+function lbRebuild() {
+  const U = LB_UI; if (!U) return;
+  U.built = lbBuild(U.inp, { mins: U.mins });
+  if (U.mkd) U.mkd.built = U.built;
+}
+async function lbCreate() {
+  const U = LB_UI; if (!U) return;
+  const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  const btn = $('lb-create'); if (btn) { btn.disabled = true; btn.textContent = t('lb.creating'); }
+  try {
+    if (!plan21SelfManaged()) {
+      await setDoc(doc(db, 'nutrition_progress', `${me}_lbstart_${Date.now()}`), {
+        kind: 'planProposal', ownerUid: me, uid: me, planId: '', planTitle: t('lb.planTitle'),
+        type: 'lbStart', sourceTemplateId: LB_TPL_ID, mins: U.mins,
+        note: '', status: 'pending', createdAt: serverTimestamp() });
+      U.state = { state: 'review', plan: null };
+      toast(t('lb.sentReview'));
+      lbPaint();
+      return;
+    }
+    let built = lbBuild(U.inp, { mins: U.mins });
+    try { built = mkdAdjust(built, mkdBlockedDates(U.mkd), [0, 1, 2, 3, 4, 5, 6]); } catch {}
+    const res = await lbCreatePlan(me, built, {});
+    U.state = { state: res.hold ? 'hold' : 'proposed', plan: { id: res.id, startsAt: built.startsAt, endsAt: built.endsAt } };
+    lbPaint();
+  } catch { toast(t('train.saveError'), true); if (btn) { btn.disabled = false; btn.textContent = t('lb.createBtn'); } }
+}
+async function lbDumpToEditor(uid, built) {
+  openPlanEditor(uid, null);
+  await libEnsure();
+  const daysBox = $('pl-days');
+  if (daysBox) { daysBox.innerHTML = ''; built.days.forEach(d => daysBox.appendChild(planDayRow(d))); }
+  if ($('pl-title')) $('pl-title').value = t('lb.planTitle');
+  if ($('pl-notes')) $('pl-notes').value = built.notes || '';
+  if ($('pl-start')) $('pl-start').value = built.startsAt;
+  if ($('pl-end')) $('pl-end').value = built.endsAt;
+  planCtx.genSource = { kind: 'lumbar14', version: LB_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay };
+  planCtx.tplSource = { id: LB_TPL_ID, version: LB_VERSION };
+  planCtx.plan21Spw = 7;
+  planTouched = true;
+}
+async function lbApplyForStudent(uid) {
+  await libEnsure();
+  const inp = await plan21FetchInputs(uid);
+  let mins = 15, marked = null;
+  try {
+    const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'lbStart' && v.status === 'pending') { if (LB_MINS.includes(v.mins)) mins = v.mins; if (v.marked && Array.isArray(v.marked.blocked) && v.marked.blocked.length) marked = v.marked; } });
+  } catch {}
+  let built = lbBuild(inp, { mins });
+  if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), [0, 1, 2, 3, 4, 5, 6]); } catch {} }
+  await lbDumpToEditor(uid, built);
 }
 
 /* --- La hoja de arranque del alumno (desde su catálogo, D6) --- */
@@ -76895,6 +77192,7 @@ const CHAL = {
   p21: null,           // AUTH-505: estado del Plan 21 días en Retos (chalPlan21State)
   gf: null,            // AUTH-637: estado de Glúteo Fuerte en Retos (gfStateOf)
   gh: null,            // AUTH-638: estado de Glúteo en Casa en Retos (ghStateOf)
+  lb: null,            // AUTH-643: estado del Reto Lumbar 14 en Retos (lbStateOf)
   featured: undefined, // AUTH-518: ajuste del destacado (challenges_featured/current); undefined = aún no leído, null = sin ajuste (cae al Plan 21)
   userNames: {},       // AUTH-518: uid -> nombre visible (para «Asignado por»)
 };
@@ -77142,6 +77440,8 @@ async function chalLoad(force) {
     try { CHAL.gf = await gfStateOf(me); } catch { CHAL.gf = { state: 'none', plan: null }; }
     try { await ghAccessLoad(); } catch {}
     try { CHAL.gh = await ghStateOf(me); } catch { CHAL.gh = { state: 'none', plan: null }; }
+    try { await lbAccessLoad(); } catch {}
+    try { CHAL.lb = await lbStateOf(me); } catch { CHAL.lb = { state: 'none', plan: null }; }
     /* AUTH-586 (puntos 1 y 7): la inscripción de SOLO
        alimentación no crea plan de entrenamiento y el estado
        del plan no la veía: la tarjeta enseñaba «Empezar» a
@@ -77511,6 +77811,7 @@ function achChallengesList() {
     { kind: 'plan21', genKind: 'plan21', titleKey: 'plan21.title' },
     { kind: 'gluteo', genKind: 'gluteo', titleKey: 'gf.name' },
     { kind: 'gluteocasa', genKind: 'gluteocasa', titleKey: 'gh.name' },
+    { kind: 'lumbar14', genKind: 'lumbar14', titleKey: 'lb.name' },
     { kind: 'prog22', genKind: 'prog22', titleKey: 'prog22.name' }
   ];
 }
@@ -77622,6 +77923,7 @@ function achOwnPlan(cfg) {
     if (cfg.kind === 'plan21') return (CHAL.p21 && CHAL.p21.plan) || null;
     if (cfg.kind === 'gluteo') return (CHAL.gf && CHAL.gf.plan) || null;
     if (cfg.kind === 'gluteocasa') return (CHAL.gh && CHAL.gh.plan) || null;
+    if (cfg.kind === 'lumbar14') return (CHAL.lb && CHAL.lb.plan) || null;
     if (cfg.kind === 'prog22') return (CHAL.p22 && CHAL.p22.plan) || null;
   } catch {}
   return null;
@@ -77705,6 +78007,7 @@ function achStuVigentesList() {
     { kind: 'plan21', id: PLAN21_TPL_ID, titleKey: 'plan21.title', descKey: 'chal.p21Desc', tagKey: 'chal.p21Tag' },
     { kind: 'gluteo', id: GF_TPL_ID, titleKey: 'gf.name', descKey: 'gf.subtitle', tagKey: 'gf.tagline' },
     { kind: 'gluteocasa', id: GH_TPL_ID, titleKey: 'gh.name', descKey: 'gh.subtitle', tagKey: 'gh.tagline' },
+    { kind: 'lumbar14', id: LB_TPL_ID, titleKey: 'lb.name', descKey: 'lb.subtitle', tagKey: 'lb.tagline' },
     { kind: 'prog22', id: PROG22_TPL_ID, titleKey: 'prog22.name', descKey: 'prog22.subtitle', tagKey: 'prog22.tagline' }
   ];
 }
@@ -78562,7 +78865,7 @@ function chalRenderPaint() {
      no se pinta como caja suelta debajo: va INTEGRADO dentro
      de la tarjeta del reto (chalP21CardDecorate), solo para
      admin/entrenador, como antes. */
-  body.innerHTML = chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '') + prog22DoorHTML() + gfDoorHTML() + ghDoorHTML();
+  body.innerHTML = chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '') + prog22DoorHTML() + gfDoorHTML() + ghDoorHTML() + lbDoorHTML();
   try { achWireFolds(body); } catch {}
   try { achCelebRunOwn(); } catch {}
   const st = CHAL.p21;
@@ -78692,6 +78995,8 @@ function chalActDispatch(el) {
   else if (act === 'p22open') { prog22Open(); }
   else if (act === 'gfopen') { gfOpen(); }
   else if (act === 'ghopen') { ghOpen(); }
+  else if (act === 'lbopen') { lbOpen(); }
+  else if (act === 'lbview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'ghview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'gfview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'p22view') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
