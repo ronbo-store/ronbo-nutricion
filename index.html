@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261202-flexibilidad">
+<link rel="stylesheet" href="styles.css?v=20261203-rechazo">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -863,6 +863,14 @@
     </div>
     <button type="button" class="back-row" id="adm597-access-pending-back">‹ <span data-i18n="pendact.back">Back</span></button>
     <div id="adm597-access-pending-body"></div>
+  </div>
+  <div class="pend-float adm597-sheet" id="adm597-float-access-rejected" style="display:none" role="dialog">
+    <div class="pend-head">
+      <h2><span id="adm597-access-rejected-title"></span></h2>
+      <button type="button" class="pend-close" id="adm597-access-rejected-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <button type="button" class="back-row" id="adm597-access-rejected-back">‹ <span data-i18n="pendact.back">Back</span></button>
+    <div id="adm597-access-rejected-body"></div>
   </div>
   <div class="pend-float adm597-sheet" id="adm597-float-access-users" style="display:none" role="dialog">
     <div class="pend-head">
@@ -2695,6 +2703,13 @@ cuando no hay declaración legible (decisión 5). -->
         <div id="pending-list"><div class="wempty" data-i18n="admin.noPending">No pending requests.</div></div>
       </div>
     </div>
+    <div id="adm597-store-access-rejected" style="display:none">
+      <div class="adm597-unit" id="adm597-unit-access-rejected">
+        <h3 class="history-title"><span data-i18n="rej.title">Rejected accounts (</span><span id="rejected-count">0</span>)</h3>
+        <p class="progress-hint" data-i18n="rej.note">A rejected account cannot sign in. Restoring it returns it to the pending requests. No data is deleted.</p>
+        <div id="rejected-list"><div class="wempty" data-i18n="rej.empty">No rejected accounts.</div></div>
+      </div>
+    </div>
     <div id="adm597-store-access-users" style="display:none">
       <div class="adm597-unit" id="adm597-unit-access-users">
         <h3 class="history-title" data-i18n="access.users">Users with access</h3>
@@ -3740,7 +3755,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261202-flexibilidad"></script>
+<script type="module" src="app.js?v=20261203-rechazo"></script>
 
 </body>
 </html>
