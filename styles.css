@@ -3105,7 +3105,16 @@ body.nav-lock .sw-fab, body.nav-lock .help-fab, body.nav-lock .share-fab, body.n
    (medido: 9 px de desborde a 430 y a 1200 sin esta regla). */
 #students-list .detail-head:has(.wstrip) .detail-main { overflow-wrap: anywhere; }
 .wstrip-row { display: flex; gap: 4px; }
-.wstrip-d { width: 22px; height: 32px; border-radius: 8px; background: #f4f1e6; color: #8a8578; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+/* PAQUETE 674: la casilla crece en alto (46 px) y se ordena en
+   columna — letra pequeña arriba, quemado en el centro y «kcal»
+   debajo —; el ancho casi no crece en la línea compartida. Las
+   líneas vacías (día sin quemado) no ocupan: regla :empty. */
+.wstrip-d { width: 24px; height: 46px; border-radius: 9px; background: #f4f1e6; color: #8a8578; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.wstrip-l { font-size: 10.5px; font-weight: 700; line-height: 1.1; }
+.wstrip-n { font-size: 12.5px; font-weight: 800; line-height: 1.05; }
+.wstrip-n.long { font-size: 10.5px; }
+.wstrip-u { font-size: 7.5px; font-weight: 600; line-height: 1; opacity: .8; }
+.wstrip-n:empty, .wstrip-u:empty { display: none; }
 .wstrip-d.on { background: #0d9488; color: #fff; }
 .wstrip-legend { font-size: 11px; color: #6b7280; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .wstrip-dot { width: 7px; height: 7px; border-radius: 50%; background: #d9d4c3; flex: none; }
@@ -3113,13 +3122,23 @@ body.nav-lock .sw-fab, body.nav-lock .help-fab, body.nav-lock .share-fab, body.n
 .wstrip-sep { color: #9ca3af; }
 @media (max-width: 560px) {
   .wstrip-row { gap: 3px; }
-  .wstrip-d { width: 18px; height: 27px; border-radius: 7px; font-size: 11.5px; }
+  .wstrip-d { width: 20px; height: 46px; border-radius: 7px; }
+  .wstrip-l { font-size: 9.5px; }
+  .wstrip-n { font-size: 11px; }
+  .wstrip-n.long { font-size: 9px; }
+  .wstrip-u { font-size: 7px; }
   .wstrip-legend { font-size: 10.5px; }
 }
 @media (max-width: 380px) {
   .detail-head { flex-wrap: wrap; }
-  .detail-head .wstrip { order: 3; flex-basis: 100%; margin-left: 0; align-items: flex-start; }
-  .wstrip-d { width: 20px; height: 30px; }
+  .detail-head .wstrip { order: 3; flex-basis: 100%; margin-left: 0; align-items: stretch; }
+  .wstrip-legend { align-self: flex-start; }
+  .wstrip-row { width: 100%; }
+  .wstrip-d { flex: 1 1 0; width: auto; height: 48px; }
+  .wstrip-l { font-size: 10.5px; }
+  .wstrip-n { font-size: 13px; }
+  .wstrip-n.long { font-size: 11px; }
+  .wstrip-u { font-size: 7.5px; }
 }
 .stu-pend-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eef2f5; }
 .stu-pend-item:last-of-type { border-bottom: none; }
