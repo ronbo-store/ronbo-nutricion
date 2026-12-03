@@ -12432,6 +12432,7 @@ async function loadStudentChal(uid) {
       else if (v.kind === 'gluteo') states.gluteo = await gfStateOf(uid);
       else if (v.kind === 'gluteocasa') states.gluteocasa = await ghStateOf(uid);
       else if (v.kind === 'lumbar14') states.lumbar14 = await lbStateOf(uid);
+      else if (v.kind === 'flexibilidad') states.flexibilidad = await fxStateOf(uid);
       else if (v.kind === 'prog22') states.prog22 = await prog22StateOf(uid);
     } catch { states[v.kind] = { state: 'none', plan: null, dayIx: 0 }; }
   }
@@ -51225,6 +51226,7 @@ function propDetailLine(p) {
   if (p.type === 'gfStart') return t('gf.trayStart');
   if (p.type === 'ghStart') return t('gh.trayStart');
   if (p.type === 'lbStart') return t('lb.trayStart');
+  if (p.type === 'fxStart') return t('fx.trayStart');
   if (p.type === 'prog22Review') return t('prog22.trayReview', { n: p.week || '' });
   return p.type === 'change'
     ? t('train.prop.changeLine', { old: p.targetName || '', ex: propExName(p), day: p.dayLabel || '' })
@@ -51479,6 +51481,7 @@ async function loadClientProposals(uid, plans, host) {
   box.querySelectorAll('[data-prop-gfapply]').forEach(b => b.onclick = async () => { await gfApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-ghapply]').forEach(b => b.onclick = async () => { await ghApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-lbapply]').forEach(b => b.onclick = async () => { await lbApplyForStudent(PROP_TRAY.uid); });
+  box.querySelectorAll('[data-prop-fxapply]').forEach(b => b.onclick = async () => { await fxApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-p21next]').forEach(b => b.onclick = () => { openPlanEditor(PROP_TRAY.uid, null); toast(t('plan21.trayNext')); });
   box.querySelectorAll('[data-prop-open]').forEach(b => b.onclick = () => {
     const p = list.find(x => x.id === b.dataset.propOpen); if (!p) return;
@@ -51532,6 +51535,7 @@ function propTrayCardHTML(p) {
       : p.type === 'gfStart' ? `<button class="btn-primary btn-sm" data-prop-gfapply="${esc(p.id)}">${t('gf.trayApply')}</button>`
       : p.type === 'ghStart' ? `<button class="btn-primary btn-sm" data-prop-ghapply="${esc(p.id)}">${t('gh.trayApply')}</button>`
       : p.type === 'lbStart' ? `<button class="btn-primary btn-sm" data-prop-lbapply="${esc(p.id)}">${t('lb.trayApply')}</button>`
+      : p.type === 'fxStart' ? `<button class="btn-primary btn-sm" data-prop-fxapply="${esc(p.id)}">${t('fx.trayApply')}</button>`
       : p.type === 'plan21Next' ? `<button class="btn-primary btn-sm" data-prop-p21next="${esc(p.id)}">${t('plan21.trayOpenEditor')}</button>`
       : (plan ? `<button class="btn-ghost btn-sm" data-prop-open="${esc(p.id)}">${t('train.prop.openEditor')}</button>` : `<span class="muted">${t('train.prop.planGone')}</span>`)) : ''}
   </div></div>`;
@@ -55054,6 +55058,335 @@ async function lbApplyForStudent(uid) {
   let built = lbBuild(inp, { mins });
   if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), [0, 1, 2, 3, 4, 5, 6]); } catch {} }
   await lbDumpToEditor(uid, built);
+}
+
+/* ════════════════════════════════════════════════════════════
+   AUTH-644 · RETO «FLEXIBILIDAD» — sobre el mismo patrón de la
+   637/638/643: puerta fantasma en Retos visible para todos,
+   acceso GRATIS/PAGO configurable desde el nacimiento
+   (app_settings/challenges_access, clave propia 'flexibilidad';
+   sin ajuste = gratis), asignación por entrenador por la
+   bandeja de propuestas (tipo 'fxStart') y auto-inscripción
+   del alumno autogestionado, días señalados (mkd) al crear,
+   puerta de salud NO saltable (planGateState) y enlace corto
+   compartible por la vía de siempre (retoShortURL con el id
+   'flexibilidad').
+   EL RETO (diseño cerrado de Ronald, chat RETOS 2026-11-26):
+   21 días, sesión DIARIA. BASE DE CADERA todos los días, en
+   orden fijo: cambios 90/90 (E258), estiramiento de flexor de
+   cadera en semiarrodillado (E211, variante índice 1),
+   estiramiento de rana (E259), balanceo de aductores (E260),
+   puente de glúteos (E074) y sentadilla profunda mantenida
+   (E216). COMPLEMENTOS: 2 por día, rotando por zona según el
+   día (índice desde 0): zona = día % 3 → 0 espalda
+   [E214, E207, E217], 1 isquios [E212, E210], 2 hombros
+   [E173, E175, E176]; el par del día = lista[ciclo % len] y
+   lista[(ciclo+1) % len], con ciclo = floor(día/3).
+   DOSIS POR SEMANA (semana = floor(día/7)+1; semana 1 = dosis
+   del reel fuente, semanas 2 y 3 un escalón más):
+   Cadera: E258 3 × 12/15/18 reps · E211 vi1 30/40/50 s ×1 ·
+   E259 30/40/50 s ×1 · E260 3 × 12/15/18 reps (por lado, lo
+   dice su ficha) · E074 3 × 15/18/21 reps · E216 30/40/50 s ×1.
+   Complementos: E214 2 × 8/10/12 · E207 30/40/50 s ·
+   E217 30/40/50 s · E212 30/40/50 s · E210 30/40/50 s ·
+   E173 2 × 6/8/10 · E175 2 × 10/12/15 · E176 2 × 8/10/12.
+   Representación de la casa: los de tiempo como lb
+   (repsKind 'time', repsMin/repsMax = segundos, reps 'N seg',
+   descanso '10 s'); los de repeticiones como gh (sets/reps,
+   repsKind 'reps').
+   DISPONIBILIDAD (regla de la casa para retos diarios): el
+   registro pregunta los minutos por día — REGLA DE MINUTOS
+   ADOPTADA Y DECLARADA (FX_MINS = [10, 15, 20, 30]):
+   10 min → solo los 6 de cadera, sin complementos;
+   15 min → sesión completa, 1 vuelta;
+   20 min → sesión completa + 1 serie extra en cada complemento;
+   30 min → 2 vueltas completas (series ×2 en todo).
+   Reto independiente que CONVIVE con la fuerza: no reemplaza
+   el plan de fuerza de la persona. Abierto a CUALQUIER nivel
+   (el declarado de la 635 se lee y se muestra). PRUEBA DE
+   CRECIMIENTO: la misma caja de la casa («Tomar medidas» →
+   Progreso → Medidas; «Mis fotos» → Progreso → Fotos).
+   Nombre de sesión claro por zona: «Cadera y espalda N» /
+   «Cadera e isquios N» / «Cadera y hombros N». Sin
+   colecciones nuevas y con delta CERO de reglas: el plan es
+   un training_plans más (genSource.kind 'flexibilidad',
+   sourceRoutineId 'FLEX21') y la propuesta viaja por
+   nutrition_progress. Logros 642: registrado en
+   achChallengesList con la base común SOLO (sin hito
+   propio). ════════════ */
+const FX_TPL_ID = 'FLEX21';
+const FX_VERSION = 'v1';
+const FX_HIP = [
+  { id: 'E258', kind: 'reps', sets: 3, vals: [12, 15, 18] },
+  { id: 'E211', vi: 1, kind: 'time', sets: 1, vals: [30, 40, 50] },
+  { id: 'E259', kind: 'time', sets: 1, vals: [30, 40, 50] },
+  { id: 'E260', kind: 'reps', sets: 3, vals: [12, 15, 18] },
+  { id: 'E074', kind: 'reps', sets: 3, vals: [15, 18, 21] },
+  { id: 'E216', kind: 'time', sets: 1, vals: [30, 40, 50] } ];
+const FX_ZONES = [
+  [ { id: 'E214', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E207', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [30, 40, 50] } ],
+  [ { id: 'E212', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E210', kind: 'time', sets: 1, vals: [30, 40, 50] } ],
+  [ { id: 'E173', kind: 'reps', sets: 2, vals: [6, 8, 10] }, { id: 'E175', kind: 'reps', sets: 2, vals: [10, 12, 15] }, { id: 'E176', kind: 'reps', sets: 2, vals: [8, 10, 12] } ] ];
+const FX_ZONE_KEYS = ['fx.sessBack', 'fx.sessHam', 'fx.sessSh'];
+const FX_MINS = [10, 15, 20, 30];
+let FX_ACCESS = undefined;   /* undefined = sin leer · null = sin ajuste (gratis) · {mode} */
+async function fxAccessLoad() {
+  if (FX_ACCESS !== undefined) return FX_ACCESS;
+  try { const s = await getDoc(doc(db, 'app_settings', 'challenges_access')); FX_ACCESS = s.exists() ? (s.data() || null) : null; }
+  catch { FX_ACCESS = null; }
+  return FX_ACCESS;
+}
+function fxAccessMode() {
+  const m = FX_ACCESS && FX_ACCESS.flexibilidad && FX_ACCESS.flexibilidad.mode;
+  return m === 'paid' ? 'paid' : 'free';
+}
+async function fxSetAccess(mode) {
+  const me = chalMe(); if (!me) return false;
+  try {
+    await setDoc(doc(db, 'app_settings', 'challenges_access'), { flexibilidad: { mode: mode === 'paid' ? 'paid' : 'free', updatedBy: me, updatedAt: serverTimestamp() } }, { merge: true });
+    FX_ACCESS = { ...(FX_ACCESS || {}), flexibilidad: { mode: mode === 'paid' ? 'paid' : 'free' } };
+    return true;
+  } catch { return false; }
+}
+async function fxPaidOk(uid) {
+  if (fxAccessMode() === 'free') return true;
+  try { const s = await getDoc(doc(db, 'memberships', uid)); return s.exists() && (s.data() || {}).status === 'activa'; } catch { return false; }
+}
+function fxZoneOf(dayIx) { return ((dayIx % 3) + 3) % 3; }
+function fxComplementsFor(dayIx) {
+  const list = FX_ZONES[fxZoneOf(dayIx)];
+  const ciclo = Math.floor(dayIx / 3);
+  return [list[ciclo % list.length], list[(ciclo + 1) % list.length]];
+}
+function fxSessionDay(dayIx, mins, first) {
+  const wk = Math.min(Math.floor(dayIx / 7), 2);
+  const specs = FX_HIP.map(s => ({ ...s, comp: false }));
+  if (mins >= 15) for (const s of fxComplementsFor(dayIx)) specs.push({ ...s, comp: true });
+  const exs = [];
+  for (const spec of specs) {
+    const e2 = LIB_BY_ID[spec.id] || null; if (!e2) continue;
+    let name = libNameOf(e2);
+    const dose = spec.vals[wk];
+    let sets = spec.sets;
+    if (mins >= 30) sets = sets * 2;
+    else if (mins >= 20 && spec.comp) sets = sets + 1;
+    const ex = { name, sets,
+      note: first ? t('plan21.noteCalib') : '',
+      exerciseId: spec.id, photoUrl: e2.foto_url || '', videoUrl: (e2.video_youtube_url || e2.video_url) || '',
+      rest: '10 s', rest_en: '10 s',
+      warmup: exs.length === 0 ? (LANG === 'es' ? 'Series de aproximación' : 'Warm-up sets') : '', warmup_en: 'Warm-up sets' };
+    if (spec.kind === 'time') { ex.reps = dose + ' seg'; ex.repsMin = dose; ex.repsMax = dose; ex.repsKind = 'time'; }
+    else { ex.reps = String(dose); ex.repsMin = dose; ex.repsMax = dose; ex.repsKind = 'reps'; }
+    if (spec.vi != null) {
+      const v = Array.isArray(e2.variantes) ? e2.variantes[spec.vi] : null;
+      if (v && !v.es_estandar) { ex.variantIndex = spec.vi; ex.name = (LANG === 'es' ? v.nombre_es : v.nombre_en) || name; }
+    }
+    exs.push(ex);
+  }
+  return { exs };
+}
+function fxBuild(inp, opts) {
+  opts = opts || {};
+  const mins = FX_MINS.includes(opts.mins) ? opts.mins : 15;
+  const avail = [0, 1, 2, 3, 4, 5, 6];
+  const startISO = opts.startISO || plan21StartISO({ ...inp, udata: { ...(inp.udata || {}), availDays: avail } });
+  const days = [], notes = [];
+  for (let i = 0; i < 21; i++) {
+    const built = fxSessionDay(i, mins, i === 0);
+    days.push({ label: t(FX_ZONE_KEYS[fxZoneOf(i)]) + ' ' + (i + 1), exercises: built.exs });
+  }
+  notes.push(t('fx.noteTrim'));
+  notes.push(t('fx.noteProg'));
+  notes.push(t('fx.circuitNote'));
+  notes.push(t('fx.noteDaily'));
+  return { days, startsAt: startISO, endsAt: planISOAddDays(startISO, 20), notes: notes.join(' · '),
+    hp: inp.hp, equipAssumed: false, availDays: avail, minsPerDay: mins };
+}
+async function fxCreatePlan(uid, built, birth) {
+  const gate = await planGateState(uid);
+  const hold = gate !== 'valid';
+  const data = {
+    clientUid: uid, title: t('fx.planTitle'), notes: built.notes, days: built.days,
+    active: false, startsAt: built.startsAt, endsAt: built.endsAt, sessionsPerWeek: 7, durationPreset: null,
+    createdBy: (birth && birth.createdBy) || uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    healthHold: hold, holdAuto: hold,
+    sourceRoutineId: FX_TPL_ID, sourceRoutineVersion: FX_VERSION,
+    genSource: { kind: 'flexibilidad', version: FX_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay },
+    fxState: 'proposed' };
+  if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
+  if (built.markedShift) data.markedShift = built.markedShift;
+  if (hold) data.holdSince = serverTimestamp();
+  const ref = await addDoc(collection(db, 'training_plans'), data);
+  return { id: ref.id, hold };
+}
+async function fxActivate(planId, uid) {
+  await setDoc(doc(db, 'training_plans', planId), { active: true, fxState: 'active', healthHold: false, holdAuto: false, updatedAt: serverTimestamp() }, { merge: true });
+  const others = await fetchPlans(uid);
+  for (const o of others) if (o.id !== planId && o.active === true) {
+    try { await setDoc(doc(db, 'training_plans', o.id), { active: false, updatedAt: serverTimestamp() }, { merge: true }); } catch {}
+  }
+}
+async function fxStateOf(uid) {
+  let plans = [];
+  try { plans = await fetchPlans(uid); } catch {}
+  const mine = plans.filter(p => p && p.genSource && p.genSource.kind === 'flexibilidad');
+  const today = todayISO();
+  for (const p of mine) {
+    if (p.active === true && p.healthHold !== true) return { state: 'active', plan: p };
+  }
+  for (const p of mine) {
+    if (p.healthHold === true) return { state: 'hold', plan: p };
+    if ((p.fxState || 'proposed') === 'proposed' && String(p.endsAt || '') >= today) return { state: 'proposed', plan: p };
+  }
+  if (mine.length) return { state: 'done', plan: mine[0] };
+  try {
+    const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
+    let pend = false;
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'fxStart' && v.status === 'pending') pend = true; });
+    if (pend) return { state: 'review', plan: null };
+  } catch {}
+  return { state: 'none', plan: null };
+}
+function fxDoorHTML() {
+  const st = (typeof CHAL !== 'undefined' && CHAL.fx) || { state: 'none' };
+  const mode = fxAccessMode();
+  let inner = '';
+  if (st.state === 'active' && st.plan) {
+    const dayIx = Math.round((Date.parse(todayISO() + 'T12:00:00') - Date.parse(String(st.plan.startsAt) + 'T12:00:00')) / 86400000);
+    const dn = Math.max(1, Math.min(21, Math.max(dayIx, 0) + 1));
+    const wk = Math.floor((dn - 1) / 7) + 1;
+    inner = `<p class="p21-progress"><b>${esc(t('fx.stateActive', { n: dn, w: wk }))}</b></p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="fxview">${esc(t('fx.viewBtn'))}</button><button type="button" class="btn-ghost" data-chal-act="fxopen">${esc(t('fx.growthTitle'))}</button></div>`;
+  } else if (st.state === 'proposed') {
+    inner = `<p class="progress-hint">${esc(t('fx.stateProposed'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="fxopen">${esc(t('fx.activateBtn'))}</button></div>`;
+  } else if (st.state === 'review') {
+    inner = `<p class="progress-hint">${esc(t('fx.stateReview'))}</p>`;
+  } else if (st.state === 'hold') {
+    inner = `<p class="progress-hint">${esc(t('fx.stateHold'))}</p>`;
+  } else if (st.state === 'done') {
+    inner = `<p class="chal-metric">${esc(t('fx.stateDone'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="fxopen">${esc(t('fx.growthTitle'))}</button></div>`;
+  } else {
+    inner = `<p class="chal-metric">${esc(t('fx.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="fxopen">${esc(t('fx.enterBtn'))}</button></div>`;
+  }
+  const share = chalCanManage() ? retoShareCardHTML('flexibilidad') : '';
+  return `<div class="chal-item chal-fx"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('fx.name'))} · ${esc(t('fx.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('fx.accessPaid') : t('fx.accessFree'))}</p>${inner}${share}</div>`;
+}
+/* ── LA PANTALLA DEL RETO FLEXIBILIDAD (#fx-float): pantalla
+   propia con «Volver» fijo, como las demás de la casa. ── */
+let FX_UI = null;
+function fxClose() { const fl = $('fx-float'); if (fl) fl.style.display = 'none'; FX_UI = null; try { if (typeof NAV_TAB !== 'undefined' && NAV_TAB === 'challenges') chalLoad(true).then(() => { try { chalRenderPaint(); } catch {} }); } catch {} }
+async function fxOpen() {
+  const fl = $('fx-float'); if (!fl) return;
+  fl.style.display = '';
+  const bk = $('fx-back'); if (bk) bk.onclick = () => fxClose();
+  const body = $('fx-body'); if (body) body.innerHTML = `<div class="wempty compact">${esc(t('train.loading'))}</div>`;
+  const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  await libEnsure();
+  await fxAccessLoad();
+  const inp = await plan21FetchInputs(me);
+  const st = await fxStateOf(me);
+  FX_UI = { inp, state: st, mins: 15, mkd: null, built: null, paidOk: await fxPaidOk(me) };
+  FX_UI.built = fxBuild(inp, { mins: FX_UI.mins });
+  FX_UI.mkd = mkdStepNew(me, inp.mkd, FX_UI.built);
+  fxPaint();
+}
+function fxGrowthHTML() {
+  return `<div class="p22-box"><p class="p22-route-n">${esc(t('fx.growthTitle'))}</p><p class="wiz-body">${esc(t('fx.growthBody'))}</p>
+  <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn-primary" id="fx-meas">${esc(t('fx.measBtn'))}</button><button type="button" class="btn-ghost" id="fx-photos">${esc(t('fx.photosBtn'))}</button></div></div>`;
+}
+function fxWireGrowth(body) {
+  const m = body.querySelector('#fx-meas'); if (m) m.onclick = () => { fxClose(); try { navOpenPage('progress'); progSetSub('medidas'); } catch {} };
+  const p = body.querySelector('#fx-photos'); if (p) p.onclick = () => { fxClose(); try { navOpenPage('progress'); progSetSub('fotos'); } catch {} };
+}
+function fxPaint() {
+  const body = $('fx-body'); if (!body || !FX_UI) return;
+  const U = FX_UI, st = U.state || { state: 'none' };
+  const tt = $('fx-title'); if (tt) tt.textContent = t('fx.sheetTitle');
+  if (st.state === 'proposed' && st.plan) {
+    body.innerHTML = `<div class="p22-box"><p class="p22-route-n">${esc(t('fx.planTitle'))}</p>
+      <p class="wiz-body">${esc(t('fx.proposedBody'))}</p>
+      <p class="progress-hint">${esc(t('plan21.sheetStart', { date: plan21DateLabel(st.plan.startsAt), date2: plan21DateLabel(st.plan.endsAt) }))}</p>
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="fx-activate">${esc(t('fx.activateBtn'))}</button></div></div>` + fxGrowthHTML() + `<div data-ach-float="flexibilidad"></div>`;
+    try { achFillFloat('flexibilidad', st.plan); } catch {}
+    const ab = $('fx-activate');
+    if (ab) ab.onclick = async () => { ab.disabled = true; const me = auth.currentUser && auth.currentUser.uid; try { await fxActivate(st.plan.id, me); toast(t('fx.activatedOk')); fxClose(); try { loadMyTraining(); } catch {} } catch { toast(t('train.saveError'), true); ab.disabled = false; } };
+    fxWireGrowth(body);
+    return;
+  }
+  if (st.state === 'review') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('fx.sentReview'))}</p></div>`; return; }
+  if (st.state === 'hold') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('plan21.startedHold'))}</p></div>` + fxGrowthHTML() + `<div data-ach-float="flexibilidad"></div>`; fxWireGrowth(body); try { achFillFloat('flexibilidad', st.plan); } catch {} return; }
+  if (st.state === 'active') { fxClose(); try { navOpenPage('train'); } catch {} return; }
+  if (st.state === 'done') { body.innerHTML = fxGrowthHTML() + `<div data-ach-float="flexibilidad"></div>`; fxWireGrowth(body); try { achFillFloat('flexibilidad', st.plan); } catch {} return; }
+  const lvl = lvlDeclaredOf(U.inp.udata);
+  const minBtns = FX_MINS.map(m => `<button type="button" class="wiz-chip${U.mins === m ? ' sel' : ''}" data-fx-min="${m}" aria-pressed="${U.mins === m}">${esc(t('fx.minOpt', { n: m }))}</button>`).join('');
+  const sessList = (U.built ? U.built.days : []).map(d => `<p class="wiz-body">${esc(d.label)} · ${esc((d.exercises || []).map(e => e.name).join(' · '))}</p>`).join('');
+  const paidBlock = fxAccessMode() === 'paid' && !U.paidOk ? `<p class="wiz-body" style="color:#b45309">${esc(t('fx.paidNote'))}</p>` : '';
+  body.innerHTML = `
+    <p class="wiz-body">${esc(t('fx.intro'))}</p>
+    <p class="wiz-body">${esc(t('fx.levelLine', { lvl: lvl ? t('train.auto.lvl.' + lvl) : t('fx.levelAny') }))}</p>
+    <p class="wiz-body">${esc(t('fx.dailyLine'))}</p>
+    <h3 class="wiz-h">${esc(t('fx.minsQ'))}</h3><div class="wiz-chips">${minBtns}</div>
+    <div id="fx-mkd"></div>
+    <div class="p22-box"><p class="p22-route-n">${esc(t('fx.planTitle'))}</p>${sessList}</div>
+    ${fxGrowthHTML()}
+    ${paidBlock}
+    <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="fx-create"${fxAccessMode() === 'paid' && !U.paidOk ? ' disabled' : ''}>${esc(t('fx.createBtn'))}</button></div>`;
+  body.querySelectorAll('[data-fx-min]').forEach(b => b.onclick = () => { U.mins = Number(b.dataset.fxMin); fxRebuild(); fxPaint(); });
+  const mkdBox = $('fx-mkd'); if (mkdBox && U.mkd) { mkdBox.innerHTML = mkdStepHTML(U.mkd); mkdStepWire(mkdBox, U.mkd, fxPaint); }
+  fxWireGrowth(body);
+  const cb = $('fx-create'); if (cb) cb.onclick = () => fxCreate();
+}
+function fxRebuild() {
+  const U = FX_UI; if (!U) return;
+  U.built = fxBuild(U.inp, { mins: U.mins });
+  if (U.mkd) U.mkd.built = U.built;
+}
+async function fxCreate() {
+  const U = FX_UI; if (!U) return;
+  const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  const btn = $('fx-create'); if (btn) { btn.disabled = true; btn.textContent = t('fx.creating'); }
+  try {
+    if (!plan21SelfManaged()) {
+      await setDoc(doc(db, 'nutrition_progress', `${me}_fxstart_${Date.now()}`), {
+        kind: 'planProposal', ownerUid: me, uid: me, planId: '', planTitle: t('fx.planTitle'),
+        type: 'fxStart', sourceTemplateId: FX_TPL_ID, mins: U.mins,
+        note: '', status: 'pending', createdAt: serverTimestamp() });
+      U.state = { state: 'review', plan: null };
+      toast(t('fx.sentReview'));
+      fxPaint();
+      return;
+    }
+    let built = fxBuild(U.inp, { mins: U.mins });
+    try { built = mkdAdjust(built, mkdBlockedDates(U.mkd), [0, 1, 2, 3, 4, 5, 6]); } catch {}
+    const res = await fxCreatePlan(me, built, {});
+    U.state = { state: res.hold ? 'hold' : 'proposed', plan: { id: res.id, startsAt: built.startsAt, endsAt: built.endsAt } };
+    fxPaint();
+  } catch { toast(t('train.saveError'), true); if (btn) { btn.disabled = false; btn.textContent = t('fx.createBtn'); } }
+}
+async function fxDumpToEditor(uid, built) {
+  openPlanEditor(uid, null);
+  await libEnsure();
+  const daysBox = $('pl-days');
+  if (daysBox) { daysBox.innerHTML = ''; built.days.forEach(d => daysBox.appendChild(planDayRow(d))); }
+  if ($('pl-title')) $('pl-title').value = t('fx.planTitle');
+  if ($('pl-notes')) $('pl-notes').value = built.notes || '';
+  if ($('pl-start')) $('pl-start').value = built.startsAt;
+  if ($('pl-end')) $('pl-end').value = built.endsAt;
+  planCtx.genSource = { kind: 'flexibilidad', version: FX_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay };
+  planCtx.tplSource = { id: FX_TPL_ID, version: FX_VERSION };
+  planCtx.plan21Spw = 7;
+  planTouched = true;
+}
+async function fxApplyForStudent(uid) {
+  await libEnsure();
+  const inp = await plan21FetchInputs(uid);
+  let mins = 15, marked = null;
+  try {
+    const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'fxStart' && v.status === 'pending') { if (FX_MINS.includes(v.mins)) mins = v.mins; if (v.marked && Array.isArray(v.marked.blocked) && v.marked.blocked.length) marked = v.marked; } });
+  } catch {}
+  let built = fxBuild(inp, { mins });
+  if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), [0, 1, 2, 3, 4, 5, 6]); } catch {} }
+  await fxDumpToEditor(uid, built);
 }
 
 /* --- La hoja de arranque del alumno (desde su catálogo, D6) --- */
@@ -77193,6 +77526,7 @@ const CHAL = {
   gf: null,            // AUTH-637: estado de Glúteo Fuerte en Retos (gfStateOf)
   gh: null,            // AUTH-638: estado de Glúteo en Casa en Retos (ghStateOf)
   lb: null,            // AUTH-643: estado del Reto Lumbar 14 en Retos (lbStateOf)
+  fx: null,            // AUTH-644: estado del Reto Flexibilidad en Retos (fxStateOf)
   featured: undefined, // AUTH-518: ajuste del destacado (challenges_featured/current); undefined = aún no leído, null = sin ajuste (cae al Plan 21)
   userNames: {},       // AUTH-518: uid -> nombre visible (para «Asignado por»)
 };
@@ -77442,6 +77776,8 @@ async function chalLoad(force) {
     try { CHAL.gh = await ghStateOf(me); } catch { CHAL.gh = { state: 'none', plan: null }; }
     try { await lbAccessLoad(); } catch {}
     try { CHAL.lb = await lbStateOf(me); } catch { CHAL.lb = { state: 'none', plan: null }; }
+    try { await fxAccessLoad(); } catch {}
+    try { CHAL.fx = await fxStateOf(me); } catch { CHAL.fx = { state: 'none', plan: null }; }
     /* AUTH-586 (puntos 1 y 7): la inscripción de SOLO
        alimentación no crea plan de entrenamiento y el estado
        del plan no la veía: la tarjeta enseñaba «Empezar» a
@@ -77812,6 +78148,7 @@ function achChallengesList() {
     { kind: 'gluteo', genKind: 'gluteo', titleKey: 'gf.name' },
     { kind: 'gluteocasa', genKind: 'gluteocasa', titleKey: 'gh.name' },
     { kind: 'lumbar14', genKind: 'lumbar14', titleKey: 'lb.name' },
+    { kind: 'flexibilidad', genKind: 'flexibilidad', titleKey: 'fx.name' },
     { kind: 'prog22', genKind: 'prog22', titleKey: 'prog22.name' }
   ];
 }
@@ -77924,6 +78261,7 @@ function achOwnPlan(cfg) {
     if (cfg.kind === 'gluteo') return (CHAL.gf && CHAL.gf.plan) || null;
     if (cfg.kind === 'gluteocasa') return (CHAL.gh && CHAL.gh.plan) || null;
     if (cfg.kind === 'lumbar14') return (CHAL.lb && CHAL.lb.plan) || null;
+    if (cfg.kind === 'flexibilidad') return (CHAL.fx && CHAL.fx.plan) || null;
     if (cfg.kind === 'prog22') return (CHAL.p22 && CHAL.p22.plan) || null;
   } catch {}
   return null;
@@ -78008,6 +78346,7 @@ function achStuVigentesList() {
     { kind: 'gluteo', id: GF_TPL_ID, titleKey: 'gf.name', descKey: 'gf.subtitle', tagKey: 'gf.tagline' },
     { kind: 'gluteocasa', id: GH_TPL_ID, titleKey: 'gh.name', descKey: 'gh.subtitle', tagKey: 'gh.tagline' },
     { kind: 'lumbar14', id: LB_TPL_ID, titleKey: 'lb.name', descKey: 'lb.subtitle', tagKey: 'lb.tagline' },
+    { kind: 'flexibilidad', id: FX_TPL_ID, titleKey: 'fx.name', descKey: 'fx.subtitle', tagKey: 'fx.tagline' },
     { kind: 'prog22', id: PROG22_TPL_ID, titleKey: 'prog22.name', descKey: 'prog22.subtitle', tagKey: 'prog22.tagline' }
   ];
 }
@@ -78865,7 +79204,7 @@ function chalRenderPaint() {
      no se pinta como caja suelta debajo: va INTEGRADO dentro
      de la tarjeta del reto (chalP21CardDecorate), solo para
      admin/entrenador, como antes. */
-  body.innerHTML = chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '') + prog22DoorHTML() + gfDoorHTML() + ghDoorHTML() + lbDoorHTML();
+  body.innerHTML = chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '') + prog22DoorHTML() + gfDoorHTML() + ghDoorHTML() + lbDoorHTML() + fxDoorHTML();
   try { achWireFolds(body); } catch {}
   try { achCelebRunOwn(); } catch {}
   const st = CHAL.p21;
@@ -78996,6 +79335,8 @@ function chalActDispatch(el) {
   else if (act === 'gfopen') { gfOpen(); }
   else if (act === 'ghopen') { ghOpen(); }
   else if (act === 'lbopen') { lbOpen(); }
+  else if (act === 'fxopen') { fxOpen(); }
+  else if (act === 'fxview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'lbview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'ghview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'gfview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
