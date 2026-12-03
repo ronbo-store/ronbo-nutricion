@@ -38716,74 +38716,34 @@ function sessReflOfDay() {
   const tt = title[LANG] || title.en || title.es || '';
   return { e, title: tt, text, long: text.length > SESS_REFL_LONG };
 }
-/* El titular de un artículo sin título propio: sus primeras
-   palabras (recorte de exhibición de su propio arranque,
-   nunca un texto nuevo). */
-function sessReflHeadline(r) {
-  if (r.title) return r.title;
-  const flat = String(r.text || '').replace(/\s+/g, ' ').trim();
-  if (flat.length <= 64) return flat;
-  const cut = flat.slice(0, 64);
-  const sp = cut.lastIndexOf(' ');
-  return (sp > 24 ? cut.slice(0, sp) : cut) + '…';
-}
-/* ═══ AUTH-491 · EL MENSAJE Y LA REFLEXIÓN NACEN
-   PLEGADOS EN LA COMPLETA (órdenes de Ronald, 2026-11-17
-   13:04 CST, diseño aprobado 13:11): el cuadro maximizado
-   debe verse ENTERO en la pantalla, sin hacer scroll para
-   llegar a Minimizar — las dos tarjetas altas (el mensaje
-   del día y la reflexión de hoy) pasan a UNA línea cada
-   una, con su contenido intacto tras un toque. El estado
-   del pliegue vive SOLO en memoria y nace cerrado CADA
-   DÍA (sessFoldDaySync lo reinicia al cambiar la fecha):
-   ni el latido de cada segundo ni el repintado lo pierden,
-   porque los dos estados entran en la firma de
-   sessFullSync. Fuera de esta vista, las dos tarjetas se
-   pintan como siempre. ═══ */
-/* ═══ AUTH-494 · LA REFLEXIÓN NACE ABIERTA (decisión de
-   Ronald, 2026-11-18, traspasada desde el chat
-   «Biblioteca»): en la completa, la «Reflexión de hoy» se
-   pinta EXPANDIDA desde el primer pintado de cada día —
-   la frase corta con su tarjeta entera en el sitio, y el
-   artículo con su tarjeta entera en el sitio (título,
-   texto completo, fuente y su escucha, sin abrir la hoja)
-   — tal como hoy se ve al abrirla. Ronald aceptó
-   expresamente que la página crezca hacia abajo: el
-   objetivo «sin scroll» de AUTH-491 cede SOLO para este
-   bloque; Minimizar sigue fijo como pie fuera del cuerpo
-   y el «Mensaje del día» NO cambia (sigue naciendo
-   plegado). Plegarla sigue siendo posible desde su
-   cabecera, y su línea plegada conserva el toque de
-   siempre (la frase se despliega en el sitio; el artículo
-   abre su hoja). La escucha en el sitio vive en
-   SESS_REFL_LISTEN y entra en la firma de sessFullSync,
-   como los dos estados de pliegue. ═══ */
-/* ═══ AUTH-504 · LA REFLEXIÓN NACE PLEGADA (orden directa
-   de Ronald, 2026-11-19, con su captura del cuadro con la
-   Reflexión desplegada ocupando la pantalla: «No quiero
-   que esta área de reflexión salga nunca desplegado,
-   quiero que nazca plegado»): revierte el nacimiento
-   abierto de AUTH-494 — SESS_REFL_OPEN nace en false,
-   como SESS_MSG_OPEN desde AUTH-491, en el inicializador
-   y en el reinicio diario de sessFoldDaySync. El bloque
-   se pinta en su línea plegada en cada pintado fresco;
-   desplegarla sigue siendo posible con su gesto de
-   siempre (la frase se despliega en el sitio; el artículo
-   abre su hoja, con su escucha dentro; la tarjeta entera
-   en el sitio y su escucha de AUTH-494 quedan intactas
-   tras el gesto). El Mensaje no cambia. ═══ */
-let SESS_MSG_OPEN = false;
-let SESS_REFL_OPEN = false;
-let SESS_REFL_LISTEN = false;
-/* VISTA EN UNA PANTALLA (2026-11-27) · L1: la puerta única
-   «Del día» que funde las tres tarjetas plegadas del panel
-   (mensaje · reflexión · lecturas) en una sola línea de
-   50 px mientras la sesión manda; desplegada, las tres
-   tarjetas se pintan como siempre, cada una con su gesto.
-   Solo pantalla, como sus hermanas: nace plegada cada día
-   (sessFoldDaySync) y su término DD entra en las firmas
-   de sessFullSync. */
-let SESS_DAYDOOR_OPEN = false;
+/* ═══ 675 · LAS DOS LÍNEAS DEL DÍA, SIN PUERTA (orden de
+   Ronald, 2026-12-03, con su captura: «Ese botón para
+   desplegar el mensaje del día no es necesario. Que quede
+   reflexión del día y mensaje plegado es suficiente»):
+   la puerta única «Del día» de la L1 — que fundía el
+   Mensaje, la Reflexión y la puerta de «Mis lecturas» —
+   desaparece, y el Mensaje y la Reflexión vuelven a ser
+   DOS líneas plegadas propias, como antes de la puerta,
+   cada una con SOLO su nombre (decisión de Ronald: sin
+   anticipo del contenido) y cada una abriendo su HOJA al
+   toque — ya nada se despliega en el sitio y la página
+   no crece por estas piezas. Con ellas se retiran los
+   estados de pliegue en el sitio (SESS_MSG_OPEN,
+   SESS_REFL_OPEN y SESS_DAYDOOR_OPEN, con su reinicio
+   diario sessFoldDaySync, que sin ellos queda sin
+   función y se retira también), la escucha de la
+   Reflexión en el sitio (SESS_REFL_LISTEN: la escucha
+   vive SOLO dentro de la hoja del artículo, y solo para
+   el artículo largo) y el titular de exhibición
+   (sessReflHeadline). La puerta de géneros
+   (sessGenreDoorHTML) y el bloque fundido
+   (sessReflBlockHTML) también se retiran: «Mis lecturas»
+   no vuelve a la sesión — su casa es «Mi perfil»,
+   intacta. Queda la historia: AUTH-491 nació las dos
+   líneas plegadas desplegables en el sitio; AUTH-494
+   abrió la Reflexión al nacer y AUTH-504 la devolvió a
+   plegada; la L1 las fundió en la puerta que hoy se
+   retira. ═══ */
 /* AUTH-500 · EL ESTADO DEL BOTÓN DE VOZ: solo pantalla — la
    escucha en curso (st/ck/si), su reconocimiento vivo, el
    recibo o aviso nacido del último dictado (note, con la
@@ -38793,61 +38753,28 @@ let SESS_DAYDOOR_OPEN = false;
    término de la firma de sessFullSync. Nada de esto se
    guarda: muere con el contexto, como FLOW_AREA_FOLD. */
 let SESS_VOICE = { st: 'idle', ck: '', si: -1, seq: 0, note: null, rec: null, cancelled: false, sheetCk: '', wired: false };
-let SESS_FOLD_DAY = '';
-function sessFoldDaySync() {
-  const hoy = todayISO();
-  if (SESS_FOLD_DAY !== hoy) { SESS_FOLD_DAY = hoy; SESS_MSG_OPEN = false; SESS_REFL_OPEN = false; SESS_DAYDOOR_OPEN = false; if (SESS_REFL_LISTEN) { SESS_REFL_LISTEN = false; try { moveAudioStop(); } catch {} } }
-}
+/* 675: la línea de la Reflexión — sin reflexión activa
+   (banco vacío) se conserva BYTE A BYTE la tarjeta
+   honesta de siempre; con reflexión, SOLO la línea
+   plegada con su nombre (su nombre de siempre,
+   «Reflexión de hoy»; sin titular ni texto), y el toque
+   abre la hoja del artículo — para el artículo largo y
+   para la frase corta por igual. La frase corta sigue
+   SIN escucha: su hoja no la pinta (palabra de Ronald,
+   2026-11-14). */
 function sessReflHTML() {
   const r = sessReflOfDay();
   const lab = `<div class="sf-card-lab">📖 ${esc(t('sess.reflToday'))}</div>`;
   if (!r) return `<div class="sf-card">${lab}<div class="sf-refl-text">${esc(t('move.empty'))}</div></div>`;
-  const famKey = { motiv: 'move.famMotiv', cap: 'move.famCap', tip: 'move.famTip', clave: 'move.famClave' }[r.e.fam] || '';
-  const fam = famKey ? `<div class="sf-refl-fam">${esc(t(famKey))}</div>` : '';
-  if (r.long) {
-    /* R4 + AUTH-491: artículo — la línea plegada lleva el
-       titular y su «leerlo o escucharlo ›»; el toque abre
-       la hoja del artículo COMO HOY (data-sess-art="open",
-       el oyente de documento de siempre). La línea única no
-       admite el rótulo largo ni la línea de artículo
-       entera: viajan el rótulo corto (sess.reflTag) y la
-       forma corta de la línea (sess.listenShort).
-       AUTH-494: la línea plegada ya solo se alcanza si la
-       persona pliega la tarjeta abierta; nace ABIERTA, con
-       la tarjeta entera EN EL SITIO — su cabecera para
-       replegar, la familia, el título, el texto completo,
-       la fuente y su botón de escucha
-       (data-sess-art="listen-panel": la misma voz de la
-       hoja, sin abrir la hoja) — y el cuerpo SÍ viaja en
-       el panel desde este paquete, por la orden expresa
-       de Ronald de que la página crezca hacia abajo.
-       AUTH-504 (2026-11-19): ese nacimiento abierto quedó
-       revertido por orden expresa de Ronald — el bloque
-       nace PLEGADO en esta línea, como el Mensaje, y la
-       tarjeta entera en el sitio ya no es el nacimiento. */
-    if (!SESS_REFL_OPEN) return `<button type="button" class="sf-card sf-foldcard" data-sess-art="open"><span class="sf-fold-ic" aria-hidden="true">📖</span><span class="sf-fold-lab">${esc(t('sess.reflTag'))}</span><span class="sf-fold-txt">${esc(sessReflHeadline(r))}</span><span class="sf-fold-link">${esc(t('sess.listenShort'))} ›</span></button>`;
-    const titleA = moveTitleOf(r.e), bodyA = moveBodyOf(r.e);
-    const ttA = titleA[LANG] || titleA.en || titleA.es || '';
-    const txA = bodyA[LANG] || bodyA.en || bodyA.es || '';
-    return `<div class="sf-card"><button type="button" class="sf-fold-head" data-sess-fold="refl"><span class="sf-card-lab">📖 ${esc(t('sess.reflToday'))}</span><span class="sf-fold-chev" aria-hidden="true">⌃</span></button>${fam}${ttA ? `<div class="sf-art-title">${esc(ttA)}</div>` : ''}<div class="sf-art-text">${esc(txA)}</div>${r.e.src ? `<div class="sf-refl-src">${esc(r.e.src)}</div>` : ''}<button type="button" class="sf-art-listen" data-sess-art="listen-panel">${SESS_REFL_LISTEN ? '🔇 ' + esc(t('move.stopListen')) : '🔊 ' + esc(t('move.listen'))}</button></div>`;
-  }
-  /* R3: frase corta — entera, con su fuente, y SIN botón de
-     escuchar: esa voz no es cercana ni reflexiva (palabra
-     de Ronald, 2026-11-14). La escucha vive solo dentro de
-     la hoja del artículo. AUTH-491: se despliega EN EL
-     SITIO (no tiene hoja), con su tarjeta de siempre
-     entera — familia, texto y fuente — y su cabecera para
-     replegar. AUTH-494: nació ABIERTA (SESS_REFL_OPEN en
-     true cada día); AUTH-504 la devuelve a nacer PLEGADA
-     (SESS_REFL_OPEN en false, como el Mensaje): su línea
-     es la de 491 y su gesto la despliega en el sitio. */
-  const full = moveCardText({ kind: 'bank', e: r.e });
-  if (!SESS_REFL_OPEN) return `<button type="button" class="sf-card sf-foldcard" data-sess-fold="refl"><span class="sf-fold-ic" aria-hidden="true">📖</span><span class="sf-fold-lab">${esc(t('sess.reflTag'))}</span><span class="sf-fold-txt">${esc(full)}</span><span class="sf-fold-chev" aria-hidden="true">›</span></button>`;
-  return `<div class="sf-card"><button type="button" class="sf-fold-head" data-sess-fold="refl"><span class="sf-card-lab">📖 ${esc(t('sess.reflToday'))}</span><span class="sf-fold-chev" aria-hidden="true">⌃</span></button>${fam}<div class="sf-refl-text">${esc(full)}</div>${r.e.src ? `<div class="sf-refl-src">${esc(r.e.src)}</div>` : ''}</div>`;
+  return `<button type="button" class="sf-card sf-foldcard" data-sess-art="open"><span class="sf-fold-ic" aria-hidden="true">📖</span><span class="sf-fold-lab">${esc(t('sess.reflToday'))}</span><span class="sf-fold-gap" aria-hidden="true"></span><span class="sf-fold-chev" aria-hidden="true">›</span></button>`;
 }
 /* ── LA HOJA DEL ARTÍCULO: el texto completo de la
-   reflexión larga y, SOLO aquí dentro, su escucha
-   (asstSpeak, la voz de siempre de las tarjetas). ── */
+   reflexión y, SOLO aquí dentro y SOLO si es larga, su
+   escucha (la voz grabada de la casa, AUTH-531). 675:
+   la hoja sirve también a la frase corta — la línea de
+   la Reflexión la abre igual — pero la frase corta NO
+   pinta botón de escucha: esa voz no es cercana ni
+   reflexiva (palabra de Ronald, 2026-11-14). ── */
 let SESS_ART = null;
 function sessArticleOpen() {
   const r = sessReflOfDay(); if (!r) return;
@@ -38870,12 +38797,35 @@ function sessArticlePaint() {
     + (tt ? `<div class="sf-art-title">${esc(tt)}</div>` : '')
     + `<div class="sf-art-text">${esc(tx)}</div>`
     + (e.src ? `<div class="sf-refl-src">${esc(e.src)}</div>` : '')
-    + `<button type="button" class="sf-art-listen" data-sess-art="listen">${SESS_ART.listening ? '🔇 ' + esc(t('move.stopListen')) : '🔊 ' + esc(t('move.listen'))}</button>`;
+    + (tx.length > SESS_REFL_LONG ? `<button type="button" class="sf-art-listen" data-sess-art="listen">${SESS_ART.listening ? '🔇 ' + esc(t('move.stopListen')) : '🔊 ' + esc(t('move.listen'))}</button>` : '');   /* 675: la escucha se pinta SOLO si el texto es largo — la frase corta abre esta misma hoja y nunca la gana */
 }
 function sessArticleClose() {
   if (SESS_ART && SESS_ART.listening) { try { moveAudioStop(); } catch {} }
   SESS_ART = null;
   const fl = $('sess-article-float'); if (fl) { fl.style.display = 'none'; fl.innerHTML = ''; }
+  try { coverSync(); } catch {}
+}
+/* ── LA HOJA DEL MENSAJE (675): el texto completo del
+   mensaje del día tras su línea plegada, con el molde
+   de la hoja del artículo. El mensaje se deriva al
+   abrir (shareMsgRevealedFor de hoy), como en la
+   línea; sin mensaje revelado no se abre. ── */
+let SESS_MSG = null;
+function sessMsgOpen() {
+  const msg = shareMsgRevealedFor(todayISO()); if (!msg) return;
+  SESS_MSG = { icon: msg.icon || '🌟', text: msg.text };
+  sessMsgPaint();
+  const fl = $('sess-msg-float'); if (fl) fl.style.display = 'block';
+  try { coverSync(); } catch {}
+}
+function sessMsgPaint() {
+  const fl = $('sess-msg-float'); if (!fl || !SESS_MSG) return;
+  fl.innerHTML = `<div class="sf-art-head"><span class="sf-art-lab">${esc(t('sess.dayMsg'))}</span><button type="button" class="sf-art-x" data-sess-msg="close" aria-label="${esc(t('move.close'))}">✕</button></div>`
+    + `<div class="sf-msg"><span class="sf-msg-ic" aria-hidden="true">${esc(SESS_MSG.icon)}</span><span class="sf-msg-text">${esc(SESS_MSG.text)}</span></div>`;
+}
+function sessMsgClose() {
+  SESS_MSG = null;
+  const fl = $('sess-msg-float'); if (fl) { fl.style.display = 'none'; fl.innerHTML = ''; }
   try { coverSync(); } catch {}
 }
 /* ═══ AUTH-531 · LAS REFLEXIONES Y LAS LECTURAS, GRABADAS
@@ -38894,8 +38844,9 @@ function sessArticleClose() {
    archivo de una pieza falta o falla al cargar, esa escucha
    — y solo esa — suena con asstSpeak como hasta hoy.
    Sin cambios visuales: los botones de escucha y las hojas
-   quedan como están; el estado visible lo siguen llevando
-   SESS_REFL_LISTEN y SESS_ART.listening, y este
+   quedan como están; el estado visible lo lleva
+   SESS_ART.listening — 675 retiró la escucha en el sitio
+   del panel (SESS_REFL_LISTEN) con la puerta — y este
    reproductor lo detiene y lo limpia al terminar.
    Las respuestas del ayudante y los avisos siguen con la
    voz del teléfono: son texto dinámico, fuera de esta
@@ -39041,17 +38992,11 @@ function moveAudioEnded() {
   const id = MOVE_AUDIO.id;
   MOVE_AUDIO.st = 'idle'; MOVE_AUDIO.id = ''; MOVE_AUDIO.tx = '';
   moveAudioMediaSync();
-  if (SESS_REFL_LISTEN) {
-    let rid = '';
-    try { const r = sessReflOfDay(); rid = (r && r.e && r.e.id) || ''; } catch {}
-    if (rid === id) { SESS_REFL_LISTEN = false; try { sessPillTick(); } catch {} }
-  }
   if (SESS_ART && SESS_ART.id === id && SESS_ART.listening) { SESS_ART.listening = false; try { sessArticlePaint(); } catch {} }
 }
 /* Repinta las superficies tras una orden del sistema
    (stop de la pantalla de bloqueo). */
 function moveAudioRepaint() {
-  if (SESS_REFL_LISTEN) { SESS_REFL_LISTEN = false; try { sessPillTick(); } catch {} }
   if (SESS_ART && SESS_ART.listening) { SESS_ART.listening = false; try { sessArticlePaint(); } catch {} }
 }
 /* ── LA PANTALLA COMPLETA: el reloj total en grande, la
@@ -40176,17 +40121,14 @@ function sessVoiceSheetSync() {
   const eb = sheet.querySelector('[data-voice-sheet-edit]');
   if (eb) eb.onclick = () => { const ck2 = SESS_VOICE.sheetCk; sessVoiceSheetClose(); try { sessPanelEditGo(ck2); } catch {} };
 }
-/* AUTH-491 · EL MENSAJE DEL DÍA, PLEGADO EN LA COMPLETA:
-   plegado es una fila-botón de una línea — el icono del
-   mensaje, su rótulo, el texto con elipsis y el «›» — y
-   desplegado es la tarjeta de siempre ENTERA (icono y
-   texto completos), con su cabecera-botón de 44 px para
-   replegar. El contenido no cambia: solo nace plegado en
-   esta vista. */
+/* 675 · EL MENSAJE DEL DÍA, SOLO SU LÍNEA: una fila-botón
+   con el icono del mensaje, su rótulo y el «›» — sin el
+   texto (solo el nombre); el toque abre su hoja
+   (sessMsgOpen). Sin mensaje (antes del revelado de las
+   05:00) no se pinta nada, como siempre. */
 function sessMsgHTML(msg) {
   if (!msg) return '';
-  if (!SESS_MSG_OPEN) return `<button type="button" class="sf-card sf-foldcard" data-sess-fold="msg"><span class="sf-fold-ic" aria-hidden="true">${esc(msg.icon || '🌟')}</span><span class="sf-fold-lab">${esc(t('sess.dayMsg'))}</span><span class="sf-fold-txt">${esc(msg.text)}</span><span class="sf-fold-chev" aria-hidden="true">›</span></button>`;
-  return `<div class="sf-card"><button type="button" class="sf-fold-head" data-sess-fold="msg"><span class="sf-card-lab">${esc(t('sess.dayMsg'))}</span><span class="sf-fold-chev" aria-hidden="true">⌃</span></button><div class="sf-msg"><span class="sf-msg-ic" aria-hidden="true">${esc(msg.icon || '🌟')}</span><span class="sf-msg-text">${esc(msg.text)}</span></div></div>`;
+  return `<button type="button" class="sf-card sf-foldcard" data-sess-msg="open"><span class="sf-fold-ic" aria-hidden="true">${esc(msg.icon || '🌟')}</span><span class="sf-fold-lab">${esc(t('sess.dayMsg'))}</span><span class="sf-fold-gap" aria-hidden="true"></span><span class="sf-fold-chev" aria-hidden="true">›</span></button>`;
 }
 /* AUTH-501 · LA FILA «VER CÓMO SE HACE» CON LA IMAGEN DE LA
    FICHA (diseño aprobado por Ronald el 2026-11-18): el botón de
@@ -40684,37 +40626,13 @@ function sessDayFracFine(plan, di, checks, eff) {
   }
   return slices ? Math.min(1, sum / slices) : 0;
 }
-/* ═══ VISTA EN UNA PANTALLA · L1 (diagnóstico cerrado del
-   2026-11-25, §5): las tres tarjetas plegadas del día — el
-   Mensaje (50), la Reflexión (50) y la puerta de «Mis
-   lecturas» (50), con sus huecos 166 px, el 26 % de la
-   vista en curso — se funden en UNA sola puerta plegada
-   de 50: «📚 Del día: mensaje · reflexión · lecturas ›».
-   Mientras hay sesión, son lectura del día, no controles
-   de la sesión. Plegada, la puerta nombra solo lo que ese
-   día sí se pinta (sin mensaje no lo nombra; sin puerta
-   de géneros — selección ya guardada — no nombra las
-   lecturas). Desplegada, su cabecera la repliega y las
-   tres piezas se pintan BYTE A BYTE como hasta hoy
-   (msgBlk + sessReflBlockHTML, con sus estados y gestos
-   propios intactos: el Mensaje y la Reflexión se siguen
-   desplegando en el sitio y el artículo sigue abriendo
-   su hoja). La puerta manda en las CUATRO composiciones
-   del panel (sin estado, en curso, etapa de calentamiento
-   y día completo). ═══ */
-function sessDayDoorHTML(msgBlk) {
-  if (!SESS_DAYDOOR_OPEN) {
-    const parts = [];
-    if (msgBlk) parts.push(t('sess.dayDoorMsg'));
-    parts.push(t('sess.dayDoorRefl'));
-    if (sessGenreDoorHTML()) parts.push(t('sess.dayDoorRead'));
-    return `<button type="button" class="sf-card sf-foldcard sf-daydoor" data-sess-daydoor="1"><span class="sf-fold-ic" aria-hidden="true">📚</span><span class="sf-fold-lab">${esc(t('sess.dayDoorLab'))}</span><span class="sf-fold-txt">${esc(parts.join(' · '))}</span><span class="sf-fold-chev" aria-hidden="true">›</span></button>`;
-  }
-  return `<div class="sf-card"><button type="button" class="sf-fold-head" data-sess-daydoor="1"><span class="sf-card-lab">📚 ${esc(t('sess.dayDoorLab'))}</span><span class="sf-fold-chev" aria-hidden="true">⌃</span></button></div>` + msgBlk + sessReflBlockHTML();
-}
+/* 675: la puerta única «Del día» (L1, 2026-11-25) se
+   retiró — en las CUATRO composiciones de sessFullSync
+   se pintan en su lugar las dos líneas propias, Mensaje
+   primero y Reflexión después, como dentro de la
+   puerta: msgBlk + sessReflHTML(). */
 function sessFullSync(run) {
   const full = $('sess-full'); if (!full) return;
-  sessFoldDaySync();   /* AUTH-491/494/504: cada día el Mensaje y la Reflexión nacen plegados */
   let st = null; try { st = trainBarState(); } catch {}
   let dc = null;
   if (!st) { try { dc = sessDayCompleteState(run); } catch {} }   /* AUTH-507: ¿el nulo es porque el día está hecho? */
@@ -40731,15 +40649,15 @@ function sessFullSync(run) {
   const cMin = sessCardioMin(run);   /* AUTH-482: el mismo total que la píldora — vivo + cardio incluido */
   const head = `<div class="sf-head"><span class="sess-pill-dot" aria-hidden="true"></span><span class="sf-training">${esc(t('sess.pillPlain'))}</span>${run.label ? `<span class="sf-day">${esc(run.label)}</span>` : ''}</div>`;
   const clockBlk = `<div class="sf-clockrow"><span class="sf-clock" id="sess-full-time">00:00:00</span>${sessTotalTagHTML()}</div>` + sessCardioLineHTML('sf-cardio', cMin);
-  const msgBlk = sessMsgHTML(msg);   /* AUTH-491: el mensaje nace plegado en una línea (sessMsgHTML) */
+  const msgBlk = sessMsgHTML(msg);   /* 675: el mensaje es solo su línea plegada (sessMsgHTML); su hoja lo abre */
   const minBtn = `<button type="button" class="sf-min" data-sess-view="bar">⌄ ${esc(t('sess.minimize'))}</button>`;
   let sig, html;
   let l8On = false;   /* VISTA EN UNA PANTALLA · L8: la composición de cardio final pendiente a ≤740 px de alto lleva la hora total en la cabecera y no la fila del reloj grande — la clase la lee el CSS; esta función la pone y la quita en cada sincronización */
   if (!st && !dc) {
     /* Sin estado del día: reloj, día, mensaje y reflexión —
        ningún ejercicio inventado. */
-    sig = ['fdeg', run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, SESS_MSG_OPEN ? 'M' : 'm', SESS_REFL_OPEN ? 'R' : 'r', SESS_REFL_LISTEN ? 'L' : 'l', 'AU' + SESS_AUDIO.seq + ':' + SESS_AUDIO.st, 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'DD' + (SESS_DAYDOOR_OPEN ? '1' : '0')].join('|');   /* AUTH-540: la puerta de géneros entra en la firma · VISTA EN UNA PANTALLA: el término DD trae la puerta única «Del día» (L1) */
-    html = `<div class="sf-col"><div class="sf-body">${head}${clockBlk}${sessDayDoorHTML(msgBlk)}</div>${minBtn}</div>`;
+    sig = ['fdeg', run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, 'AU' + SESS_AUDIO.seq + ':' + SESS_AUDIO.st, 'RG' + (moveGenreSelSaved() ? '1' : '0')].join('|');   /* AUTH-540: la puerta de géneros entra en la firma · 675: fuera los términos de los pliegues en el sitio y de la puerta (M/R/L/DD) */
+    html = `<div class="sf-col"><div class="sf-body">${head}${clockBlk}${msgBlk}${sessReflHTML()}</div>${minBtn}</div>`;
   } else if (!st) {
     /* AUTH-507 · DÍA COMPLETO: el nulo de trainBarState es
        porque el día está HECHO, no porque falte estado — el
@@ -40872,9 +40790,9 @@ function sessFullSync(run) {
     const doneSumIn = `${esc(t('sess.dayDoneSum', { n: doneD, m: totD }))} · <span class="sf-done-clock">00:00:00</span>`;
     const doneTitle = endPending ? '' : `<div class="sf-done-title">🎉 ${esc(t('sess.dayDone'))} · <span class="sf-done-sum">${doneSumIn}</span></div>`;
     const doneBlk = `<div class="sf-done">${doneTitle}${endPending ? `<div class="sf-done-sum">${doneSumIn}</div>` : ''}${celebBlk}${progAnn}${doneInner}</div>`;
-    sig = ['fdone', dc.di, totalD, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, SESS_MSG_OPEN ? 'M' : 'm', SESS_REFL_OPEN ? 'R' : 'r', SESS_REFL_LISTEN ? 'L' : 'l', SESS_DONE_FORM ? 'F' : 'f', 'K' + (SESS_DONE_CARDIO || '-') + (cardioValid ? 'V' : 'v'), 'CE' + sessCStageSig(dc.plan.id, eT) + '/' + (SESS_CSTAGE_END_DONE || '-'), 'P' + pctD, 'CC' + (endPending ? (endWarn ? 'W' : 'P') : 'R'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'PG' + progCloseKeys(dc).join(','), 'DD' + (SESS_DAYDOOR_OPEN ? '1' : '0')].join('|');   /* CC: la puerta de la ranura tras el cardio — pendiente con teleprompter (P) / ventana del aviso de 30 s (W) / resuelta con celebración (R): entrar en los últimos 30 s o resolver el cardio repinta una vez */   /* AUTH-540 */   /* CAND-523: la etapa final (su punto, su máquina, sus minutos y la fase de su cuenta) entra en la firma · AUTH-526: el % fino también — cuando la etapa se marca hecha, la barra repinta a su valor */
+    sig = ['fdone', dc.di, totalD, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, SESS_DONE_FORM ? 'F' : 'f', 'K' + (SESS_DONE_CARDIO || '-') + (cardioValid ? 'V' : 'v'), 'CE' + sessCStageSig(dc.plan.id, eT) + '/' + (SESS_CSTAGE_END_DONE || '-'), 'P' + pctD, 'CC' + (endPending ? (endWarn ? 'W' : 'P') : 'R'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'PG' + progCloseKeys(dc).join(',')].join('|');   /* 675: fuera los términos M/R/L/DD de los pliegues y la puerta retirados */   /* CC: la puerta de la ranura tras el cardio — pendiente con teleprompter (P) / ventana del aviso de 30 s (W) / resuelta con celebración (R): entrar en los últimos 30 s o resolver el cardio repinta una vez */   /* AUTH-540 */   /* CAND-523: la etapa final (su punto, su máquina, sus minutos y la fase de su cuenta) entra en la firma · AUTH-526: el % fino también — cuando la etapa se marca hecha, la barra repinta a su valor */
     if (!SESS_FULL_SIG.startsWith('fdone')) sessDayDoneHook(dc);   /* AUTH-507: la celebración se engancha a la ENTRADA en el estado, no a cada latido */
-    html = `<div class="sf-col"><div class="sf-body">${headDone}${clockBlk}${franjaDone}${sessDayDoorHTML(msgBlk)}${doneBlk}</div>${minBtn}</div>`;
+    html = `<div class="sf-col"><div class="sf-body">${headDone}${clockBlk}${franjaDone}${msgBlk}${sessReflHTML()}${doneBlk}</div>${minBtn}</div>`;
   } else if (sessCStageWarmT(run.planId)) {
     /* CAND-523 · LA ETAPA DE CALENTAMIENTO: con cardio de
        calentamiento ASIGNADO, el panel lo trae DE UNA VEZ
@@ -40883,8 +40801,8 @@ function sessFullSync(run) {
        edición ahí mismo. Solo su «✓ Hecho» (o quitarlo)
        devuelve el panel a los ejercicios. */
     const planCS = (typeof MY_PLAN !== 'undefined' && MY_PLAN && MY_PLAN.id === run.planId) ? MY_PLAN : { id: run.planId };
-    sig = ['cstage', 'warm', run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, SESS_MSG_OPEN ? 'M' : 'm', SESS_REFL_OPEN ? 'R' : 'r', SESS_REFL_LISTEN ? 'L' : 'l', 'CW' + sessCStageSig(run.planId, 'warm'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'DD' + (SESS_DAYDOOR_OPEN ? '1' : '0')].join('|');   /* AUTH-540 · VISTA EN UNA PANTALLA: DD, la puerta «Del día» (L1) */
-    html = `<div class="sf-col"><div class="sf-body">${head}${clockBlk}${sessCStageHTML(planCS, 'warm', 'warm')}${sessDayDoorHTML(msgBlk)}</div>${minBtn}</div>`;
+    sig = ['cstage', 'warm', run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, 'CW' + sessCStageSig(run.planId, 'warm'), 'RG' + (moveGenreSelSaved() ? '1' : '0')].join('|');   /* AUTH-540 · 675: fuera los términos M/R/L/DD de los pliegues y la puerta retirados */
+    html = `<div class="sf-col"><div class="sf-body">${head}${clockBlk}${sessCStageHTML(planCS, 'warm', 'warm')}${msgBlk}${sessReflHTML()}</div>${minBtn}</div>`;
   } else {
     const ck = st.di + ':' + st.cur;
     const curChk = st.checks[ck] || null;
@@ -40945,8 +40863,8 @@ function sessFullSync(run) {
     const cdTerm = cdLive ? 'C' + cdLive.si + ':' + (cdLive.cd.f === 1 ? 'z' : (sessCdElapsed(cdLive.cd) < SESS_CD_PREP ? 'p' : 'r')) : '';
     const warmTerm = curChk && curChk.warmup && curChk.warmup.on === true && Array.isArray(curChk.warmup.sets) ? 'W' + curChk.warmup.sets.map(s2 => (s2 && s2.dot === true ? 1 : 0) + ':' + (s2 && s2.loadVal != null ? String(s2.loadVal) : '')).join(',') : 'W-';   /* AUTH-505: la aproximación entra en la firma — encender el bloque, cambiar su lista o tocar una marca «A» repinta la línea una vez · AUTH-511: sus cargas también — lo que la rueda escriba en una fila de aproximación repinta su cara */
     const loadTerm = curChk && Array.isArray(curChk.sets) ? 'L' + curChk.sets.map(s2 => (s2 && s2.loadVal != null ? String(s2.loadVal) : '') + (s2 && s2.clr === true ? 'c' : '')).join(',') : 'L-';   /* AUTH-511: las cargas de las series de trabajo entran en la firma — son la cara de los círculos y la referencia del cálculo de la aproximación: lo que la rueda o la tarjeta escriban repinta la línea en el siguiente latido */
-    sig = ['full', st.di, st.cur, st.nxt, curChk ? 1 : 0, flowSt, doneN, total, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, curChk && Array.isArray(curChk.sets) ? curChk.sets.map(s2 => sessSetDone(s2) ? 1 : 0).join('') : '', SESS_MSG_OPEN ? 'M' : 'm', SESS_REFL_OPEN ? 'R' : 'r', SESS_REFL_LISTEN ? 'L' : 'l', sessEditVisible() ? 'E' : 'e', 'V' + SESS_VOICE.st + ':' + SESS_VOICE.seq, trainExPhoto(st.eff[st.cur].ex), cdTerm, warmTerm, loadTerm, 'G' + goalSec, 'AU' + SESS_AUDIO.seq + ':' + SESS_AUDIO.st + ':' + (SESS_AUDIO.key || '-'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'DD' + (SESS_DAYDOOR_OPEN ? '1' : '0')].join('|');   /* AUTH-540 */   /* AUTH-499: la puerta de «Editar» entra en la firma — si la relación con el entrenador se conoce o cambia, el panel repinta una vez y la pastilla nace o desaparece · AUTH-500: el término V trae el estado de la voz — entrar o salir de la escucha y cada recibo o aviso repintan una vez · AUTH-501: la foto resuelta del ejercicio en curso entra en la firma — si la biblioteca termina de cargar tras el primer pintado, el panel repinta una vez y la imagen de la fila nace · AUTH-516: el término G trae la meta de tiempo del ejercicio en curso — si cambia el ejercicio o su criterio, la línea repinta una vez; el segundo a segundo lo sigue pintando el tick en sitio, sin tocar la meta · AUTH-518: el término AU trae el estado del audio — sonar, pausar, terminar o detenerse repintan una vez; el segundo a segundo del tiempo lo pinta sessAudioRowPaint en sitio, sin repintar */
-    html = `<div class="sf-col"><div class="sf-body">${head}${clockBlk}${franja}${sessDayDoorHTML(msgBlk)}${nowBlk}${nxtBlk}</div>${minBtn}</div>`;
+    sig = ['full', st.di, st.cur, st.nxt, curChk ? 1 : 0, flowSt, doneN, total, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, curChk && Array.isArray(curChk.sets) ? curChk.sets.map(s2 => sessSetDone(s2) ? 1 : 0).join('') : '', sessEditVisible() ? 'E' : 'e', 'V' + SESS_VOICE.st + ':' + SESS_VOICE.seq, trainExPhoto(st.eff[st.cur].ex), cdTerm, warmTerm, loadTerm, 'G' + goalSec, 'AU' + SESS_AUDIO.seq + ':' + SESS_AUDIO.st + ':' + (SESS_AUDIO.key || '-'), 'RG' + (moveGenreSelSaved() ? '1' : '0')].join('|');   /* 675: fuera los términos M/R/L/DD de los pliegues y la puerta retirados */   /* AUTH-540 */   /* AUTH-499: la puerta de «Editar» entra en la firma — si la relación con el entrenador se conoce o cambia, el panel repinta una vez y la pastilla nace o desaparece · AUTH-500: el término V trae el estado de la voz — entrar o salir de la escucha y cada recibo o aviso repintan una vez · AUTH-501: la foto resuelta del ejercicio en curso entra en la firma — si la biblioteca termina de cargar tras el primer pintado, el panel repinta una vez y la imagen de la fila nace · AUTH-516: el término G trae la meta de tiempo del ejercicio en curso — si cambia el ejercicio o su criterio, la línea repinta una vez; el segundo a segundo lo sigue pintando el tick en sitio, sin tocar la meta · AUTH-518: el término AU trae el estado del audio — sonar, pausar, terminar o detenerse repintan una vez; el segundo a segundo del tiempo lo pinta sessAudioRowPaint en sitio, sin repintar */
+    html = `<div class="sf-col"><div class="sf-body">${head}${clockBlk}${franja}${msgBlk}${sessReflHTML()}${nowBlk}${nxtBlk}</div>${minBtn}</div>`;
   }
   full.classList.toggle('sf-l8', l8On);   /* L8: la clase marca la composición de cardio pendiente; el CSS (≤740 px) esconde la fila del reloj grande y enseña la hora de la cabecera */
   if (sig !== SESS_FULL_SIG) {
@@ -41452,33 +41370,6 @@ function sessPanelWire(el, surface) {
     if (vcan) { try { sessVoiceCancel(); } catch {} try { sessPillTick(); } catch {} return; }
     const vdon = ev.target.closest ? ev.target.closest('[data-sess-voice-done]') : null;
     if (vdon) { try { sessVoiceDone(); } catch {} try { sessPillTick(); } catch {} return; }
-    const fld = ev.target.closest ? ev.target.closest('[data-sess-fold]') : null;
-    if (fld) {
-      /* AUTH-491: desplegar o replegar el Mensaje del día o
-         la Reflexión dentro de la completa — solo
-         pantalla: se voltea su estado y el latido repinta
-         con la firma nueva. Sin guarda de contexto: no
-         escribe estado de entrenamiento alguno.
-         AUTH-494: al PLEGAR la Reflexión se detiene su
-         escucha en el sitio, si la hubiera. */
-      if (fld.dataset.sessFold === 'msg') SESS_MSG_OPEN = !SESS_MSG_OPEN;
-      else if (fld.dataset.sessFold === 'refl') { SESS_REFL_OPEN = !SESS_REFL_OPEN; if (!SESS_REFL_OPEN && SESS_REFL_LISTEN) { SESS_REFL_LISTEN = false; try { moveAudioStop(); } catch {} } }
-      try { sessPillTick(); } catch {}
-      return;
-    }
-    const dd = ev.target.closest ? ev.target.closest('[data-sess-daydoor]') : null;
-    if (dd) {
-      /* VISTA EN UNA PANTALLA · L1: desplegar o replegar la
-         puerta única «Del día» — solo pantalla, como los
-         pliegues de arriba: se voltea su estado y el latido
-         repinta con la firma nueva (término DD). Plegarla
-         NO detiene la escucha de la Reflexión ni toca los
-         estados propios de cada tarjeta, que quedan como
-         estaban para cuando la puerta se vuelva a abrir. */
-      SESS_DAYDOOR_OPEN = !SESS_DAYDOOR_OPEN;
-      try { sessPillTick(); } catch {}
-      return;
-    }
     const rem = ev.target.closest ? ev.target.closest('[data-sess-remove]') : null;
     if (rem) {
       /* AUTH-491 · QUITAR DESDE LA COMPLETA: abre la hoja
@@ -41701,26 +41592,16 @@ document.addEventListener('click', ev => {
     }
     try { sessArticlePaint(); } catch {}
   }
-  else if (act === 'listen-panel') {
-    /* AUTH-494: la escucha de la Reflexión ABIERTA en el
-       panel — la misma escucha de la hoja sin abrir la
-       hoja. Su estado vive en SESS_REFL_LISTEN y entra en
-       la firma de sessFullSync: el latido repinta el botón
-       (Escuchar/Dejar de escuchar) sin perderlo.
-       AUTH-531: la escucha suena por el ARCHIVO grabado de
-       la pieza (moveAudioStart); asstSpeak queda solo como
-       respaldo si el archivo falta o falla. */
-    const r = sessReflOfDay(); if (!r || !r.long) return;
-    if (SESS_REFL_LISTEN) { SESS_REFL_LISTEN = false; try { moveAudioStop(); } catch {} }
-    else {
-      /* AUTH-531: la Reflexión suena por su ARCHIVO
-         grabado (moveAudioStart); la voz del teléfono
-         queda solo como respaldo si el archivo falta. */
-      SESS_REFL_LISTEN = true;
-      try { moveAudioStart(r.e); } catch {}
-    }
-    try { sessPillTick(); } catch {}
-  }
+});
+/* La hoja del mensaje (675): abrir desde su línea y
+   cerrar viven en su propio oyente, molde del de la
+   hoja del artículo. */
+document.addEventListener('click', ev => {
+  const b = (ev.target && ev.target.closest) ? ev.target.closest('[data-sess-msg]') : null;
+  if (!b) return;
+  const act = b.dataset.sessMsg;
+  if (act === 'open') { try { sessMsgOpen(); } catch {} }
+  else if (act === 'close') { try { sessMsgClose(); } catch {} }
 });
 /* ═══ AUTH-425 · LA BARRA FINA DEL ENTRENO, RETIRADA
    (orden de Ronald, 2026-11-12 11:00 CST: «Quita la barra de
@@ -45787,18 +45668,11 @@ function moveGenreCounts() {
   for (const e of moveActive()) { const g = moveGenreOf(e); if (g && g in c) c[g]++; }
   return c;
 }
-/* ── LA PUERTA DEL PANEL AZUL: una línea plegada junto a
-   la Reflexión, SOLO mientras la selección no se ha hecho
-   (la primera vez, para hacerla); guardada la elección, no
-   vuelve a aparecer en el panel — su casa permanente es
-   «Mi perfil». ── */
-function sessGenreDoorHTML() {
-  if (moveGenreSelSaved()) return '';
-  return `<button type="button" class="sf-card sf-foldcard" data-genre-open="1"><span class="sf-fold-ic" aria-hidden="true">📚</span><span class="sf-fold-lab">${esc(t('readg.title'))}</span><span class="sf-fold-txt">${esc(t('readg.doorSub'))}</span><span class="sf-fold-chev" aria-hidden="true">›</span></button>`;
-}
-function sessReflBlockHTML() {
-  return sessReflHTML() + sessGenreDoorHTML();
-}
+/* 675: la puerta de géneros del panel (sessGenreDoorHTML)
+   y el bloque fundido de la Reflexión (sessReflBlockHTML)
+   se retiraron con la puerta «Del día» — «Mis lecturas»
+   vive en «Mi perfil» y su hoja (la de abajo) queda
+   intacta; la Reflexión se pinta sola con sessReflHTML. */
 /* ── LA HOJA «MIS LECTURAS» (la maqueta v3 aprobada): un
    interruptor grande por género con su conteo vivo. El
    borrador vive en memoria; «Listo» guarda la lista en el

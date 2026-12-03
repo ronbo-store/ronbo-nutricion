@@ -7321,6 +7321,7 @@ body.sess-on .train-ex-card, body.sess-on .train-ex-last { scroll-margin-bottom:
 .sf-fold-ic { font-size: 17px; line-height: 1; flex: none; }
 .sf-fold-lab { font-size: 10.5px; font-weight: 800; letter-spacing: .12em; color: #C6FF4A; flex: none; }
 .sf-fold-txt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14.5px; font-weight: 600; }
+.sf-fold-gap { flex: 1; }   /* 675: espaciador de las dos líneas del día (Mensaje y Reflexión llevan solo su nombre): empuja el «›» al borde derecho sin el texto flexible */
 .sf-fold-chev { font-size: 18px; font-weight: 700; color: #8fd0ff; flex: none; }
 .sf-fold-link { font-size: 13px; font-weight: 700; color: #5eead4; white-space: nowrap; flex: none; }
 .sf-fold-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 0; background: none; border: none; font: inherit; color: #fff; text-align: left; cursor: pointer; }
