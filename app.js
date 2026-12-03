@@ -907,6 +907,7 @@ async function loadRolesX() {
   renderMyTrainerBox();
   try { chalCardSync(); } catch {}
   try { chkCardSync(); } catch {}
+  try { chatCardSync(); } catch {}
   try { nutriBoot(); } catch {}
 }
 function applyFeatureGates() {
@@ -10449,7 +10450,7 @@ function studentsRowHTML(u) {
      cambia; una entrada fresca a la vista nace con todas las
      fichas cerradas, como pide la restauración. */
   const alerts = (typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && STUDENTS_LAST.alertsByUid && STUDENTS_LAST.alertsByUid[u.id]) || [];
-  return `<button type="button" class="srow" data-stu="${u.id}">${stuAvatarDotHTML(u, name)}<span class="srow-main"><span class="srow-nameline"><span class="srow-name">${esc(name)}</span>${lvlChipHTML(u)}${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}</span><span class="srow-sub">${studentsSummary(u)}</span><span class="srow-assign">${assignRowLine(u)}</span></span>${studentsBadge(u)}<span class="srow-chev">›</span></button>`;
+  return `<button type="button" class="srow" data-stu="${u.id}">${stuAvatarDotHTML(u, name)}<span class="srow-main"><span class="srow-nameline"><span class="srow-name">${esc(name)}</span>${lvlChipHTML(u)}${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}${chatChipHTML(u)}</span><span class="srow-sub">${studentsSummary(u)}</span><span class="srow-assign">${assignRowLine(u)}</span></span>${studentsBadge(u)}<span class="srow-chev">›</span></button>`;
 }
 function studentsGridCellHTML(u) {
   const name = stuName(u);
@@ -10462,7 +10463,7 @@ function studentsGridCellHTML(u) {
   const ring = (err || alerts.length) ? '#dc2626' : n ? '#f59e0b' : '#0d9488';
   return `<button type="button" class="cgrid-cell" data-stu="${u.id}">
     <span class="cgrid-thumb">${u.photoURL ? `<img src="${esc(u.photoURL)}" alt="">` : `<span class="mt-initials" style="background:${stuTint(u.id)};color:#134e4a">${esc(stuInitials(name).toUpperCase() || '·')}</span>`}<span class="cgrid-ring" style="border-color:${ring}"></span>${stuLiveDotHTML(u)}</span>
-    <span class="cgrid-nameline"><span class="cgrid-name">${esc(name)}</span>${lvlChipHTML(u)}${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}</span>
+    <span class="cgrid-nameline"><span class="cgrid-name">${esc(name)}</span>${lvlChipHTML(u)}${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}${chatChipHTML(u)}</span>
     <span class="cgrid-cat" style="color:#6b7280">${studentsSummary(u)}</span>
     <span class="cgrid-assign">${assignRowLine(u)}</span>
   </button>`;
@@ -14589,6 +14590,7 @@ function renderStudentsViewbar() {
       <button type="button" class="libcat-chip${STUDENTS_SEL === 'pendientes' && !STUDENTS_FILTERS ? ' on' : ''}" data-stu-pill="pendientes">${esc(t('students.pillPending'))}<span class="libcat-n">${withPend}</span></button>
       <button type="button" class="libcat-chip${filtersOn ? ' on' : ''}" data-stu-pill="filtros"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3H2l8 9.5V19l4 2v-8.5z"/></svg>${esc(t('students.moreFilters'))}</button>
     </div>` : '');
+  if (L) { const totChat = chatTotalUnread(); const bChat = document.createElement('button'); bChat.type = 'button'; bChat.id = 'sv-chats'; bChat.className = 'chat-convs-btn'; bChat.textContent = t('chat.conversations') + (totChat ? ' (' + totChat + ')' : ''); bChat.onclick = () => switchTab('chats'); bar.appendChild(bChat); }
   const q = $('sv-q');
   if (q) q.oninput = () => { STUDENTS_QUERY = q.value; if (STUDENTS_DETAIL) STUDENTS_DETAIL = null; renderStudentsBody(); };
   $('sv-grid').onclick = () => { if (STUDENTS_VIEW !== 'grid') { STUDENTS_VIEW = 'grid'; renderStudentsViewbar(); renderStudentsBody(); } };
@@ -15329,7 +15331,7 @@ async function loadStudents() {
      propio await/then. */
   const sharedOk = weightsOk && foodOk && reqOk && treqOk && chalOk;
   const WCHK_WS = weekDates(todayISO())[0];
-  const chkByUid = {}, alertsByUid = {}, pendByUid = {}, pendErrByUid = {}, wchkByUid = {};
+  const chkByUid = {}, alertsByUid = {}, pendByUid = {}, pendErrByUid = {}, wchkByUid = {}, chatByUid = {};
   /* ASIGNACIONES (este paquete): el coach vigente de cada alumno,
      leído en la misma pasada paralela; si la lectura falla, la
      clave queda ausente (desconocido) y la línea de coach no se
@@ -15344,6 +15346,7 @@ async function loadStudents() {
     cfgP.catch(() => {}); stP.catch(() => {});
     const pChk = (async () => { try { chkByUid[u.id] = await clientProfileChecklist(u, latestReqByUid[u.id] || null); } catch {} })();
     const pWchk = (async () => { try { const s = await getDoc(doc(db, 'weekly_checkins', u.id + '_' + WCHK_WS)); wchkByUid[u.id] = s.exists() ? { exists: true, reviewed: !!(s.data() && s.data().reviewedAt) } : { exists: false, reviewed: false }; } catch {} })();
+    const pChat = (async () => { try { const s = await getDoc(doc(db, 'chat_threads', u.id)); chatByUid[u.id] = s.exists() ? (s.data() || null) : null; } catch {} })();
     const pAlerts = trainerAlertsFor(u.id, u, { cfgP, stP }).then(a => { alertsByUid[u.id] = a; }, () => {});
     const pPend = (async () => {
       if (!sharedOk) { pendErrByUid[u.id] = true; return; }
@@ -15378,7 +15381,7 @@ async function loadStudents() {
         pendByUid[u.id] = trainerPendUnion(chkByUid[u.id], prog, bodyItem, u);
       } catch { pendErrByUid[u.id] = true; }
     })();
-    await Promise.all([pChk, pAlerts, pPend, pCoach, pWchk]);
+    await Promise.all([pChk, pAlerts, pPend, pCoach, pWchk, pChat]);
   }));
   const planByUid = {};
   students.forEach(u => { const c = TALERTS_CACHE[u.id]; planByUid[u.id] = !!(c && c.hasPlan); });
@@ -15395,7 +15398,7 @@ async function loadStudents() {
   const stuNamePend = new Set();
   students.forEach(u => { const cv = coachByUid[u.id]; if (cv) stuNamePend.add(cv); });
   await Promise.all([...stuNamePend].map(uid => assignNameSync(uid) ? null : assignResolveName(uid)));
-  STUDENTS_LAST = { clients: students, chkByUid, alertsByUid, planByUid, weekByUid, lastByUid, lastWByUid, pendingFood, pendByUid, pendErrByUid, reqByUid: latestReqByUid, coachByUid, wchkByUid };
+  STUDENTS_LAST = { clients: students, chkByUid, alertsByUid, planByUid, weekByUid, lastByUid, lastWByUid, pendingFood, pendByUid, pendErrByUid, reqByUid: latestReqByUid, coachByUid, wchkByUid, chatByUid };
   renderStudentsViewbar();
   renderStudentsBody();
   /* AUTH-649 (G4): la bandeja «Te eligieron» se pinta desde ESTA
@@ -17719,6 +17722,7 @@ function fichaSheetNodes(key) {
     case 'pendientes': return [byId('client-pend-box')];
     case 'peticiones': return [byId('client-treq')];
     case 'checkin': return [byId('client-chk')];
+    case 'chat': return [byId('client-chat')];
     case 'metas': return ['ficha-met-box', 'pace-card', 'proposal-card', 'held-card', 'focus-card'].map(byId);
     case 'asignaciones': return [byId('ficha-assign-box')];
     case 'anillos': return [byId('client-rings')];
@@ -17747,6 +17751,7 @@ function fichaLineTitle(key) {
     case 'pendientes': return t('ficha563.pend');
     case 'peticiones': return t('treq.blockTitle');
     case 'checkin': return t('chk.fichaTitle');
+    case 'chat': return t('chat.fichaTitle');
     case 'metas': return t('ficha563.goals');
     case 'asignaciones': return (typeof FICHA_ASSIGN !== 'undefined' && FICHA_ASSIGN) ? stuAssignFoldLine(FICHA_ASSIGN) : t('assign.title');
     case 'anillos': return t('client.ringsTitle');
@@ -17816,6 +17821,7 @@ function fichaBlockEmpty(el) {
 }
 function fichaLineSub(key, uid) {
   switch (key) {
+    case 'chat': { const th = (typeof CHAT_FICHA !== 'undefined' && CHAT_FICHA && CHAT_FICHA.uid === uid) ? CHAT_FICHA.thread : null; const n = th ? (th.unreadTrainer || 0) : 0; return n ? '· ' + n : (th && th.lastText ? '· ' + th.lastText : ''); }
     case 'salud': case 'pesos': case 'proteina': case 'calculo': return FICHA_SUB0[key] || '';
     case 'entrenamiento': {
       const box = $('client-training'); if (!box) return '';
@@ -17869,6 +17875,7 @@ function fichaLineShow(key, uid) {
     case 'pendientes': return !fichaBlockEmpty($('client-pend-box'));
     case 'peticiones': return !fichaBlockEmpty($('client-treq'));
     case 'checkin': return !fichaBlockEmpty($('client-chk'));
+    case 'chat': return !fichaBlockEmpty($('client-chat'));
     case 'metas': return ['ficha-met-box', 'pace-card', 'proposal-card', 'held-card', 'focus-card'].some(id => !fichaBlockEmpty($(id)));
     case 'asignaciones': return !fichaBlockEmpty($('ficha-assign-box'));
     case 'anillos': return !fichaBlockEmpty($('client-rings'));
@@ -18034,7 +18041,7 @@ async function openClient(uid) {
   const sumParts563 = [];
   if (lastW563) sumParts563.push(esc(t('ficha563.sumWeight', { w: fmtMassVal(lastW563.weight), d: dateName(lastW563.date) })));
   if (pendN563) sumParts563.push(esc(t('students.pendToResolve', { n: pendN563 })));
-  const FICHA_LINE_KEYS = ['salud', 'entrenamiento', 'pendientes', 'peticiones', 'checkin', 'metas', 'asignaciones', 'anillos', 'alertas', 'fotos', 'pesos', 'proteina', 'calculo', 'referencias', 'tipocorp', 'adherencia', 'constancia', 'retos', 'composicion', 'progreso', 'semana', 'hitos', 'evaluaciones'];
+  const FICHA_LINE_KEYS = ['salud', 'entrenamiento', 'pendientes', 'peticiones', 'checkin', 'chat', 'metas', 'asignaciones', 'anillos', 'alertas', 'fotos', 'pesos', 'proteina', 'calculo', 'referencias', 'tipocorp', 'adherencia', 'constancia', 'retos', 'composicion', 'progreso', 'semana', 'hitos', 'evaluaciones'];
   box.innerHTML = `
     <h3 class="history-title" id="client-weight-block">${t('client.weightLog', { name: esc(uname) })}</h3>
     <div class="ficha-head-btns"><button class="btn-primary btn-sm" id="btn-client-add">${t('client.addWeight')}</button>
@@ -18049,6 +18056,7 @@ async function openClient(uid) {
     <div id="client-pend-box">${fichaPendBlockHTML(uid)}</div>
     <div id="client-treq"></div>
     <div id="client-chk"></div>
+    <div id="client-chat"></div>
     <div id="ficha-met-box" data-met-uid="${uid}">${fichaMetBlockHTML(uid)}</div>
     <div id="ficha-assign-box">${assignBlockHTML(uid, FICHA_ASSIGN, true)}</div>
     <div id="client-rings"></div>
@@ -18141,6 +18149,7 @@ async function openClient(uid) {
   try { constLoadTrainerCard(uid, udata); } catch {}
   try { treqFichaLoad(uid); } catch {}
   try { chkFichaLoad(uid); } catch {}
+  try { chatFichaLoad(uid); } catch {}
   try { chalFichaLoad(uid); } catch {}
   box.querySelectorAll('[data-c-edit]').forEach(b => b.onclick = () => {
     const rec = data.find(w => w.id === b.dataset.cEdit);
@@ -23103,6 +23112,328 @@ async function chkRender() {
    check-in, como hacía el botón de la tarjeta (su texto de
    acción —hacerlo, editarlo o verlo— sigue viviendo en esa
    vista). Sin sesión, la línea no nace. */
+/* ════════════════════════════════════════════════════════════════
+   AUTH-647 · CHAT 1:1 ENTRENADOR↔ALUMNO (diseño cerrado
+   PROPUESTA-CHAT-2026-11-15, D1–D6). Molde: el check-in semanal
+   (AUTH-367) — línea plegada en Inicio (patrón vivo AUTH-567, no
+   tarjeta), vista propia #tab-chat, bloque en la ficha
+   (#client-chat junto a #client-chk), chip en «Mis alumnos» y
+   lista #tab-chats. Colección chat_threads/{studentUid} +
+   messages/. Formas de escritura EXACTAS del candidato de reglas
+   de la 647 (hash en INFORME-CONSTRUCCION-647.md):
+   (1) creación del hilo = forma VACÍA exacta y, en paso aparte,
+       lote mensaje + update de envío; (2) envío sin trainerUid;
+   (3) marcar leído = solo 3 claves; (4) status active/frozen;
+   (5) reporte = solo flagged false→true del destinatario;
+   (6) propietario: status+updatedAt, sync trainerUid+updatedAt
+       (SOLO propietario) y delete del hilo. ════════════════════ */
+let CHAT = { loaded: false, err: false, thread: null, msgs: [], unsub: null, lastSync: 0 };
+let CHAT_FICHA = { uid: null, thread: null, msgs: [] };
+let CHAT_OPEN_FOR = null;
+function chatMs(v) {
+  if (!v) return 0;
+  if (typeof v === 'number') return v;
+  if (typeof v.toMillis === 'function') { try { return v.toMillis(); } catch { return 0; } }
+  if (v instanceof Date) return v.getTime();
+  return 0;
+}
+function chatTimeStr(v) {
+  const ms = chatMs(v); if (!ms) return '';
+  try { return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch { return ''; }
+}
+function chatMyTrainerUid() {
+  return (typeof UDATA !== 'undefined' && UDATA && UDATA.trainerUid) ? UDATA.trainerUid : null;
+}
+function chatThreadRef(sid) { return doc(db, 'chat_threads', sid); }
+function chatMsgsCol(sid) { return collection(db, 'chat_threads', sid, 'messages'); }
+function chatBuildEmptyThread(sid, trainerUid) {
+  return { studentUid: sid, trainerUid: trainerUid, lastText: '', lastAt: serverTimestamp(), lastFrom: null, unreadStudent: 0, unreadTrainer: 0, studentReadAt: null, trainerReadAt: null, status: 'active', createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+}
+function chatBuildMsg(text, me) {
+  return { from: me, text: text, flagged: false, createdAt: serverTimestamp() };
+}
+function chatBuildSendUpdate(thread, text, me, isStudent) {
+  const prev = String(text).slice(0, 140);
+  if (isStudent) return { lastText: prev, lastAt: serverTimestamp(), lastFrom: me, unreadTrainer: (thread && thread.unreadTrainer < 999 ? thread.unreadTrainer + 1 : 999), studentReadAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  return { lastText: prev, lastAt: serverTimestamp(), lastFrom: me, unreadStudent: (thread && thread.unreadStudent < 999 ? thread.unreadStudent + 1 : 999), trainerReadAt: serverTimestamp(), updatedAt: serverTimestamp() };
+}
+function chatBuildMarkRead(isStudent) {
+  return isStudent
+    ? { unreadStudent: 0, studentReadAt: serverTimestamp(), updatedAt: serverTimestamp() }
+    : { unreadTrainer: 0, trainerReadAt: serverTimestamp(), updatedAt: serverTimestamp() };
+}
+async function chatMarkRead(sid, isStudent, thread) {
+  if (!thread) return;
+  const mine = isStudent ? (thread.unreadStudent || 0) : (thread.unreadTrainer || 0);
+  if (!mine) return;
+  await updateDoc(chatThreadRef(sid), chatBuildMarkRead(isStudent));
+  if (isStudent) thread.unreadStudent = 0; else thread.unreadTrainer = 0;
+}
+async function chatSendCore(sid, trainerUid, thread, rawText, isStudent) {
+  const me = auth.currentUser.uid;
+  const text = String(rawText || '').trim().slice(0, 1000);
+  if (!text) return false;
+  let th = thread;
+  if (!th) {
+    const s = await getDoc(chatThreadRef(sid));
+    if (s.exists()) th = { id: s.id, ...s.data() };
+  }
+  if (!th) {
+    /* Paso 1 (regla nº 1): el hilo nace con la forma VACÍA exacta;
+       chatOpen() de las reglas lo lee con get() en estado previo,
+       por eso el mensaje va en un paso posterior, nunca en el mismo lote. */
+    const empty = chatBuildEmptyThread(sid, trainerUid);
+    await setDoc(chatThreadRef(sid), empty);
+    th = { ...empty, lastAt: 0, createdAt: 0, updatedAt: 0 };
+  }
+  if (th.status === 'frozen') { toast(t('chat.frozen'), true); return false; }
+  /* Paso 2: lote mensaje + update de envío (sin trainerUid). */
+  const b = writeBatch(db);
+  const mref = doc(chatMsgsCol(sid));
+  b.set(mref, chatBuildMsg(text, me));
+  b.update(chatThreadRef(sid), chatBuildSendUpdate(th, text, me, isStudent));
+  await b.commit();
+  return true;
+}
+function chatMsgsHTML(msgs, me, myReadAt, otherReadAt, opts) {
+  const o = opts || {};
+  const list = (msgs || []).slice().sort((a, b) => chatMs(a.createdAt) - chatMs(b.createdAt));
+  if (!list.length) return `<p class="chat-empty">${esc(t('chat.empty'))}</p>`;
+  let dividerDone = false;
+  return list.map(m => {
+    const mine = m.from === me;
+    let div = '';
+    if (!dividerDone && !mine && myReadAt != null && chatMs(m.createdAt) > chatMs(myReadAt)) { div = `<div class="chat-divider">${esc(t('chat.newDivider'))}</div>`; dividerDone = true; }
+    const seen = mine && otherReadAt != null && chatMs(otherReadAt) >= chatMs(m.createdAt) && chatMs(m.createdAt) > 0;
+    const meta = `<div class="chat-meta${mine ? '' : ' l'}">${esc(chatTimeStr(m.createdAt))}${seen ? ` · <span class="chat-seen">${esc(t('chat.seen'))} ✓✓</span>` : ''}${m.flagged ? ' · ⚑' : ''}</div>`;
+    const rep = (!mine && !o.hideReport) ? `<button type="button" class="chat-report" data-chat-report="${esc(m.id || '')}" ${m.flagged ? 'disabled' : ''}>⋯ ${esc(t(m.flagged ? 'chat.reported' : 'chat.report'))}</button>` : '';
+    return div + `<div class="chat-msg ${mine ? 'out' : 'in'}"><div class="chat-msg-tx">${esc(m.text || '')}</div>${meta}${rep}</div>`;
+  }).join('');
+}
+function chatComposerHTML(inputId, btnId, phKey) {
+  return `<div class="chat-composer"><input type="text" class="chat-input" id="${inputId}" maxlength="1000" placeholder="${esc(t(phKey || 'chat.writePh'))}"><button type="button" class="btn-primary chat-send" id="${btnId}">${esc(t('chat.send'))}</button></div>`;
+}
+function chatGuideSeenKey(uid) { return 'ronbofit-chat-guide-v1-' + uid; }
+function chatGuideHTML() {
+  return `<div class="chat-guide"><h3>${esc(t('chat.guideTitle'))}</h3><ul><li>${esc(t('chat.guide1'))}</li><li>${esc(t('chat.guide2'))}</li><li>${esc(t('chat.guide3'))}</li><li>${esc(t('chat.guide4'))}</li><li>${esc(t('chat.guide5'))}</li></ul><button type="button" class="btn-primary chat-guide-close" id="chat-guide-close">${esc(t('chat.guideClose'))}</button></div>`;
+}
+function chatOpenGuide() {
+  const fl = $('chat-guide-float'); if (!fl) return;
+  const bd = $('chat-guide-body'); if (bd) { bd.innerHTML = chatGuideHTML(); const c = $('chat-guide-close'); if (c) c.onclick = () => chatCloseGuide(); }
+  fl.style.display = '';
+  const x = $('chat-guide-x'); if (x) x.onclick = () => chatCloseGuide();
+}
+function chatCloseGuide() { const fl = $('chat-guide-float'); if (fl) fl.style.display = 'none'; }
+function chatGuideMaybeAuto() {
+  try {
+    const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+    if (!localStorage.getItem(chatGuideSeenKey(me))) { localStorage.setItem(chatGuideSeenKey(me), '1'); chatOpenGuide(); }
+  } catch {}
+}
+/* ── Alumno: línea plegada en Inicio ── */
+function chatCardSyncPaint() {
+  const slot = $('chat-slot'); if (!slot) return;
+  if (!auth.currentUser || !chatMyTrainerUid()) { slot.innerHTML = ''; slot.style.display = 'none'; return; }
+  slot.style.display = '';
+  const th = CHAT.thread;
+  const line = !CHAT.loaded ? t('train.loading')
+    : th && (th.unreadStudent || 0) > 0 ? t('chat.cardUnread', { n: th.unreadStudent })
+    : th && th.lastText ? th.lastText
+    : t('chat.cardNone');
+  homeLinePaint('chat-slot', 'chat', t('chat.title'), line, () => switchTab('chat'));
+}
+function chatCardSync() {
+  chatCardSyncPaint();
+  if (!auth.currentUser || !chatMyTrainerUid()) return;
+  if (!CHAT.loaded) { chatLoadOwn().then(() => chatCardSyncPaint()).catch(() => {}); return; }
+  if (Date.now() - (CHAT.lastSync || 0) > 30000) { CHAT.lastSync = Date.now(); chatLoadOwn().then(() => chatCardSyncPaint()).catch(() => {}); }
+}
+async function chatLoadOwn() {
+  if (!auth.currentUser) { CHAT.loaded = true; return; }
+  const me = auth.currentUser.uid;
+  try { const s = await getDoc(chatThreadRef(me)); CHAT.thread = s.exists() ? { id: s.id, ...s.data() } : null; }
+  catch { CHAT.err = true; }
+  CHAT.loaded = true; CHAT.lastSync = Date.now();
+}
+/* ── Alumno: vista #tab-chat ── */
+function chatUnsub() { if (CHAT.unsub) { try { CHAT.unsub(); } catch {} CHAT.unsub = null; } }
+async function chatRender() {
+  const body = $('chat-body'); if (!body) return;
+  const back = $('chat-back'); if (back && !back.dataset.wired) { back.dataset.wired = '1'; back.onclick = () => { chatUnsub(); switchTab('track'); }; }
+  chatGuideMaybeAuto();
+  if (!CHAT.loaded) await chatLoadOwn().catch(() => {});
+  chatPaint();
+  chatUnsub();
+  if (!auth.currentUser) return;
+  const me = auth.currentUser.uid;
+  try {
+    const q = query(chatMsgsCol(me), limit(100));
+    CHAT.unsub = onSnapshot(q, snap => {
+      const arr = []; snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
+      CHAT.msgs = arr;
+      chatPaint();
+      if (CHAT.thread && (CHAT.thread.unreadStudent || 0) > 0) chatMarkRead(me, true, CHAT.thread).then(() => chatCardSyncPaint()).catch(() => {});
+    }, () => {});
+  } catch {}
+  if (CHAT.thread) chatMarkRead(me, true, CHAT.thread).then(() => chatCardSyncPaint()).catch(() => {});
+}
+function chatPaint() {
+  const body = $('chat-body'); if (!body || !auth.currentUser) return;
+  const me = auth.currentUser.uid;
+  const trainerUid = chatMyTrainerUid();
+  const th = CHAT.thread;
+  const frozen = !!(th && th.status === 'frozen');
+  const readOnly = !trainerUid;
+  let h = `<div class="chat-notice">${esc(t('chat.healthNotice'))}</div>`;
+  h += `<div class="chat-headrow"><button type="button" class="btn-ghost btn-sm chat-guide-btn" id="chat-guide-btn">📜 ${esc(t('chat.guideBtn'))}</button></div>`;
+  if (frozen) h += `<p class="chat-frozen-note">🧊 ${esc(t('chat.frozenNote'))}</p>`;
+  if (readOnly && th) h += `<p class="chat-frozen-note">${esc(t('chat.readOnlyNoTrainer'))}</p>`;
+  h += `<div class="chat-thread">${chatMsgsHTML(CHAT.msgs, me, th ? th.studentReadAt : null, th ? th.trainerReadAt : null, {})}</div>`;
+  if (!frozen && !readOnly) h += chatComposerHTML('chat-input', 'chat-send-btn', 'chat.writePh');
+  body.innerHTML = h;
+  const gb = $('chat-guide-btn'); if (gb) gb.onclick = () => chatOpenGuide();
+  chatWireThread(body, me, () => chatSendFromView());
+  const inp = $('chat-input'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') chatSendFromView(); });
+}
+function chatWireThread(root, sidForReport, onSend) {
+  root.querySelectorAll('[data-chat-report]').forEach(b => b.onclick = () => chatReport(sidForReport === (auth.currentUser && auth.currentUser.uid) ? auth.currentUser.uid : sidForReport, b.dataset.chatReport, b));
+  const sb = root.querySelector('.chat-send'); if (sb && onSend) sb.onclick = onSend;
+}
+async function chatReport(sid, msgId, btn) {
+  if (!msgId) return;
+  if (btn) btn.disabled = true;
+  try { await updateDoc(doc(db, 'chat_threads', sid, 'messages', msgId), { flagged: true }); toast(t('chat.reportOk')); }
+  catch { if (btn) btn.disabled = false; toast(t('chat.errSend'), true); }
+}
+async function chatSendFromView() {
+  const inp = $('chat-input'); if (!inp) return;
+  const text = inp.value; if (!String(text || '').trim()) return;
+  const btn = $('chat-send-btn'); if (btn) btn.disabled = true;
+  try {
+    const ok = await chatSendCore(auth.currentUser.uid, chatMyTrainerUid(), CHAT.thread, text, true);
+    if (ok) { inp.value = ''; await chatLoadOwn(); chatPaint(); chatCardSyncPaint(); }
+  } catch { toast(t('chat.errSend'), true); }
+  if (btn) btn.disabled = false;
+}
+/* ── Entrenador: bloque en la ficha ── */
+function chatFichaCan(uid) {
+  const me = auth.currentUser ? auth.currentUser.uid : '';
+  const owner = (typeof IS_OWNER !== 'undefined' && IS_OWNER) || (typeof ROLE !== 'undefined' && ROLE === 'administrador');
+  const assigned = !!(typeof FICHA_ASSIGN !== 'undefined' && FICHA_ASSIGN && FICHA_ASSIGN.trainerUid === me);
+  return { owner, assigned, canWrite: assigned };
+}
+async function chatSyncTrainerIfOwner(sid, thread) {
+  if (!(typeof IS_OWNER !== 'undefined' && IS_OWNER)) return thread;
+  if (!thread) return thread;
+  const live = (typeof FICHA_ASSIGN !== 'undefined' && FICHA_ASSIGN && FICHA_ASSIGN.uid === sid) ? (FICHA_ASSIGN.trainerUid || null) : undefined;
+  if (live === undefined) return thread;
+  if ((thread.trainerUid || null) === live) return thread;
+  await updateDoc(chatThreadRef(sid), { trainerUid: live, updatedAt: serverTimestamp() });
+  return { ...thread, trainerUid: live };
+}
+async function chatFichaLoad(uid) {
+  const host = $('client-chat'); if (!host || !auth.currentUser) return;
+  const can = chatFichaCan(uid);
+  if (!can.owner && !can.assigned) { host.innerHTML = ''; return; }
+  let thread = null, msgs = [];
+  try { const s = await getDoc(chatThreadRef(uid)); if (s.exists()) thread = { id: s.id, ...s.data() }; } catch {}
+  try { thread = await chatSyncTrainerIfOwner(uid, thread); } catch {}
+  if (thread) {
+    try { const qs = await getDocs(query(chatMsgsCol(uid), limit(100))); qs.forEach(d => msgs.push({ id: d.id, ...d.data() })); } catch {}
+    if (can.assigned && (thread.unreadTrainer || 0) > 0) { try { await chatMarkRead(uid, false, thread); } catch {} }
+  }
+  CHAT_FICHA = { uid, thread, msgs };
+  host.innerHTML = chatFichaHTML(uid);
+  chatFichaWire(host, uid);
+  try { fichaFoldSync(); } catch {}
+  if (CHAT_OPEN_FOR === uid) { CHAT_OPEN_FOR = null; try { fichaSheetOpen('chat'); } catch {} }
+}
+function chatFichaHTML(uid) {
+  const can = chatFichaCan(uid);
+  const th = (CHAT_FICHA && CHAT_FICHA.uid === uid) ? CHAT_FICHA.thread : null;
+  const msgs = (CHAT_FICHA && CHAT_FICHA.uid === uid) ? CHAT_FICHA.msgs : [];
+  if (!th && !can.canWrite) return '';
+  const me = auth.currentUser ? auth.currentUser.uid : '';
+  const frozen = !!(th && th.status === 'frozen');
+  let h = `<div class="chat-ficha-block"><div class="chat-ficha-head"><b>${esc(t('chat.fichaTitle'))}</b>${th && (th.unreadTrainer || 0) ? ` <span class="chat-badge">${th.unreadTrainer}</span>` : ''}</div>`;
+  h += `<div class="chat-notice">${esc(t('chat.healthNotice'))}</div>`;
+  if (frozen) h += `<p class="chat-frozen-note">🧊 ${esc(t('chat.frozenNote'))}</p>`;
+  h += `<div class="chat-thread">${chatMsgsHTML(msgs, me, th ? th.trainerReadAt : null, th ? th.studentReadAt : null, {})}</div>`;
+  if (can.canWrite && !frozen) h += chatComposerHTML('chat-ficha-input', 'chat-ficha-send', 'chat.replyPh');
+  if (can.owner && th) {
+    h += `<div class="chat-owner-row"><button type="button" class="btn-ghost btn-sm" id="chat-owner-freeze">${esc(t(frozen ? 'chat.unfreeze' : 'chat.freeze'))}</button><button type="button" class="btn-ghost btn-sm" id="chat-owner-delete">${esc(t('chat.deleteThread'))}</button></div>`;
+  }
+  h += '</div>';
+  return h;
+}
+function chatFichaWire(host, uid) {
+  host.querySelectorAll('[data-chat-report]').forEach(b => b.onclick = () => chatReport(uid, b.dataset.chatReport, b));
+  const sb = $('chat-ficha-send'); if (sb) sb.onclick = () => chatFichaSend(uid);
+  const inp = $('chat-ficha-input'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') chatFichaSend(uid); });
+  const fz = $('chat-owner-freeze'); if (fz) fz.onclick = () => chatOwnerFreeze(uid);
+  const del = $('chat-owner-delete'); if (del) del.onclick = () => chatOwnerDelete(uid);
+}
+async function chatFichaSend(uid) {
+  const inp = $('chat-ficha-input'); if (!inp) return;
+  const text = inp.value; if (!String(text || '').trim()) return;
+  const btn = $('chat-ficha-send'); if (btn) btn.disabled = true;
+  try {
+    const th = (CHAT_FICHA && CHAT_FICHA.uid === uid) ? CHAT_FICHA.thread : null;
+    const ok = await chatSendCore(uid, auth.currentUser.uid, th, text, false);
+    if (ok) { inp.value = ''; await chatFichaLoad(uid); }
+  } catch { toast(t('chat.errSend'), true); }
+  if (btn) btn.disabled = false;
+}
+async function chatOwnerFreeze(uid) {
+  const th = (CHAT_FICHA && CHAT_FICHA.uid === uid) ? CHAT_FICHA.thread : null; if (!th) return;
+  try { await updateDoc(chatThreadRef(uid), { status: th.status === 'frozen' ? 'active' : 'frozen', updatedAt: serverTimestamp() }); await chatFichaLoad(uid); }
+  catch { toast(t('chat.errSend'), true); }
+}
+async function chatOwnerDelete(uid) {
+  if (typeof confirm === 'function' && !confirm(t('chat.deleteConfirm'))) return;
+  try { await deleteDoc(chatThreadRef(uid)); CHAT_FICHA = { uid, thread: null, msgs: [] }; const host = $('client-chat'); if (host) host.innerHTML = chatFichaHTML(uid); }
+  catch { toast(t('chat.errSend'), true); }
+}
+/* ── Señal en «Mis alumnos» y lista de conversaciones ── */
+function chatChipHTML(u) {
+  const L = (typeof STUDENTS_LAST !== 'undefined') ? STUDENTS_LAST : null;
+  const w = L && L.chatByUid ? L.chatByUid[u.id] : null;
+  if (!w || !(w.unreadTrainer > 0)) return '';
+  return `<span class="chat-chip" title="${esc(t('chat.listChip'))}">💬 ${w.unreadTrainer}</span>`;
+}
+function chatTotalUnread() {
+  const L = (typeof STUDENTS_LAST !== 'undefined') ? STUDENTS_LAST : null;
+  if (!L || !L.chatByUid) return 0;
+  return Object.values(L.chatByUid).reduce((a, w) => a + (w && w.unreadTrainer ? w.unreadTrainer : 0), 0);
+}
+function chatSortRows(rows) {
+  return (rows || []).slice().sort((a, b) => {
+    const ua = (a.thread && a.thread.unreadTrainer) || 0, ub = (b.thread && b.thread.unreadTrainer) || 0;
+    if (!!ub !== !!ua) return ub ? 1 : -1;
+    if (ub !== ua) return ub - ua;
+    return chatMs(b.thread && b.thread.lastAt) - chatMs(a.thread && a.thread.lastAt);
+  });
+}
+function chatsRowsHTML(rows) {
+  const sorted = chatSortRows(rows);
+  if (!sorted.length) return `<p class="chat-empty">${esc(t('chat.noConvs'))}</p>`;
+  return sorted.map(r => {
+    const th = r.thread || {}; const un = th.unreadTrainer || 0;
+    const name = r.name || '';
+    const initial = esc((name.trim()[0] || '·').toUpperCase());
+    return `<button type="button" class="chat-row${un ? ' unread' : ''}" data-chats-row="${esc(r.uid)}"><span class="chat-ava">${initial}</span><span class="chat-row-main"><span class="chat-row-name">${esc(name)}</span><span class="chat-row-pv">${th.lastFrom && th.lastFrom !== r.uid ? esc(t('chat.youPrefix')) + ' ' : ''}${esc(th.lastText || '')}</span></span><span class="chat-row-side"><span class="chat-row-time">${esc(chatTimeStr(th.lastAt))}</span>${un ? `<span class="chat-badge">${un}</span>` : ''}</span></button>`;
+  }).join('');
+}
+function chatsRender() {
+  const body = $('chats-body'); if (!body) return;
+  const back = $('chats-back'); if (back && !back.dataset.wired) { back.dataset.wired = '1'; back.onclick = () => switchTab('students'); }
+  const L = (typeof STUDENTS_LAST !== 'undefined') ? STUDENTS_LAST : null;
+  const rows = [];
+  if (L && L.clients && L.chatByUid) for (const u of L.clients) { const th = L.chatByUid[u.id]; if (th) rows.push({ uid: u.id, name: (typeof stuName === 'function' ? stuName(u) : (u.name || u.email || '')), thread: th }); }
+  body.innerHTML = chatsRowsHTML(rows);
+  body.querySelectorAll('[data-chats-row]').forEach(b => b.onclick = () => { const uid = b.dataset.chatsRow; CHAT_OPEN_FOR = uid; studentsGoFicha(uid); setTimeout(() => { if (CHAT_OPEN_FOR === uid) { CHAT_OPEN_FOR = null; try { fichaSheetOpen('chat'); } catch {} } }, 900); });
+}
+
 function chkCardSyncPaint() {
   const slot = $('chk-slot'); if (!slot) return;
   if (!auth.currentUser) { slot.innerHTML = ''; slot.style.display = 'none'; return; }
@@ -63585,6 +63916,9 @@ function switchTab(name) {
   if (name === 'coach') { try { renderNutriMyBox(); } catch {} }
   if (name === 'challenges') { try { chalRender(); } catch {} }
   if (name === 'checkin') { try { chkRender(); } catch {} }
+  if (name !== 'chat') { try { chatUnsub(); } catch {} }
+  if (name === 'chat') { try { chatRender(); } catch {} }
+  if (name === 'chats') { try { chatsRender(); } catch {} }
   /* «Mi entrenador» (orden de Ronald, chat RONBO.NUTRI 2026-11-04
      07:27 CST): al abrir su pastilla se repintan su caja de
      siempre (renderMyTrainerBox) y el bloque de elección del
