@@ -10750,16 +10750,47 @@ function stuRingsHTML(state) {
     + (hasGoals ? '' : `<div style="margin-bottom:8px"><span class="goals-none">${t('goals.none')}</span></div>`)
     + `<div class="rings${fibRing ? ' stu-rings' : ''}">${rings}${fibRing}</div>` + fibNote;
 }
-function stuBurnHTML(actByDate, logs) {
-  const hoy = todayISO();
-  const d = (actByDate || {})[hoy];
+/* EL QUEMADO DE UN DÍA (paquete 674): la fórmula de la casa
+   para UNA fecha — kcalExtraTotal redondeado del documento de
+   actividad de ese día + el cardio de máquina de los logs de
+   esa fecha (trainCardioFromLog). Extraída de stuBurnHTML, que
+   la aplicaba solo a hoy; ahora la comparten la línea de quema
+   de hoy y el relleno de la tira de la semana. */
+function stuDayBurn(actByDate, logs, date) {
+  const d = (actByDate || {})[date];
   let total = d ? Math.round(num(d.kcalExtraTotal)) : 0;
   (logs || []).forEach(l => {
-    if (!l || l.date !== hoy) return;
+    if (!l || l.date !== date) return;
     const cv = trainCardioFromLog(l.cardioWarmup);
     if (cv && cv.kcal) total += Math.round(cv.kcal);
   });
+  return total;
+}
+function stuBurnHTML(actByDate, logs) {
+  const total = stuDayBurn(actByDate, logs, todayISO());
   return `<div class="stu-burn-line"><span aria-hidden="true">🔥</span><span><b>${fmt(total)}</b> ${esc(t('act.kcalUnit'))} ${esc(t('act.flameBurned'))}</span></div>`;
+}
+/* EL RELLENO DE LA TIRA (paquete 674): pinta en cada casilla de
+   la semana el quemado real de ese día — el número en el centro
+   y «kcal» pequeño debajo (decisiones de Ronald, 2026-12-03).
+   El día sin quemado guardado queda VACÍO, solo con su letra
+   (D1 expresa: nada de ceros inventados). El número va SIN
+   separador de miles: el de fmt() no cabe en la casilla; con 4
+   o más dígitos la casilla gana la clase «long» (letra menor).
+   Coste cero de lecturas: usa los mapas que loadStuDay ya
+   cargó para los anillos y la línea de quema. */
+function stuWeekStripFill(root, actByDate, logs) {
+  if (!root) return;
+  const mon = mondayISO(todayISO());
+  for (let i = 0; i < 7; i++) {
+    const total = stuDayBurn(actByDate, logs, addDaysISO(mon, i));
+    if (!(total > 0)) continue;
+    const cell = root.querySelector(`[data-wd="${i}"]`);
+    if (!cell) continue;
+    const nEl = cell.querySelector('.wstrip-n'), uEl = cell.querySelector('.wstrip-u');
+    if (nEl) { nEl.textContent = String(total); if (String(total).length >= 4) nEl.classList.add('long'); }
+    if (uEl) uEl.textContent = t('act.kcalUnit');
+  }
 }
 /* ═══ LA LÍNEA «EN CURSO / POR EJECUTAR» DE LA FICHA (añadido
    de Ronald, 2026-11-25 02:00 CST) ═══
@@ -11245,6 +11276,13 @@ async function loadStuDay(uid, u) {
      botones nacen en esta pasada asíncrona, no en el detalle. */
   const n2 = $('stu-now');
   if (n2 && n2.dataset.stuDay === uid) { n2.innerHTML = stuNowHTML(uid, state.plan, logs || [], state.cfg); stuNowWire(n2); }
+  /* PAQUETE 674: el relleno de la tira de la semana con el
+     quemado de cada día, con los mapas que esta carga ya trajo
+     (coste cero de lecturas). La tira lleva el uid dueño en
+     data-wstrip y solo se rellena si sigue siendo la de este
+     alumno. */
+  const wEl = document.querySelector('[data-wstrip]');
+  if (wEl && wEl.dataset.wstrip === uid) stuWeekStripFill(wEl, actByDate, logs || []);
   /* AUTH-634: con la fila de siempre ya pintada, se arma la
      suscripción a su espejo en vivo — si el alumno está
      entrenando ahora, la fila pasa a su variante en vivo;
@@ -14256,14 +14294,22 @@ async function tmeasSave() {
    resolver») — y se alcanza igual desde la lista y desde la
    rejilla, porque ambas abren este mismo detalle; las filas
    compactas de la lista y las celdas de la rejilla no llevan
-   esta cabecera y no la pintan. */
+   esta cabecera y no la pintan.
+   PAQUETE 674 (2026-12-03): cada casilla crece en alto y lleva
+   tres líneas — la letra pequeña arriba, el quemado del día en
+   el centro y «kcal» debajo (decisiones de Ronald) —; el
+   número lo rellena stuWeekStripFill en la pasada de
+   loadStuDay, con los mapas que esa carga ya trae. La raíz
+   lleva data-wstrip con el uid dueño para que el relleno solo
+   pinte la tira del alumno abierto. El día sin quemado queda
+   vacío: solo su letra. */
 function stuWeekStripHTML(u) {
   const L = STUDENTS_LAST;
   const m = L && L.weekByUid && L.weekByUid[u.id];
   if (!m || !Array.isArray(m.days) || m.days.length !== 7) return '';
   const letters = String(t('students.weekLetters') || '').split(',');
-  const cells = m.days.map((tr, i) => `<span class="wstrip-d${tr ? ' on' : ''}">${esc(letters[i] || '')}</span>`).join('');
-  return `<span class="wstrip"><span class="wstrip-row">${cells}</span><span class="wstrip-legend"><span class="wstrip-dot on"></span>${esc(t('students.weekTrains'))}<span class="wstrip-sep">·</span><span class="wstrip-dot"></span>${esc(t('students.weekFree'))}</span></span>`;
+  const cells = m.days.map((tr, i) => `<span class="wstrip-d${tr ? ' on' : ''}" data-wd="${i}"><span class="wstrip-l">${esc(letters[i] || '')}</span><span class="wstrip-n"></span><span class="wstrip-u"></span></span>`).join('');
+  return `<span class="wstrip" data-wstrip="${esc(u.id)}"><span class="wstrip-row">${cells}</span><span class="wstrip-legend"><span class="wstrip-dot on"></span>${esc(t('students.weekTrains'))}<span class="wstrip-sep">·</span><span class="wstrip-dot"></span>${esc(t('students.weekFree'))}</span></span>`;
 }
 function studentsDetailHTML(u) {
   const L = STUDENTS_LAST;
