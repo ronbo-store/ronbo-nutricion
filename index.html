@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261202-flexibilidad">
+<link rel="stylesheet" href="styles.css?v=20261203-chat">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -516,6 +516,7 @@
        separado — la pinta chkCardSyncPaint en #chk-slot y su
        toque abre la vista del check-in, como hacía su botón. -->
   <div id="chk-slot"></div>
+  <div id="chat-slot"></div>
 
   </div>
 
@@ -2678,6 +2679,20 @@ cuando no hay declaración legible (decisión 5). -->
   </div>
   <!-- /tab-checkin -->
 
+  <!-- CHAT 1:1 (647): pantalla propia gemela de #tab-checkin. -->
+  <div class="tab-pane" id="tab-chat" style="display:none">
+    <button type="button" class="btn-ghost prog-back" id="chat-back" data-i18n="chat.back">← Back</button>
+    <h2 style="margin:6px 0 10px"><span data-i18n="chat.title">💬 Your trainer</span></h2>
+    <div id="chat-body"></div>
+  </div>
+  <!-- /tab-chat -->
+  <div class="tab-pane" id="tab-chats" style="display:none">
+    <button type="button" class="btn-ghost prog-back" id="chats-back" data-i18n="chat.back">← Back</button>
+    <h2 style="margin:6px 0 10px"><span data-i18n="chat.convsTitle">💬 Conversations</span></h2>
+    <div id="chats-body"></div>
+  </div>
+  <!-- /tab-chats -->
+
   <div class="tab-pane" id="tab-access" style="display:none">
   <div class="admin-section" id="admin-section" style="display:none">
     <h2><span data-i18n="access.title">🔐 Access management</span> <span class="h2-sub" data-i18n="access.sub">· owner only</span></h2>
@@ -3432,6 +3447,14 @@ cuando no hay declaración legible (decisión 5). -->
   </div>
   <div id="fx-body"></div>
 </div>
+<!-- CHAT 1:1 (647): hoja de normas de convivencia. -->
+<div class="pend-float pend-consult" id="chat-guide-float" style="display:none" role="dialog">
+  <div class="pend-head">
+    <h2><span data-i18n="chat.guideTitle">Chat guidelines</span></h2>
+    <button type="button" class="pend-close" id="chat-guide-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+  </div>
+  <div id="chat-guide-body"></div>
+</div>
 <div class="pend-float pend-consult r10-screen" id="p22-float" style="display:none" role="dialog">
   <div class="pend-head">
     <button type="button" class="pend-back" id="p22-back">‹ <span data-i18n="r10.backLbl">Volver</span></button>
@@ -3740,7 +3763,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261202-flexibilidad"></script>
+<script type="module" src="app.js?v=20261203-chat"></script>
 
 </body>
 </html>
