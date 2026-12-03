@@ -2716,6 +2716,7 @@ function prof595DoorsSync() {
    mecanismo hermano en view-comms.js (comms597). */
 const ADM597 = {
   'access-pending':       { block: 'adm597-unit-access-pending',       store: 'adm597-store-access-pending',       titleKey: 'adm597.pending',          countKey: 'access-pending' },
+  'access-rejected':      { block: 'adm597-unit-access-rejected',      store: 'adm597-store-access-rejected',      titleKey: 'rej.title',               countKey: 'access-rejected' },
   'access-users':         { block: 'adm597-unit-access-users',         store: 'adm597-store-access-users',         titleKey: 'access.users' },
   'access-limits':        { block: 'adm597-unit-access-limits',        store: 'adm597-store-access-limits',        titleKey: 'limits.title' },
   'trainers-requests':    { block: 'adm597-unit-trainers-requests',    store: 'adm597-store-trainers-requests',    titleKey: 'adm597.roleReqs',         countKey: 'trainers-requests' },
@@ -2787,7 +2788,7 @@ function adm597DoorHTML(key) {
 }
 function adm597DoorsSync() {
   const acc = document.getElementById('adm597-access-doors');
-  if (acc) acc.innerHTML = IS_OWNER ? ['access-pending', 'access-users', 'access-limits'].map(adm597DoorHTML).join('') : '';
+  if (acc) acc.innerHTML = IS_OWNER ? ['access-pending', 'access-rejected', 'access-users', 'access-limits'].map(adm597DoorHTML).join('') : '';
   const trn = document.getElementById('adm597-trainers-doors');
   if (trn) trn.innerHTML = IS_OWNER ? ['trainers-requests', 'trainers-approvals', 'trainers-memberships', 'trainers-trial', 'trainers-meals', 'trainers-modality', 'trainers-directory'].map(adm597DoorHTML).join('') : '';
   const cli = document.getElementById('adm597-clients-doors');
@@ -7187,7 +7188,7 @@ async function loadAdmin() {
      cableado (data-approve-trainer / data-approve / data-reject se
      enganchan abajo sobre todo el documento): cada solicitud vive
      en UNA sola superficie, sin duplicar. */
-  const pendingAll = users.filter(u => !u.isOwner && u.approved !== true);
+  const pendingAll = users.filter(u => !u.isOwner && u.approved !== true && u.accountRejected !== true);
   const pending = pendingAll.filter(u => u.roleRequest !== 'entrenador');
   /* AUTH-373: la lista de la vista Entrenadores pasa a ser la de
      SOLICITUDES DE ROL: todo roleRequest de entrenador vigente,
@@ -7196,7 +7197,8 @@ async function loadAdmin() {
      las solicitudes hechas tras el registro. Cada solicitud vive
      en UNA superficie: las de cuentas aún sin aprobar siguen en
      la ventana flotante de aprobaciones con su fila de siempre. */
-  const pendingTrainer = users.filter(u => !u.isOwner && u.roleRequest === 'entrenador' && (u.role || 'usuario') !== 'entrenador');
+  const pendingTrainer = users.filter(u => !u.isOwner && u.roleRequest === 'entrenador' && (u.role || 'usuario') !== 'entrenador' && u.accountRejected !== true);
+  const rejected = users.filter(u => !u.isOwner && u.accountRejected === true);
   const active = users.filter(u => !u.isOwner && u.approved === true);
   const owners = users.filter(u => u.isOwner);
   const pendRow = u => `
@@ -7226,12 +7228,22 @@ async function loadAdmin() {
     </div>`;
   $('pending-count').textContent = pending.length;
   $('pending-list').innerHTML = pending.length ? pending.map(pendRow).join('') : `<div class="wempty">${t('admin.noPending')}</div>`;
+  const rejRow = u => `
+    <div class="user-row">
+      <div>${u.photoURL ? `<img class="avatar sm" src="${esc(u.photoURL)}" alt="">` : ''}<b>${esc(u.name || '—')}</b><br><span class="muted">${esc(u.email || '')}</span>${emailConfirmMarkHtml(u)}</div>
+      <div class="user-actions">
+        <button class="btn-primary btn-sm" data-unreject="${u.id}">${t('rej.restore')}</button>
+        ${PROTECTED_UIDS.includes(u.id) ? '' : `<button class="btn-ghost btn-sm btn-delete-user" data-delete-user="${u.id}">${t('admin.deleteUser')}</button>`}
+      </div>
+    </div>`;
+  const rejList = $('rejected-list'); if (rejList) rejList.innerHTML = rejected.length ? rejected.map(rejRow).join('') : `<div class="wempty">${t('rej.empty')}</div>`;
+  const rejCount = $('rejected-count'); if (rejCount) rejCount.textContent = rejected.length;
   const trc = $('trainer-req-count'); if (trc) trc.textContent = pendingTrainer.length;
   const trl = $('trainer-requests-list');
   if (trl) trl.innerHTML = pendingTrainer.length ? pendingTrainer.map(roleReqRow).join('') : `<div class="wempty">${t('admin.noPending')}</div>`;
   /* AUTH-597 (pliegues nº 15): las cuentas que llevan las
      puertas de Accesos y Entrenadores en su línea. */
-  try { ADM597_COUNTS['access-pending'] = pending.length; ADM597_COUNTS['trainers-requests'] = pendingTrainer.length; adm597DoorsSync(); } catch {}
+  try { ADM597_COUNTS['access-pending'] = pending.length; ADM597_COUNTS['access-rejected'] = rejected.length; ADM597_COUNTS['trainers-requests'] = pendingTrainer.length; adm597DoorsSync(); } catch {}
   /* Punto 10 de la cola (decisión de Ronald, 2026-11-01 18:12 CST):
      la ventana flotante «Pendientes de aprobación» se pinta EN ESTA
      MISMA pasada, con la MISMA fuente (pendingAll — todas las
@@ -7473,9 +7485,13 @@ async function loadAdmin() {
   document.querySelectorAll('[data-reject]').forEach(b => b.onclick = async () => {
     if (!confirm(t('confirm.reject'))) return;
     const u = ADMIN_USERS.find(x => x.id === b.dataset.reject);
-    await deleteDoc(doc(db, 'users', b.dataset.reject));
+    await setDoc(doc(db, 'users', b.dataset.reject), { accountRejected: true, accountRejectedAt: serverTimestamp(), accountRejectedBy: auth.currentUser.uid }, { merge: true });
     if (u && u.approved === true && u.trainerUid) await escAdjustQuota(u.trainerUid, -1);
     toast(t('msg.rejected')); await loadAdmin();
+  });
+  document.querySelectorAll('[data-unreject]').forEach(b => b.onclick = async () => {
+    await setDoc(doc(db, 'users', b.dataset.unreject), { accountRejected: deleteField(), accountRejectedAt: deleteField(), accountRejectedBy: deleteField() }, { merge: true });
+    toast(t('rej.restored')); await loadAdmin();
   });
   /* Eliminar usuario (borrado completo): solo se cablea en esta
      superficie, que ya es exclusiva del administrador; la puerta
@@ -15606,9 +15622,9 @@ async function renderApprovalsTray(myUsers) {
     const snap = await getDocs(query(collection(db, 'users'), where('assignmentStatus', '==', 'waiting'), where('approved', '==', false)));
     snap.forEach(d => waiting.push({ id: d.id, ...d.data() }));
   } catch {}
-  const minePending = (myUsers || []).filter(u => !u.isOwner && u.approved !== true && u.trainerUid === me);
+  const minePending = (myUsers || []).filter(u => !u.isOwner && u.approved !== true && u.accountRejected !== true && u.trainerUid === me);
   const seen = new Set(); const pend = [];
-  [...minePending, ...waiting.filter(u => !u.isOwner && u.approved !== true)].forEach(u => { if (!seen.has(u.id)) { seen.add(u.id); pend.push(u); } });
+  [...minePending, ...waiting.filter(u => !u.isOwner && u.approved !== true && u.accountRejected !== true)].forEach(u => { if (!seen.has(u.id)) { seen.add(u.id); pend.push(u); } });
   const canApprove = limit !== null && myUsed < limit;
   box.style.display = '';
   /* AUTH-597: la bandeja vive tras su puerta, con su cuenta. */
