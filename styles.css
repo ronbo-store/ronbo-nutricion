@@ -6728,6 +6728,7 @@ body.swap-sheet-open .asst-fab { display: none !important; }
 .fit-hrow { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--border, #e3e3e3); font-size: .92rem; }
 .fit-hval { font-weight: 600; text-align: right; }
 .fit-timer { font-size: 4.2rem; font-weight: 800; text-align: center; letter-spacing: .04em; margin: 18px 0 6px; font-variant-numeric: tabular-nums; }
+.fit-refimg { display: block; width: 100%; max-width: 340px; height: auto; border-radius: 12px; margin: 10px auto; }
 .fit-stop { background: #fdecec; border: 1px solid #f2b8b8; border-radius: 12px; padding: 10px 12px; margin: 12px 0; font-size: .95rem; }
 .fit-value { width: 100%; font-size: 1.6rem; padding: 12px; border-radius: 12px; border: 1px solid var(--border, #ccc); text-align: center; margin: 6px 0 12px; }
 .fit-camwrap { position: relative; border-radius: 14px; overflow: hidden; background: #000; margin: 10px 0 4px; }

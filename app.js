@@ -11834,7 +11834,7 @@ function stuQPTestsHTML(D) {
     const sorted = D.fits.slice().sort((a, b) => (String(a.date) < String(b.date) ? -1 : String(a.date) > String(b.date) ? 1 : 0));
     const latest = {};
     for (const r of sorted) if (r.complete !== false) latest[r.test + '|' + (r.variant || 'std')] = r;
-    inner = Object.values(latest).map(r => `<div class="qprog-exrow"><span class="qprog-exname">${esc(t('fit.t.' + (FIT_TEST_ORDER.includes(r.test) ? r.test : 'sts1min')))} · ${esc(t('fit.var.' + (r.variant || 'std')))}</span><span class="qprog-chip">${esc(fitValTxt(r))}</span><span class="qprog-exdate">${esc(shortDate(r.date))}</span></div>`).join('');
+    inner = Object.values(latest).map(r => `<div class="qprog-exrow"><span class="qprog-exname">${esc(t('fit.t.' + ((FIT_TEST_ORDER.includes(r.test) || r.test === 'sts30') ? r.test : 'sts1min')))} · ${esc(t('fit.var.' + (r.variant || 'std')))}</span><span class="qprog-chip">${esc(fitValTxt(r))}</span><span class="qprog-exdate">${esc(shortDate(r.date))}</span></div>`).join('');
   }
   return `<div class="qprog-tile qprog-tile-wide" data-qtile="tests"><span class="qprog-tile-icon" aria-hidden="true">🧪</span><span class="qprog-tile-name">${esc(t('students.qprogTests'))}</span><div class="qprog-tests">${inner}</div></div>`;
 }
@@ -54898,7 +54898,7 @@ function ghDoorHTML() {
 /* ── LA PANTALLA DE GLÚTEO EN CASA (#gh-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
 let GH_UI = null;
-function ghClose() { const fl = $('gh-float'); if (fl) fl.style.display = 'none'; GH_UI = null; try { if (typeof NAV_TAB !== 'undefined' && NAV_TAB === 'challenges') chalLoad(true).then(() => { try { chalRenderPaint(); } catch {} }); } catch {} }
+function ghClose() { const fl = $('gh-float'); if (fl) fl.style.display = 'none'; GH_UI = null; try { fitRunStop(); } catch {} FIT_RUN = null; FIT_HOST = null; FIT_CTX = 'std'; const th = $('gh-test-host'); if (th) { th.style.display = 'none'; th.innerHTML = ''; } const gb = $('gh-body'); if (gb) gb.style.display = ''; try { if (typeof NAV_TAB !== 'undefined' && NAV_TAB === 'challenges') chalLoad(true).then(() => { try { chalRenderPaint(); } catch {} }); } catch {} }
 async function ghOpen() {
   const fl = $('gh-float'); if (!fl) return;
   fl.style.display = '';
@@ -54923,6 +54923,60 @@ function ghWireGrowth(body) {
   const m = body.querySelector('#gh-meas'); if (m) m.onclick = () => { ghClose(); try { navOpenPage('progress'); progSetSub('medidas'); } catch {} };
   const p = body.querySelector('#gh-photos'); if (p) p.onclick = () => { ghClose(); try { navOpenPage('progress'); progSetSub('fotos'); } catch {} };
 }
+/* AUTH-668: el bloque opcional de prueba física del asistente
+   de Glúteo en Casa (el único reto en casa vivo: su kind está
+   en FIT_HOME_KINDS). Nace plegado en una línea, tras el paso
+   de medidas y antes del botón de crear; crear el plan NO lo
+   exige — es opcional y saltable, como el paso test del
+   carrusel de la 651. «Hacer la prueba» aloja la batería en
+   #gh-test-host con contexto 'home' y su propio «Volver»; al
+   salir, FIT_HOST y FIT_CTX vuelven a su valor por defecto
+   (la disciplina de intercambio de la 586/651), para que Mi
+   progreso jamás se vea afectado. */
+function ghTestTodayMark() {
+  if (!FIT || FIT.err) return null;
+  const today = todayISO();
+  const mine = FIT.list.filter(r => r.test === 'sts30' && r.complete !== false && r.date === today);
+  return mine.length ? mine[mine.length - 1] : null;
+}
+function ghTestBlockHTML() {
+  const open = !!(GH_UI && GH_UI.testOpen);
+  let h = `<button type="button" class="prog569-line p22-line" id="gh-test-fold" aria-expanded="${open ? 'true' : 'false'}"><span class="p569-tx">${esc(t('gh.test.title'))}</span><span class="p569-chev" aria-hidden="true">${open ? '▴' : '▾'}</span></button><span id="gh-test-done-line"></span>`;
+  if (open) h += `<div class="p22-box"><p class="wiz-body">${esc(t('gh.test.body'))}</p><div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn-primary" id="gh-test-open">${esc(t('gh.test.openBtn'))}</button><button type="button" class="btn-ghost" id="gh-test-skip">${esc(t('gh.test.skip'))}</button></div></div>`;
+  return h;
+}
+function ghTestWire(slot) {
+  const f = slot.querySelector('#gh-test-fold'); if (f) f.onclick = () => { if (GH_UI) GH_UI.testOpen = !GH_UI.testOpen; ghPaint(); };
+  const o = slot.querySelector('#gh-test-open'); if (o) o.onclick = () => ghTestOpenBattery(null);
+  const s = slot.querySelector('#gh-test-skip'); if (s) s.onclick = () => { if (GH_UI) GH_UI.testOpen = false; ghPaint(); };
+}
+function ghTestDoneSync() {
+  const paint = () => { const el = $('gh-test-done-line'); if (!el) return; const m = ghTestTodayMark(); el.innerHTML = m ? `<p class="progress-hint">${esc(t('gh.test.doneLine', { n: Math.round(num(m.value)) }))}</p>` : ''; };
+  if (FIT) paint(); else mpFitLoad().then(paint).catch(() => {});
+}
+function ghTestDoneHTML() {
+  return `<div class="p22-box"><p class="p22-route-n">${esc(t('gh.test.doneTitle'))}</p><p class="wiz-body">${esc(t('gh.test.doneBody'))}</p><div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn-primary" id="gh-test-again">${esc(t('gh.test.openBtn'))}</button></div></div>`;
+}
+function ghTestOpenBattery(focusTest) {
+  const host = $('gh-test-host'); if (!host) return;
+  try { fitRunStop(); } catch {}
+  FIT_RUN = null;
+  host.innerHTML = `<div class="eval-actions"><button type="button" class="btn-ghost btn-sm" id="gh-test-exit">‹ ${esc(t('fit.back'))}</button></div><div id="gh-test-batt"></div>`;
+  FIT_HOST = $('gh-test-batt'); FIT_CTX = 'home';
+  const body = $('gh-body'); if (body) body.style.display = 'none';
+  host.style.display = '';
+  const ex = $('gh-test-exit'); if (ex) ex.onclick = () => ghTestCloseBattery();
+  try { host.scrollIntoView({ block: 'start' }); } catch {}
+  Promise.resolve(mpFitPaint()).then(() => { if (focusTest) { try { fitRunStart(focusTest, null); } catch {} } }).catch(() => {});
+}
+function ghTestCloseBattery() {
+  try { fitRunStop(); } catch {}
+  FIT_RUN = null;
+  FIT_HOST = null; FIT_CTX = 'std';
+  const host = $('gh-test-host'); if (host) { host.style.display = 'none'; host.innerHTML = ''; }
+  const body = $('gh-body'); if (body) body.style.display = '';
+  ghPaint();
+}
 function ghPaint() {
   const body = $('gh-body'); if (!body || !GH_UI) return;
   const U = GH_UI, st = U.state || { state: 'none' };
@@ -54941,7 +54995,7 @@ function ghPaint() {
   if (st.state === 'review') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('gh.sentReview'))}</p></div>`; return; }
   if (st.state === 'hold') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('plan21.startedHold'))}</p></div>` + ghGrowthHTML() + `<div data-ach-float="gluteocasa"></div>`; ghWireGrowth(body); try { achFillFloat('gluteocasa', st.plan); } catch {} return; }
   if (st.state === 'active') { ghClose(); try { navOpenPage('train'); } catch {} return; }
-  if (st.state === 'done') { body.innerHTML = ghGrowthHTML() + `<div data-ach-float="gluteocasa"></div>`; ghWireGrowth(body); try { achFillFloat('gluteocasa', st.plan); } catch {} return; }
+  if (st.state === 'done') { body.innerHTML = ghGrowthHTML() + ghTestDoneHTML() + `<div data-ach-float="gluteocasa"></div>`; ghWireGrowth(body); const ag = $('gh-test-again'); if (ag) ag.onclick = () => ghTestOpenBattery('sts30'); try { achFillFloat('gluteocasa', st.plan); } catch {} return; }
   const lvl = lvlDeclaredOf(U.inp.udata);
   const dayBtns = [1, 2, 3, 4, 5, 6, 0].map(wd => `<button type="button" class="wiz-chip${U.days.has(wd) ? ' sel' : ''}" data-gh-day="${wd}" aria-pressed="${U.days.has(wd)}">${esc(plan21DayName(wd))}</button>`).join('');
   const minBtns = GH_MINS.map(m => `<button type="button" class="wiz-chip${U.mins === m ? ' sel' : ''}" data-gh-min="${m}" aria-pressed="${U.mins === m}">${esc(t('gh.minOpt', { n: m }))}</button>`).join('');
@@ -54953,6 +55007,7 @@ function ghPaint() {
     <h3 class="wiz-h">${esc(t('gh.daysQ'))}</h3><div class="wiz-chips">${dayBtns}</div>
     <h3 class="wiz-h">${esc(t('gh.minsQ'))}</h3><div class="wiz-chips">${minBtns}</div>
     <div id="gh-mkd"></div>
+    <div id="gh-test-slot"></div>
     <div class="p22-box"><p class="p22-route-n">${esc(t('gh.planTitle'))}</p>${sessList}</div>
     ${ghGrowthHTML()}
     ${paidBlock}
@@ -54960,6 +55015,7 @@ function ghPaint() {
   body.querySelectorAll('[data-gh-day]').forEach(b => b.onclick = () => { const wd = Number(b.dataset.ghDay); if (U.days.has(wd)) U.days.delete(wd); else U.days.add(wd); ghRebuild(); ghPaint(); });
   body.querySelectorAll('[data-gh-min]').forEach(b => b.onclick = () => { U.mins = Number(b.dataset.ghMin); ghRebuild(); ghPaint(); });
   const mkdBox = $('gh-mkd'); if (mkdBox && U.mkd) { mkdBox.innerHTML = mkdStepHTML(U.mkd); mkdStepWire(mkdBox, U.mkd, ghPaint); }
+  const tSlot = $('gh-test-slot'); if (tSlot) { tSlot.innerHTML = ghTestBlockHTML(); ghTestWire(tSlot); ghTestDoneSync(); }
   ghWireGrowth(body);
   const cb = $('gh-create'); if (cb) cb.onclick = () => ghCreate();
 }
@@ -87375,8 +87431,21 @@ document.addEventListener('click', e => {
    variante; un resultado interrumpido se guarda «incompleta» y
    NO entra en la serie. */
 const FIT_TEST_ORDER = ['sts1min', 'pushup', 'plank', 'stepYmca', 'step2min'];
-const FIT_DUR = { sts1min: 60, stepYmca: 180, step2min: 120 };
-const FIT_UNIT = { sts1min: 'reps', pushup: 'reps', plank: 'sec', stepYmca: 'bpm', step2min: 'steps' };
+/* AUTH-668: el test de la silla (sts30 — sentarse y levantarse
+   30 s, brazos cruzados, sin manos; CDC STEADI / Rikli &
+   Jones) SOLO existe en el contexto de reto en casa
+   (FIT_CTX = 'home'): en ese contexto ocupa el puesto de
+   sts1min en la secuencia — la batería sigue siendo de 4
+   estaciones — y fuera de casa no se ofrece nunca (sus marcas
+   guardadas sí se rotulan en el historial). Registro de
+   retos en casa: los genSource.kind de FIT_HOME_KINDS; cada
+   futuro reto en casa se suma aquí al construirse. Sin
+   conteo por cámara en esta versión: registro manual, como
+   las estaciones de cardio. */
+const FIT_HOME_KINDS = ['gluteocasa'];
+let FIT_CTX = 'std';
+const FIT_DUR = { sts1min: 60, sts30: 30, stepYmca: 180, step2min: 120 };
+const FIT_UNIT = { sts1min: 'reps', sts30: 'reps', pushup: 'reps', plank: 'sec', stepYmca: 'bpm', step2min: 'steps' };
 let FIT = null;        // { list: [], err: bool } — resultados kind 'fitTest' del propio alumno
 let FIT_GATE = null;   // { state:'decl'|'nodecl', conds: [] } | { state:'error' }
 let FIT_RUN = null;    // corredor: { test, variant, phase, acc, t0, running, timer, seq: [] }
@@ -87500,6 +87569,7 @@ function fitGoDecl() {
 let FIT_HOST = null;
 function fitHostEl() { return FIT_HOST || $('mp-tests-body'); }
 function mpFitOpen() {
+  FIT_CTX = 'std';   /* AUTH-668: Mi progreso es siempre el contexto estándar */
   mpSheetOpen('mp-tests');
   mpFitPaint();
 }
@@ -87526,15 +87596,25 @@ async function mpFitPaint() {
   const seq = fitAvailableSeq(fx);
   if (seq.length) parts.push(`<div class="eval-actions"><button type="button" class="btn-primary" data-fit-act="startall">${esc(t('fit.start'))}</button></div>`);
   parts.push(`<h4 class="mp-sec">${esc(t('fit.history'))}</h4>`);
-  for (const test of FIT_TEST_ORDER) {
+  for (const test of fitPaintOrder()) {
     if (test === 'stepYmca' && fx.cardio === 'none') { parts.push(fitTestCardHTML(test, fx, true)); continue; }
     if (test === 'step2min' && fx.cardio === 'none') continue;
     parts.push(fitTestCardHTML(test, fx, false));
   }
+  /* AUTH-668: fuera de casa la estación sts30 no se ofrece,
+     pero sus marcas guardadas sí aparecen en el historial
+     (tarjeta sin botón, al final de la lista). */
+  if (FIT_CTX !== 'home' && FIT && FIT.list.some(r => r.test === 'sts30')) parts.push(fitTestCardHTML('sts30', fx, false));
   body.innerHTML = parts.join('');
 }
-function fitAvailableSeq(fx) {
-  const seq = ['sts1min', 'pushup', 'plank'];
+/* AUTH-668: el orden de tarjetas según el contexto — en casa
+   manda sts30 en el puesto del sentarse-y-levantarse y
+   sts1min no se pinta; fuera, el orden de siempre. */
+function fitPaintOrder() {
+  return FIT_CTX === 'home' ? ['sts30', 'pushup', 'plank', 'stepYmca', 'step2min'] : FIT_TEST_ORDER;
+}
+function fitAvailableSeq(fx, ctx) {
+  const seq = [(ctx || FIT_CTX) === 'home' ? 'sts30' : 'sts1min', 'pushup', 'plank'];
   if (fx.cardio === 'step') seq.push('stepYmca');
   else if (fx.cardio === 'walk') seq.push('step2min');
   return seq;
@@ -87545,7 +87625,11 @@ function fitTestCardHTML(test, fx, cardioOff) {
   const lastR = done.length ? done[done.length - 1] : null;
   let head = `<div class="fit-card"><div class="fit-card-head"><span class="fit-card-name">${esc(t('fit.t.' + test))}</span>`;
   if (cardioOff) return head + `</div><p class="progress-hint">${esc(t('fit.cardioOff'))}</p></div>`;
-  head += `<button type="button" class="btn-primary btn-sm" data-fit-act="run" data-test="${test}">${esc(lastR ? t('fit.again') : t('fit.doOne'))}</button></div>`;
+  /* AUTH-668: sts30 solo se OFRECE en contexto de casa; fuera
+     de casa su tarjeta es solo historial (sin botón). */
+  if (test !== 'sts30' || FIT_CTX === 'home') head += `<button type="button" class="btn-primary btn-sm" data-fit-act="run" data-test="${test}">${esc(lastR ? t('fit.again') : t('fit.doOne'))}</button>`;
+  head += `</div>`;
+  if (test === 'sts30') head += `<img class="fit-refimg" src="fit-sts30-ref.jpg" alt="" loading="lazy" onerror="this.remove()"><p>${esc(t('fit.t.sts30.what'))}</p><p class="progress-hint">🎒 ${esc(t('fit.t.sts30.gear'))}</p><p class="fit-stop">🛑 ${esc(t('fit.t.sts30.safe'))}</p>`;
   if (!all.length) return head + `<p class="progress-hint">${esc(t('fit.neverYet'))}</p></div>`;
   const rows = all.slice().reverse().slice(0, 6).map(r => {
     const sameVar = fitSeries(test, r.variant || 'std');
@@ -87601,6 +87685,7 @@ function fitRunPaint() {
       <p>${esc(t('fit.t.' + test + '.what'))}</p>
       <p class="progress-hint">🎒 ${esc(t('fit.t.' + test + '.gear'))}</p>
       ${chips}
+      ${test === 'sts30' ? `<img class="fit-refimg" src="fit-sts30-ref.jpg" alt="" loading="lazy" onerror="this.remove()"><p>${esc(t('fit.t.sts30.why'))}</p><p class="fit-stop">🛑 ${esc(t('fit.t.sts30.safe'))}</p>` : ''}
       <p class="fit-stop">🛑 ${esc(t('fit.stopRules'))}</p>
       ${fx.notes.map(k => `<p class="progress-hint">⚠️ ${esc(t(k))}</p>`).join('')}
       <p class="progress-hint">${esc(t('fit.t.' + test + '.src'))}</p>
@@ -88033,7 +88118,7 @@ function fitTrainerSectionHTML(fits) {
   const sorted = fits.slice().sort((a, b) => (String(a.date) < String(b.date) ? -1 : String(a.date) > String(b.date) ? 1 : 0));
   const latest = {};
   for (const r of sorted) if (r.complete !== false) latest[r.test + '|' + (r.variant || 'std')] = r;
-  const rows = Object.values(latest).map(r => `<div class="mp-trow"><span class="mp-tlab">${esc(t('fit.t.' + (FIT_TEST_ORDER.includes(r.test) ? r.test : 'sts1min')))} · ${esc(t('fit.var.' + (r.variant || 'std')))}</span><span class="mp-tval">${esc(fitValTxt(r))}</span><span class="mp-tsub">${esc(shortDate(r.date))}</span></div>`).join('');
+  const rows = Object.values(latest).map(r => `<div class="mp-trow"><span class="mp-tlab">${esc(t('fit.t.' + ((FIT_TEST_ORDER.includes(r.test) || r.test === 'sts30') ? r.test : 'sts1min')))} · ${esc(t('fit.var.' + (r.variant || 'std')))}</span><span class="mp-tval">${esc(fitValTxt(r))}</span><span class="mp-tsub">${esc(shortDate(r.date))}</span></div>`).join('');
   return `<h4 class="mp-sec">🧪 ${esc(t('fit.title'))}</h4>${rows}<p class="progress-hint">${esc(t('fit.trainerNote'))} · ${fits.length} ${esc(t('fit.count'))}</p>`;
 }
 
