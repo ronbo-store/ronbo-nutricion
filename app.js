@@ -11137,7 +11137,7 @@ function stuGoalsHTML(u) {
   const line = [obj, num(g.kcal) > 0 ? fmt(Math.round(num(g.kcal))) + ' kcal' : ''].filter(Boolean).join(' · ');
   return `<div class="stu-goals">
     <button type="button" class="stu-goals-head" data-stu-goals-fold aria-expanded="false"><span class="stu-goals-t">🎯 ${esc(t('reorg.goalsTitle'))}</span><span class="stu-goals-line">${esc(line)}</span><span class="sx" aria-hidden="true">▾</span></button>
-    <div class="stu-goals-det" data-stu-goals-det style="display:none">${obj ? `<div class="stu-goals-obj">${esc(t('students.qprogObj', { obj }))}</div>` : ''}<div class="stu-goals-nums">${nums}</div></div>
+    <div class="stu-goals-det" data-stu-goals-det style="display:none">${obj ? `<div class="stu-goals-obj">${esc(t('students.qprogObj', { obj }))}</div>` : ''}<div class="stu-goals-nums">${nums}</div>${gmPeriodLineHTML(u, 'stu-goals-period')}</div>
   </div>`;
 }
 /* LOS ANILLOS DE HOY Y LA LÍNEA DE QUEMA en la ficha (añadidos
@@ -15168,6 +15168,12 @@ function studentsDetailHTML(u) {
   /* EL BLOQUE «METAS DEL ALUMNO» (añadido de Ronald, 2026-11-24
      23:09 CST, opción A): de su propio users, ya pintado. */
   h += stuGoalsHTML(u);
+  /* 656: el botón «Editar metas» de la ficha — a todo ancho bajo
+     la caja «Metas del alumno» y sobre las tres puertas: abre la
+     MISMA pantalla propia con las metas de ESTE alumno (su
+     entrenador asignado guarda desde ella: objetivo, enfoque,
+     números y fechas — decisión D-656-C del coordinador). */
+  h += `<button type="button" class="gm-edit-btn" data-stu-goals-edit="${esc(u.id)}">${esc(t('gm.editBtn'))}</button>`;
   /* TARJETAS (2026-11-24, maqueta aprobada): las tres puertas de
      la ficha en tarjetas estilo «Progreso». Aquí vivían los
      botones largos: el de «Análisis corporal» suelto bajo la
@@ -15348,6 +15354,9 @@ function renderStudentsBody() {
   fbq('[data-stu-bana]').forEach(b => b.onclick = () => banaOpen(b.dataset.stuBana));
   /* METAS DEL ALUMNO (2026-11-24): su línea plegada despliega
      y recoge el detalle de los cuatro números. */
+  /* 656: el botón «Editar metas» del detalle abre la pantalla
+     propia con el contexto de ESTE alumno (du, el de la ficha). */
+  fbq('[data-stu-goals-edit]').forEach(b => b.onclick = () => gmEditOpen({ uid: du.id, udata: du, mine: false, name: stuName(du) }));
   fbq('[data-stu-goals-fold]').forEach(b => b.onclick = () => {
     const det = b.parentElement ? b.parentElement.querySelector('[data-stu-goals-det]') : null;
     if (!det) return;
@@ -20645,65 +20654,75 @@ function gmFocusEdBlocked(conds) { return (conds || []).some(c => /trastorno|eat
    goalsProvenance exige su forma del motor, así que sin procedencia
    previa se escribe solo goalFocus y el registro nace con el primer
    cálculo (la declaración misma queda en goalFocus.declaredAt). */
-async function gmFocusWrite(gf, log) {
+async function gmFocusWrite(gf, log, ctx) {
+  /* 656: con ctx de entrenador el destino es el documento del
+     ALUMNO (ctx.uid) y el estado que se actualiza es el suyo
+     (ctx.udata) — nunca el del entrenador (guarda del paquete). */
+  const ud = (ctx && !ctx.mine) ? ctx.udata : UDATA;
+  const uid = (ctx && !ctx.mine) ? ctx.uid : auth.currentUser.uid;
   const patch = { goalFocus: gf };
-  if (UDATA.goalsProvenance && UDATA.goalsProvenance.computedAt) {
-    patch.goalsProvenance = gm3ProvWithLog({ at: new Date().toISOString(), kind: log.kind, param: 'focus', date: log.date || null, foundedValue: log.foundedValue, chosenValue: log.chosenValue, gate: log.gate, by: auth.currentUser.uid });
+  if (ud.goalsProvenance && ud.goalsProvenance.computedAt) {
+    patch.goalsProvenance = gm3ProvWithLog({ at: new Date().toISOString(), kind: log.kind, param: 'focus', date: log.date || null, foundedValue: log.foundedValue, chosenValue: log.chosenValue, gate: log.gate, by: auth.currentUser.uid }, ud);
   }
-  await setDoc(doc(db, 'users', auth.currentUser.uid), patch, { merge: true });
-  UDATA.goalFocus = gf;
-  if (patch.goalsProvenance) UDATA.goalsProvenance = patch.goalsProvenance;
+  await setDoc(doc(db, 'users', uid), patch, { merge: true });
+  ud.goalFocus = gf;
+  if (patch.goalsProvenance) ud.goalsProvenance = patch.goalsProvenance;
 }
-async function gmFocusTap(f) {
-  const fx = gmFocusEffective(UDATA);
-  if (f === fx.focus) { GMFOCUS_PENDING = null; renderGoalsEngine(); return; }
+async function gmFocusTap(f, ctx) {
+  const ud = (ctx && !ctx.mine) ? ctx.udata : UDATA;
+  const repaint = () => { if (ctx && (ctx.screen || !ctx.mine)) gmEditPaint(); else renderGoalsEngine(); };
+  const fx = gmFocusEffective(ud);
+  if (f === fx.focus) { GMFOCUS_PENDING = null; repaint(); return; }
   if (f === 'recomposicion') {
-    if ((UDATA.goalObjective || '') !== 'bajar') { toast(t('gfocus.recompNeedBajar'), true); return; }
-    GMFOCUS_PENDING = 'recomposicion'; renderGoalsEngine(); return;
+    if ((ud.goalObjective || '') !== 'bajar') { toast(t('gfocus.recompNeedBajar'), true); return; }
+    GMFOCUS_PENDING = 'recomposicion'; repaint(); return;
   }
   if (f === 'competencia') {
-    if (!gmFocusAssigned(UDATA)) { toast(t('gfocus.compNeedTrainer'), true); return; }
-    GMFOCUS_PENDING = 'competencia'; renderGoalsEngine(); return;
+    if (!gmFocusAssigned(ud)) { toast(t('gfocus.compNeedTrainer'), true); return; }
+    GMFOCUS_PENDING = 'competencia'; repaint(); return;
   }
   /* general: declaración inmediata (salir de competencia también es
      libre; la decisión del entrenador se conserva como historial). */
   GMFOCUS_PENDING = null;
-  const prev = UDATA.goalFocus || null;
+  const prev = ud.goalFocus || null;
   const gf = { focus: 'general', status: 'active', declaredAt: serverTimestamp(), strengthConfirmed: null, competition: null, decidedBy: prev ? (prev.decidedBy ?? null) : null, decidedAt: prev ? (prev.decidedAt ?? null) : null, updatedAt: serverTimestamp() };
-  try { await gmFocusWrite(gf, { kind: 'focus', foundedValue: prev ? prev.focus : 'general', chosenValue: 'general', gate: 'direct' }); toast(t('gfocus.saved')); await goalsEngineRun('focus'); }
+  try { await gmFocusWrite(gf, { kind: 'focus', foundedValue: prev ? prev.focus : 'general', chosenValue: 'general', gate: 'direct' }, ctx); toast(t('gfocus.saved')); if (!ctx || ctx.mine) await goalsEngineRun('focus'); }
   catch (e) { failToast(e); }
-  renderGoalsEngine();
+  repaint();
 }
-async function gmFocusConfirmRecomp() {
-  const ok = $('gm-focus-strength');
+async function gmFocusConfirmRecomp(ctx) {
+  const ud = (ctx && !ctx.mine) ? ctx.udata : UDATA;
+  const ok = (ctx && ctx.root) ? ctx.root.querySelector('#gm-focus-strength') : $('gm-focus-strength');
   if (!ok || !ok.checked) { toast(t('gfocus.strengthNeed'), true); return; }
-  const prev = UDATA.goalFocus || null;
+  const prev = ud.goalFocus || null;
   const gf = { focus: 'recomposicion', status: 'active', declaredAt: serverTimestamp(), strengthConfirmed: true, competition: null, decidedBy: prev ? (prev.decidedBy ?? null) : null, decidedAt: prev ? (prev.decidedAt ?? null) : null, updatedAt: serverTimestamp() };
-  try { await gmFocusWrite(gf, { kind: 'focus', foundedValue: prev ? prev.focus : 'general', chosenValue: 'recomposicion', gate: 'direct' }); GMFOCUS_PENDING = null; toast(t('gfocus.saved')); await goalsEngineRun('focus'); }
+  try { await gmFocusWrite(gf, { kind: 'focus', foundedValue: prev ? prev.focus : 'general', chosenValue: 'recomposicion', gate: 'direct' }, ctx); GMFOCUS_PENDING = null; toast(t('gfocus.saved')); if (!ctx || ctx.mine) await goalsEngineRun('focus'); }
   catch (e) { failToast(e); }
-  renderGoalsEngine();
+  if (ctx && (ctx.screen || !ctx.mine)) gmEditPaint(); else renderGoalsEngine();
 }
-async function gmFocusConfirmComp() {
-  const inp = $('gm-focus-date'); const date = inp ? inp.value : '';
+async function gmFocusConfirmComp(ctx) {
+  const ud = (ctx && !ctx.mine) ? ctx.udata : UDATA;
+  const inp = (ctx && ctx.root) ? ctx.root.querySelector('#gm-focus-date') : $('gm-focus-date'); const date = inp ? inp.value : '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) { toast(t('gfocus.compDateLabel'), true); return; }
-  const prev = UDATA.goalFocus || null;
+  const prev = ud.goalFocus || null;
   const gf = { focus: 'competencia', status: 'pending-trainer', declaredAt: serverTimestamp(), strengthConfirmed: null, competition: { date, phase: null, phaseObjective: null, checkinEveryDays: null }, decidedBy: null, decidedAt: null, updatedAt: serverTimestamp() };
-  try { await gmFocusWrite(gf, { kind: 'focus', date, foundedValue: prev ? prev.focus : 'general', chosenValue: 'competencia', gate: 'pending' }); GMFOCUS_PENDING = null; toast(t('gfocus.saved')); await goalsEngineRun('focus'); }
+  try { await gmFocusWrite(gf, { kind: 'focus', date, foundedValue: prev ? prev.focus : 'general', chosenValue: 'competencia', gate: 'pending' }, ctx); GMFOCUS_PENDING = null; toast(t('gfocus.saved')); if (!ctx || ctx.mine) await goalsEngineRun('focus'); }
   catch (e) { failToast(e); }
-  renderGoalsEngine();
+  if (ctx && (ctx.screen || !ctx.mine)) gmEditPaint(); else renderGoalsEngine();
 }
-async function gmFocusSaveDate() {
-  const inp = $('gm-focus-date2'); const date = inp ? inp.value : '';
-  const prev = UDATA.goalFocus || null;
+async function gmFocusSaveDate(ctx) {
+  const ud = (ctx && !ctx.mine) ? ctx.udata : UDATA;
+  const inp = (ctx && ctx.root) ? ctx.root.querySelector('#gm-focus-date2') : $('gm-focus-date2'); const date = inp ? inp.value : '';
+  const prev = ud.goalFocus || null;
   if (!prev || prev.focus !== 'competencia' || !prev.competition) return;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) { toast(t('gfocus.compDateLabel'), true); return; }
   const gf = { ...prev, competition: { ...prev.competition, date }, updatedAt: serverTimestamp() };
-  try { await gmFocusWrite(gf, { kind: 'focus', date, foundedValue: prev.competition.date || null, chosenValue: date, gate: 'direct' }); toast(t('gfocus.dateSaved')); }
+  try { await gmFocusWrite(gf, { kind: 'focus', date, foundedValue: prev.competition.date || null, chosenValue: date, gate: 'direct' }, ctx); toast(t('gfocus.dateSaved')); }
   catch (e) { failToast(e); }
-  renderGoalsEngine();
+  if (ctx && (ctx.screen || !ctx.mine)) gmEditPaint(); else renderGoalsEngine();
 }
-function gmFocusSectionHTML() {
-  const fx = gmFocusEffective(UDATA);
+function gmFocusSectionHTML(ud) {
+  const fx = gmFocusEffective(ud || UDATA);
   const cur = fx.focus;
   /* AUTH-377 (punto 1 del diagnóstico 2026-11-01): mientras una
      declaración está EN CURSO, el resaltado y la explicación son
@@ -20736,11 +20755,12 @@ function gmFocusSectionHTML() {
   h += `</div>`;
   return h;
 }
-function gmFocusWire() {
-  document.querySelectorAll('[data-gm-focus]').forEach(b => b.onclick = () => gmFocusTap(b.dataset.gmFocus));
-  const cr = $('gm-focus-confirm-recomp'); if (cr) cr.onclick = gmFocusConfirmRecomp;
-  const cc = $('gm-focus-confirm-comp'); if (cc) cc.onclick = gmFocusConfirmComp;
-  const sd = $('gm-focus-savedate'); if (sd) sd.onclick = gmFocusSaveDate;
+function gmFocusWire(ctx) {
+  const root = (ctx && ctx.root) || document;
+  root.querySelectorAll('[data-gm-focus]').forEach(b => b.onclick = () => gmFocusTap(b.dataset.gmFocus, ctx));
+  const cr = root.querySelector('#gm-focus-confirm-recomp'); if (cr) cr.onclick = () => gmFocusConfirmRecomp(ctx);
+  const cc = root.querySelector('#gm-focus-confirm-comp'); if (cc) cc.onclick = () => gmFocusConfirmComp(ctx);
+  const sd = root.querySelector('#gm-focus-savedate'); if (sd) sd.onclick = () => gmFocusSaveDate(ctx);
 }
 /* ---------- Ficha del cliente: insignia, activación y bloque de competencia ---------- */
 function gmFocusTrainerCard(uid, udata, extra) {
@@ -21915,6 +21935,108 @@ function homeSheetReset() {
 }
 
 /* ---------- Tarjeta del alumno (junto a «Tus metas diarias») ---------- */
+/* 656: la prosa de procedencia («Cómo se calculó») sale de
+   renderGoalsEngine a su propio pintor parametrizado para
+   que la pantalla «Editar metas» pinte LA MISMA prosa con
+   las metas del alumno en contexto de entrenador: gsrc =
+   las metas base de las que salen azúcar/kcal (en Inicio,
+   GOALS; en la ficha, las del alumno), mineCtx = los bloques
+   del día visualizado y de la declaración propia solo se
+   pintan en contexto propio, hasTrainer = si EL DUEÑO de
+   las metas tiene entrenador (texto gm.held*). En el caso
+   propio la salida es la de siempre, carácter a carácter. */
+const gmGoalOf = (g, k) => { const v = Number((g || {})[k]); return (isFinite(v) && v > 0) ? v : null; };
+function gmCalcProseHTML(prov, gsrc, mineCtx, hasTrainer) {
+  /* AUTH-2026-11-10-393 (H-08): TODA la prosa de procedencia del motor —
+     procedencia ×2, azúcar, frenos, día, alertas y la nota
+     educativa — se acumula en calcProse y se pinta dentro de UNA
+     línea plegable «Cómo se calculó ›» (el pliegue de la casa,
+     fichaFold*), nacida plegada. El fundamento NO se borra:
+     queda íntegro a un toque, y el editor de metas deja de estar
+     enterrado tras la prosa. Cada bloque conserva su orden, sus
+     ids y su HTML exactos; solo cambia el sumidero. */
+  let calcProse = '';
+  if (prov) {
+    calcProse += `<p class="progress-hint" id="gm-prov">${esc(t('gm.prov', { date: String(prov.computedAt || '').slice(0, 10), tdee: fmt(prov.tdeeKcal), eq: esc(prov.equationUsed || ''), w: prov.weightKg, wdate: esc(prov.weightDate || ''), h: prov.heightCm, age: prov.age, pal: prov.palBasal, pf: prov.proteinFactor }))}</p>`;
+    if (prov.fatPct != null) calcProse += `<p class="progress-hint" id="gm-prov2">${esc(t('gm.prov2', { fat: Math.round(prov.fatPct * 100), level: t('gm.day.' + (prov.dayLevel || 'base')) }))}</p>`;
+    const az = gmGoalOf(gsrc, 'azuc');
+    if (az != null && gmGoalOf(gsrc, 'kcal') != null) calcProse += `<p class="progress-hint" id="gm-sugar">${t('gm.sugarInfo', { kcal: fmt(gmGoalOf(gsrc, 'kcal')), g: az })}</p>`;
+    if (Array.isArray(prov.guardHeld) && prov.guardHeld.includes('carb')) calcProse += `<p class="progress-hint" id="gm-guard">⚠ ${esc(t('gm.guardCarb'))}</p>`;
+    /* Línea del día VISUALIZADO (§K): la variación aplicada a esa
+       fecha, o el aviso de que §E la deja en base. */
+    if (mineCtx) try {
+      const viewIso = GM_VIEW.date || (typeof todayISO === 'function' ? todayISO() : null);
+      if (viewIso) {
+        const carbHeld = Array.isArray(prov.heldParams) && prov.heldParams.includes('carb');
+        if (carbHeld) {
+          const detH = goalsDayLevelForDate(viewIso, (typeof MY_PLAN !== 'undefined' ? MY_PLAN : null), (typeof PEND_CFG !== 'undefined' && PEND_CFG && !PEND_CFG.__error) ? PEND_CFG : null, (typeof LIB_BY_ID !== 'undefined' ? LIB_BY_ID : {}));
+          if (detH.dayLevel !== 'base') calcProse += `<p class="progress-hint" id="gm-day">⚠ ${esc(t('gm.dayHeld'))}</p>`;
+        } else {
+          const vr = (GM_VIEW.date === viewIso && GM_VIEW.goals) ? GM_VIEW : goalsDayGoalsFor(viewIso);
+          if (vr.dayLevel === 'exigente' || vr.dayLevel === 'descanso') calcProse += `<p class="progress-hint" id="gm-day">${esc(t('gm.dayInfo', { date: viewIso, level: t('gm.day.' + vr.dayLevel), carb: fmt(vr.goals.carb), gras: fmt(vr.goals.gras) }))}</p>`;
+        }
+      }
+    } catch {}
+    if (Array.isArray(prov.heldParams) && prov.heldParams.length) {
+      const det = {}; (prov.heldDetails || []).forEach(d => { det[d.param] = d.cond; });
+      calcProse += `<div class="health-alert" id="gm-held"><b>${esc(t('gm.heldTitle'))}</b><br>` + prov.heldParams.map(p => esc(t('gm.heldItem', { param: t('gm.param.' + p), cond: condName(det[p] || '') }))).join('<br>') + `<br>${esc(t(hasTrainer ? 'gm.heldTrainer' : 'gm.heldNoTrainer'))}</div>`;
+    }
+    /* PAQUETE 681 (§3.3): sin entrenador, el usuario puede liberar
+       sus metas retenidas con su acuerdo informado; la nota y el
+       deshacer se pintan mientras la liberación está vigente. */
+    if (mineCtx && !stuHasTrainer()) {
+      const rel = gmActiveRelease();
+      if (rel) calcProse += `<p class="progress-hint" id="gm-held-active">${esc(t('gm.heldRelease.activeNote', { date: rel.dateIso ? dateName(rel.dateIso) : '' }))}</p><div class="eval-actions" style="justify-content:flex-start"><button type="button" class="btn-ghost btn-sm" id="gm-held-undo">${esc(t('gm.heldRelease.undo'))}</button></div>`;
+      if (Array.isArray(prov.heldParams) && prov.heldParams.length) calcProse += `<div class="eval-actions" style="justify-content:flex-start;margin-top:6px"><button type="button" class="btn-primary btn-sm" id="gm-held-release">${esc(t('gm.heldRelease.btn'))}</button></div>`;
+      if (GM_HELD_PENDING) {
+        calcProse += `<div id="gm-held-sheet"><p class="pend-cfg-h">${esc(t('gm.heldRelease.title'))}</p><p class="progress-hint">${esc(GM_HELD_PENDING.foundedList)}</p><p class="progress-hint" id="gm-held-agree-text">${esc(t('gm.heldAgreementText', { foundedList: GM_HELD_PENDING.foundedList }))}</p>`;
+        if (!goalsAgreementActive()) calcProse += `<div class="health-alert">⚠ ${esc(t('gm.agreementDraftNotice'))}</div>`;
+        calcProse += `<label class="consent-check"><input type="checkbox" id="gm-held-ok"> <span>${esc(t('gm.agreeAccept'))}</span></label><div class="eval-actions" style="justify-content:flex-start;gap:8px"><button type="button" class="btn-primary btn-sm" id="gm-held-accept">${esc(t('gm.agreeAccept'))}</button><button type="button" class="btn-ghost btn-sm" id="gm-held-cancel">${esc(t('gm.agreeCancel'))}</button></div></div>`;
+      }
+    }
+    if (Array.isArray(prov.infoAlerts) && prov.infoAlerts.length && hasTrainer) calcProse += `<p class="progress-hint">${esc(t('gm.infoTrainer'))}</p>`;
+    /* Frente 1 (N-1, 2026-10-30): la lactancia ya NO retiene — sus
+       metas calculan normal — y el rango fundado del IOM se muestra
+       como RECOMENDACIÓN VISIBLE en esta misma tarjeta, leyendo la
+       misma declaración vigente que alimenta al motor. */
+    if (mineCtx) try { const adL = (typeof activeDecl === 'function' && typeof declLoadState !== 'undefined' && declLoadState === 'ok') ? activeDecl() : null;
+      if (adL && (adL.conditions || []).includes('Lactancia')) calcProse += `<p class="progress-hint" id="gm-lact">${esc(t('stage.lactGoalLine'))}</p>`; } catch {}
+  }
+  return calcProse;
+}
+/* 656: el bloque de ritmo sale de renderGoalsEngine a su
+   pintor parametrizado por el dueño de las metas (ud): en
+   Inicio es UDATA y la salida es la de siempre; la pantalla
+   «Editar metas» lo pinta solo en contexto propio (el ritmo
+   se sugiere al entrenador o se auto-acepta: en contexto de
+   entrenador no aplica, su decisión vive en la ficha). */
+function gmPaceHTML(fx, obj, ud, prov, hasTrainer) {
+  let h = '';
+  if (fx.source === 'competition-phase') {
+    /* En competencia el ritmo no se sugiere ni se auto-acepta: lo
+       decide el entrenador (definición) y la semana final no
+       automatiza nada (§3.2). */
+    if (fx.phase === 'definicion') h += `<div id="gm-pace"><p class="progress-hint">${esc(t('gfocus.compPaceTrainer'))}</p></div>`;
+    else if (fx.phase === 'semana-final') h += `<div id="gm-pace"><p class="progress-hint">${esc(t('gfocus.finalWeekNote'))}</p></div>`;
+  } else if (obj === 'bajar') {
+    const ps = ud.paceSuggestion || null, gt = ud.goalsTerms || null;
+    h += `<div id="gm-pace"><p class="pend-cfg-h">${esc(t('gm.paceTitle'))}</p>`;
+    if (ps && (ps.status === 'approved' || ps.status === 'replaced')) {
+      h += `<p class="progress-hint">${esc(t('gm.paceApproved', { n: ps.decidedPaceKcal, s: ps.paceKcal || '—' }))}</p>`;
+    } else if (hasTrainer) {
+      if (ps && ps.status === 'pending') h += `<p class="progress-hint">${esc(tNT('gm.paceReviewMine', { n: ps.paceKcal }))}</p>`;
+      else if (prov) h += `<p class="progress-hint">${esc(tNT('gm.paceReview', { tdee: fmt(prov.tdeeKcal) }))}</p>`;
+      h += `<label class="pend-sel"><span>${esc(t('gm.paceSuggest'))}</span><select id="gm-pace-sel"><option value="500"${fx.focus === 'recomposicion' ? ' selected' : ''}>−500</option><option value="750">−750</option><option value="1000">−1000</option></select></label> <button type="button" class="btn-primary btn-sm" id="gm-pace-send">${esc(t('gm.paceSuggestBtn'))}</button>`;
+    } else if (gt && gt.version === GOALS_TERMS_VERSION) {
+      h += `<p class="progress-hint">${esc(t('gm.paceSelfAccepted', { v: esc(gt.version), date: String(gt.acceptedAt || '').slice(0, 10) }))}</p>`;
+    } else {
+      h += `<p class="progress-hint"><b>${esc(t('gm.paceSelfTitle'))}</b><br>${esc(t('gm.paceSelfBody'))}</p><label class="consent-check"><input type="checkbox" id="gm-terms-ok"> <span>${esc(t('gm.termsText'))}</span></label><div class="eval-actions" style="justify-content:flex-start"><button type="button" class="btn-primary btn-sm" id="gm-terms-accept">${esc(t('gm.termsAccept'))}</button></div>`;
+    }
+    if (fx.focus === 'recomposicion') h += `<p class="progress-hint">${esc(t('gfocus.recompPaceNote'))}</p>`;
+    h += `</div>`;
+  }
+  return h;
+}
 function renderGoalsEngine() {
   const box = $('goals-engine'); if (!box || !auth.currentUser) return;
   homeSheetReset();   /* AUTH-567: la hoja de Inicio se vacía con la pintura anterior (el patrón de AUTH-565/566) */
@@ -21940,7 +22062,7 @@ function renderGoalsEngine() {
     todayBlock = homeFoldLineHTML('today', t('home567.todayDetail'), t('home567.mealsOf', { a: nHas, b: tc.perMeal.length }))
       + `<div id="home-today-store" style="display:none"><div id="home-today-block">${todayInner}</div></div>`;
   }
-  let html = `<div class="fb3-card" id="gm-card">` + (gmiD ? gmiHeadHTML(gmiD) : fusedNullHeadHTML()) + todayBlock + `<div id="plan-today-zone"></div>` + fusedObjHTML(gmiD) + gmHeadHTML(!!gmiD);
+  let html = `<div class="fb3-card" id="gm-card">` + (gmiD ? gmiHeadHTML(gmiD) : fusedNullHeadHTML()) + todayBlock + `<div id="plan-today-zone"></div>` + fusedObjHTML(gmiD) + (gmiD ? gmEditDoorHTML() : '') + gmHeadHTML(!!gmiD);
   if (GM_CARD_OPEN) {
   html += `<p class="progress-hint">${esc(t('gm.objective'))}</p><div class="eval-actions" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">${objBtns}</div>`;
   /* AUTH-377 (punto 2): una línea bajo el grupo con la explicación
@@ -21951,87 +22073,10 @@ function renderGoalsEngine() {
   if (['mantener', 'bajar', 'ganar'].includes(obj)) html += `<p class="progress-hint">${esc(t('gm.objExpl.' + obj))}</p>`;
   html += gmFocusSectionHTML();
   if (!prov) html += `<p class="progress-hint">${esc(t('gm.needData'))}</p>`;
-  /* AUTH-2026-11-10-393 (H-08): TODA la prosa de procedencia del motor —
-     procedencia ×2, azúcar, frenos, día, alertas y la nota
-     educativa — se acumula en calcProse y se pinta dentro de UNA
-     línea plegable «Cómo se calculó ›» (el pliegue de la casa,
-     fichaFold*), nacida plegada. El fundamento NO se borra:
-     queda íntegro a un toque, y el editor de metas deja de estar
-     enterrado tras la prosa. Cada bloque conserva su orden, sus
-     ids y su HTML exactos; solo cambia el sumidero. */
-  let calcProse = '';
-  if (prov) {
-    calcProse += `<p class="progress-hint" id="gm-prov">${esc(t('gm.prov', { date: String(prov.computedAt || '').slice(0, 10), tdee: fmt(prov.tdeeKcal), eq: esc(prov.equationUsed || ''), w: prov.weightKg, wdate: esc(prov.weightDate || ''), h: prov.heightCm, age: prov.age, pal: prov.palBasal, pf: prov.proteinFactor }))}</p>`;
-    if (prov.fatPct != null) calcProse += `<p class="progress-hint" id="gm-prov2">${esc(t('gm.prov2', { fat: Math.round(prov.fatPct * 100), level: t('gm.day.' + (prov.dayLevel || 'base')) }))}</p>`;
-    const az = goalOf('azuc');
-    if (az != null && goalOf('kcal') != null) calcProse += `<p class="progress-hint" id="gm-sugar">${t('gm.sugarInfo', { kcal: fmt(goalOf('kcal')), g: az })}</p>`;
-    if (Array.isArray(prov.guardHeld) && prov.guardHeld.includes('carb')) calcProse += `<p class="progress-hint" id="gm-guard">⚠ ${esc(t('gm.guardCarb'))}</p>`;
-    /* Línea del día VISUALIZADO (§K): la variación aplicada a esa
-       fecha, o el aviso de que §E la deja en base. */
-    try {
-      const viewIso = GM_VIEW.date || (typeof todayISO === 'function' ? todayISO() : null);
-      if (viewIso) {
-        const carbHeld = Array.isArray(prov.heldParams) && prov.heldParams.includes('carb');
-        if (carbHeld) {
-          const detH = goalsDayLevelForDate(viewIso, (typeof MY_PLAN !== 'undefined' ? MY_PLAN : null), (typeof PEND_CFG !== 'undefined' && PEND_CFG && !PEND_CFG.__error) ? PEND_CFG : null, (typeof LIB_BY_ID !== 'undefined' ? LIB_BY_ID : {}));
-          if (detH.dayLevel !== 'base') calcProse += `<p class="progress-hint" id="gm-day">⚠ ${esc(t('gm.dayHeld'))}</p>`;
-        } else {
-          const vr = (GM_VIEW.date === viewIso && GM_VIEW.goals) ? GM_VIEW : goalsDayGoalsFor(viewIso);
-          if (vr.dayLevel === 'exigente' || vr.dayLevel === 'descanso') calcProse += `<p class="progress-hint" id="gm-day">${esc(t('gm.dayInfo', { date: viewIso, level: t('gm.day.' + vr.dayLevel), carb: fmt(vr.goals.carb), gras: fmt(vr.goals.gras) }))}</p>`;
-        }
-      }
-    } catch {}
-    if (Array.isArray(prov.heldParams) && prov.heldParams.length) {
-      const det = {}; (prov.heldDetails || []).forEach(d => { det[d.param] = d.cond; });
-      calcProse += `<div class="health-alert" id="gm-held"><b>${esc(t('gm.heldTitle'))}</b><br>` + prov.heldParams.map(p => esc(t('gm.heldItem', { param: t('gm.param.' + p), cond: condName(det[p] || '') }))).join('<br>') + `<br>${esc(t(gmHasTrainer() ? 'gm.heldTrainer' : 'gm.heldNoTrainer'))}</div>`;
-    }
-    /* PAQUETE 681 (§3.3): sin entrenador, el usuario puede liberar
-       sus metas retenidas con su acuerdo informado; la nota y el
-       deshacer se pintan mientras la liberación está vigente. */
-    if (!stuHasTrainer()) {
-      const rel = gmActiveRelease();
-      if (rel) calcProse += `<p class="progress-hint" id="gm-held-active">${esc(t('gm.heldRelease.activeNote', { date: rel.dateIso ? dateName(rel.dateIso) : '' }))}</p><div class="eval-actions" style="justify-content:flex-start"><button type="button" class="btn-ghost btn-sm" id="gm-held-undo">${esc(t('gm.heldRelease.undo'))}</button></div>`;
-      if (Array.isArray(prov.heldParams) && prov.heldParams.length) calcProse += `<div class="eval-actions" style="justify-content:flex-start;margin-top:6px"><button type="button" class="btn-primary btn-sm" id="gm-held-release">${esc(t('gm.heldRelease.btn'))}</button></div>`;
-      if (GM_HELD_PENDING) {
-        calcProse += `<div id="gm-held-sheet"><p class="pend-cfg-h">${esc(t('gm.heldRelease.title'))}</p><p class="progress-hint">${esc(GM_HELD_PENDING.foundedList)}</p><p class="progress-hint" id="gm-held-agree-text">${esc(t('gm.heldAgreementText', { foundedList: GM_HELD_PENDING.foundedList }))}</p>`;
-        if (!goalsAgreementActive()) calcProse += `<div class="health-alert">⚠ ${esc(t('gm.agreementDraftNotice'))}</div>`;
-        calcProse += `<label class="consent-check"><input type="checkbox" id="gm-held-ok"> <span>${esc(t('gm.agreeAccept'))}</span></label><div class="eval-actions" style="justify-content:flex-start;gap:8px"><button type="button" class="btn-primary btn-sm" id="gm-held-accept">${esc(t('gm.agreeAccept'))}</button><button type="button" class="btn-ghost btn-sm" id="gm-held-cancel">${esc(t('gm.agreeCancel'))}</button></div></div>`;
-      }
-    }
-    if (Array.isArray(prov.infoAlerts) && prov.infoAlerts.length && gmHasTrainer()) calcProse += `<p class="progress-hint">${esc(t('gm.infoTrainer'))}</p>`;
-    /* Frente 1 (N-1, 2026-10-30): la lactancia ya NO retiene — sus
-       metas calculan normal — y el rango fundado del IOM se muestra
-       como RECOMENDACIÓN VISIBLE en esta misma tarjeta, leyendo la
-       misma declaración vigente que alimenta al motor. */
-    try { const adL = (typeof activeDecl === 'function' && typeof declLoadState !== 'undefined' && declLoadState === 'ok') ? activeDecl() : null;
-      if (adL && (adL.conditions || []).includes('Lactancia')) calcProse += `<p class="progress-hint" id="gm-lact">${esc(t('stage.lactGoalLine'))}</p>`; } catch {}
-  }
   /* La nota educativa (gm.eduNote) cierra la prosa DENTRO del
      pliegue: ya no se pinta tras el editor. */
-  if (prov) html += fichaFoldHead('calc', 'gm.howCalc') + `<div id="ffold-body-calc"${fichaFoldBodyAttr('calc')}>` + calcProse + `<p class="progress-hint">${esc(t('gm.eduNote'))}</p></div>`;
-  if (fx.source === 'competition-phase') {
-    /* En competencia el ritmo no se sugiere ni se auto-acepta: lo
-       decide el entrenador (definición) y la semana final no
-       automatiza nada (§3.2). */
-    if (fx.phase === 'definicion') html += `<div id="gm-pace"><p class="progress-hint">${esc(t('gfocus.compPaceTrainer'))}</p></div>`;
-    else if (fx.phase === 'semana-final') html += `<div id="gm-pace"><p class="progress-hint">${esc(t('gfocus.finalWeekNote'))}</p></div>`;
-  } else if (obj === 'bajar') {
-    const ps = UDATA.paceSuggestion || null, gt = UDATA.goalsTerms || null;
-    html += `<div id="gm-pace"><p class="pend-cfg-h">${esc(t('gm.paceTitle'))}</p>`;
-    if (ps && (ps.status === 'approved' || ps.status === 'replaced')) {
-      html += `<p class="progress-hint">${esc(t('gm.paceApproved', { n: ps.decidedPaceKcal, s: ps.paceKcal || '—' }))}</p>`;
-    } else if (gmHasTrainer()) {
-      if (ps && ps.status === 'pending') html += `<p class="progress-hint">${esc(tNT('gm.paceReviewMine', { n: ps.paceKcal }))}</p>`;
-      else if (prov) html += `<p class="progress-hint">${esc(tNT('gm.paceReview', { tdee: fmt(prov.tdeeKcal) }))}</p>`;
-      html += `<label class="pend-sel"><span>${esc(t('gm.paceSuggest'))}</span><select id="gm-pace-sel"><option value="500"${fx.focus === 'recomposicion' ? ' selected' : ''}>−500</option><option value="750">−750</option><option value="1000">−1000</option></select></label> <button type="button" class="btn-primary btn-sm" id="gm-pace-send">${esc(t('gm.paceSuggestBtn'))}</button>`;
-    } else if (gt && gt.version === GOALS_TERMS_VERSION) {
-      html += `<p class="progress-hint">${esc(t('gm.paceSelfAccepted', { v: esc(gt.version), date: String(gt.acceptedAt || '').slice(0, 10) }))}</p>`;
-    } else {
-      html += `<p class="progress-hint"><b>${esc(t('gm.paceSelfTitle'))}</b><br>${esc(t('gm.paceSelfBody'))}</p><label class="consent-check"><input type="checkbox" id="gm-terms-ok"> <span>${esc(t('gm.termsText'))}</span></label><div class="eval-actions" style="justify-content:flex-start"><button type="button" class="btn-primary btn-sm" id="gm-terms-accept">${esc(t('gm.termsAccept'))}</button></div>`;
-    }
-    if (fx.focus === 'recomposicion') html += `<p class="progress-hint">${esc(t('gfocus.recompPaceNote'))}</p>`;
-    html += `</div>`;
-  }
+  if (prov) html += fichaFoldHead('calc', 'gm.howCalc') + `<div id="ffold-body-calc"${fichaFoldBodyAttr('calc')}>` + gmCalcProseHTML(prov, GOALS, true, gmHasTrainer()) + `<p class="progress-hint">${esc(t('gm.eduNote'))}</p></div>`;
+  html += gmPaceHTML(fx, obj, UDATA, prov, gmHasTrainer());
   html += gmEditSectionHTML(prov);
   }
   html += `</div>`;
@@ -22040,6 +22085,7 @@ function renderGoalsEngine() {
      cuanto los menús de la persona están en memoria. */
   try { planTodayZoneFill(); } catch {}
   const tg = $('gm-toggle'); if (tg) tg.onclick = () => { GM_CARD_OPEN = !GM_CARD_OPEN; renderGoalsEngine(); };
+  const eb = $('gm-edit-open'); if (eb) eb.onclick = () => gmEditOpen(null);
   const go = $('gmi-open'); if (go) go.onclick = () => openGmiDetail();
   const ol = $('gmi-objline'); if (ol) ol.onclick = () => openGmiDetail();
   /* AUTH-567: la línea «Hoy en detalle» abre la hoja de Inicio
@@ -22352,21 +22398,26 @@ function gm3Ctx() {
   const prov = (typeof UDATA !== 'undefined' && UDATA) ? UDATA.goalsProvenance : null;
   return { objective: (typeof UDATA !== 'undefined' && UDATA) ? UDATA.goalObjective : '', tdeeKcal: prov ? prov.tdeeKcal : null, weightKg: prov ? prov.weightKg : null, paceKcal: prov && (prov.paceState === 'approved' || prov.paceState === 'self-accepted') ? prov.paceKcal : null, founded: (prov && prov.engineGoals) || (typeof GOALS !== 'undefined' ? GOALS : {}) };
 }
-function gm3ProvWithLog(entry) {
-  const prov = (UDATA && UDATA.goalsProvenance) || {};
+function gm3ProvWithLog(entry, ud) {
+  const prov = ((ud || UDATA) && (ud || UDATA).goalsProvenance) || {};
   const log = [...((prov.changeLog) || []), entry].slice(-50);
   return { ...prov, changeLog: log };
 }
-function gmEditSectionHTML(prov) {
-  if (!prov || !(typeof GOALS !== 'undefined' && GOALS && GOALS.kcal > 0)) return '';
-  const founded = (prov && prov.engineGoals) || GOALS;
+function gmEditSectionHTML(prov, ctx) {
+  /* 656: ctx de entrenador — las metas que se pintan y editan son
+     las del ALUMNO (ctx.udata.goals), no las del espectador. Sin
+     ctx (o propio), GGOALS es el GOALS de siempre: salida idéntica. */
+  const GMUD = (ctx && !ctx.mine) ? (ctx.udata || {}) : UDATA;
+  const GGOALS = (ctx && !ctx.mine) ? (GMUD.goals || {}) : GOALS;
+  if (!prov || !(typeof GGOALS !== 'undefined' && GGOALS && GGOALS.kcal > 0)) return '';
+  const founded = (prov && prov.engineGoals) || GGOALS;
   const units = { kcal: ' kcal', prot: ' g', carb: ' g', azuc: ' g', gras: ' g' };
   let h = `<div id="gm-edit"><p class="pend-cfg-h">${esc(t('gm.editTitle'))}</p><p class="progress-hint">${esc(t('gm.editHint'))}</p>`;
   for (const k of ['kcal', 'prot', 'carb', 'azuc', 'gras']) {
-    h += `<label class="pend-sel"><span>${esc(t('gm.param.' + k))} · ${esc(t('gm.founded', { v: founded[k] != null ? fmt(founded[k]) + units[k] : '—' }))}</span><input type="number" id="gm-edit-${k}" value="${esc(GOALS[k] != null ? GOALS[k] : '')}"></label> <button type="button" class="btn-ghost btn-sm" data-gm-set="${k}">${esc(t('gm.setBtn'))}</button><br>`;
+    h += `<label class="pend-sel"><span>${esc(t('gm.param.' + k))} · ${esc(t('gm.founded', { v: founded[k] != null ? fmt(founded[k]) + units[k] : '—' }))}</span><input type="number" id="gm-edit-${k}" value="${esc(GGOALS[k] != null ? GGOALS[k] : '')}"></label> <button type="button" class="btn-ghost btn-sm" data-gm-set="${k}">${esc(t('gm.setBtn'))}</button><br>`;
   }
-  h += `<div id="gm-edit-warn">${GM3_LAST_WARN || ''}</div>`;
-  const prop = UDATA.goalsProposal || null;
+  h += `<div id="gm-edit-warn">${((ctx && !ctx.mine) ? GM_EDIT_TWARN : GM3_LAST_WARN) || ''}</div>`;
+  const prop = GMUD.goalsProposal || null;
   if (prop) {
     const pName = prop.kind === 'daytype' ? t('gm.param.dayType') : t('gm.param.' + prop.param);
     const cVal = prop.kind === 'daytype' ? t('gm.day.' + prop.chosenValue) : prop.chosenValue;
@@ -22374,8 +22425,10 @@ function gmEditSectionHTML(prov) {
       ? `<p class="progress-hint" id="gm-myproposal">${esc(t('gm.myProposalPending', { param: pName, chosen: cVal }))}</p>`
       : `<p class="progress-hint" id="gm-myproposal">${esc(t('gm.myProposalDecided', { param: pName, chosen: cVal, status: t('gm.status.' + prop.status) }))}</p>`;
   }
-  /* Tipo de día del día visualizado */
-  try {
+  /* Tipo de día del día visualizado — solo contexto propio: es el
+     día que el ESPECTADOR está viendo en su Inicio (GM_VIEW), no
+     un dato del alumno en contexto de entrenador (656). */
+  if (!ctx || ctx.mine) try {
     const viewIso = GM_VIEW.date || (typeof todayISO === 'function' ? todayISO() : '');
     if (viewIso) {
       const det = goalsDayLevelForDate(viewIso, (typeof MY_PLAN !== 'undefined' ? MY_PLAN : null), (typeof PEND_CFG !== 'undefined' && PEND_CFG && !PEND_CFG.__error) ? PEND_CFG : null, (typeof LIB_BY_ID !== 'undefined' ? LIB_BY_ID : {}));
@@ -22384,8 +22437,8 @@ function gmEditSectionHTML(prov) {
       h += `<p class="pend-cfg-h">${esc(t('gm.dayTypeTitle'))}</p><p class="progress-hint">${esc(t('gm.dayTypeDetected', { date: viewIso, level: t('gm.day.' + det.dayLevel) }))}</p><label class="pend-sel"><span>${esc(viewIso)}</span><select id="gm-daytype-sel">${opts}</select></label> <button type="button" class="btn-ghost btn-sm" id="gm-daytype-apply">${esc(t('gm.dayTypeApply'))}</button>`;
     }
   } catch {}
-  /* Acuerdo (sin entrenador): ACTIVO — texto aprobado v2-2026-11-03 (la v1-2026-10-26 rigió hasta el 2026-11-03) */
-  if (GM3_PENDING) {
+  /* Acuerdo (sin entrenador): ACTIVO — texto aprobado v2-2026-11-03 (la v1-2026-10-26 rigió hasta el 2026-11-03). Solo contexto propio (656): el acuerdo lo firma el dueño de las metas, no su entrenador. */
+  if ((!ctx || ctx.mine) && GM3_PENDING) {
     h += `<div id="gm-agree"><p class="pend-cfg-h">${esc(t('gm.agreeTitle'))}</p><p class="progress-hint" id="gm-agree-text">${esc(t('gm.agreementText'))}</p>`;
     if (!goalsAgreementActive()) h += `<div class="health-alert" id="gm-agree-draft">⚠ ${esc(t('gm.agreementDraftNotice'))}</div>`;
     h += `<label class="consent-check"><input type="checkbox" id="gm-agree-ok"> <span>${esc(t('gm.agreeAccept'))}</span></label><div class="eval-actions" style="justify-content:flex-start;gap:8px"><button type="button" class="btn-primary btn-sm" id="gm-agree-accept">${esc(t('gm.agreeAccept'))}</button><button type="button" class="btn-ghost btn-sm" id="gm-agree-cancel">${esc(t('gm.agreeCancel'))}</button></div></div>`;
@@ -22393,32 +22446,49 @@ function gmEditSectionHTML(prov) {
   h += `</div>`;
   return h;
 }
-function gmWireEditor() {
-  document.querySelectorAll('[data-gm-set]').forEach(b => b.onclick = () => gmStudentSetGoal(b.dataset.gmSet));
-  const dt = $('gm-daytype-apply'); if (dt) dt.onclick = gmStudentSetDayType;
-  const aa = $('gm-agree-accept'); if (aa) aa.onclick = gmAcceptAgreement;
-  const ac = $('gm-agree-cancel'); if (ac) ac.onclick = () => { GM3_PENDING = null; renderGoalsEngine(); };
+function gmWireEditor(ctx) {
+  /* 656: con ctx la búsqueda se acota a su raíz (la pantalla
+     «Editar metas») para no recablear la tarjeta de Inicio, y en
+     contexto de entrenador «Aplicar» va a gmSetGoalFor (aplicación
+     directa firmada por el entrenador sobre el doc del alumno).
+     Sin ctx: el comportamiento de siempre, documento entero. */
+  const root = (ctx && ctx.root) || document;
+  root.querySelectorAll('[data-gm-set]').forEach(b => b.onclick = async () => { if (ctx && !ctx.mine) await gmSetGoalFor(ctx, b.dataset.gmSet); else { await gmStudentSetGoal(b.dataset.gmSet, (ctx && ctx.root) ? root.querySelector('#gm-edit-' + b.dataset.gmSet) : undefined); if (ctx && ctx.screen) gmEditPaint(); } });
+  if (!ctx || ctx.mine) {
+    const dt = root.querySelector('#gm-daytype-apply'); if (dt) dt.onclick = async () => { await gmStudentSetDayType((ctx && ctx.root) ? root.querySelector('#gm-daytype-sel') : undefined); if (ctx && ctx.screen) gmEditPaint(); };
+    const aa = root.querySelector('#gm-agree-accept'); if (aa) aa.onclick = async () => { await gmAcceptAgreement((ctx && ctx.root) ? root.querySelector('#gm-agree-ok') : undefined); if (ctx && ctx.screen) gmEditPaint(); };
+    const ac = root.querySelector('#gm-agree-cancel'); if (ac) ac.onclick = () => { GM3_PENDING = null; if (ctx && ctx.screen) gmEditPaint(); renderGoalsEngine(); };
+  }
 }
-async function gm3ApplyItems(items, gate, byUid) {
+async function gm3ApplyItems(items, gate, byUid, ctx) {
   /* Aplica items ya autorizados por la vía que sea (directo / acuerdo)
-     sobre el propio documento y deja el registro en changeLog. */
+     sobre el propio documento y deja el registro en changeLog.
+     656: con ctx de entrenador, el documento destino es el del
+     ALUMNO (ctx.uid), la base de las metas es la suya y el estado
+     local que se actualiza es el suyo (ctx.udata): el GOALS y el
+     UDATA del entrenador NO se tocan jamás por esta vía (guarda
+     del paquete). Sin ctx, todo es como siempre. */
+  const trainerCtx = !!(ctx && !ctx.mine);
+  if (trainerCtx && ctx.uid === auth.currentUser.uid) throw new Error('gm656-guard');
+  const ud = trainerCtx ? ctx.udata : UDATA;
+  const uid = trainerCtx ? ctx.uid : auth.currentUser.uid;
   const patch = {};
   for (const it of items) {
-    if (it.kind === 'daytype') patch.goalsDayOverrides = { ...((UDATA && UDATA.goalsDayOverrides) || {}), [it.date]: it.chosenValue };
+    if (it.kind === 'daytype') patch.goalsDayOverrides = { ...((ud && ud.goalsDayOverrides) || {}), [it.date]: it.chosenValue };
     else if (it.kind === 'objective') patch.goalObjective = it.chosenValue;
-    else patch.goals = { ...(patch.goals || GOALS), [it.param]: it.chosenValue };
+    else patch.goals = { ...(patch.goals || (trainerCtx ? (ud.goals || {}) : GOALS)), [it.param]: it.chosenValue };
   }
-  let prov = (UDATA && UDATA.goalsProvenance) || {};
+  let prov = (ud && ud.goalsProvenance) || {};
   for (const it of items) prov = { ...prov, changeLog: [...((prov.changeLog) || []), { at: new Date().toISOString(), kind: it.kind, param: it.param, date: it.date || null, foundedValue: it.foundedValue, chosenValue: it.chosenValue, gate, by: byUid }].slice(-50) };
   patch.goalsProvenance = prov;
-  await setDoc(doc(db, 'users', auth.currentUser.uid), patch, { merge: true });
-  if (patch.goals) { UDATA.goals = patch.goals; GOALS = { ...patch.goals }; }
-  if (patch.goalsDayOverrides) UDATA.goalsDayOverrides = patch.goalsDayOverrides;
-  if (patch.goalObjective) UDATA.goalObjective = patch.goalObjective;
-  UDATA.goalsProvenance = prov;
+  await setDoc(doc(db, 'users', uid), patch, { merge: true });
+  if (patch.goals) { ud.goals = patch.goals; if (!trainerCtx) GOALS = { ...patch.goals }; }
+  if (patch.goalsDayOverrides) ud.goalsDayOverrides = patch.goalsDayOverrides;
+  if (patch.goalObjective) ud.goalObjective = patch.goalObjective;
+  ud.goalsProvenance = prov;
 }
-async function gmStudentSetGoal(param) {
-  const inp = $('gm-edit-' + param); if (!inp) return;
+async function gmStudentSetGoal(param, inpEl) {
+  const inp = inpEl || $('gm-edit-' + param); if (!inp) return;
   const v = Number(inp.value);
   if (!(v > 0) || v > 20000) { toast(t('gm.warn.' + param), true); return; }
   const dec = goalsGateDecision({ param, value: v, ctx: gm3Ctx(), hasTrainer: gmHasTrainer() });
@@ -22441,8 +22511,8 @@ async function gmStudentSetGoal(param) {
   const ds = $('dateSel'); if (ds) render(ds.value);
   renderGoalsEngine();
 }
-async function gmStudentSetDayType() {
-  const sel = $('gm-daytype-sel'); if (!sel) return;
+async function gmStudentSetDayType(selEl) {
+  const sel = selEl || $('gm-daytype-sel'); if (!sel) return;
   const chosen = sel.value;
   const date = GM_VIEW.date || (typeof todayISO === 'function' ? todayISO() : '');
   if (!date) return;
@@ -22469,9 +22539,9 @@ async function gmStudentSetDayType() {
   const ds = $('dateSel'); if (ds) render(ds.value);
   renderGoalsEngine();
 }
-async function gmAcceptAgreement() {
+async function gmAcceptAgreement(okEl) {
   if (!GM3_PENDING) return;
-  const ok = $('gm-agree-ok');
+  const ok = okEl || $('gm-agree-ok');
   if (!ok || !ok.checked) { toast(t('gm.agreementText'), true); return; }
   if (!goalsAgreementActive()) { toast(t('gm.agreementDraftNotice'), true); return; } // guarda defensiva: inalcanzable con GOALS_AGREEMENT_ACTIVE = true
   const items = GM3_PENDING;
@@ -22536,6 +22606,173 @@ async function gmHeldReleaseUndo() {
     await goalsEngineRun('held-undo');
   } catch (e) { failToast(e); renderGoalsEngine(); }
 }
+/* ═══ 656 «EDITAR METAS»: pantalla propia + período de metas ═══
+   El panel de metas (objetivo, enfoque, cómo se calculó y el
+   editor de números) deja de vivir solo dentro del desplegable
+   de Inicio: un botón a todo ancho «✏️ Editar metas» lo abre
+   como PANTALLA PROPIA (#tab-goals-edit, gemela de #tab-chat)
+   desde Inicio y desde la ficha del alumno. La pantalla pinta
+   con un contexto explícito {uid, udata, mine, name}: el propio
+   alumno (mine) o su entrenador asignado desde la ficha
+   (decisión D-656-C: el entrenador guarda desde ella objetivo,
+   enfoque, números y fechas, igual que el alumno guarda las
+   suyas — con la guarda de que NINGUNA escritura de esta vía
+   toca el documento del entrenador: el destino es siempre
+   ctx.uid y el estado local, ctx.udata).
+   FECHAS: campo nuevo goalsPeriod = {start, end} con cadenas
+   'YYYY-MM-DD' o null (la convención de los planes), hermano de
+   goalFocus — PROHIBIDO dentro de goalsProvenance (el motor lo
+   reconstruye y lo pisaría) y dentro de goals/goalFocus (mapas
+   cerrados por reglas). Su guardado es un setDoc merge SOLO de
+   goalsPeriod. La línea del período se pinta SOLO si hay al
+   menos una fecha: con las dos, «📅 Del {a} al {b}» (gm.periodLine);
+   con una sola, la línea honesta «📅 Fecha de inicio: {a}» o
+   «📅 Fecha de final: {b}» con las claves gm.periodStart/End —
+   criterio declarado del paquete. El aviso al vencer la fecha
+   de final NO existe como mecanismo: solo el texto gm.periodNote
+   (resto honesto de la verificación). */
+let GM_EDIT_CTX = null;   // contexto de la pantalla abierta; null = ninguna
+let GM_EDIT_TWARN = '';   // aviso fuera de banda en contexto de entrenador
+function gmPeriodOf(ud) {
+  const p = (ud && ud.goalsPeriod) || null;
+  const ok = v => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? v : null;
+  return { start: ok(p && p.start), end: ok(p && p.end) };
+}
+function gmPeriodDate(iso) {
+  try { return new Intl.DateTimeFormat(LANG === 'es' ? 'es' : 'en', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso + 'T12:00:00')); }
+  catch { return iso; }
+}
+function gmPeriodLineHTML(ud, cls) {
+  const per = gmPeriodOf(ud);
+  if (!per.start && !per.end) return '';
+  let txt;
+  if (per.start && per.end) txt = t('gm.periodLine', { a: gmPeriodDate(per.start), b: gmPeriodDate(per.end) });
+  else if (per.start) txt = '📅 ' + t('gm.periodStart') + ': ' + gmPeriodDate(per.start);
+  else txt = '📅 ' + t('gm.periodEnd') + ': ' + gmPeriodDate(per.end);
+  return `<p class="${cls}">${esc(txt)}</p>`;
+}
+/* La puerta de Inicio: botón a todo ancho + línea del período,
+   bajo la línea (o la caja) del objetivo y sobre el desplegable
+   «Tus metas, con fundamento». Se pinta solo con metas fundadas
+   (gmiD no nulo — decisión D-656-A de la verificación): sin metas
+   no hay período que editar. */
+function gmEditDoorHTML() {
+  return `<button type="button" class="gm-edit-btn" id="gm-edit-open">${esc(t('gm.editBtn'))}</button>` + gmPeriodLineHTML(UDATA, 'gm-period-line');
+}
+function gmPeriodSectionHTML(ctx) {
+  const ud = (ctx && !ctx.mine) ? ctx.udata : UDATA;
+  const per = gmPeriodOf(ud);
+  return `<div class="gm-period" id="gm-period"><p class="pend-cfg-h">${esc(t('gm.periodTitle'))}</p>`
+    + `<label class="pend-sel"><span>${esc(t('gm.periodStart'))}</span><input type="date" id="gm-period-start" value="${esc(per.start || '')}"></label> `
+    + `<label class="pend-sel"><span>${esc(t('gm.periodEnd'))}</span><input type="date" id="gm-period-end" value="${esc(per.end || '')}"></label>`
+    + `<p class="progress-hint">${esc(t('gm.periodNote'))}</p><div id="gm-period-msg"></div>`
+    + `<button type="button" class="btn-primary btn-sm" id="gm-period-save">${esc(t('gm.periodSave'))}</button></div>`;
+}
+async function gmPeriodSave(ctx) {
+  const root = (ctx && ctx.root) || document;
+  const sEl = root.querySelector('#gm-period-start'), eEl = root.querySelector('#gm-period-end');
+  const msg = root.querySelector('#gm-period-msg');
+  const start = (sEl && sEl.value) || null, end = (eEl && eEl.value) || null;
+  const badFmt = v => v != null && !/^\d{4}-\d{2}-\d{2}$/.test(v);
+  if (badFmt(start) || badFmt(end) || (start && end && end < start)) { if (msg) msg.innerHTML = `<div class="health-alert">${esc(t('gm.periodInvalid'))}</div>`; return; }
+  const trainerCtx = !!(ctx && !ctx.mine);
+  if (trainerCtx && ctx.uid === auth.currentUser.uid) return;   // GUARDA 656
+  const uid = trainerCtx ? ctx.uid : auth.currentUser.uid;
+  const ud = trainerCtx ? ctx.udata : UDATA;
+  try {
+    await setDoc(doc(db, 'users', uid), { goalsPeriod: { start, end } }, { merge: true });
+    ud.goalsPeriod = { start, end };
+    toast(t('gm.periodSaved'));
+  } catch (e) { failToast(e); return; }
+  if (!trainerCtx) renderGoalsEngine();
+  gmEditPaint();
+}
+/* El ctx de bandas del alumno (espejo de gm3Ctx sobre su doc). */
+function gm3CtxFor(ud) {
+  const prov = (ud && ud.goalsProvenance) || null;
+  return { objective: (ud && ud.goalObjective) || '', tdeeKcal: prov ? prov.tdeeKcal : null, weightKg: prov ? prov.weightKg : null, paceKcal: prov && (prov.paceState === 'approved' || prov.paceState === 'self-accepted') ? prov.paceKcal : null, founded: (prov && prov.engineGoals) || (ud && ud.goals) || {} };
+}
+/* «Aplicar» en contexto de entrenador: el entrenador ES quien
+   aprueba — aplica directo (en banda o fuera, con su aviso) y el
+   registro del changeLog queda firmado con su uid y gate
+   'approved', el mismo gesto que goalsTrainerDecideProposal al
+   aprobar. La propuesta pendiente del alumno, si la hay, sigue
+   su cauce en la ficha (decisión de siempre). */
+async function gmSetGoalFor(ctx, param) {
+  if (!ctx || ctx.mine) return gmStudentSetGoal(param);
+  if (ctx.uid === auth.currentUser.uid) return;   // GUARDA 656
+  const root = ctx.root || document;
+  const inp = root.querySelector('#gm-edit-' + param); if (!inp) return;
+  const v = Number(inp.value);
+  if (!(v > 0) || v > 20000) { toast(t('gm.warn.' + param), true); return; }
+  const dec = goalsGateDecision({ param, value: v, ctx: gm3CtxFor(ctx.udata), hasTrainer: true });
+  GM_EDIT_TWARN = dec.inBand ? '' : `<div class="health-alert">${esc(t('gm.warn.' + param))}</div>`;
+  try { await gm3ApplyItems([{ kind: 'goal', param, foundedValue: dec.foundedValue, chosenValue: v }], 'approved', auth.currentUser.uid, ctx); toast(t('gm.appliedDirect')); }
+  catch (e) { failToast(e); }
+  gmEditPaint();
+}
+async function gmSetObjectiveFor(ctx, o) {
+  if (!ctx || ctx.mine) { await gmSetObjective(o); if (ctx && ctx.screen) gmEditPaint(); return; }
+  if (!['mantener', 'bajar', 'ganar'].includes(o)) return;
+  if (ctx.uid === auth.currentUser.uid) return;   // GUARDA 656
+  try { await setDoc(doc(db, 'users', ctx.uid), { goalObjective: o }, { merge: true }); ctx.udata.goalObjective = o; toast(t('gm.objectiveSaved')); }
+  catch (e) { failToast(e); }
+  gmEditPaint();
+}
+function gmEditOpen(ctx) {
+  GM_EDIT_CTX = ctx || { uid: auth.currentUser.uid, udata: UDATA, mine: true, screen: true };
+  if (!GM_EDIT_CTX.mine && GM_EDIT_CTX.uid === auth.currentUser.uid) GM_EDIT_CTX = { uid: auth.currentUser.uid, udata: UDATA, mine: true, screen: true };
+  GM_EDIT_TWARN = ''; GMFOCUS_PENDING = null;
+  if (!GM_EDIT_CTX.mine) { try { stuFichaHide(); } catch {} }
+  switchTab('goals-edit');
+  gmEditPaint();
+}
+function gmEditBack() {
+  const wasTrainer = !!(GM_EDIT_CTX && !GM_EDIT_CTX.mine);
+  GM_EDIT_CTX = null;
+  switchTab(wasTrainer ? 'students' : 'track');
+}
+/* El pintor de la pantalla: el contenido de siempre, en el orden
+   de la maqueta 02 — Tu objetivo · 📅 Fechas · Enfoque · Cómo se
+   calculó · (ritmo, solo propio) · Cambia tus metas tú mismo.
+   Sin botón único «Guardar metas» (diferencia declarada
+   maqueta↔vivo, D-656-B): cada número se aplica con su «Aplicar»
+   y las fechas guardan con su propio botón. El bloque de ritmo
+   y el tipo de día/acuerdo son del contexto propio: sugerir el
+   ritmo o firmar el acuerdo son actos del dueño de las metas. */
+function gmEditPaint() {
+  const body = $('gmedit-body'); if (!body) return;
+  const ctx = GM_EDIT_CTX || (GM_EDIT_CTX = { uid: auth.currentUser.uid, udata: UDATA, mine: true, screen: true });
+  ctx.root = body; ctx.screen = true;
+  const ud = ctx.udata || {};
+  const prov = ud.goalsProvenance || null;
+  const obj = ud.goalObjective || '';
+  const fx = gmFocusEffective(ud);
+  const sub = $('gmedit-sub'); if (sub) sub.textContent = ctx.mine ? t('gm.editScreenSub') : (ctx.name || '');
+  const objBtns = ['mantener', 'bajar', 'ganar'].map(o => `<button type="button" class="btn-ghost btn-sm" data-gm-obj="${o}"${obj === o ? ' style="border-color:#0d9488;font-weight:700"' : ''}>${esc(t('gm.obj.' + o))}</button>`).join(' ');
+  let h = `<div class="fb3-card">`;
+  h += `<p class="progress-hint">${esc(t('gm.objective'))}</p><div class="eval-actions" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">${objBtns}</div>`;
+  if (['mantener', 'bajar', 'ganar'].includes(obj)) h += `<p class="progress-hint">${esc(t('gm.objExpl.' + obj))}</p>`;
+  h += gmPeriodSectionHTML(ctx);
+  h += gmFocusSectionHTML(ud);
+  if (!prov) h += `<p class="progress-hint">${esc(t('gm.needData'))}</p>`;
+  if (prov) h += fichaFoldHead('gmcalc', 'gm.howCalc') + `<div id="ffold-body-gmcalc"${fichaFoldBodyAttr('gmcalc')}>` + gmCalcProseHTML(prov, ctx.mine ? GOALS : (ud.goals || {}), !!ctx.mine, ctx.mine ? gmHasTrainer() : true) + `<p class="progress-hint">${esc(t('gm.eduNote'))}</p></div>`;
+  if (ctx.mine) h += gmPaceHTML(fx, obj, UDATA, prov, gmHasTrainer());
+  h += gmEditSectionHTML(prov, ctx);
+  h += `</div>`;
+  body.innerHTML = h;
+  const back = $('gmedit-back'); if (back) back.onclick = () => gmEditBack();
+  body.querySelectorAll('[data-gm-obj]').forEach(b => b.onclick = () => gmSetObjectiveFor(ctx, b.dataset.gmObj));
+  const psv = body.querySelector('#gm-period-save'); if (psv) psv.onclick = () => gmPeriodSave(ctx);
+  try { gmFocusWire(ctx); } catch {}
+  try { fichaFoldWire('gmcalc'); } catch {}
+  if (ctx.mine) {
+    const send = body.querySelector('#gm-pace-send'); if (send) send.onclick = async () => { await gmSuggestPace(); gmEditPaint(); };
+    const acc = body.querySelector('#gm-terms-accept'); if (acc) acc.onclick = async () => { await gmAcceptTerms(); gmEditPaint(); };
+  }
+  try { gmWireEditor(ctx); } catch {}
+}
+
 /* ---------- Decisión del entrenador sobre la propuesta general (§L) ---------- */
 async function goalsTrainerDecideProposal(uid, approve) {
   let data = {};
