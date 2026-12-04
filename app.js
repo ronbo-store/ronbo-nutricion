@@ -11326,9 +11326,21 @@ function stuDayBurn(actByDate, logs, date) {
   });
   return total;
 }
-function stuBurnHTML(actByDate, logs) {
+/* PAQUETE 669 · LA LÍNEA ÚNICA DE LA FICHA (orden de Ronald,
+   2026-11-30): la barra amarilla del quemado y la línea gris
+   del estado del día se FUNDEN en una sola línea amarilla —
+   «🔥 N kcal quemado hoy · <estado>». stuBurnHTML gana el
+   tercer parámetro opcional stateTxt: si viene, se añade
+   « · <estado>» tras el segmento de la llama; si no viene,
+   pinta byte a byte como siempre. El texto fundido lo
+   resuelve stuFusedStateTxt; la línea gris deja de pintarse
+   en los estados fundidos (stuNowHTML con fused=true).
+   Solo presentación: sin claves i18n nuevas, sin datos,
+   sin reglas, sin Worker. */
+function stuBurnHTML(actByDate, logs, stateTxt) {
   const total = stuDayBurn(actByDate, logs, todayISO());
-  return `<div class="stu-burn-line"><span aria-hidden="true">🔥</span><span><b>${fmt(total)}</b> ${esc(t('act.kcalUnit'))} ${esc(t('act.flameBurned'))}</span></div>`;
+  const tail = stateTxt ? ` · ${esc(stateTxt)}` : '';
+  return `<div class="stu-burn-line"><span aria-hidden="true">🔥</span><span><b>${fmt(total)}</b> ${esc(t('act.kcalUnit'))} ${esc(t('act.flameBurned'))}${tail}</span></div>`;
 }
 /* EL RELLENO DE LA TIRA (paquete 674): pinta en cada casilla de
    la semana el quemado real de ese día — el número en el centro
@@ -11449,11 +11461,41 @@ function stuNowEditBtnHTML(log) {
   if (!logEditHasSets(log)) return '';
   return `<button type="button" class="btn-ghost btn-sm stu-now-edit" data-stu-now-edit="${esc(log.id)}">${esc(t('train.edit.btn'))}</button>`;
 }
-function stuNowHTML(uid, plan, logs, cfg) {
+/* PAQUETE 669: el texto del estado que se FUNDE en la barra
+   amarilla — el de los estados cuya línea gris es texto puro
+   sin función (done, skipped, rest y la línea nowNone de
+   notstarted). Con sesión en curso devuelve null: las filas
+   «En curso»/«Por ejecutar» y la línea «Es el último de hoy»
+   NO se funden (tienen función o su orden de lectura manda)
+   y la barra de quema queda como siempre. */
+function stuFusedStateTxt(plan, logs, cfg) {
+  const r = stuNowCompute(plan, logs, cfg);
+  if (r.state === 'done') return t('students.nowDone');
+  if (r.state === 'skipped') return t('students.nowSkipped');
+  if (r.state === 'rest') return t('students.nowRest');
+  if (r.state === 'notstarted') return t('students.nowNone');
+  return null;
+}
+function stuNowHTML(uid, plan, logs, cfg, fused) {
   const r = stuNowCompute(plan, logs, cfg);
   STU_NOW_EDIT = (r.state === 'done' && r.log) ? { uid, log: r.log } : null;
   const row = (tagKey, x) => `<button type="button" class="stu-now-row" data-stu-now="${esc(uid)}" data-stu-now-di="${r.di}" data-stu-now-slot="${x.slot}"><span class="stu-now-tag">${esc(t(tagKey))}</span><span class="stu-now-name">${esc(x.name)}</span><span class="sx" aria-hidden="true">›</span></button>`;
   const line = (txt, extra) => `<div class="stu-now-line"><span>${esc(txt)}</span>${extra || ''}</div>`;
+  /* PAQUETE 669: con fused=true, los estados fundidos ya no
+     pintan su línea gris — done/skipped/rest dejan la caja
+     VACÍA (sin envoltorio .stu-now: no queda margen fantasma)
+     y notstarted pinta SOLO su fila-botón «Por ejecutar».
+     Sin fused (o en curso), byte a byte como siempre. */
+  if (fused) {
+    if (r.state === 'skipped' || r.state === 'rest') return '';
+    /* UNIÓN CON EL ADDENDUM 701 (posterior a la construcción
+       de la 669): en 'done' el texto se funde igual, pero el
+       botón «Editar» de la línea se CONSERVA — solo, en su
+       misma banda — cuando el registro tiene series; sin
+       botón aplicable, la caja queda vacía como manda la 669. */
+    if (r.state === 'done') { const eb = stuNowEditBtnHTML(r.log); return eb ? `<div class="stu-now">${line('', eb)}</div>` : ''; }
+    if (r.state === 'notstarted') return `<div class="stu-now">${row('students.nowNext', r.first)}</div>`;
+  }
   let inner = '';
   if (r.state === 'rest') inner = line(t('students.nowRest'));
   else if (r.state === 'skipped') inner = line(t('students.nowSkipped'));
@@ -11496,10 +11538,10 @@ function stuNowWire(box) {
    fila queda BYTE A BYTE como siempre: la pinta stuNowHTML
    y el caso sin sesión sigue diciendo «Sin ejercicio en
    curso». Sin claves i18n nuevas. */
-let STU_LIVE = { uid: '', unsub: null, doc: null, plan: null, logs: [], cfg: null, shown: false };
+let STU_LIVE = { uid: '', unsub: null, doc: null, plan: null, logs: [], cfg: null, shown: false, actByDate: null };
 function stuLiveStop() {
   if (STU_LIVE.unsub) { try { STU_LIVE.unsub(); } catch {} }
-  STU_LIVE = { uid: '', unsub: null, doc: null, plan: null, logs: [], cfg: null, shown: false };
+  STU_LIVE = { uid: '', unsub: null, doc: null, plan: null, logs: [], cfg: null, shown: false, actByDate: null };
 }
 
 /* ════════════ AUTH-666 · SEÑAL DE ENTRENAMIENTO EN VIVO ════════════
@@ -11881,13 +11923,18 @@ function tfabTapLive(uid) {
     }
   }, 120);
 }
-function stuLiveWatch(uid, plan, logs, cfg) {
+function stuLiveWatch(uid, plan, logs, cfg, actByDate) {
   try {
     if (STU_LIVE.uid !== uid) {
       if (STU_LIVE.unsub) { try { STU_LIVE.unsub(); } catch {} STU_LIVE.unsub = null; }
       STU_LIVE.uid = uid; STU_LIVE.doc = null; STU_LIVE.shown = false;
     }
     STU_LIVE.plan = plan; STU_LIVE.logs = logs || []; STU_LIVE.cfg = cfg;
+    /* PAQUETE 669: el mapa de actividad que loadStuDay ya
+       cargó viaja con el espejo para que stuLivePaint pueda
+       repintar la barra amarilla (fundida o no) en cada
+       pasada sin lecturas nuevas. */
+    STU_LIVE.actByDate = actByDate || null;
     if (!STU_LIVE.unsub) {
       STU_LIVE.unsub = onSnapshot(doc(db, 'training_live', uid), {
         next: snap => { try { STU_LIVE.doc = (snap && snap.exists()) ? snap.data() : null; stuLivePaint(); } catch {} },
@@ -11950,6 +11997,15 @@ function stuLiveDotsHTML(d) {
     return `<button type="button" class="sf-dot ${clsF}" data-stu-live-dot="${si}" aria-label="${esc(t('train.d.set'))} ${si + 1}">${si + 1}</button>`;
   }).join('');
 }
+/* PAQUETE 669: ¿el espejo está en todo-hecho? — la misma
+   cuenta que stuLiveHTML hacía dentro; extraída para que
+   stuLivePaint decida la forma fundida sin duplicarla. */
+function stuLiveAllDone(d) {
+  const list = (d && d.list) || [];
+  if (!list.length || !d.checks || typeof d.checks !== 'object') return false;
+  const diK = String(d.cur || '').split(':')[0];
+  return list.every((it, ei) => { const c = d.checks[diK + ':' + ei]; return !!(c && c.done === true); });
+}
 function stuLiveHTML(uid, d) {
   const diK = d.cur.split(':')[0];
   const curEi = Number(d.cur.split(':')[1]);
@@ -11983,15 +12039,43 @@ function stuLivePaint() {
     if (typeof STUDENTS_DETAIL === 'undefined' || STUDENTS_DETAIL !== uid) return;
     const box = $('stu-now');
     if (!box || box.dataset.stuDay !== uid) return;
+    /* PAQUETE 669: la barra amarilla se repinta en la misma
+       pasada, con el mapa que loadStuDay dejó en STU_LIVE —
+       fundida con el estado que corresponda o limpia, según
+       el momento del espejo. El quemado no cambia entre
+       pasadas (misma fuente ya cargada): solo cambia el
+       segmento de estado. Sin mapa guardado, la barra no se
+       toca (queda como la pintó loadStuDay). */
+    const bBox = $('stu-burn');
+    const burnOk = !!(bBox && bBox.dataset.stuDay === uid && STU_LIVE.actByDate);
     if (stuLiveDocOk(STU_LIVE.doc)) {
-      box.innerHTML = stuLiveHTML(uid, STU_LIVE.doc);
-      stuLiveWire(box);
+      if (stuLiveAllDone(STU_LIVE.doc)) {
+        /* Todo hecho: la línea gris «Día terminado» se funde
+           en la barra amarilla y la caja del estado se vacía,
+           sin recargar la ficha.
+           UNIÓN CON EL ADDENDUM 701 (posterior a la construcción
+           de la 669): el botón «Editar» que la 701 puso DENTRO de
+           esa línea (data-stu-live-edit, el mismo de stuLiveHTML)
+           se CONSERVA — solo, en su misma banda — y se cablea
+           con stuLiveWire; el texto es lo único que se funde. */
+        box.innerHTML = `<div class="stu-now"><div class="stu-now-line"><span></span><button type="button" class="btn-ghost btn-sm stu-now-edit" data-stu-live-edit="1">${esc(t('train.edit.btn'))}</button></div></div>`;
+        stuLiveWire(box);
+        if (burnOk) bBox.innerHTML = stuBurnHTML(STU_LIVE.actByDate, STU_LIVE.logs, t('students.nowDone'));
+      } else {
+        box.innerHTML = stuLiveHTML(uid, STU_LIVE.doc);
+        stuLiveWire(box);
+        if (burnOk) bBox.innerHTML = stuBurnHTML(STU_LIVE.actByDate, STU_LIVE.logs);
+      }
       STU_LIVE.shown = true;
     } else if (STU_LIVE.shown) {
       /* El espejo murió (el alumno cerró su día): la fila
-         vuelve a su lectura de siempre, byte a byte. */
-      box.innerHTML = stuNowHTML(uid, STU_LIVE.plan, STU_LIVE.logs, STU_LIVE.cfg);
+         vuelve a su lectura de siempre — con la forma que
+         la 669 le da a esa lectura: fundida si el estado
+         resultante se funde, intacta si hay sesión en
+         curso en los registros. */
+      box.innerHTML = stuNowHTML(uid, STU_LIVE.plan, STU_LIVE.logs, STU_LIVE.cfg, true);
       stuNowWire(box);
+      if (burnOk) bBox.innerHTML = stuBurnHTML(STU_LIVE.actByDate, STU_LIVE.logs, stuFusedStateTxt(STU_LIVE.plan, STU_LIVE.logs, STU_LIVE.cfg) || undefined);
       STU_LIVE.shown = false;
     }
   } catch {}
@@ -12365,13 +12449,20 @@ async function loadStuDay(uid, u) {
   if (typeof STUDENTS_DETAIL === 'undefined' || STUDENTS_DETAIL !== uid) return;
   const r2 = $('stu-rings'), b2 = $('stu-burn');
   if (r2 && r2.dataset.stuDay === uid) r2.innerHTML = stuRingsHTML(state);
-  if (b2 && b2.dataset.stuDay === uid) b2.innerHTML = stuBurnHTML(actByDate, logs || []);
+  /* PAQUETE 669: el texto fundido se resuelve ANTES de pintar,
+     con el mismo cálculo de siempre (stuNowCompute vía
+     stuFusedStateTxt): si el estado se funde, la barra
+     amarilla lo lleva tras « · » y la caja del estado no
+     pinta su línea gris; en curso, fusedTxt es null y ambas
+     pinturas quedan como siempre. */
+  const fusedTxt = stuFusedStateTxt(state.plan, logs || [], state.cfg);
+  if (b2 && b2.dataset.stuDay === uid) b2.innerHTML = stuBurnHTML(actByDate, logs || [], fusedTxt || undefined);
   /* LA LÍNEA «EN CURSO / POR EJECUTAR» se pinta con los mismos
      datos que esta carga ya trae (su plan activo, sus registros
      y su configuración de días) y se cablea al pintarla: sus
      botones nacen en esta pasada asíncrona, no en el detalle. */
   const n2 = $('stu-now');
-  if (n2 && n2.dataset.stuDay === uid) { n2.innerHTML = stuNowHTML(uid, state.plan, logs || [], state.cfg); stuNowWire(n2); }
+  if (n2 && n2.dataset.stuDay === uid) { n2.innerHTML = stuNowHTML(uid, state.plan, logs || [], state.cfg, true); stuNowWire(n2); }
   /* PAQUETE 674: el relleno de la tira de la semana con el
      quemado de cada día, con los mapas que esta carga ya trajo
      (coste cero de lecturas). La tira lleva el uid dueño en
@@ -12383,7 +12474,7 @@ async function loadStuDay(uid, u) {
      suscripción a su espejo en vivo — si el alumno está
      entrenando ahora, la fila pasa a su variante en vivo;
      sin documento, queda byte a byte como se pintó. */
-  stuLiveWatch(uid, state.plan, logs || [], state.cfg);
+  stuLiveWatch(uid, state.plan, logs || [], state.cfg, actByDate);
   /* PAQUETE 715: la tarjeta del rango saludable en la ficha — se
      lee lo de siempre (sus pesajes de nutrition_weight y la
      estatura de su assessment/current, las mismas fuentes que la
