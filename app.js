@@ -31078,6 +31078,7 @@ function trainChecksPersist(planId) {
   } catch {}
   tlHookPersist(planId);   /* AUTH-634: el espejo en vivo sigue a cada guardado del borrador (su propio try/catch, jamás rompe el guardado) */
   tdHookPersist(planId);   /* AUTH-660: el borrador en servidor sigue al mismo guardado (su propio try/catch, jamás rompe el guardado) */
+  flameLiveHook();   /* 667: la llamita en vivo sigue al mismo guardado (su propio try/catch, jamás rompe el guardado) */
 }
 /* ═══ AUTH-634 · EL ESPEJO DE LA SESIÓN EN CURSO
    (training_live/{uid}) — diseño aprobado por Ronald el
@@ -40626,6 +40627,28 @@ function sessDayFracFine(plan, di, checks, eff) {
   }
   return slices ? Math.min(1, sum / slices) : 0;
 }
+/* ═══ 667 · LOS MINUTOS DEL TRABAJO YA HECHO (D1+D2): la
+   estimación de la casa de AUTH-329/360 (guideEstMin: los
+   minutos del ejercicio = series × (40 s de trabajo + su
+   descanso) / 60 — la misma cifra «≈» que el modo guiado
+   anuncia para el día) ponderada por la fracción fina ya
+   hecha de cada ejercicio (sessExFracFine, la señal de la
+   658 que mueve el anillo). Con el día completo suma el
+   total estimado del día entero: una sola aritmética para
+   la llama en vivo y para el cierre sin cronómetro, sin
+   modelo nuevo. Las rebanadas de cardio de sessDayFracFine
+   NO entran: esto cuenta solo ejercicios con series, como
+   el cierre cuenta solo exercisesDone. ═══ */
+function trainWorkDoneMin(plan, di, checks, eff) {
+  let min = 0;
+  (Array.isArray(eff) ? eff : []).forEach((it, ei) => {
+    const chk = checks ? checks[di + ':' + ei] : null;
+    if (!chk) return;
+    const f = sessExFracFine(it && it.ex, chk);
+    if (f > 0) min += guideEstMin(it && it.ex, chk) * f;
+  });
+  return Math.round(min);
+}
 /* 675: la puerta única «Del día» (L1, 2026-11-25) se
    retiró — en las CUATRO composiciones de sessFullSync
    se pintan en su lugar las dos líneas propias, Mensaje
@@ -42779,7 +42802,19 @@ async function trainCloseConfirm(plan, di) {
      sesión parcial vale por la duración completa declarada, sin
      descuento proporcional. El RPE NO entra en el cálculo (regla
      del módulo de actividad): viaja como señal en la entrada. */
-  const effMin = durMin == null ? null : Math.max(0, durMin - warmMin);
+  /* 667 · D2 (decisión de Ronald, Auditoría 2026-11-30):
+     sin cronómetro, la duración sale del TRABAJO HECHO
+     (trainWorkDoneMin sobre las mismas marcas que este
+     cierre ya convirtió en doneList) y el día estima como
+     con cronómetro: ningún día entrenado y cerrado queda
+     sin sessionKcal ni sin su volcado por falta de reloj
+     (el caso de Ronald del 2026-11-06). La estimación no
+     resta calentamiento: los minutos de trabajo salen de
+     las series, donde el calentamiento nunca estuvo. Sin
+     trabajo marcado la estimación es 0 y el cierre queda
+     byte a byte como siempre. */
+  const estMin = durMin == null ? trainWorkDoneMin(plan, di, TRAIN_CHECKS, trainEffectiveList(plan, di)) : null;
+  const effMin = durMin == null ? (estMin > 0 ? estMin : null) : Math.max(0, durMin - warmMin);
   const w = actLastWeight();
   const sessionKcal = (effMin != null && effMin > 0 && w) ? actKcalOf('entrenamiento_plan', inten, effMin, w.weight) : null;
   const rpes = doneList.map(e => e.rpe).filter(r => r != null);
@@ -42813,10 +42848,18 @@ async function trainCloseConfirm(plan, di) {
   }
   const data = { clientUid: uid, planId: plan.id, date: today, dayIndex: di, dayLabel: di === -1 ? trainTrainedLabel(trainEffectiveList(plan, di).map(it => it.ex)) : (day.label || ''),
     done: status === 'done', schemaVersion: 2, status, exercisesDone: doneList, updatedAt: serverTimestamp(),
-    durationMin: durMin,
+    /* 667 · D2: el cierre estimado (sin cronómetro, con
+       sessionKcal) guarda su duración estimada como la
+       duración del día, con su fuente dicha en el propio
+       registro ('estimada') y la intensidad del cálculo —
+       así el volcado nace en el cierre y la autorreparación
+       de la llamita (AUTH-353, que lee durationMin) también
+       puede reponerlo. Sin estimación, los cuatro campos
+       quedan byte a byte como siempre. */
+    durationMin: durMin == null ? (sessionKcal == null ? null : effMin) : durMin,
     warmupMin: durMin == null ? null : warmMin,
-    durationSource: durMin == null ? null : (sug && durMin === sug.min ? 'auto' : 'manual'),
-    intensity: durMin == null ? null : inten,
+    durationSource: durMin == null ? (sessionKcal == null ? null : 'estimada') : (sug && durMin === sug.min ? 'auto' : 'manual'),
+    intensity: durMin == null ? (sessionKcal == null ? null : inten) : inten,
     sessionKcal,
     weightKgUsed: sessionKcal == null ? null : w.weight,
     metUsed: sessionKcal == null ? null : ACT_MET.entrenamiento_plan[inten] };
@@ -64811,6 +64854,68 @@ function actOpenCardFloat() {
 }
 function actOpenConfig() { renderActConfig(); actShowOnly('config'); }
 
+/* ═══ 667 · LA LLAMA SUMA EN VIVO (D1) Y NUNCA RETROCEDE
+   (decisión de Ronald, Auditoría 2026-11-30): durante la
+   sesión de hoy, la llamita suma sobre el quemado
+   consolidado del día la ESTIMACIÓN del trabajo ya hecho —
+   trainWorkDoneMin sobre las marcas del borrador, con el
+   modelo kcal del cierre (actKcalOf entrenamiento_plan
+   moderada y el último peso registrado). Las fuentes son
+   las de trainBarState (sessWorkPlan, sessTodayDi,
+   trainChecksRead) SIN exigir cronómetro en curso: marcar
+   series sin arrancar el reloj es justo el caso que Ronald
+   reportó. Sin peso no hay suma en vivo, como en todo el
+   módulo (sin peso no hay cálculo). Al cerrar manda el
+   cálculo del cierre; si el estimado en vivo llegó más
+   alto, se conserva el mayor ya mostrado ese día — tope
+   local del aparato por cuenta y fecha (localStorage), que
+   nace solo cuando una sesión en vivo aportó y muere con
+   su fecha. Los días sin sesión en vivo pintan byte a byte
+   como siempre. ═══ */
+const FLAME_LIVE_MAX_KEY = 'ronbofit-flame-live-max';
+function flameLiveMaxRead() {
+  try {
+    const v = JSON.parse(localStorage.getItem(FLAME_LIVE_MAX_KEY) || 'null');
+    if (!v || v.date !== todayISO() || typeof v.max !== 'number' || !(v.max > 0)) return 0;
+    const uid = (typeof auth !== 'undefined' && auth && auth.currentUser) ? auth.currentUser.uid : '';
+    return v.uid === uid ? v.max : 0;
+  } catch { return 0; }
+}
+function flameLiveMaxWrite(max) {
+  try {
+    const uid = (typeof auth !== 'undefined' && auth && auth.currentUser) ? auth.currentUser.uid : '';
+    localStorage.setItem(FLAME_LIVE_MAX_KEY, JSON.stringify({ date: todayISO(), uid, max }));
+  } catch {}
+}
+function sessLiveBurnKcal() {
+  try {
+    const plan = (typeof sessWorkPlan === 'function') ? sessWorkPlan() : null;
+    if (!plan || !plan.id) return 0;
+    const today = todayISO();
+    const di = sessTodayDi(plan);
+    if (di == null) return 0;
+    /* Día ya cerrado: manda el cierre (su volcado ya suma
+       en actDayView); la estimación en vivo se retira. */
+    if (Array.isArray(MY_LOGS) && MY_LOGS.some(l => l && l.date === today && l.planId === plan.id
+      && Number(l.dayIndex) === Number(di)
+      && (trainLogStatus(l) === 'done' || trainLogStatus(l) === 'partial'))) return 0;
+    const checks = trainChecksRead(plan.id);
+    if (!checks || !Object.keys(checks).length) return 0;
+    const eff = trainEffectiveList(plan, di);
+    if (!eff.length) return 0;
+    const min = trainWorkDoneMin(plan, di, checks, eff);
+    if (!(min > 0)) return 0;
+    const w = actLastWeight();
+    if (!w) return 0;
+    return actKcalOf('entrenamiento_plan', 'moderada', min, w.weight) || 0;
+  } catch { return 0; }
+}
+/* El gancho del borrador (trainChecksPersist): cada marca
+   guardada repinta la llamita de hoy. */
+function flameLiveHook() {
+  try { if (typeof ACT_LOADED !== 'undefined' && ACT_LOADED) renderActFlame(todayISO()); } catch {}
+}
+
 /* LLAMITA: el TOTAL DIARIO (base + extras que sí suman).
    Comportamiento vigente (F-35): la llamita pinta el QUEMADO del
    día; sin documento de actividad de hoy, el quemado es 0 y la
@@ -64831,8 +64936,23 @@ function renderActFlame(date) {
      de actDayView (extras de actividad + las kcal de máquina
      del calentamiento, si las hubo). */
   f.style.display = '';
+  /* 667 · D1: solo para HOY, la estimación en vivo de la
+     sesión en curso se suma sobre el quemado consolidado,
+     y el número del día no retrocede (el mayor ya mostrado
+     manda, viva la sesión o ya cerrada). */
+  let burned = v.burned;
+  if (date === todayISO()) {
+    const live = sessLiveBurnKcal();
+    if (live > 0) {
+      burned = Math.max(burned + live, flameLiveMaxRead());
+      flameLiveMaxWrite(Math.round(burned));
+    } else {
+      const top = flameLiveMaxRead();
+      if (top > burned) burned = top;
+    }
+  }
   const num = $('act-flame-num');
-  if (num) num.textContent = fmt(Math.round(v.burned));
+  if (num) num.textContent = fmt(Math.round(burned));
   const lab = $('act-flame-lab');
   if (lab) lab.textContent = t('act.flameBurned');
   /* ARMONÍA DE FLOTANTES (2026-10-29): dentro del disco el rótulo
@@ -64840,7 +64960,7 @@ function renderActFlame(date) {
      y título del botón, compuesto con las claves de siempre y
      refrescado en este mismo pintado (también al cambiar de
      idioma, que llega aquí vía refreshDynamic → renderActivity). */
-  const full = fmt(Math.round(v.burned)) + ' ' + t('act.kcalUnit') + ' ' + t('act.flameBurned');
+  const full = fmt(Math.round(burned)) + ' ' + t('act.kcalUnit') + ' ' + t('act.flameBurned');
   f.setAttribute('aria-label', full); f.title = full;
 }
 
@@ -70965,15 +71085,21 @@ function shareTrainDone(iso) { return MY_LOGS.some(l => l.date === iso && trainL
    la racha y este paquete no la toca.
    TABLA DE PESOS (aislada en STREAK_WEIGHTS: retocar los pesos
    es tocar solo esta tabla):
-     · día completo = 1 — cumplió lo que tocaba: en día de
-       entreno según su plan, entrenó Y registró comidas; en día
-       de DESCANSO según su plan, registró comidas (el descanso
-       era lo que tocaba).
-     · día a medias = 0,5 — solo una parte: día de entreno con
-       comidas y sin entrenar, o entrenó sin registrar comidas.
-     · día vacío = 0 — ni lo uno ni lo otro; reinicia la suma.
+     · día completo = 1 — entrenó (con o sin registro de
+       comidas); o era día de DESCANSO según su plan y registró
+       comidas (el descanso era lo que tocaba).
+     · día vacío = 0 — ni entrenó ni era su descanso cumplido;
+       reinicia la suma.
+   (667 · D3, decisión de Ronald del 2026-11-30: el día a
+   medias de 0,5 SALIÓ de la tabla — era la participación de
+   las comidas en la racha de entrenamiento, y Ronald la
+   retiró: el día entrenado vale completo sin exigir comidas,
+   y las comidas solas ya no sostienen ningún día que no sea
+   el de descanso del plan. La suma ponderada y su
+   presentación no cambian; simplemente ya no reciben medios
+   de estas dos funciones.)
    La racha SUMA los valores de los días seguidos sin día vacío
-   (ej.: 1 + 1 + 0,5 + 1 = 3,5), empezando hoy o — si hoy aún
+   (ej.: 1 + 1 + 1 = 3), empezando hoy o — si hoy aún
    vale 0 — ayer, con el tope de siempre (3660 días).
    «Entrenó» = sesión registrada hecha o parcial (trainLogStatus
    done|partial; una sesión saltada NO cuenta) O actividad
@@ -70985,8 +71111,7 @@ function shareTrainDone(iso) { return MY_LOGS.some(l => l.date === iso && trainL
    asignado (freeDay) como descanso — dentro de la vigencia del
    plan (startsAt/endsAt); un plan de rotación pura no declara
    días. Sin plan, fuera de su vigencia o sin ancla, el día se
-   juzga por lo hecho: entreno+comidas = 1 · solo una de las
-   dos = 0,5 · nada = 0.
+   juzga por lo hecho: entrenó = 1 · no entrenó = 0 (667·D3).
    ════════════════════════════════════════════════════════════════ */
 const STREAK_WEIGHTS = { full: 1, half: 0.5, empty: 0 };
 function streakTrainedOn(iso) {
@@ -71019,12 +71144,20 @@ function streakPlanDue(iso) {
   } catch { return null; }
 }
 function streakDayValue(iso) {
-  const trained = streakTrainedOn(iso);
+  /* 667 · D3 (decisión de Ronald, Auditoría 2026-11-30):
+     el día ENTRENADO vale completo POR SÍ SOLO — las
+     comidas salen del cálculo de la racha de entrenamiento
+     y el medio día deja de nacer en esta función. Las
+     comidas solo sostienen el día de DESCANSO del plan (la
+     regla de siempre del descanso cumplido: sin ella, cada
+     descanso rompería la racha). La gemela del calendario
+     de constancia (constDayValueTwin) aplica LA MISMA
+     tabla: la definición sigue siendo única. */
+  if (streakTrainedOn(iso)) return STREAK_WEIGHTS.full;
   const fed = ((typeof MEALS !== 'undefined' && MEALS[iso]) || []).length > 0;
-  if (trained && fed) return STREAK_WEIGHTS.full;
-  if (!trained && !fed) return STREAK_WEIGHTS.empty;
-  if (fed && streakPlanDue(iso) === 'rest') return STREAK_WEIGHTS.full;
-  return STREAK_WEIGHTS.half;
+  if (!fed) return STREAK_WEIGHTS.empty;
+  if (streakPlanDue(iso) === 'rest') return STREAK_WEIGHTS.full;
+  return STREAK_WEIGHTS.empty;
 }
 /* Suma ponderada hacia atrás: hoy cuenta si vale > 0; si hoy vale
    0 (el día aún no tiene nada), la suma empieza ayer — la misma
@@ -71115,12 +71248,15 @@ function constTrainedTwin(iso, ctx) {
   return false;
 }
 function constDayValueTwin(iso, ctx) {
-  const trained = constTrainedTwin(iso, ctx);
+  /* 667 · D3: LA MISMA tabla que streakDayValue — el día
+     entrenado vale 1 por sí solo; las comidas solo
+     sostienen el día de descanso del plan; el medio día
+     ya no nace. */
+  if (constTrainedTwin(iso, ctx)) return STREAK_WEIGHTS.full;
   const fed = ctx.meals.has(iso);
-  if (trained && fed) return STREAK_WEIGHTS.full;
-  if (!trained && !fed) return STREAK_WEIGHTS.empty;
-  if (fed && constPlanDueTwin(iso, ctx.plan) === 'rest') return STREAK_WEIGHTS.full;
-  return STREAK_WEIGHTS.half;
+  if (!fed) return STREAK_WEIGHTS.empty;
+  if (constPlanDueTwin(iso, ctx.plan) === 'rest') return STREAK_WEIGHTS.full;
+  return STREAK_WEIGHTS.empty;
 }
 function constPickPlan(plans, iso, activePlan) {
   const covering = (plans || []).filter(p => {
