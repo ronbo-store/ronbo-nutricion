@@ -4847,6 +4847,35 @@ button.wkex-row:active { background: #eef7f5; }
 .chal-inicio-txt { min-width: 0; }
 #chal-card-btn { min-height: 48px; padding: 10px 18px; white-space: nowrap; }
 .chal-item { border: 1px solid var(--line, #e2e8f0); border-radius: 14px; padding: 14px; margin: 10px 0; background: rgba(13, 148, 136, 0.03); }
+/* PAQUETE 679: la tarjeta común de retos — nace plegada (imagen,
+   nombre y chip de estado; toque mínimo de 44 px en toda la
+   superficie) y se despliega en su sitio. El espacio se gana
+   plegando, nunca achicando toques. */
+.chalx-card { border: 1px solid var(--line, #e2e8f0); border-radius: 14px; margin: 10px 0; background: rgba(13, 148, 136, 0.03); overflow: hidden; }
+.chalx-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 64px; padding: 8px 12px; background: none; border: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+.chalx-img { width: 84px; height: 56px; object-fit: cover; border-radius: 9px; flex: none; }
+.chalx-name { font-weight: 800; font-size: 16px; flex: 1 1 auto; min-width: 0; }
+.chalx-chip { flex: none; }
+.chalx-hid { background: #b45309; color: #fff; }
+.chalx-chev { flex: none; font-size: 14px; opacity: .7; }
+.chalx-body { padding: 0 14px 14px; }
+.chalx-body .chal-item { margin: 0; border: 0; background: none; padding: 0; }
+.chalx-desc { margin: 2px 0 10px; }
+/* El editor del administrador (679). */
+.chalx-form label { display: block; margin: 10px 0; }
+.chalx-form textarea { width: 100%; }
+.chalx-exrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid var(--line, #e2e8f0); border-radius: 10px; padding: 8px; margin: 6px 0; }
+.chalx-exname { font-weight: 700; flex: 1 1 140px; min-width: 0; }
+.chalx-vi, .chalx-kind { flex: 0 1 auto; max-width: 200px; }
+.chalx-num-l { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.chalx-num { width: 64px; }
+.chalx-prow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid var(--line, #e2e8f0); border-radius: 10px; padding: 8px; margin: 6px 0; }
+.chalx-wk { font-weight: 800; min-width: 18px; text-align: center; }
+.chalx-add { margin: 8px 0 14px; }
+.chalx-picker { margin-top: 8px; }
+.chalx-results { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.chalx-pick-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.chalx-bad { outline: 2px solid #dc2626 !important; outline-offset: 1px; }
 .chal-item-done { border-color: #0d9488; background: rgba(13, 148, 136, 0.08); }
 .chal-item-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .chal-tag { background: rgba(13, 148, 136, 0.12); color: #0f766e; border-radius: 999px; padding: 3px 10px; font-size: .8rem; font-weight: 700; white-space: nowrap; }

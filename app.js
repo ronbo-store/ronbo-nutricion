@@ -54075,7 +54075,7 @@ function prog22DoorHTML() {
   } else {
     inner = `<p class="chal-metric">${esc(t('prog22.ghostNote'))}</p><p><span class="chal-tag">${esc(t('prog22.ghostChip'))}</span></p>`;
   }
-  return `<div class="chal-item chal-p22"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('prog22.name'))} · ${esc(t('prog22.tagline'))}</b></span></div><p class="chal-metric">${esc(t('prog22.subtitle'))}</p>${inner}${achOwnSectionHTML(achCfgOf('prog22'))}</div>`;
+  return `<div class="chal-item chal-p22"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('prog22'))} · ${esc(t('prog22.tagline'))}</b></span></div><p class="chal-metric">${esc(t('prog22.subtitle'))}</p>${inner}${achOwnSectionHTML(achCfgOf('prog22'))}</div>`;
 }
 /* La puerta en la vista de Entrenamiento: vive en su propio
    hueco (#p22-door-slot) y solo se pinta cuando el plan del
@@ -54110,6 +54110,7 @@ async function prog22Open(originPlanId) {
   inp.originPlan = origin;
   if (origin) { try { inp.originLogs = (await fetchLogs(me)).filter(l => l.planId === origin.id); } catch {} }
   const st = await prog22StateOf(me);
+  try { await chalxLoad(); if (!st.plan && chalxAccessMode('prog22') === 'paid' && !(await chalxPaidOk(me))) { prog22Close(); toast(t('gf.paidNote'), true); return; } } catch {}
   P22_UI = { mode: 'eval', inp, origin, freq: plan21FormOf(inp), openStep: 1, ev: null, state: st, created: null };
   P22_UI.ev = prog22Evaluate(inp, P22_UI.freq);
   prog22Paint();
@@ -54584,6 +54585,7 @@ function gfPick(slot, fams, used) {
 }
 function gfRest(role) { return role === 'heavy' ? '2-3 min' : '60-90 s'; }
 function gfSessionDay(code, inp, fams, wk, used, mins) {
+  const __tpl = chalxTplOf('gluteo'); if (__tpl) return gfSessionDayTpl(code, inp, wk, mins, __tpl);
   const prog = GF_PROG[Math.min(wk, 3)];
   let slots = GF_SESSIONS[code].slice();
   let trimmed = false;
@@ -54646,6 +54648,7 @@ async function gfCreatePlan(uid, built, birth) {
     sourceRoutineId: GF_TPL_ID, sourceRoutineVersion: GF_VERSION,
     genSource: { kind: 'gluteo', version: GF_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay },
     gfState: 'proposed' };
+  { const __tv = chalxGenTv('gluteo'); if (__tv) data.genSource.templateVersion = __tv; }
   if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
   if (built.markedShift) data.markedShift = built.markedShift;
   if (hold) data.holdSince = serverTimestamp();
@@ -54700,7 +54703,7 @@ function gfDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('gf.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="gfopen">${esc(t('gf.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('gluteo') : '';
-  return `<div class="chal-item chal-gf"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gf.name'))} · ${esc(t('gf.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gf.accessPaid') : t('gf.accessFree'))}</p>${inner}${achOwnSectionHTML(achCfgOf('gluteo'))}${share}</div>`;
+  return `<div class="chal-item chal-gf"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('gluteo'))} · ${esc(t('gf.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gf.accessPaid') : t('gf.accessFree'))}</p>${inner}${achOwnSectionHTML(achCfgOf('gluteo'))}${share}</div>`;
 }
 /* ── LA PANTALLA DE GLÚTEO FUERTE (#gf-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
@@ -54713,6 +54716,7 @@ async function gfOpen() {
   const body = $('gf-body'); if (body) body.innerHTML = `<div class="wempty compact">${esc(t('train.loading'))}</div>`;
   const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
   await libEnsure();
+  try { await chalxLoad(); } catch {}
   await gfAccessLoad();
   const inp = await plan21FetchInputs(me);
   const st = await gfStateOf(me);
@@ -54812,6 +54816,7 @@ async function gfDumpToEditor(uid, built) {
   if ($('pl-start')) $('pl-start').value = built.startsAt;
   if ($('pl-end')) $('pl-end').value = built.endsAt;
   planCtx.genSource = { kind: 'gluteo', version: GF_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay };
+  { const __tv = chalxGenTv('gluteo'); if (__tv) planCtx.genSource.templateVersion = __tv; }
   planCtx.tplSource = { id: GF_TPL_ID, version: GF_VERSION };
   planCtx.plan21Spw = 7;
   planTouched = true;
@@ -54820,6 +54825,7 @@ async function gfDumpToEditor(uid, built) {
    el plan nace en el editor del entrenador, como prog22. */
 async function gfApplyForStudent(uid) {
   await libEnsure();
+  try { await chalxLoad(); } catch {}
   const inp = await plan21FetchInputs(uid);
   let days = plan21AvailDays(inp), mins = 60, marked = null;
   try {
@@ -54907,6 +54913,7 @@ async function ghPaidOk(uid) {
   try { const s = await getDoc(doc(db, 'memberships', uid)); return s.exists() && (s.data() || {}).status === 'activa'; } catch { return false; }
 }
 function ghSessionDay(code, wk, mins) {
+  const __tpl = chalxTplOf('gluteoCasa'); if (__tpl) return ghSessionDayTpl(code, wk, mins, __tpl);
   const prog = GH_PROG[Math.min(wk, 3)];
   let slots = GH_SESSIONS[code].slice();
   let trimmed = false;
@@ -54965,6 +54972,7 @@ async function ghCreatePlan(uid, built, birth) {
     sourceRoutineId: GH_TPL_ID, sourceRoutineVersion: GH_VERSION,
     genSource: { kind: 'gluteocasa', version: GH_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay },
     ghState: 'proposed' };
+  { const __tv = chalxGenTv('gluteoCasa'); if (__tv) data.genSource.templateVersion = __tv; }
   if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
   if (built.markedShift) data.markedShift = built.markedShift;
   if (hold) data.holdSince = serverTimestamp();
@@ -55019,7 +55027,7 @@ function ghDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('gh.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ghopen">${esc(t('gh.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('gluteocasa') : '';
-  return `<div class="chal-item chal-gh"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gh.name'))} · ${esc(t('gh.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gh.accessPaid') : t('gh.accessFree'))}</p>${inner}${achOwnSectionHTML(achCfgOf('gluteocasa'))}${share}</div>`;
+  return `<div class="chal-item chal-gh"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('gluteoCasa'))} · ${esc(t('gh.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gh.accessPaid') : t('gh.accessFree'))}</p>${inner}${achOwnSectionHTML(achCfgOf('gluteocasa'))}${share}</div>`;
 }
 /* ── LA PANTALLA DE GLÚTEO EN CASA (#gh-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
@@ -55032,6 +55040,7 @@ async function ghOpen() {
   const body = $('gh-body'); if (body) body.innerHTML = `<div class="wempty compact">${esc(t('train.loading'))}</div>`;
   const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
   await libEnsure();
+  try { await chalxLoad(); } catch {}
   await ghAccessLoad();
   const inp = await plan21FetchInputs(me);
   const st = await ghStateOf(me);
@@ -55127,12 +55136,14 @@ async function ghDumpToEditor(uid, built) {
   if ($('pl-start')) $('pl-start').value = built.startsAt;
   if ($('pl-end')) $('pl-end').value = built.endsAt;
   planCtx.genSource = { kind: 'gluteocasa', version: GH_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay };
+  { const __tv = chalxGenTv('gluteoCasa'); if (__tv) planCtx.genSource.templateVersion = __tv; }
   planCtx.tplSource = { id: GH_TPL_ID, version: GH_VERSION };
   planCtx.plan21Spw = 7;
   planTouched = true;
 }
 async function ghApplyForStudent(uid) {
   await libEnsure();
+  try { await chalxLoad(); } catch {}
   const inp = await plan21FetchInputs(uid);
   let days = plan21AvailDays(inp), mins = 30, marked = null;
   try {
@@ -55215,6 +55226,7 @@ async function lbPaidOk(uid) {
 function lbHoldFor(mins) { return mins >= 20 ? 45 : 30; }
 function lbRoundsFor(mins) { return mins >= 30 ? 2 : 1; }
 function lbSessionDay(mins, first) {
+  const __tpl = chalxTplOf('lumbar14'); if (__tpl) return lbSessionDayTpl(mins, first, __tpl);
   const hold = lbHoldFor(mins), rounds = lbRoundsFor(mins);
   const exs = [];
   for (const slot of LB_ORDER) {
@@ -55262,6 +55274,7 @@ async function lbCreatePlan(uid, built, birth) {
     sourceRoutineId: LB_TPL_ID, sourceRoutineVersion: LB_VERSION,
     genSource: { kind: 'lumbar14', version: LB_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay },
     lbState: 'proposed' };
+  { const __tv = chalxGenTv('lumbar14'); if (__tv) data.genSource.templateVersion = __tv; }
   if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
   if (built.markedShift) data.markedShift = built.markedShift;
   if (hold) data.holdSince = serverTimestamp();
@@ -55316,7 +55329,7 @@ function lbDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('lb.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="lbopen">${esc(t('lb.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('lumbar14') : '';
-  return `<div class="chal-item chal-lb"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('lb.name'))} · ${esc(t('lb.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('lb.accessPaid') : t('lb.accessFree'))}</p>${inner}${share}</div>`;
+  return `<div class="chal-item chal-lb"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('lumbar14'))} · ${esc(t('lb.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('lb.accessPaid') : t('lb.accessFree'))}</p>${inner}${share}</div>`;
 }
 /* ── LA PANTALLA DEL RETO LUMBAR (#lb-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
@@ -55329,6 +55342,7 @@ async function lbOpen() {
   const body = $('lb-body'); if (body) body.innerHTML = `<div class="wempty compact">${esc(t('train.loading'))}</div>`;
   const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
   await libEnsure();
+  try { await chalxLoad(); } catch {}
   await lbAccessLoad();
   const inp = await plan21FetchInputs(me);
   const st = await lbStateOf(me);
@@ -55420,12 +55434,14 @@ async function lbDumpToEditor(uid, built) {
   if ($('pl-start')) $('pl-start').value = built.startsAt;
   if ($('pl-end')) $('pl-end').value = built.endsAt;
   planCtx.genSource = { kind: 'lumbar14', version: LB_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay };
+  { const __tv = chalxGenTv('lumbar14'); if (__tv) planCtx.genSource.templateVersion = __tv; }
   planCtx.tplSource = { id: LB_TPL_ID, version: LB_VERSION };
   planCtx.plan21Spw = 7;
   planTouched = true;
 }
 async function lbApplyForStudent(uid) {
   await libEnsure();
+  try { await chalxLoad(); } catch {}
   const inp = await plan21FetchInputs(uid);
   let mins = 15, marked = null;
   try {
@@ -55536,6 +55552,7 @@ function fxComplementsFor(dayIx) {
   return [list[ciclo % list.length], list[(ciclo + 1) % list.length]];
 }
 function fxSessionDay(dayIx, mins, first) {
+  const __tpl = chalxTplOf('flexibilidad'); if (__tpl) return fxSessionDayTpl(dayIx, mins, first, __tpl);
   const wk = Math.min(Math.floor(dayIx / 7), 2);
   const specs = FX_HIP.map(s => ({ ...s, comp: false }));
   if (mins >= 15) for (const s of fxComplementsFor(dayIx)) specs.push({ ...s, comp: true });
@@ -55590,6 +55607,7 @@ async function fxCreatePlan(uid, built, birth) {
     sourceRoutineId: FX_TPL_ID, sourceRoutineVersion: FX_VERSION,
     genSource: { kind: 'flexibilidad', version: FX_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay },
     fxState: 'proposed' };
+  { const __tv = chalxGenTv('flexibilidad'); if (__tv) data.genSource.templateVersion = __tv; }
   if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
   if (built.markedShift) data.markedShift = built.markedShift;
   if (hold) data.holdSince = serverTimestamp();
@@ -55645,7 +55663,7 @@ function fxDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('fx.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="fxopen">${esc(t('fx.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('flexibilidad') : '';
-  return `<div class="chal-item chal-fx"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('fx.name'))} · ${esc(t('fx.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('fx.accessPaid') : t('fx.accessFree'))}</p>${inner}${share}</div>`;
+  return `<div class="chal-item chal-fx"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('flexibilidad'))} · ${esc(t('fx.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('fx.accessPaid') : t('fx.accessFree'))}</p>${inner}${share}</div>`;
 }
 /* ── LA PANTALLA DEL RETO FLEXIBILIDAD (#fx-float): pantalla
    propia con «Volver» fijo, como las demás de la casa. ── */
@@ -55658,6 +55676,7 @@ async function fxOpen() {
   const body = $('fx-body'); if (body) body.innerHTML = `<div class="wempty compact">${esc(t('train.loading'))}</div>`;
   const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
   await libEnsure();
+  try { await chalxLoad(); } catch {}
   await fxAccessLoad();
   const inp = await plan21FetchInputs(me);
   const st = await fxStateOf(me);
@@ -55749,12 +55768,14 @@ async function fxDumpToEditor(uid, built) {
   if ($('pl-start')) $('pl-start').value = built.startsAt;
   if ($('pl-end')) $('pl-end').value = built.endsAt;
   planCtx.genSource = { kind: 'flexibilidad', version: FX_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay };
+  { const __tv = chalxGenTv('flexibilidad'); if (__tv) planCtx.genSource.templateVersion = __tv; }
   planCtx.tplSource = { id: FX_TPL_ID, version: FX_VERSION };
   planCtx.plan21Spw = 7;
   planTouched = true;
 }
 async function fxApplyForStudent(uid) {
   await libEnsure();
+  try { await chalxLoad(); } catch {}
   const inp = await plan21FetchInputs(uid);
   let mins = 15, marked = null;
   try {
@@ -56504,6 +56525,7 @@ async function r21Open(source, opts) {
      proceso otra vez: se le abre «Mi reto» — su programa con
      «Ver mi plan» y la salida — en la pestaña de Retos. */
   if ((st && st.state !== 'none') || r21FoodState()) { try { navOpenPage('challenges'); } catch {} r21ProgramOpen({}); return; }
+  try { await chalxLoad(); if (chalxAccessMode('plan21') === 'paid' && !(await chalxPaidOk(me))) { toast(t('gf.paidNote'), true); return; } } catch {}
   R21 = r21FreshState(source, false);
   if (opts && opts.de) R21.de = String(opts.de);
   fl.style.display = '';
@@ -78150,6 +78172,7 @@ async function chalLoad(force) {
     /* AUTH-637: la puerta de Glúteo Fuerte (fantasma para todos;
        si la lectura falla, la puerta queda en su estado abierto
        de nacimiento y la pestaña nunca se rompe por ella). */
+    try { await chalxLoad(); } catch {}
     try { await gfAccessLoad(); } catch {}
     try { CHAL.gf = await gfStateOf(me); } catch { CHAL.gf = { state: 'none', plan: null }; }
     try { await ghAccessLoad(); } catch {}
@@ -79478,7 +79501,7 @@ function chalP21WeekHTML(plan, dayIx) {
 
 function chalP21HeroHTML() {
   const st = CHAL.p21 || { state: 'none' };
-  const head = `<div class="chal-kick">${esc(t('chal.activeLbl'))}</div><h3 class="chal-hero-name">${esc(t('plan21.title'))}</h3><span class="chal-tag">${esc(t('chal.p21Tag'))}</span>`;
+  const head = `<div class="chal-kick">${esc(t('chal.activeLbl'))}</div><h3 class="chal-hero-name">${esc(chalxNameOf('plan21'))}</h3><span class="chal-tag">${esc(t('chal.p21Tag'))}</span>`;
   /* AUTH-586: el momento de SOLO alimentación — la persona
      está dentro del reto por el lado de la comida; su tarjeta
      lo dice y lleva las acciones de la tarjeta (programa y
@@ -79511,7 +79534,7 @@ function chalP21HeroHTML() {
     }
     const wk = Math.floor(dayIx / 7) + 1;
     const pct = Math.round((dayIx + 1) / 21 * 100);
-    return `<div class="chal-hero"><div class="chal-kick">${esc(t('chal.p21ActiveKick'))}</div><h3 class="chal-hero-name">${esc(t('plan21.title'))}</h3><div class="chal-big">${esc(t('plan21.dayOf', { x: dayIx + 1 }))}</div><div class="chal-hbar"><i style="width:${pct}%"></i></div><div class="chal-bar-lbl"><span>${esc(t('chal.p21WeekOf', { w: wk }))}</span><span>${esc(t('chal.p21PctDone', { p: pct }))}</span></div>${chalP21AssignedByHTML(st)}${chalP21WeekHTML(plan, dayIx)}${dayIx >= 7 && dayIx <= 20 ? `<div id="chal-p21-ask"></div>` : ''}${wk < 3 ? `<div class="chal-next">${esc(t('chal.p21NextWeek', { w: wk + 1 }))}</div>` : ''}<button type="button" class="btn-primary chal-hero-btn" data-chal-act="p21view">${esc(t('chal.p21ViewBtn'))}</button></div>` + achOwnSectionHTML(achCfgOf('plan21'));
+    return `<div class="chal-hero"><div class="chal-kick">${esc(t('chal.p21ActiveKick'))}</div><h3 class="chal-hero-name">${esc(chalxNameOf('plan21'))}</h3><div class="chal-big">${esc(t('plan21.dayOf', { x: dayIx + 1 }))}</div><div class="chal-hbar"><i style="width:${pct}%"></i></div><div class="chal-bar-lbl"><span>${esc(t('chal.p21WeekOf', { w: wk }))}</span><span>${esc(t('chal.p21PctDone', { p: pct }))}</span></div>${chalP21AssignedByHTML(st)}${chalP21WeekHTML(plan, dayIx)}${dayIx >= 7 && dayIx <= 20 ? `<div id="chal-p21-ask"></div>` : ''}${wk < 3 ? `<div class="chal-next">${esc(t('chal.p21NextWeek', { w: wk + 1 }))}</div>` : ''}<button type="button" class="btn-primary chal-hero-btn" data-chal-act="p21view">${esc(t('chal.p21ViewBtn'))}</button></div>` + achOwnSectionHTML(achCfgOf('plan21'));
   }
   /* Momento 1 — sin empezar: qué incluye en dos líneas, la rutina
      en miniatura y el botón grande que abre LA MISMA hoja de
@@ -79574,6 +79597,639 @@ async function chalP21DonePaint() {
   if (pend && wrap2) wrap2.innerHTML = `<p class="progress-hint">${esc(t('plan21.exitSent'))}</p>`;
 }
 
+/* ════════════════════════════════════════════════════════
+   AUTH-679 · RETOS QUE NACEN PLEGADOS, CON SU IMAGEN, Y
+   EDITOR DEL ADMINISTRADOR (informe cerrado del chat RETOS,
+   aprobado por Ronald el 2026-12-03; prioridad URGENTE).
+   Cada puerta de la pestaña Retos nace PLEGADA dentro de una
+   tarjeta común (imagen alusiva + nombre + chip de estado);
+   al tocarla se despliega en su sitio con la ficha pública
+   de siempre. El administrador gana «Entrar y editar» en
+   cada reto: nombre, descripción e imagen se leen del
+   documento app_settings/challenges_config (con repliegue a
+   los textos i18n vivos); el acceso sigue viviendo en
+   app_settings/challenges_access (este paquete añade el
+   interruptor visible y las claves plan21/prog22); la
+   visibilidad vive en el mismo documento de configuración
+   (ocultar nunca toca los planes ya creados). La estructura
+   de los cuatro retos de lista (Glúteo Fuerte, Glúteo en
+   Casa, Lumbar 14, Flexibilidad) pasa a una PLANTILLA
+   editable guardada en ese documento, sembrada con los
+   valores exactos del código: los generadores la leen SOLO
+   si existe y es válida; si no, usan sus constantes de hoy
+   byte a byte. Editar la estructura cambia solo la
+   plantilla: los planes ya creados jamás se reescriben, y
+   los planes nuevos nacidos de una plantilla registran
+   genSource.templateVersion. La estructura del Reto 21 y
+   de Progresión 22 es un motor, no una lista: su editor
+   cubre presentación, acceso y visibilidad (hueco 8.2 del
+   informe; su estructura editable queda para un paquete
+   posterior). La imagen se cambia por ruta entre archivos
+   ya servidos en assets/ (hueco 8.3). ════════════════ */
+const CHALX_KEYS = ['plan21', 'prog22', 'gluteo', 'gluteoCasa', 'lumbar14', 'flexibilidad'];
+const CHALX_META = {
+  plan21:       { nameKey: 'plan21.title', descKey: 'plan21.catalogLine', img: 'assets/reto-plan21.webp' },
+  prog22:       { nameKey: 'prog22.name',  descKey: 'prog22.subtitle',    img: 'assets/reto-prog22.webp' },
+  gluteo:       { nameKey: 'gf.name',      descKey: 'gf.intro',           img: 'assets/reto-gluteo.webp' },
+  gluteoCasa:   { nameKey: 'gh.name',      descKey: 'gh.intro',           img: 'assets/reto-gluteocasa.webp' },
+  lumbar14:     { nameKey: 'lb.name',      descKey: 'lb.intro',           img: 'assets/reto-lumbar14.webp' },
+  flexibilidad: { nameKey: 'fx.name',      descKey: 'fx.intro',           img: 'assets/reto-flexibilidad.webp' }
+};
+let CHALX_CFG = undefined;   /* undefined = sin leer · null = sin documento · objeto = datos del documento */
+let CHALX_ACCESS = {};       /* copia leída de app_settings/challenges_access (las seis claves) */
+const CHALX_OPEN = {};       /* plegado de sesión (memoria de la vista): ausente = plegado; al entrar en la pestaña, todos nacen plegados */
+function chalxIsAdmin() {
+  return (typeof IS_OWNER !== 'undefined' && IS_OWNER) || (typeof ROLE !== 'undefined' && ROLE === 'administrador');
+}
+async function chalxLoad(force) {
+  if (CHALX_CFG !== undefined && !force) return CHALX_CFG;
+  try { const s = await getDoc(doc(db, 'app_settings', 'challenges_config')); CHALX_CFG = s.exists() ? (s.data() || {}) : null; }
+  catch { CHALX_CFG = null; }
+  try { const s2 = await getDoc(doc(db, 'app_settings', 'challenges_access')); CHALX_ACCESS = s2.exists() ? (s2.data() || {}) : {}; }
+  catch { CHALX_ACCESS = {}; }
+  return CHALX_CFG;
+}
+function chalxCfgOf(key) { return (CHALX_CFG && typeof CHALX_CFG === 'object' && CHALX_CFG[key]) || null; }
+function chalxNameOf(key) {
+  const c = chalxCfgOf(key);
+  const n = c && c.name && c.name[LANG];
+  return (n && String(n).trim()) ? String(n) : t(CHALX_META[key].nameKey);
+}
+function chalxDescOf(key) {
+  const c = chalxCfgOf(key);
+  const d = c && c.desc && c.desc[LANG];
+  return (d && String(d).trim()) ? String(d) : t(CHALX_META[key].descKey);
+}
+function chalxAccessMode(key) {
+  const m = CHALX_ACCESS && CHALX_ACCESS[key] && CHALX_ACCESS[key].mode;
+  return m === 'paid' ? 'paid' : 'free';
+}
+async function chalxPaidOk(uid) {
+  if (!uid) return false;
+  try { const s = await getDoc(doc(db, 'memberships', uid)); return s.exists() && (s.data() || {}).status === 'activa'; } catch { return false; }
+}
+/* El interruptor de acceso escribe en el MISMO documento y
+   con la MISMA forma que gfSetAccess/ghSetAccess/lbSetAccess/
+   fxSetAccess ({mode, updatedBy, updatedAt} con merge), y
+   refresca las copias en memoria que las puertas ya leen. */
+async function chalxSetAccess(key, mode) {
+  const me = chalMe(); if (!me) return false;
+  const m = mode === 'paid' ? 'paid' : 'free';
+  try {
+    await setDoc(doc(db, 'app_settings', 'challenges_access'), { [key]: { mode: m, updatedBy: me, updatedAt: serverTimestamp() } }, { merge: true });
+    CHALX_ACCESS = { ...(CHALX_ACCESS || {}), [key]: { mode: m } };
+    try { if (key === 'gluteo' && typeof GF_ACCESS !== 'undefined') GF_ACCESS = { ...(GF_ACCESS || {}), gluteo: { mode: m } }; } catch {}
+    try { if (key === 'gluteoCasa' && typeof GH_ACCESS !== 'undefined') GH_ACCESS = { ...(GH_ACCESS || {}), gluteoCasa: { mode: m } }; } catch {}
+    try { if (key === 'lumbar14' && typeof LB_ACCESS !== 'undefined') LB_ACCESS = { ...(LB_ACCESS || {}), lumbar14: { mode: m } }; } catch {}
+    try { if (key === 'flexibilidad' && typeof FX_ACCESS !== 'undefined') FX_ACCESS = { ...(FX_ACCESS || {}), flexibilidad: { mode: m } }; } catch {}
+    return true;
+  } catch { return false; }
+}
+/* El chip de la tarjeta plegada: el MISMO estado que hoy
+   calcula cada reto (CHAL.p21/p22/gf/gh/lb/fx, de chalLoad),
+   con los textos vivos de cada puerta. */
+function chalxChipOf(key) {
+  try {
+    if (key === 'plan21') {
+      const st = (typeof CHAL !== 'undefined' && CHAL.p21) || { state: 'none' };
+      if (st.state === 'active' || st.state === 'food') return t('chal.stateActive');
+      if (st.state === 'done') return t('chal.stateDone');
+      if (st.state === 'hold' || st.state === 'sent') return t('chal.statePending');
+      return '';
+    }
+    if (key === 'prog22') {
+      const st = (typeof CHAL !== 'undefined' && CHAL.p22) || { state: 'locked' };
+      if (st.state === 'active') return t('chal.stateActive');
+      if (st.state === 'eligible') return t('chal.stateDone');
+      if (st.state === 'proposed' || st.state === 'review' || st.state === 'hold') return t('chal.statePending');
+      return t('prog22.ghostChip');
+    }
+    const slot = key === 'gluteo' ? 'gf' : key === 'gluteoCasa' ? 'gh' : key === 'lumbar14' ? 'lb' : 'fx';
+    const st = (typeof CHAL !== 'undefined' && CHAL[slot]) || { state: 'none' };
+    if (st.state === 'active' && st.plan) {
+      const dayIx = Math.round((Date.parse(todayISO() + 'T12:00:00') - Date.parse(String(st.plan.startsAt) + 'T12:00:00')) / 86400000);
+      if (slot === 'gf' || slot === 'gh') return t(slot + '.stateActive', { n: Math.max(1, Math.min(4, Math.floor(Math.max(dayIx, 0) / 7) + 1)) });
+      if (slot === 'lb') return t('lb.stateActive', { n: Math.max(1, Math.min(14, Math.max(dayIx, 0) + 1)) });
+      const dn = Math.max(1, Math.min(21, Math.max(dayIx, 0) + 1));
+      return t('fx.stateActive', { n: dn, w: Math.floor((dn - 1) / 7) + 1 });
+    }
+    if (st.state === 'done') return t(slot + '.stateDone');
+    if (st.state === 'proposed') return t(slot + '.stateProposed');
+    if (st.state === 'review') return t(slot + '.stateReview');
+    if (st.state === 'hold') return t(slot + '.stateHold');
+    const mode = slot === 'gf' ? gfAccessMode() : slot === 'gh' ? ghAccessMode() : slot === 'lb' ? lbAccessMode() : fxAccessMode();
+    return t(slot + (mode === 'paid' ? '.accessPaid' : '.accessFree'));
+  } catch { return ''; }
+}
+/* La tarjeta común nacida plegada: imagen + nombre + chip;
+   desplegada, la descripción y la puerta de siempre (con su
+   propio chip de estado y su tarjeta de compartir), más el
+   botón del editor solo para el administrador. Si la imagen
+   no carga, la tarjeta se pinta sin imagen (la retirada de
+   la casa: nunca un hueco roto). */
+function chalxDoor(key, inner) {
+  if (!inner) return '';
+  const cfg = chalxCfgOf(key);
+  const admin = chalxIsAdmin();
+  if (cfg && cfg.visible === false && !admin) return '';
+  const open = !!CHALX_OPEN[key];
+  const chip = chalxChipOf(key);
+  const img = (cfg && cfg.image) || CHALX_META[key].img;
+  let h = `<div class="chalx-card" data-chalx-card="${key}">`;
+  h += `<button type="button" class="chalx-head" data-chal-act="chalx-toggle" data-chalx-key="${key}" aria-expanded="${open ? 'true' : 'false'}">`
+    + `<img class="chalx-img" src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">`
+    + `<span class="chalx-name">${esc(chalxNameOf(key))}</span>`
+    + (chip ? `<span class="chal-tag chalx-chip">${esc(chip)}</span>` : '')
+    + (cfg && cfg.visible === false && admin ? `<span class="chal-tag chalx-chip chalx-hid">${esc(t('chalx.hidden'))}</span>` : '')
+    + `<span class="chalx-chev" aria-hidden="true">${open ? '▴' : '▾'}</span></button>`;
+  if (open) {
+    const desc = chalxDescOf(key);
+    h += `<div class="chalx-body">`
+      + (desc ? `<p class="chalx-desc">${esc(desc)}</p>` : '')
+      + (cfg && cfg.visible === false && admin ? `<p class="progress-hint">${esc(t('chalx.hiddenNote'))}</p>` : '')
+      + inner
+      + (admin ? `<div class="chal-actions"><button type="button" class="btn-ghost" data-chal-act="chalx-edit" data-chalx-key="${key}">${esc(t('chalx.editBtn'))}</button></div>` : '')
+      + `</div>`;
+  }
+  return h + '</div>';
+}
+/* ── PLANTILLAS: la semilla son los valores exactos que hoy
+   están en el código (GF_SESSIONS/GF_PROG, GH_SESSIONS/
+   GH_PROG, LB_ORDER y su regla de minutos declarada,
+   FX_HIP/FX_ZONES y su dosis por semana en vals). ── */
+function chalxSeedTpl(key) {
+  if (key === 'gluteo') return {
+    heavy: GF_SESSIONS.H.map(s => ({ exerciseId: s.cands[0][1], variantIndex: null, role: s.role })),
+    pump: GF_SESSIONS.P.map(s => ({ exerciseId: s.cands[0][1], variantIndex: null, role: s.role })),
+    prog: GF_PROG.map(p => ({ hs: p.hs, ps: p.ps, hr: p.hr, pr: p.pr, load: p.load })) };
+  if (key === 'gluteoCasa') return {
+    a: GH_SESSIONS.A.map(s => ({ exerciseId: s.id, variantIndex: (s.vi != null ? s.vi : null) })),
+    b: GH_SESSIONS.B.map(s => ({ exerciseId: s.id, variantIndex: (s.vi != null ? s.vi : null) })),
+    prog: GH_PROG.map(p => ({ rounds: p.rounds, reps: p.reps, restSec: parseInt(p.rest, 10) || 30 })) };
+  if (key === 'lumbar14') return {
+    order: LB_ORDER.map(s => ({ exerciseId: s.id, variantIndex: (s.vi != null ? s.vi : null) })),
+    minutesRule: [ { mins: 10, rounds: 1, holdSec: 30 }, { mins: 15, rounds: 1, holdSec: 30 }, { mins: 20, rounds: 1, holdSec: 45 }, { mins: 30, rounds: 2, holdSec: 45 } ] };
+  if (key === 'flexibilidad') {
+    const fxE = s => ({ exerciseId: s.id, variantIndex: (s.vi != null ? s.vi : null), kind: s.kind, sets: s.sets, vals: [...s.vals] });
+    return { hip: FX_HIP.map(fxE), zones: { back: FX_ZONES[0].map(fxE), hamstrings: FX_ZONES[1].map(fxE), shoulders: FX_ZONES[2].map(fxE) } };
+  }
+  return null;
+}
+function chalxEntryOk(e) {
+  if (!e || typeof e.exerciseId !== 'string' || !e.exerciseId) return false;
+  const lib = (typeof LIB_BY_ID !== 'undefined') ? LIB_BY_ID[e.exerciseId] : null;
+  if (!lib) return false;
+  if (e.variantIndex != null) {
+    if (!Number.isInteger(e.variantIndex) || e.variantIndex < 0) return false;
+    const vars = Array.isArray(lib.variantes) ? lib.variantes : [];
+    if (e.variantIndex >= vars.length || !vars[e.variantIndex]) return false;
+  }
+  return true;
+}
+function chalxNumOk(v, min, max) { return typeof v === 'number' && isFinite(v) && v >= min && v <= max; }
+/* Problemas de validación de una plantilla (lista de rutas);
+   lista vacía = plantilla válida. La usan el generador
+   (repliegue al código si hay problemas) y el editor (no
+   guarda lo inválido y señala el campo). */
+function chalxTplProblems(key, tpl) {
+  const bad = [];
+  if (!tpl || typeof tpl !== 'object') return ['template'];
+  const listOk = (list, path) => {
+    if (!Array.isArray(list) || !list.length) { bad.push(path); return; }
+    list.forEach((e, i) => { if (!chalxEntryOk(e)) bad.push(path + '.' + i); });
+  };
+  if (key === 'gluteo') {
+    listOk(tpl.heavy, 'heavy'); listOk(tpl.pump, 'pump');
+    for (const path of ['heavy', 'pump']) {
+      const list = tpl[path];
+      if (Array.isArray(list)) list.forEach((e, i) => { if (e && e.role !== 'heavy' && e.role !== 'pump' && !bad.includes(path + '.' + i)) bad.push(path + '.' + i); });
+    }
+    if (!Array.isArray(tpl.prog) || !tpl.prog.length) bad.push('prog');
+    else tpl.prog.forEach((p, i) => {
+      if (!p || !chalxNumOk(p.hs, 1, 20) || !chalxNumOk(p.ps, 1, 20) || !chalxNumOk(p.hr, 1, 100) || !chalxNumOk(p.pr, 1, 100) || !chalxNumOk(p.load, 0.1, 3)) bad.push('prog.' + i);
+    });
+  } else if (key === 'gluteoCasa') {
+    listOk(tpl.a, 'a'); listOk(tpl.b, 'b');
+    if (!Array.isArray(tpl.prog) || !tpl.prog.length) bad.push('prog');
+    else tpl.prog.forEach((p, i) => {
+      if (!p || !chalxNumOk(p.rounds, 1, 20) || !chalxNumOk(p.reps, 1, 200) || !chalxNumOk(p.restSec, 0, 3600)) bad.push('prog.' + i);
+    });
+  } else if (key === 'lumbar14') {
+    listOk(tpl.order, 'order');
+    if (!Array.isArray(tpl.minutesRule) || !tpl.minutesRule.length) bad.push('minutesRule');
+    else tpl.minutesRule.forEach((r, i) => {
+      if (!r || !chalxNumOk(r.mins, 1, 600) || !chalxNumOk(r.rounds, 1, 10) || !chalxNumOk(r.holdSec, 1, 3600)) bad.push('minutesRule.' + i);
+    });
+  } else if (key === 'flexibilidad') {
+    const fxList = (list, path) => {
+      if (!Array.isArray(list) || !list.length) { bad.push(path); return; }
+      list.forEach((e, i) => {
+        if (!chalxEntryOk(e)) { bad.push(path + '.' + i); return; }
+        if (!(e.kind === 'reps' || e.kind === 'time') || !chalxNumOk(e.sets, 1, 20) || !Array.isArray(e.vals) || !e.vals.length || !e.vals.every(v => chalxNumOk(v, 1, 1000))) bad.push(path + '.' + i);
+      });
+    };
+    fxList(tpl.hip, 'hip');
+    const z = tpl.zones || {};
+    fxList(z.back, 'zones.back'); fxList(z.hamstrings, 'zones.hamstrings'); fxList(z.shoulders, 'zones.shoulders');
+  }
+  return bad;
+}
+function chalxTplOf(key) {
+  const c = chalxCfgOf(key);
+  if (!c || !c.template) return null;
+  if (chalxTplProblems(key, c.template).length) return null;
+  return Object.assign({}, c.template, { __v: Number.isInteger(c.templateVersion) ? c.templateVersion : 0 });
+}
+function chalxGenTv(key) { const tp = chalxTplOf(key); return tp ? (tp.__v || 0) : 0; }
+/* ── Generación desde la plantilla (solo cuando existe y es
+   válida): la misma forma de ejercicio que pinta el código
+   de hoy, con la lista y la progresión de la plantilla. ── */
+function gfSessionDayTpl(code, inp, wk, mins, tpl) {
+  const prog = tpl.prog[Math.min(wk, tpl.prog.length - 1)];
+  let slots = (code === 'H' ? tpl.heavy : tpl.pump).slice();
+  let trimmed = false;
+  if (mins < 60 && slots.length > 3) { slots = slots.slice(0, slots.length - 1); trimmed = true; }
+  const exs = [];
+  for (const slot of slots) {
+    const e2 = LIB_BY_ID[slot.exerciseId] || null; if (!e2) continue;
+    /* El rol manda por HUECO, como en el generador vivo: la
+       sesión H trae un hueco de bombeo (kickback) y la P es
+       toda de bombeo. */
+    const role = slot.role === 'heavy' ? 'heavy' : 'pump';
+    const sets = role === 'heavy' ? prog.hs : prog.ps;
+    const reps = role === 'heavy' ? prog.hr : prog.pr;
+    const ex = { name: libNameOf(e2), sets, reps: String(reps),
+      note: wk === 0 ? t('plan21.noteCalib') : '',
+      exerciseId: slot.exerciseId, photoUrl: e2.foto_url || '', videoUrl: (e2.video_youtube_url || e2.video_url) || '',
+      rest: gfRest(role), rest_en: gfRest(role), repsMin: reps, repsMax: reps, repsKind: 'reps',
+      warmup: exs.length === 0 ? (LANG === 'es' ? 'Series de aproximación' : 'Warm-up sets') : '', warmup_en: 'Warm-up sets' };
+    if (slot.variantIndex != null) {
+      const v = Array.isArray(e2.variantes) ? e2.variantes[slot.variantIndex] : null;
+      if (v && !v.es_estandar) { ex.variantIndex = slot.variantIndex; ex.name = (LANG === 'es' ? v.nombre_es : v.nombre_en) || ex.name; }
+    }
+    const seed = plan21SeedFor(inp, e2);
+    if (seed != null) { ex.dictLoad = Math.round(seed * prog.load * 2) / 2; ex.dictLoadUnit = 'kg'; }
+    exs.push(ex);
+  }
+  return { exs, trimmed };
+}
+function ghSessionDayTpl(code, wk, mins, tpl) {
+  const prog = tpl.prog[Math.min(wk, tpl.prog.length - 1)];
+  let slots = (code === 'A' ? tpl.a : tpl.b).slice();
+  let trimmed = false;
+  if (mins < 30 && slots.length > 3) { slots = slots.slice(0, slots.length - 1); trimmed = true; }
+  const rounds = mins <= 20 ? Math.min(prog.rounds, 2) : prog.rounds;
+  if (mins <= 20 && rounds < prog.rounds) trimmed = true;
+  const rest = prog.restSec + ' s';
+  const exs = [];
+  for (const slot of slots) {
+    const e2 = LIB_BY_ID[slot.exerciseId] || null; if (!e2) continue;
+    let name = libNameOf(e2);
+    const ex = { name, sets: rounds, reps: String(prog.reps),
+      note: wk === 0 ? t('plan21.noteCalib') : '',
+      exerciseId: slot.exerciseId, photoUrl: e2.foto_url || '', videoUrl: (e2.video_youtube_url || e2.video_url) || '',
+      rest, rest_en: rest, repsMin: prog.reps, repsMax: prog.reps, repsKind: 'reps',
+      warmup: exs.length === 0 ? (LANG === 'es' ? 'Series de aproximación' : 'Warm-up sets') : '', warmup_en: 'Warm-up sets' };
+    if (slot.variantIndex != null) {
+      const v = Array.isArray(e2.variantes) ? e2.variantes[slot.variantIndex] : null;
+      if (v && !v.es_estandar) { ex.variantIndex = slot.variantIndex; ex.name = (LANG === 'es' ? v.nombre_es : v.nombre_en) || name; }
+    }
+    exs.push(ex);
+  }
+  return { exs, trimmed };
+}
+function lbSessionDayTpl(mins, first, tpl) {
+  let rule = tpl.minutesRule[0];
+  for (const r of tpl.minutesRule) if (r.mins <= mins) rule = r;
+  const hold = rule.holdSec, rounds = rule.rounds;
+  const exs = [];
+  for (const slot of tpl.order) {
+    const e2 = LIB_BY_ID[slot.exerciseId] || null; if (!e2) continue;
+    let name = libNameOf(e2);
+    const ex = { name, sets: rounds, reps: hold + ' seg',
+      note: first ? t('plan21.noteCalib') : '',
+      exerciseId: slot.exerciseId, photoUrl: e2.foto_url || '', videoUrl: (e2.video_youtube_url || e2.video_url) || '',
+      rest: '10 s', rest_en: '10 s', repsMin: hold, repsMax: hold, repsKind: 'time',
+      warmup: exs.length === 0 ? (LANG === 'es' ? 'Series de aproximación' : 'Warm-up sets') : '', warmup_en: 'Warm-up sets' };
+    if (slot.variantIndex != null) {
+      const v = Array.isArray(e2.variantes) ? e2.variantes[slot.variantIndex] : null;
+      if (v && !v.es_estandar) { ex.variantIndex = slot.variantIndex; ex.name = (LANG === 'es' ? v.nombre_es : v.nombre_en) || name; }
+    }
+    exs.push(ex);
+  }
+  return { exs };
+}
+function fxSessionDayTpl(dayIx, mins, first, tpl) {
+  const wk = Math.min(Math.floor(dayIx / 7), 2);
+  const spec = s => ({ id: s.exerciseId, vi: (s.variantIndex != null ? s.variantIndex : null), kind: s.kind, sets: s.sets, vals: s.vals });
+  const specs = tpl.hip.map(s => ({ ...spec(s), comp: false }));
+  if (mins >= 15) {
+    const zone = [tpl.zones.back, tpl.zones.hamstrings, tpl.zones.shoulders][fxZoneOf(dayIx)] || [];
+    const ciclo = Math.floor(dayIx / 3);
+    if (zone.length) {
+      const p1 = zone[ciclo % zone.length];
+      const p2 = zone[(ciclo + 1) % zone.length];
+      specs.push({ ...spec(p1), comp: true });
+      if (p2 !== p1) specs.push({ ...spec(p2), comp: true });
+    }
+  }
+  const exs = [];
+  for (const sp of specs) {
+    const e2 = LIB_BY_ID[sp.id] || null; if (!e2) continue;
+    let name = libNameOf(e2);
+    const dose = sp.vals[Math.min(wk, sp.vals.length - 1)];
+    let sets = sp.sets;
+    if (mins >= 30) sets = sets * 2;
+    else if (mins >= 20 && sp.comp) sets = sets + 1;
+    const ex = { name, sets,
+      note: first ? t('plan21.noteCalib') : '',
+      exerciseId: sp.id, photoUrl: e2.foto_url || '', videoUrl: (e2.video_youtube_url || e2.video_url) || '',
+      rest: '10 s', rest_en: '10 s',
+      warmup: exs.length === 0 ? (LANG === 'es' ? 'Series de aproximación' : 'Warm-up sets') : '', warmup_en: 'Warm-up sets' };
+    if (sp.kind === 'time') { ex.reps = dose + ' seg'; ex.repsMin = dose; ex.repsMax = dose; ex.repsKind = 'time'; }
+    else { ex.reps = String(dose); ex.repsMin = dose; ex.repsMax = dose; ex.repsKind = 'reps'; }
+    if (sp.vi != null) {
+      const v = Array.isArray(e2.variantes) ? e2.variantes[sp.vi] : null;
+      if (v && !v.es_estandar) { ex.variantIndex = sp.vi; ex.name = (LANG === 'es' ? v.nombre_es : v.nombre_en) || name; }
+    }
+    exs.push(ex);
+  }
+  return { exs };
+}
+
+/* ── EL EDITOR DEL ADMINISTRADOR (#chalx-float): pantalla
+   propia con «Volver», un bloque por reto. Nombre, imagen y
+   descripción se guardan en challenges_config; el acceso se
+   guarda en challenges_access por chalxSetAccess; la
+   estructura (solo los cuatro retos de lista) se valida
+   contra la biblioteca viva antes de guardar y señala el
+   campo inválido. El selector de ejercicios usa la MISMA
+   búsqueda por nombre y las MISMAS variantes elegibles del
+   editor de planes (swapNameSearch / swapPickableVariants):
+   no hay un segundo buscador. ── */
+let CHALX_ED = null;   /* { key, draft, access } */
+function chalxDraftOf(key) {
+  const c = chalxCfgOf(key) || {};
+  const meta = CHALX_META[key];
+  const d = {
+    name: { en: (c.name && c.name.en) || (typeof STR !== 'undefined' && STR.en && STR.en[meta.nameKey]) || '',
+            es: (c.name && c.name.es) || (typeof STR !== 'undefined' && STR.es && STR.es[meta.nameKey]) || '' },
+    desc: { en: (c.desc && c.desc.en) || (typeof STR !== 'undefined' && STR.en && STR.en[meta.descKey]) || '',
+            es: (c.desc && c.desc.es) || (typeof STR !== 'undefined' && STR.es && STR.es[meta.descKey]) || '' },
+    image: c.image || meta.img,
+    visible: c.visible !== false,
+    templateVersion: Number.isInteger(c.templateVersion) ? c.templateVersion : 0
+  };
+  const seed = chalxSeedTpl(key);
+  if (seed) d.template = JSON.parse(JSON.stringify(c.template || seed));
+  return d;
+}
+async function chalxEditOpen(key) {
+  if (!chalxIsAdmin()) return;
+  const fl = $('chalx-float'); if (!fl) return;
+  fl.style.display = '';
+  const bk = $('chalx-back'); if (bk) bk.onclick = () => chalxEditClose();
+  const body = $('chalx-body'); if (body) body.innerHTML = `<div class="wempty compact">${esc(t('train.loading'))}</div>`;
+  await libEnsure();
+  await chalxLoad(true);
+  try { await i18nLoad('en'); await i18nLoad('es'); } catch {}
+  CHALX_ED = { key, draft: chalxDraftOf(key), access: chalxAccessMode(key) };
+  chalxEditPaint();
+}
+function chalxEditClose() { const fl = $('chalx-float'); if (fl) fl.style.display = 'none'; CHALX_ED = null; }
+function chalxListOf(tpl, path) { let o = tpl; for (const p of path.split('.')) o = o && o[p]; return Array.isArray(o) ? o : null; }
+function chalxResolve(path) {
+  const parts = path.split('.');
+  let o = CHALX_ED.draft.template;
+  for (let i = 0; i < parts.length - 1; i++) o = o[Array.isArray(o) ? Number(parts[i]) : parts[i]];
+  return [o, parts[parts.length - 1]];
+}
+function chalxSetPath(path, val) { const r = chalxResolve(path); if (r[0]) r[0][Array.isArray(r[0]) ? Number(r[1]) : r[1]] = val; }
+function chalxGetPath(path) { const r = chalxResolve(path); return r[0] ? r[0][Array.isArray(r[0]) ? Number(r[1]) : r[1]] : undefined; }
+function chalxHarvest() {
+  const body = $('chalx-body'); if (!body || !CHALX_ED || !CHALX_ED.draft.template) return;
+  body.querySelectorAll('[data-chalx-num]').forEach(inp => { const v = parseFloat(inp.value); chalxSetPath(inp.dataset.chalxNum, isNaN(v) ? null : v); });
+  body.querySelectorAll('[data-chalx-vi]').forEach(sel => { const ent = chalxGetPath(sel.dataset.chalxVi); if (ent) ent.variantIndex = sel.value === '' ? null : Number(sel.value); });
+  body.querySelectorAll('[data-chalx-kind]').forEach(sel => { const ent = chalxGetPath(sel.dataset.chalxKind); if (ent) ent.kind = sel.value; });
+  body.querySelectorAll('[data-chalx-role]').forEach(sel => { const ent = chalxGetPath(sel.dataset.chalxRole); if (ent) ent.role = sel.value; });
+}
+function chalxRowHTML(path, e, i, fx, role) {
+  const lib = (typeof LIB_BY_ID !== 'undefined' && LIB_BY_ID[e.exerciseId]) || null;
+  const nm = lib ? libNameOf(lib) : e.exerciseId;
+  let viOpts = `<option value="">${esc(nm)}</option>`;
+  if (lib) {
+    const picks = swapPickableVariants(lib);
+    const cur = (e.variantIndex != null && picks.some(p => p.vi === e.variantIndex)) ? String(e.variantIndex) : '';
+    viOpts += picks.map(p => `<option value="${p.vi}"${cur === String(p.vi) ? ' selected' : ''}>${esc((LANG === 'es' ? p.v.nombre_es : p.v.nombre_en) || '')}</option>`).join('');
+  }
+  let h = `<div class="chalx-exrow${lib ? '' : ' chalx-bad'}" data-chalx-row="${path}.${i}"><span class="chalx-exname">${esc(nm)}${lib ? '' : ' · ' + esc(e.exerciseId)}</span><select class="chal-input chalx-vi" data-chalx-vi="${path}.${i}">${viOpts}</select>`;
+  if (role) {
+    h += `<select class="chal-input chalx-kind" data-chalx-role="${path}.${i}"><option value="heavy"${e.role === 'heavy' ? ' selected' : ''}>${esc(t('gf.sessH'))}</option><option value="pump"${e.role === 'pump' ? ' selected' : ''}>${esc(t('gf.sessP'))}</option></select>`;
+  }
+  if (fx) {
+    h += `<select class="chal-input chalx-kind" data-chalx-kind="${path}.${i}"><option value="reps"${e.kind === 'reps' ? ' selected' : ''}>${esc(t('chalx.reps'))}</option><option value="time"${e.kind === 'time' ? ' selected' : ''}>${esc(t('chalx.time'))}</option></select>`
+      + `<label class="chalx-num-l">${esc(t('chalx.sets'))}<input type="number" class="chal-input chalx-num" data-chalx-num="${path}.${i}.sets" value="${e.sets != null ? e.sets : ''}" min="1" max="20"></label>`
+      + [0, 1, 2].map(w => `<label class="chalx-num-l">${w + 1}<input type="number" class="chal-input chalx-num" data-chalx-num="${path}.${i}.vals.${w}" value="${e.vals && e.vals[w] != null ? e.vals[w] : ''}" min="1" max="1000"></label>`).join('');
+  }
+  h += `<button type="button" class="btn-ghost btn-sm" data-chalx-del="${path}.${i}">${esc(t('chalx.remove'))}</button></div>`;
+  return h;
+}
+function chalxListHTML(path, title, fx, role) {
+  const list = chalxListOf(CHALX_ED.draft.template, path) || [];
+  let h = `<h3 class="wiz-h">${esc(title)}</h3>`;
+  list.forEach((e, i) => { h += chalxRowHTML(path, e, i, fx, role); });
+  h += `<div class="chalx-add"><button type="button" class="btn-ghost btn-sm" data-chalx-pick="${path}">＋ ${esc(t('chalx.addExercise'))}</button><div class="chalx-picker" data-chalx-picker="${path}" style="display:none"><input type="text" class="chal-input chalx-search" data-chalx-search="${path}" placeholder="${esc(t('chalx.addExercise'))}"><div class="chalx-results" data-chalx-results="${path}"></div></div></div>`;
+  return h;
+}
+function chalxProgHTML() {
+  const key = CHALX_ED.key, tpl = CHALX_ED.draft.template;
+  const num = (path, val, step, min, max) => `<input type="number" class="chal-input chalx-num" data-chalx-num="${path}" value="${val != null ? val : ''}"${step ? ` step="${step}"` : ''} min="${min}" max="${max}">`;
+  let h = '';
+  if (key === 'gluteo') {
+    h += `<h3 class="wiz-h">${esc(t('chalx.structure'))}</h3>`;
+    tpl.prog.forEach((p, i) => {
+      h += `<div class="chalx-prow" data-chalx-prow="prog.${i}"><span class="chalx-wk">${i + 1}</span>`
+        + `<label class="chalx-num-l">${esc(t('gf.sessH'))} · ${esc(t('chalx.sets'))}${num(`prog.${i}.hs`, p.hs, null, 1, 20)}</label>`
+        + `<label class="chalx-num-l">${esc(t('chalx.reps'))}${num(`prog.${i}.hr`, p.hr, null, 1, 100)}</label>`
+        + `<label class="chalx-num-l">${esc(t('gf.sessP'))} · ${esc(t('chalx.sets'))}${num(`prog.${i}.ps`, p.ps, null, 1, 20)}</label>`
+        + `<label class="chalx-num-l">${esc(t('chalx.reps'))}${num(`prog.${i}.pr`, p.pr, null, 1, 100)}</label>`
+        + `<label class="chalx-num-l">×${num(`prog.${i}.load`, p.load, '0.05', 0.1, 3)}</label></div>`;
+    });
+  } else if (key === 'gluteoCasa') {
+    h += `<h3 class="wiz-h">${esc(t('chalx.structure'))}</h3>`;
+    tpl.prog.forEach((p, i) => {
+      h += `<div class="chalx-prow" data-chalx-prow="prog.${i}"><span class="chalx-wk">${i + 1}</span>`
+        + `<label class="chalx-num-l">${esc(t('chalx.sets'))}${num(`prog.${i}.rounds`, p.rounds, null, 1, 20)}</label>`
+        + `<label class="chalx-num-l">${esc(t('chalx.reps'))}${num(`prog.${i}.reps`, p.reps, null, 1, 200)}</label>`
+        + `<label class="chalx-num-l">${esc(t('chalx.time'))} (s)${num(`prog.${i}.restSec`, p.restSec, null, 0, 3600)}</label></div>`;
+    });
+  } else if (key === 'lumbar14') {
+    h += `<h3 class="wiz-h">${esc(t('chalx.time'))}</h3>`;
+    tpl.minutesRule.forEach((r, i) => {
+      h += `<div class="chalx-prow" data-chalx-prow="minutesRule.${i}"><span class="chalx-wk">${i + 1}</span>`
+        + `<label class="chalx-num-l">min${num(`minutesRule.${i}.mins`, r.mins, null, 1, 600)}</label>`
+        + `<label class="chalx-num-l">${esc(t('chalx.sets'))}${num(`minutesRule.${i}.rounds`, r.rounds, null, 1, 10)}</label>`
+        + `<label class="chalx-num-l">${esc(t('chalx.time'))} (s)${num(`minutesRule.${i}.holdSec`, r.holdSec, null, 1, 3600)}</label></div>`;
+    });
+  }
+  return h;
+}
+function chalxStructHTML() {
+  const key = CHALX_ED.key, d = CHALX_ED.draft;
+  if (!d.template) return '';
+  let h = '';
+  if (key === 'gluteo') {
+    h += chalxListHTML('heavy', t('gf.sessH'), false, true);
+    h += chalxListHTML('pump', t('gf.sessP'), false, true);
+    h += chalxProgHTML();
+  } else if (key === 'gluteoCasa') {
+    h += chalxListHTML('a', t('gh.sess') + ' A', false);
+    h += chalxListHTML('b', t('gh.sess') + ' B', false);
+    h += chalxProgHTML();
+  } else if (key === 'lumbar14') {
+    h += chalxListHTML('order', t('chalx.structure'), false);
+    h += chalxProgHTML();
+  } else if (key === 'flexibilidad') {
+    h += chalxListHTML('hip', t('chalx.structure'), true);
+    h += chalxListHTML('zones.back', t('fx.sessBack'), true);
+    h += chalxListHTML('zones.hamstrings', t('fx.sessHam'), true);
+    h += chalxListHTML('zones.shoulders', t('fx.sessSh'), true);
+  }
+  return h;
+}
+function chalxStructRepaint() { const box = $('chalx-struct'); if (box) box.innerHTML = chalxStructHTML(); }
+function chalxPickPaint(path, q) {
+  const box = document.querySelector(`[data-chalx-results="${path}"]`); if (!box) return;
+  const hits = (typeof swapNameSearch === 'function') ? swapNameSearch(q || '') : [];
+  if (!hits.length) { box.innerHTML = ''; return; }
+  box.innerHTML = hits.slice(0, 12).map(ex => {
+    const vars = swapPickableVariants(ex);
+    const btns = [`<button type="button" class="btn-ghost btn-sm" data-chalx-add="${path}|${esc(ex.id)}|">${esc(libNameOf(ex))}</button>`]
+      .concat(vars.map(p => `<button type="button" class="btn-ghost btn-sm" data-chalx-add="${path}|${esc(ex.id)}|${p.vi}">${esc(libNameOf(ex))} · ${esc((LANG === 'es' ? p.v.nombre_es : p.v.nombre_en) || '')}</button>`)).join('');
+    return `<div class="chalx-pick-row">${btns}</div>`;
+  }).join('');
+}
+function chalxStructWire(root) {
+  const box = root.querySelector('#chalx-struct'); if (!box || box.dataset.wired) return;
+  box.dataset.wired = '1';
+  box.addEventListener('click', e => {
+    const del = e.target.closest('[data-chalx-del]');
+    if (del) {
+      chalxHarvest();
+      const full = del.dataset.chalxDel, ix = full.lastIndexOf('.');
+      const list = chalxListOf(CHALX_ED.draft.template, full.slice(0, ix));
+      if (list) list.splice(Number(full.slice(ix + 1)), 1);
+      chalxStructRepaint();
+      return;
+    }
+    const pick = e.target.closest('[data-chalx-pick]');
+    if (pick) {
+      const p = box.querySelector(`[data-chalx-picker="${pick.dataset.chalxPick}"]`);
+      if (p) p.style.display = p.style.display === 'none' ? '' : 'none';
+      return;
+    }
+    const add = e.target.closest('[data-chalx-add]');
+    if (add) {
+      chalxHarvest();
+      const parts = add.dataset.chalxAdd.split('|');
+      const list = chalxListOf(CHALX_ED.draft.template, parts[0]);
+      if (list) {
+        const ent = { exerciseId: parts[1], variantIndex: parts[2] === '' ? null : Number(parts[2]) };
+        if (parts[0] === 'hip' || parts[0].indexOf('zones.') === 0) { ent.kind = 'reps'; ent.sets = 3; ent.vals = [12, 15, 18]; }
+        if (CHALX_ED.key === 'gluteo') ent.role = parts[0] === 'heavy' ? 'heavy' : 'pump';
+        list.push(ent);
+      }
+      chalxStructRepaint();
+    }
+  });
+  box.addEventListener('input', e => {
+    const s = e.target.closest('[data-chalx-search]');
+    if (s) chalxPickPaint(s.dataset.chalxSearch, s.value);
+  });
+}
+function chalxEditPaint() {
+  const body = $('chalx-body'); if (!body || !CHALX_ED) return;
+  const ED = CHALX_ED, d = ED.draft;
+  const tt = $('chalx-title'); if (tt) tt.textContent = t('chalx.editTitle') + ' · ' + chalxNameOf(ED.key);
+  body.innerHTML = `<div class="chalx-form">
+    <label class="muted">${esc(t('chalx.name'))} (EN)<input type="text" id="chalx-name-en" class="chal-input" maxlength="80" value="${esc(d.name.en)}"></label>
+    <label class="muted">${esc(t('chalx.name'))} (ES)<input type="text" id="chalx-name-es" class="chal-input" maxlength="80" value="${esc(d.name.es)}"></label>
+    <label class="muted">${esc(t('chalx.desc'))} (EN)<textarea id="chalx-desc-en" class="chal-input" rows="3" maxlength="600">${esc(d.desc.en)}</textarea></label>
+    <label class="muted">${esc(t('chalx.desc'))} (ES)<textarea id="chalx-desc-es" class="chal-input" rows="3" maxlength="600">${esc(d.desc.es)}</textarea></label>
+    <label class="muted">${esc(t('chalx.image'))}<input type="text" id="chalx-image" class="chal-input" maxlength="200" value="${esc(d.image)}"></label>
+    <div class="frow">
+      <label class="muted">${esc(t('chalx.visible'))}<select id="chalx-visible" class="chal-input"><option value="1"${d.visible ? ' selected' : ''}>${esc(t('chalx.visible'))}</option><option value="0"${d.visible ? '' : ' selected'}>${esc(t('chalx.hidden'))}</option></select></label>
+      <label class="muted">${esc(t('chalx.access'))}<select id="chalx-access" class="chal-input"><option value="free"${ED.access === 'free' ? ' selected' : ''}>${esc(t('chalx.free'))}</option><option value="paid"${ED.access === 'paid' ? ' selected' : ''}>${esc(t('chalx.paid'))}</option></select></label>
+    </div>
+    <div id="chalx-struct">${chalxStructHTML()}</div>
+    ${d.template ? `<p class="progress-hint">${esc(t('chalx.newPlansNote'))}</p>` : ''}
+    <div class="chal-actions"><button type="button" class="btn-primary" id="chalx-save">${esc(t('chalx.save'))}</button></div>
+  </div>`;
+  chalxStructWire(body);
+  const sv = $('chalx-save'); if (sv) sv.onclick = () => chalxSave();
+}
+function chalxMarkBad(problems) {
+  const body = $('chalx-body'); if (!body) return;
+  body.querySelectorAll('.chalx-bad').forEach(el => el.classList.remove('chalx-bad'));
+  let first = null;
+  for (const p of problems) {
+    const row = body.querySelector(`[data-chalx-row="${p}"]`) || body.querySelector(`[data-chalx-prow="${p}"]`);
+    if (row) { row.classList.add('chalx-bad'); if (!first) first = row; }
+  }
+  if (first) { try { first.scrollIntoView({ block: 'center' }); } catch {} }
+}
+async function chalxSave() {
+  const ED = CHALX_ED; if (!ED) return;
+  chalxHarvest();
+  const key = ED.key, d = ED.draft;
+  d.name.en = String((($('chalx-name-en') || {}).value || '')).trim();
+  d.name.es = String((($('chalx-name-es') || {}).value || '')).trim();
+  d.desc.en = String((($('chalx-desc-en') || {}).value || '')).trim();
+  d.desc.es = String((($('chalx-desc-es') || {}).value || '')).trim();
+  d.image = String((($('chalx-image') || {}).value || '')).trim();
+  d.visible = (($('chalx-visible') || {}).value || '1') === '1';
+  const access = (($('chalx-access') || {}).value || 'free') === 'paid' ? 'paid' : 'free';
+  if (d.template) {
+    const problems = chalxTplProblems(key, d.template);
+    if (problems.length) { chalxMarkBad(problems); toast(t('chal.saveError'), true); return; }
+  }
+  const btn = $('chalx-save'); if (btn) btn.disabled = true;
+  const cur = chalxCfgOf(key) || {};
+  const entry = {
+    name: { en: d.name.en, es: d.name.es },
+    desc: { en: d.desc.en, es: d.desc.es },
+    image: d.image || CHALX_META[key].img,
+    visible: !!d.visible,
+    updatedAt: serverTimestamp()
+  };
+  let newVersion = Number.isInteger(cur.templateVersion) ? cur.templateVersion : 0;
+  if (d.template) {
+    const seed = chalxSeedTpl(key);
+    if (JSON.stringify(d.template) === JSON.stringify(seed)) {
+      /* La estructura queda como la del código: no se guarda
+         plantilla (manda la semilla) y la versión no cambia. */
+      entry.template = null;
+      entry.templateVersion = newVersion;
+    } else {
+      if (JSON.stringify(d.template) !== JSON.stringify(cur.template || null)) newVersion = newVersion + 1;
+      entry.template = d.template;
+      entry.templateVersion = newVersion;
+    }
+  }
+  try {
+    await setDoc(doc(db, 'app_settings', 'challenges_config'), { [key]: entry }, { merge: true });
+  } catch { toast(t('chal.saveError'), true); if (btn) btn.disabled = false; return; }
+  if (access !== chalxAccessMode(key)) {
+    const ok = await chalxSetAccess(key, access);
+    if (!ok) { toast(t('chal.saveError'), true); if (btn) btn.disabled = false; return; }
+  }
+  if (!CHALX_CFG || typeof CHALX_CFG !== 'object') CHALX_CFG = {};
+  CHALX_CFG[key] = { name: entry.name, desc: entry.desc, image: entry.image, visible: entry.visible, template: entry.template || null, templateVersion: entry.templateVersion || 0 };
+  toast(t('chalx.saved'));
+  chalxEditClose();
+  try { chalRenderPaint(); } catch {}
+}
+
 function chalRenderPaint() {
   const body = $('chal-body'); if (!body) return;
   if (!auth.currentUser) { body.innerHTML = ''; return; }
@@ -79584,7 +80240,7 @@ function chalRenderPaint() {
      no se pinta como caja suelta debajo: va INTEGRADO dentro
      de la tarjeta del reto (chalP21CardDecorate), solo para
      admin/entrenador, como antes. */
-  body.innerHTML = chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '') + prog22DoorHTML() + gfDoorHTML() + ghDoorHTML() + lbDoorHTML() + fxDoorHTML();
+  body.innerHTML = chalxDoor('plan21', chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '')) + chalxDoor('prog22', prog22DoorHTML()) + chalxDoor('gluteo', gfDoorHTML()) + chalxDoor('gluteoCasa', ghDoorHTML()) + chalxDoor('lumbar14', lbDoorHTML()) + chalxDoor('flexibilidad', fxDoorHTML());
   try { achWireFolds(body); } catch {}
   try { achCelebRunOwn(); } catch {}
   const st = CHAL.p21;
@@ -79729,6 +80385,8 @@ function chalActDispatch(el) {
      21 se pliega y despliega sin tocar el resto del héroe. */
   else if (act === 'actions') chalItemActionsOpen(id);
   else if (act === 'p21week') { CHAL593_WEEK_OPEN = !CHAL593_WEEK_OPEN; chalRenderPaint(); }
+  else if (act === 'chalx-toggle') { const k = el.dataset.chalxKey; if (k) { CHALX_OPEN[k] = !CHALX_OPEN[k]; chalRenderPaint(); } }
+  else if (act === 'chalx-edit') { if (el.dataset.chalxKey) chalxEditOpen(el.dataset.chalxKey); }
   else if (act === 'table') {
     CHAL.openTables[id] = !CHAL.openTables[id];
     if (CHAL.openTables[id] && !CHAL.partsByChal[id]) {
