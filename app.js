@@ -54979,7 +54979,7 @@ function renderPropTemplates() {
          rol puede LEER (fábrica para todos, también el cliente
          asignado; entrenador: solo su autor y el admin; privadas:
          solo su dueño y el admin). */
-      inner += TPL.filter(tplCanRead).map(tpl => propTplCardHTML(tpl)).join('');
+      inner += TPL.filter(t => tplCanRead(t) && !tplIsWeek665(t)).map(tpl => propTplCardHTML(tpl)).join('');
     }
   } else inner += `<div class="wempty compact">${t('train.loading')}</div>`;
   box.innerHTML = inner;
@@ -65338,6 +65338,978 @@ async function libAssignDoConfirm(btn) {
   }
 }
 
+/* ================= 665 · CONSTRUCCIÓN POR SELECCIÓN ============
+   Informe cerrado y aprobado (2026-11-29): la estructura oficial
+   Ejercicio → Rutina diaria → Rutina semanal → Plan se construye
+   POR SELECCIÓN desde la Biblioteca. La selección vive en la vista
+   (view-library.js: LIBSEL de ejercicios y LIBSELR de rutinas); el
+   núcleo pinta en #sel-float las pantallas de acción y escribe.
+   Decisiones de construcción (INFORME-DISENO-665.md):
+   · D2 FRONTERA 653: la barra pregunta por el grupo y su pantalla
+     (§4.3) nombra y explica; la confirmación que ESCRIBE el grupo
+     (§9.3) y su ejecución en sesión son del paquete 653 — el punto
+     de enganche es selGroupScreen.
+   · D8 SEMANA SIN DELTA DE REGLAS: la semana vive en
+     routine_templates con la forma de una plantilla; sus 7 días
+     llevan {rutinaId, semana665:true} dentro de `days` (contenido
+     que las reglas vivas no inspeccionan) y las superficies de
+     plantillas la excluyen con tplIsWeek665.
+   · D15: delta de reglas CERO — toda escritura cabe en las reglas
+     vivas (routine_templates, training_plans, trainEdits local). */
+const SEL_DEFAULT_SETS = 3;
+/* §7.3: los límites de la advertencia viven en UN solo sitio. */
+const LIMITES_AVISO_DIA = { minutosSinDeclarar: 75, seriesTotales: 25, seriesPorGrupo: 16 };
+let SEL_WARN = null;   // promesa viva de la pantalla de advertencia
+let SEL_ASSIGN = null; // estado del flujo «Asignar a un alumno»
+let SEL_WEEK = null;   // estado de la pantalla de semana abierta
+
+function selEntryOf(id) { return (typeof LIB_BY_ID !== 'undefined' && LIB_BY_ID[id]) || null; }
+function selPrimaryOf(entry) {
+  if (!entry) return '';
+  const m = muscleListOf(entry, 'musculos_principales');
+  return m && m.length ? String(m[0]) : '';
+}
+function selSetsNum(v, dflt) {
+  const n = parseInt(String(v == null ? '' : v), 10);
+  return Number.isFinite(n) && n > 0 ? n : (dflt || 0);
+}
+function selFmtDur(mins) {
+  mins = Math.max(0, Math.round(Number(mins) || 0));
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return h ? (m ? h + ' h ' + m + ' min' : h + ' h') : m + ' min';
+}
+/* §3.2: el nombre del grupo sale SOLO del número de marcados. */
+function selGroupKind(n) { return n === 2 ? 'superset' : n === 3 ? 'triset' : 'circuit'; }
+function selGroupKindName(n) {
+  const k = selGroupKind(n);
+  return t(k === 'superset' ? 'sel.groupSuperset' : k === 'triset' ? 'sel.groupTriset' : 'sel.groupCircuit');
+}
+/* §3.3 REPARTO: series por grupo principal estructurado (el
+   primero de la ficha); sin dato estructurado, la ficha suma al
+   total y no se nombra. Orden: de mayor a menor. */
+function selDistCalc(items) {
+  const byG = new Map(); let total = 0;
+  for (const it of (items || [])) {
+    const s = selSetsNum(it.sets, SEL_DEFAULT_SETS);
+    total += s;
+    const code = selPrimaryOf(selEntryOf(it.exerciseId));
+    if (!code) continue;
+    byG.set(code, (byG.get(code) || 0) + s);
+  }
+  const groups = [...byG.entries()].map(([code, sets]) => ({ code, name: muscleName(code), sets }))
+    .sort((a, b) => b.sets - a.sets);
+  return { groups, total };
+}
+function selDistHTML(items) {
+  const d = selDistCalc(items);
+  if (!d.total) return '';
+  const parts = d.groups.map(g => esc(g.name) + ' ' + g.sets).join(' · ');
+  return `<div class="sel-dist"><div class="sel-dist-head"><span>${esc(t('sel.distTitle'))}</span><span class="sel-dist-total">${esc(t('sel.distTotal', { n: d.total }))}</span></div>${parts ? `<div class="sel-dist-line">${parts} ${esc(t('sel.setsWord'))}</div>` : ''}</div>`;
+}
+/* §7.2 CÁLCULO DE CARGA de un día: ejercicios, series, tiempo
+   estimado (por serie 45 s + el descanso de la ficha o 60 s; +30 s
+   por ejercicio) y volumen por grupo. `source` marca la rutina de
+   origen de cada ítem para el motivo «se repite en dos rutinas». */
+function selRestSecsOf(entry) {
+  const n = parseInt(String(entry && entry.descanso_seg != null ? entry.descanso_seg : ''), 10);
+  return Number.isFinite(n) && n > 0 ? n : 60;
+}
+function selDayLoad(items) {
+  let exCount = 0, setsTotal = 0, secs = 0;
+  const byG = new Map(), srcByG = new Map();
+  for (const it of (items || [])) {
+    const entry = selEntryOf(it.exerciseId);
+    const s = selSetsNum(it.sets, SEL_DEFAULT_SETS);
+    exCount++; setsTotal += s;
+    secs += s * (45 + selRestSecsOf(entry)) + 30;
+    const code = selPrimaryOf(entry);
+    if (!code) continue;
+    byG.set(code, (byG.get(code) || 0) + s);
+    if (it.source) { const set = srcByG.get(code) || new Set(); set.add(it.source); srcByG.set(code, set); }
+  }
+  const groups = [...byG.entries()].map(([code, sets]) => ({ code, name: muscleName(code), sets, sources: srcByG.has(code) ? srcByG.get(code).size : 0 }))
+    .sort((a, b) => b.sets - a.sets);
+  return { exCount, setsTotal, minutes: Math.round(secs / 60), groups };
+}
+/* §7.5: los motivos que SÍ se cumplen, en el orden del informe. */
+function selWarnEval(load, declaredMins) {
+  const reasons = [];
+  const lim = declaredMins && declaredMins > 0 ? declaredMins : LIMITES_AVISO_DIA.minutosSinDeclarar;
+  if (load.minutes > lim) reasons.push({ kind: 'time', minutes: load.minutes, declared: declaredMins && declaredMins > 0 ? declaredMins : null });
+  if (load.setsTotal > LIMITES_AVISO_DIA.seriesTotales) reasons.push({ kind: 'sets', n: load.setsTotal });
+  for (const g of load.groups) {
+    if (g.sets > LIMITES_AVISO_DIA.seriesPorGrupo) reasons.push({ kind: g.sources >= 2 ? 'groupRepeat' : 'groupVolume', group: g.name, n: g.sets });
+  }
+  return reasons;
+}
+/* §7.4/§7.5 PANTALLA DE ADVERTENCIA (muestra 9): avisa y NO
+   bloquea jamás. Devuelve true si la persona dice «Lo asigno
+   igual»; false si dice «Déjame revisar» (no se guarda nada y el
+   llamante repinta su pantalla vía opts.onReview). Sin motivos,
+   resuelve true sin pintar nada. */
+function selWarnGate(opts) {
+  const reasons = selWarnEval(opts.load, opts.declaredMins);
+  if (!reasons.length) return Promise.resolve(true);
+  return new Promise(resolve => {
+    SEL_WARN = { resolve };
+    const L = opts.load;
+    const rs = reasons.map(r => {
+      if (r.kind === 'time') return `<div class="sel-warn-r">• ${esc(r.declared ? t('sel.warnTimeDeclared', { time: selFmtDur(r.minutes), mins: r.declared }) : t('sel.warnTime', { time: selFmtDur(r.minutes) }))}</div>`;
+      if (r.kind === 'sets') return `<div class="sel-warn-r">• ${esc(t('sel.warnSets', { n: r.n }))}</div>`;
+      if (r.kind === 'groupRepeat') return `<div class="sel-warn-r">• ${esc(t('sel.warnGroupRepeat', { group: r.group, n: r.n }))}</div>`;
+      return `<div class="sel-warn-r">• ${esc(t('sel.warnGroupVolume', { group: r.group, n: r.n }))}</div>`;
+    }).join('');
+    selOpen(t('sel.warnTitle'));
+    selPaint(`
+      <p class="sel-who"><b>${esc(t('sel.warnDayOf', { name: opts.whoName, nombre: opts.whoName }))}</b></p>
+      ${(opts.blocks || []).map(b => `<div class="sel-warn-block"><b>${esc(b.title)}</b><br><span class="muted">${esc(b.summary)}</span></div>`).join('')}
+      <p class="sel-warn-total"><b>${esc(t('sel.warnTotal'))}</b> ${esc(t('sel.daySummary', { ex: L.exCount, sets: L.setsTotal, time: selFmtDur(L.minutes) }))}</p>
+      <div class="sel-warn-box"><div class="sel-warn-t">⚠ ${esc(t('sel.warnTitle'))}</div>${rs}<div class="sel-warn-nb">${esc(t('sel.warnNoBlock'))}</div></div>
+      <div class="sel-actions">
+        <button type="button" class="btn-primary" id="sel-warn-yes">${esc(t('sel.warnAnyway'))}</button>
+        <button type="button" class="btn-ghost" id="sel-warn-no">${esc(t('sel.warnReview'))}</button>
+      </div>
+      <p class="muted sel-foot">${esc(t('sel.warnFooter'))}</p>`);
+    $('sel-warn-yes').onclick = () => { const w = SEL_WARN; SEL_WARN = null; selClose(); if (w) w.resolve(true); };
+    $('sel-warn-no').onclick = () => { const w = SEL_WARN; SEL_WARN = null; selClose(); if (w) w.resolve(false); if (opts.onReview) try { opts.onReview(); } catch {} };
+  });
+}
+/* La hoja #sel-float: el mismo molde de #lib-assign-float. */
+function selOpen(title) {
+  const fl = $('sel-float'); if (!fl) return;
+  const tt = $('sel-float-title'); if (tt) tt.textContent = title || '';
+  const cb = $('btn-sel-close');
+  if (cb && !cb.dataset.wired) {
+    cb.dataset.wired = '1';
+    cb.onclick = () => { if (SEL_WARN) { const w = SEL_WARN; SEL_WARN = null; w.resolve(false); } selClose(); };
+  }
+  fl.classList.remove('is-closing');
+  fl.classList.add('is-open');
+  fl.style.display = 'block';
+  try { coverSync(); } catch {}
+}
+function selPaint(html) {
+  const b = $('sel-float-body'); if (!b) return;
+  b.innerHTML = html;
+  const fl = $('sel-float'); if (fl) fl.scrollTop = 0;
+}
+function selClose() {
+  const fl = $('sel-float'); if (!fl) return;
+  fl.classList.add('is-closing');
+  setTimeout(() => { fl.style.display = 'none'; fl.classList.remove('is-closing'); fl.classList.remove('is-open'); const b = $('sel-float-body'); if (b) b.innerHTML = ''; }, 170);
+  try { coverSync(); } catch {}
+}
+function selBackHTML() { return `<button type="button" class="btn-ghost btn-sm" data-sel-back="1">${esc(t('routines.back'))}</button>`; }
+/* Ítems de carga desde un día de plan (forma guardada) y desde un
+   día de plantilla (forma de vertido), para la advertencia. */
+function selLoadItemsFromPlanDay(day) {
+  return ((day && day.exercises) || []).filter(e => e && e.exerciseId).map(e => ({ exerciseId: e.exerciseId, sets: e.sets }));
+}
+function selLoadItemsFromTplDay(tpl, di) {
+  const day = tpl && Array.isArray(tpl.days) ? tpl.days[di || 0] : null;
+  return ((day && day.exercises) || []).filter(e => e && e.exerciseId).map(e => ({ exerciseId: e.exerciseId, sets: e.series, source: tpl.id }));
+}
+/* Vertido de un día de plantilla a filas de plan: la MISMA forma
+   de tplApply (nombre/foto/video desde la ficha; descanso y
+   aproximación del ÍTEM de la plantilla; variante y nota por
+   tplItemPour; dictLoad si viaja), reutilizada por la semana y
+   el plan directo. Diferencia declarada: el ítem cuya ficha ya
+   no existe se omite (tplApply lo vuelca con nombre libre; un
+   plan nuevo no debe nacer con ejercicios fantasma). */
+function selPourTplDay(tpl, di) {
+  const day = tpl && Array.isArray(tpl.days) ? tpl.days[di || 0] : null;
+  if (!day || !Array.isArray(day.exercises)) return [];
+  return day.exercises.filter(te => te && te.exerciseId && LIB_BY_ID[te.exerciseId]).map(te => {
+    const entry = LIB_BY_ID[te.exerciseId];
+    const row = {
+      name: libNameOf(entry), sets: te.series || '', reps: te.repeticiones || '', note: '',
+      exerciseId: te.exerciseId, photoUrl: entry.foto_url || '', videoUrl: entry.video_youtube_url || '',
+      rest: te.descanso_es || '', rest_en: te.descanso_en || '',
+      warmup: te.aproximacion_es || '', warmup_en: te.aproximacion_en || ''
+    };
+    const pour = (typeof tplItemPour === 'function') ? tplItemPour(te) : null;
+    if (pour) {
+      if (pour.variantIndex !== undefined) row.variantIndex = pour.variantIndex;
+      if (pour.nota) row.note = pour.nota;
+    }
+    if (typeof te.dictLoad === 'number' && te.dictLoad > 0) { row.dictLoad = te.dictLoad; row.dictLoadUnit = te.dictLoadUnit === 'lb' ? 'lb' : 'kg'; }
+    return row;
+  });
+}
+
+/* ---- 665 · ACCIONES DE LA SELECCIÓN DE EJERCICIOS (§4) ------
+   La selección la guarda la vista en window.LIBSEL (ids en el
+   orden en que se marcaron); el núcleo la lee y la limpia. */
+function selMarkedIds() {
+  const s = window.LIBSEL;
+  return s && Array.isArray(s.ids) ? s.ids.slice() : [];
+}
+function selMarkedItems() { return selMarkedIds().map(id => ({ exerciseId: id, sets: String(SEL_DEFAULT_SETS) })); }
+function selClearSelection() { if (window.libSelClear) window.libSelClear(); }
+function selOneDaySuffix() { return LANG === 'es' ? 'Un día' : 'One Day'; }
+function selProposedName(items) {
+  const d = selDistCalc(items);
+  return (d.groups.length ? d.groups[0].name + ' · ' : '') + selOneDaySuffix();
+}
+function selPourSelectionToPlan() {
+  return selMarkedIds().map(id => {
+    const entry = selEntryOf(id);
+    return { name: entry ? libNameOf(entry) : id, sets: String(SEL_DEFAULT_SETS), reps: '', note: '', exerciseId: id, photoUrl: entry ? (entry.foto_url || '') : '', videoUrl: entry ? (entry.video_youtube_url || '') : '' };
+  });
+}
+
+/* §4.1 AÑADIR A MI RUTINA DE HOY: el camino vivo de LASIGN «Para
+   hoy» (plan activo → día mapeado o base extra → trainEdits), con
+   las series por defecto del informe (3) y SIN deduplicar: el
+   duplicado entra otra vez y la confirmación lo dice (§4.1). La
+   advertencia de carga (§7.4) va antes de escribir. */
+async function selAddToday() {
+  const ids = selMarkedIds();
+  if (!ids.length || !auth.currentUser) return;
+  try { await libEnsure(); } catch {}
+  const iso = todayISO(), uid = auth.currentUser.uid;
+  let plans = []; try { plans = await fetchPlans(uid); } catch {}
+  const plan = (plans || []).find(p => p.active === true) || null;
+  if (!plan) { toast(t('lib.assign.noPlan'), true); return; }
+  let logs = []; try { logs = await fetchLogs(uid); } catch {}
+  if (logs.some(l => l.date === iso && l.planId === plan.id)) { toast(t('lib.assign.todayClosed'), true); return; }
+  let di = await libAssignMappedDi(plan, logs);
+  const ed0 = trainEditsRead(plan.id, iso) || { swaps: {}, added: [] };
+  const baseItems = (di != null && di >= 0 ? selLoadItemsFromPlanDay(plan.days[di]) : [])
+    .concat((Array.isArray(ed0.added) ? ed0.added : []).filter(e => e && e.exerciseId).map(e => ({ exerciseId: e.exerciseId, sets: e.sets })));
+  const newItems = ids.map(id => ({ exerciseId: id, sets: String(SEL_DEFAULT_SETS) }));
+  const newLoad = selDayLoad(newItems);
+  const ok = await selWarnGate({
+    whoName: (UDATA && (UDATA.name || UDATA.displayName)) || '',
+    declaredMins: UDATA && UDATA.entryTrainMins ? Number(UDATA.entryTrainMins) : null,
+    load: selDayLoad(baseItems.concat(newItems)),
+    blocks: [{ title: t('sel.addToday'), summary: t('sel.daySummary', { ex: newLoad.exCount, sets: newLoad.setsTotal, time: selFmtDur(newLoad.minutes) }) }]
+  });
+  if (!ok) return;
+  if (di == null) { trainBaseWrite(plan.id, { kind: 'extra' }, iso); di = -1; }
+  const ed = trainEditsRead(plan.id, iso) || { swaps: {}, added: [] };
+  if (!ed.swaps || typeof ed.swaps !== 'object') ed.swaps = {};
+  if (!Array.isArray(ed.added)) ed.added = [];
+  const present = new Set(baseItems.map(e => e.exerciseId));
+  let dupName = '';
+  for (const id of ids) {
+    const entry = selEntryOf(id);
+    ed.added.push({ exerciseId: id, name: entry ? libNameOf(entry) : id, sets: String(SEL_DEFAULT_SETS), reps: '' });
+    if (present.has(id) && !dupName) dupName = entry ? libNameOf(entry) : id;
+  }
+  if (!trainEditsWrite(plan.id, ed, iso)) { toast(t('common.error'), true); return; }
+  toast(ids.length === 1 ? t('sel.addedToday1') : t('sel.addedTodayN', { n: ids.length }));
+  if (dupName) setTimeout(() => toast(t('sel.dupNote', { name: dupName })), 400);
+  selClearSelection();
+  try { trainDayRepaint(); } catch {}
+  try { switchTab('track'); } catch {}
+}
+
+/* §4.2 CREAR RUTINA CON ESTOS N: pantalla de nombre + series por
+   ejercicio (precargadas a 3) y guardado con la forma EXACTA de
+   mybSave en routine_templates; la clase sale del rol (§9.2). */
+function selCreateRoutineScreen() {
+  const ids = selMarkedIds();
+  if (!ids.length) return;
+  const items = ids.map(id => ({ exerciseId: id, sets: String(SEL_DEFAULT_SETS) }));
+  selOpen(t('sel.createRoutine', { n: ids.length }));
+  const rows = ids.map((id, i) => {
+    const e = selEntryOf(id);
+    return `<div class="sel-cr-row">${e && e.foto_url ? `<img class="sel-thumb" src="${esc(e.foto_url)}" alt="" loading="lazy" onerror="this.remove()">` : '<span class="sel-thumb sel-thumb-ph">🏋️</span>'}<span class="sel-cr-name">${esc(e ? libNameOf(e) : id)}</span><input type="text" class="sel-num" data-sel-cr-sets="${i}" value="3" inputmode="numeric" aria-label="${esc(t('sel.setsWord'))}"><input type="text" class="sel-num sel-num-reps" data-sel-cr-reps="${i}" value="" placeholder="×" aria-label="reps"></div>`;
+  }).join('');
+  selPaint(`
+    <div class="eval-field"><label for="sel-cr-name">${esc(t('sel.routineName'))}</label><input type="text" id="sel-cr-name" value="${esc(selProposedName(items))}"></div>
+    <div class="sel-cr-list">${rows}</div>
+    ${selDistHTML(items)}
+    ${ROLE === 'administrador' ? `<label class="sel-check"><input type="checkbox" id="sel-cr-publish"> <span><b>${esc(t('sel.publish'))}</b><br><span class="muted">${esc(t('sel.publishHint'))}</span></span></label>` : ''}
+    <div class="sel-actions"><button type="button" class="btn-primary" id="sel-cr-save">${esc(t('libadm.save'))}</button>${selBackHTML()}</div>`);
+  const body = $('sel-float-body');
+  body.querySelector('[data-sel-back]').onclick = () => selClose();
+  $('sel-cr-save').onclick = () => selCreateRoutineSave(ids);
+}
+async function selCreateRoutineSave(ids) {
+  const body = $('sel-float-body'); if (!body) return;
+  const name = ($('sel-cr-name').value || '').trim();
+  if (!name) { $('sel-cr-name').focus(); return; }
+  const exercises = ids.map((id, i) => {
+    const s = body.querySelector(`[data-sel-cr-sets="${i}"]`);
+    const r = body.querySelector(`[data-sel-cr-reps="${i}"]`);
+    return { exerciseId: id, series: (s && s.value.trim()) || '3', repeticiones: (r && r.value.trim()) || '' };
+  });
+  const uid = auth.currentUser.uid;
+  const publish = ROLE === 'administrador' && $('sel-cr-publish') && $('sel-cr-publish').checked;
+  const visibility = publish ? 'factory' : (ROLE === 'entrenador' ? 'trainer' : 'private');
+  const tpl = {
+    nombre_es: name, nombre_en: name, dias_por_semana: 1,
+    days: [{ dia_num: 1, dia_nombre_es: name, dia_nombre_en: name, exercises }],
+    session: [], updatedAt: serverTimestamp(), updatedBy: uid,
+    createdBy: uid, createdByName: (UDATA && UDATA.name) || '', createdAt: serverTimestamp(),
+    visibility, ownerUid: uid
+  };
+  let ref;
+  try { ref = await addDoc(collection(db, 'routine_templates'), tpl); }
+  catch { toast(t('common.error'), true); return; }
+  TPL_STATE = 'idle';
+  try { await tplEnsure(); } catch {}
+  toast(t('sel.routineSaved'));
+  selClose();
+  selClearSelection();
+  try { mybOpenEdit({ ...tpl, id: ref.id, createdAt: null, updatedAt: null }); } catch {}
+}
+
+/* §4.3 CREAR GRUPO — FRONTERA 653: la pantalla nombra el grupo por
+   el conteo, lo explica y encadena la selección (series editables
+   de la vista previa, descanso al final y vueltas), como la
+   muestra 5. La confirmación que ESCRIBE el grupo (§9.3) y su
+   ejecución en sesión son del paquete 653: aquí la salida
+   accionable es la que la propia maqueta ofrece, «Mejor crear una
+   rutina con estos N» (→ §4.2). La 653 engancha su confirmación
+   en esta misma pantalla sin tocar la barra. */
+function selGroupScreen() {
+  /* FRONTERA 653: esta pantalla no escribe grupos (sin addDoc ni
+     setDoc); la confirmación de la 653 se engancha aquí. */
+  const ids = selMarkedIds();
+  const n = ids.length;
+  if (n < 2) return;
+  selOpen(t('sel.createGroupTitle'));
+  const rows = ids.map((id, i) => {
+    const e = selEntryOf(id);
+    return `<div class="sel-cr-row"><span class="sel-chain-n">${i + 1}</span>${e && e.foto_url ? `<img class="sel-thumb" src="${esc(e.foto_url)}" alt="" loading="lazy" onerror="this.remove()">` : '<span class="sel-thumb sel-thumb-ph">🏋️</span>'}<span class="sel-cr-name">${esc(e ? libNameOf(e) : id)}</span><input type="text" class="sel-num" data-sel-grp-sets="${i}" value="3" inputmode="numeric" aria-label="${esc(t('sel.setsWord'))}"></div>`;
+  }).join('');
+  selPaint(`
+    <p class="sel-group-is">${esc(t('sel.groupIs', { n, name: selGroupKindName(n).toUpperCase() }))}</p>
+    <p class="muted">${esc(t('sel.groupExplain'))}</p>
+    <div class="sel-cr-list">${rows}</div>
+    <div class="sel-grp-nums">
+      <label>${esc(t('sel.groupRest'))} <span class="sel-grp-in"><input type="text" class="sel-num" id="sel-grp-rest" value="90" inputmode="numeric"> s</span></label>
+      <label>${esc(t('sel.rounds'))} <input type="text" class="sel-num" id="sel-grp-rounds" value="3" inputmode="numeric"></label>
+    </div>
+    <div class="sel-actions"><button type="button" class="btn-primary" id="sel-grp-routine">${esc(t('sel.betterRoutine', { n }))}</button>${selBackHTML()}</div>`);
+  const body = $('sel-float-body');
+  body.querySelector('[data-sel-back]').onclick = () => selClose();
+  $('sel-grp-routine').onclick = () => selCreateRoutineScreen();
+}
+
+/* §4.4 ASIGNAR A UN ALUMNO: primero el día, después el alumno
+   (muestra 6). El alcance de alumnos es el de libAssignClients y
+   la escritura el patrón de libAssignDoConfirm (relectura fresca,
+   instantánea, merge de days), SIN deduplicar (§4.4: al final y en
+   el orden marcado). La advertencia va antes de escribir, con los
+   minutos declarados del alumno si constan en su documento. */
+async function selAssignScreen() {
+  const ids = selMarkedIds();
+  if (!ids.length) return;
+  SEL_ASSIGN = { mode: 'today', clientUid: null, plan: null, di: null, clients: null, q: '', note: '' };
+  selOpen(t('sel.assign'));
+  selPaint(`<p class="muted">${esc(t('access.loading'))}</p>`);
+  try { SEL_ASSIGN.clients = await libAssignClients(); } catch { SEL_ASSIGN.clients = []; }
+  if (!SEL_ASSIGN) return;
+  selAssignPaint();
+}
+function selAssignPaint() {
+  const A = SEL_ASSIGN; if (!A) return;
+  const ids = selMarkedIds();
+  const q = libNorm(A.q || '');
+  const list = (A.clients || []).filter(c => !q || libNorm(c.name || '').includes(q) || libNorm(c.email || '').includes(q));
+  const client = (A.clients || []).find(c => c.id === A.clientUid) || null;
+  const ready = !!(client && A.plan && A.di != null);
+  selPaint(`
+    <p>${esc(t('sel.assignIntro', { n: ids.length }))}</p>
+    <div class="sel-sec-t">${esc(t('sel.whatDay'))}</div>
+    <div class="sel-opt-row">
+      <button type="button" class="sel-opt${A.mode === 'today' ? ' on' : ''}" data-sel-amode="today">${esc(t('sel.toTheirToday'))}</button>
+      <button type="button" class="sel-opt${A.mode === 'pick' ? ' on' : ''}" data-sel-amode="pick">${esc(t('sel.chooseDay'))}</button>
+    </div>
+    ${A.note ? `<p class="sel-note">${esc(A.note)}</p>` : ''}
+    <label class="search-box sel-search"><input type="search" id="sel-a-q" placeholder="${esc(t('sel.searchStudent'))}" value="${esc(A.q || '')}" autocomplete="off"></label>
+    <div class="sel-sec-t">${esc(t('sel.yourStudents'))}</div>
+    <div class="sel-clients">${list.length ? list.map(c => `<button type="button" class="sel-client${c.id === A.clientUid ? ' on' : ''}" data-sel-client="${esc(c.id)}"><b>${esc(c.name || c.email || c.id)}</b>${c.email ? `<br><span class="muted">${esc(c.email)}</span>` : ''}</button>`).join('') : `<p class="muted">${esc(t('sel.noStudents'))}</p>`}</div>
+    ${client && A.plan && A.mode === 'pick' ? `<div class="sel-sec-t">${esc(t('sel.chooseDay'))}</div><div class="sel-days">${A.plan.days.map((d, di) => `<button type="button" class="sel-opt${A.di === di ? ' on' : ''}" data-sel-day="${di}">${esc(d.label || ('#' + (di + 1)))}</button>`).join('')}</div>` : ''}
+    ${client && !A.plan ? `<p class="sel-note">${esc(t('lib.assign.noPlan'))}</p>` : ''}
+    <div class="sel-actions"><button type="button" class="btn-primary" id="sel-a-go" ${ready ? '' : 'disabled'}>${esc(t('sel.assignTo', { n: ids.length, name: client ? (client.name || '') : '…', nombre: client ? (client.name || '') : '…' }))}</button>${selBackHTML()}</div>`);
+  const body = $('sel-float-body');
+  body.querySelector('[data-sel-back]').onclick = () => selClose();
+  body.querySelectorAll('[data-sel-amode]').forEach(b => b.onclick = () => { A.mode = b.dataset.selAmode; A.note = ''; selAssignResolveDay(); selAssignPaint(); });
+  const qi = $('sel-a-q');
+  qi.oninput = () => { A.q = qi.value; clearTimeout(qi._t); qi._t = setTimeout(selAssignPaint, 250); };
+  body.querySelectorAll('[data-sel-client]').forEach(b => b.onclick = () => selAssignPickClient(b.dataset.selClient));
+  body.querySelectorAll('[data-sel-day]').forEach(b => b.onclick = () => { A.di = Number(b.dataset.selDay); selAssignPaint(); });
+  const go = $('sel-a-go');
+  if (go && ready) go.onclick = () => selAssignConfirm();
+}
+async function selAssignPickClient(uid) {
+  const A = SEL_ASSIGN; if (!A) return;
+  A.clientUid = uid; A.plan = null; A.di = null; A.note = '';
+  selAssignPaint();
+  let plans = [];
+  try { plans = await fetchPlans(uid); } catch {}
+  if (!SEL_ASSIGN || SEL_ASSIGN.clientUid !== uid) return;
+  A.plan = (plans || []).find(p => p.active === true) || null;
+  await selAssignResolveDay();
+  if (SEL_ASSIGN && SEL_ASSIGN.clientUid === uid) selAssignPaint();
+}
+async function selAssignResolveDay() {
+  const A = SEL_ASSIGN; if (!A || !A.plan || !A.clientUid) return;
+  if (A.mode === 'pick') { if (A.di == null) A.di = 0; return; }
+  let logs = [];
+  try { logs = await fetchLogs(A.clientUid); } catch {}
+  if (logs.some(l => l.date === todayISO() && l.planId === A.plan.id)) {
+    A.mode = 'pick'; A.note = t('lib.assign.todayClosed');
+    if (A.di == null) A.di = 0;
+    return;
+  }
+  const di = await libAssignMappedDi(A.plan, logs);
+  if (di == null) { A.mode = 'pick'; A.note = t('sel.todayUnmapped'); A.di = 0; }
+  else A.di = di;
+}
+async function selAssignConfirm() {
+  const A = SEL_ASSIGN; if (!A || !A.plan || A.di == null || !A.clientUid) return;
+  const client = (A.clients || []).find(c => c.id === A.clientUid) || null;
+  const cname = client ? (client.name || client.email || '') : '';
+  const additions = selPourSelectionToPlan();
+  const dayItems = selLoadItemsFromPlanDay(A.plan.days[A.di]);
+  const newLoad = selDayLoad(additions.map(a => ({ exerciseId: a.exerciseId, sets: a.sets })));
+  const declaredMins = client && client.entryTrainMins ? Number(client.entryTrainMins) : null;
+  const fullLoad = selDayLoad(dayItems.concat(additions.map(a => ({ exerciseId: a.exerciseId, sets: a.sets }))));
+  const warned = selWarnEval(fullLoad, declaredMins).length > 0;
+  const ok = await selWarnGate({
+    whoName: cname,
+    declaredMins,
+    load: fullLoad,
+    blocks: [{ title: cname + ' · ' + ((A.plan.days[A.di] && A.plan.days[A.di].label) || ('#' + (A.di + 1))), summary: t('sel.daySummary', { ex: newLoad.exCount, sets: newLoad.setsTotal, time: selFmtDur(newLoad.minutes) }) }],
+    onReview: () => { if (SEL_ASSIGN) { selOpen(t('sel.assign')); selAssignPaint(); } }
+  });
+  if (!ok) return;
+  try {
+    const ref = doc(db, 'training_plans', A.plan.id);
+    const prevSnap = await getDoc(ref);
+    if (!prevSnap.exists()) { toast(t('common.error'), true); return; }
+    const prev = prevSnap.data();
+    await addDoc(collection(db, 'training_plans'), { ...prev, isSnapshot: true, sourcePlanId: A.plan.id, snapshotAt: serverTimestamp(), active: false });
+    const days = (prev.days || []).map(d => ({ ...d, exercises: [...((d && d.exercises) || [])] }));
+    if (!days[A.di]) { toast(t('common.error'), true); return; }
+    days[A.di].exercises = days[A.di].exercises.concat(additions);
+    const upd = { days, updatedAt: serverTimestamp() };
+    if (warned) upd.avisoAceptado = new Date().toISOString();
+    await setDoc(ref, upd, { merge: true });
+  } catch { toast(t('common.error'), true); return; }
+  SEL_ASSIGN = null;
+  toast(t('sel.assignedTo', { name: cname, nombre: cname }));
+  selClose();
+  selClearSelection();
+}
+
+/* §4.5 AÑADIR A UNA RUTINA EXISTENTE: anuncio previo del total
+   (§8.2) y escritura al final del día elegido, patrón tpl de
+   libAssignDoConfirm. Sin advertencia (la plantilla en abstracto
+   no es el día de nadie, §7.4). */
+async function selAddToRoutineScreen(step, tplId, di) {
+  try { await tplEnsure(); } catch {}
+  const ids = selMarkedIds();
+  if (!ids.length) return;
+  selOpen(t('sel.addExisting'));
+  const body = $('sel-float-body');
+  if (step === 'days' && tplId) {
+    const tpl = TPL_BY_ID[tplId]; if (!tpl) return;
+    selPaint(`
+      <p>${esc(t('sel.pickDayOfRoutine'))}</p>
+      <div class="sel-days">${tpl.days.map((d, i) => `<button type="button" class="sel-opt" data-sel-tday="${i}">${esc(tplField(d, 'dia_nombre') || ('#' + (i + 1)))} · ${esc(t('routines.exCount', { n: (d.exercises || []).length }))}</button>`).join('')}</div>
+      <div class="sel-actions">${selBackHTML()}</div>`);
+    body.querySelector('[data-sel-back]').onclick = () => selAddToRoutineScreen();
+    body.querySelectorAll('[data-sel-tday]').forEach(b => b.onclick = () => selAddToRoutineScreen('confirm', tplId, Number(b.dataset.selTday)));
+    return;
+  }
+  if (step === 'confirm' && tplId) {
+    const tpl = TPL_BY_ID[tplId]; if (!tpl) return;
+    const day = tpl.days[di || 0] || { exercises: [] };
+    const cur = (day.exercises || []).length;
+    const nm = tplField(tpl, 'nombre');
+    selPaint(`
+      <p>${esc(t('sel.addToIntro', { n: ids.length }))}</p>
+      <div class="sel-warn-block"><b>${esc(nm)}</b><br><span class="muted">${esc(t('sel.willHave', { total: cur + ids.length, cur, add: ids.length }))}</span></div>
+      <div class="sel-actions"><button type="button" class="btn-primary" id="sel-atr-go">${esc(t('sel.addToBtn', { rutina: nm }))}</button>${selBackHTML()}</div>`);
+    body.querySelector('[data-sel-back]').onclick = () => selAddToRoutineScreen();
+    $('sel-atr-go').onclick = () => selAddToRoutineDo(tplId, di || 0);
+    return;
+  }
+  const list = (TPL || []).filter(x => tplCanEdit(x) && !tplIsWeek665(x))
+    .sort((a, b) => tplField(a, 'nombre').localeCompare(tplField(b, 'nombre')));
+  selPaint(`
+    <p>${esc(t('sel.addToIntro', { n: ids.length }))}</p>
+    <div class="sel-sec-t">${esc(t('sel.yourRoutines'))}</div>
+    <div class="sel-clients">${list.length ? list.map(x => {
+      const d0 = (x.days && x.days[0]) || { exercises: [] };
+      return `<button type="button" class="sel-client" data-sel-tpl="${esc(x.id)}"><b>${esc(tplField(x, 'nombre'))}</b><br><span class="muted">${esc(t('routines.exCount', { n: (d0.exercises || []).length }))}</span></button>`;
+    }).join('') : `<p class="muted">${esc(t('routines.empty'))}</p>`}</div>
+    <div class="sel-actions">${selBackHTML()}</div>`);
+  body.querySelector('[data-sel-back]').onclick = () => selClose();
+  body.querySelectorAll('[data-sel-tpl]').forEach(b => b.onclick = () => {
+    const tpl = TPL_BY_ID[b.dataset.selTpl];
+    if (tpl && Array.isArray(tpl.days) && tpl.days.length > 1) selAddToRoutineScreen('days', tpl.id);
+    else selAddToRoutineScreen('confirm', b.dataset.selTpl, 0);
+  });
+}
+async function selAddToRoutineDo(tplId, di) {
+  const ids = selMarkedIds();
+  try {
+    const ref = doc(db, 'routine_templates', tplId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) { toast(t('common.error'), true); return; }
+    const prev = snap.data();
+    const days = (prev.days || []).map(d => ({ ...d, exercises: [...((d && d.exercises) || [])] }));
+    if (!days[di]) { toast(t('common.error'), true); return; }
+    for (const id of ids) days[di].exercises.push({ exerciseId: id, series: String(SEL_DEFAULT_SETS), repeticiones: '' });
+    await setDoc(ref, { days, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid }, { merge: true });
+  } catch { toast(t('common.error'), true); return; }
+  const tpl = TPL_BY_ID[tplId];
+  TPL_STATE = 'idle';
+  toast(t('sel.addedToRoutine', { rutina: tpl ? tplField(tpl, 'nombre') : '' }));
+  selClose();
+  selClearSelection();
+}
+
+/* §4.6 COMPARTIR: el texto fijo del informe (cabecera RONBO.FIT,
+   líneas numeradas con el nombre EN primero de la ficha, cierre
+   con el reparto). No guarda nada; la selección sigue activa. */
+function selShareText() {
+  const items = selMarkedItems();
+  const d = selDistCalc(items);
+  const lines = selMarkedIds().map((id, i) => {
+    const e = selEntryOf(id);
+    const nm = e ? (e.nombre_en || e.nombre_es || id) : id;
+    return (i + 1) + '. ' + nm + ' — ' + SEL_DEFAULT_SETS + ' sets';
+  });
+  const parts = d.groups.map(g => muscleName(g.code) + ' ' + g.sets).join(' · ') + ' · ' + t('sel.inTotal', { n: d.total });
+  return 'RONBO.FIT — ' + selProposedName(items) + '\n' + lines.join('\n') + '\n' + t('sel.shareSetsLine', { parts });
+}
+async function selShare() {
+  if (!selMarkedIds().length) return;
+  const text = selShareText();
+  if (navigator.share) { try { await navigator.share({ text }); } catch {} return; }
+  try { await navigator.clipboard.writeText(text); toast(t('sel.shareCopied')); }
+  catch { toast(t('common.error'), true); }
+}
+
+/* ---- 665 · SEMANAS (§5) --------------------------------------
+   La semana es una plantilla cuyos 7 días REFERENCIAN rutinas
+   diarias (rutinaId): composición sin copiar (§1.1) — editar la
+   rutina diaria se refleja en la semana (aceptación 11/12). */
+function tplIsWeek665(tpl) {
+  return !!(tpl && Array.isArray(tpl.days) && tpl.days.length === 7 && tpl.days[0] && tpl.days[0].semana665 === true);
+}
+function selWeekList() {
+  return (typeof TPL !== 'undefined' && Array.isArray(TPL) ? TPL : []).filter(w => tplIsWeek665(w) && tplCanRead(w));
+}
+const SEL_WEEKDAYS = { es: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'], en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] };
+function selWeekdayName(i) { return (LANG === 'es' ? SEL_WEEKDAYS.es : SEL_WEEKDAYS.en)[i] || ''; }
+function selWeekVisibility() { return ROLE === 'entrenador' ? 'trainer' : 'private'; }
+function selWeekDoc(name, slots) {
+  const uid = auth.currentUser.uid;
+  return {
+    nombre_es: name, nombre_en: name,
+    dias_por_semana: slots.filter(x => x).length,
+    days: SEL_WEEKDAYS.es.map((dEs, i) => ({ dia_num: i + 1, dia_nombre_es: dEs, dia_nombre_en: SEL_WEEKDAYS.en[i], rutinaId: slots[i] || null, semana665: true, exercises: [] })),
+    session: [], updatedAt: serverTimestamp(), updatedBy: uid,
+    createdBy: uid, createdByName: (UDATA && UDATA.name) || '', createdAt: serverTimestamp(),
+    visibility: selWeekVisibility(), ownerUid: uid
+  };
+}
+/* §2.3/§5: crear la semana desde las rutinas diarias marcadas, en
+   el orden marcado, de lunes a domingo (máximo 7; el resto se dice). */
+async function selWeekCreateFromSelection() {
+  const rids = (window.LIBSELR && Array.isArray(window.LIBSELR.ids)) ? window.LIBSELR.ids.slice() : [];
+  if (!rids.length || !auth.currentUser) return;
+  try { await tplEnsure(); } catch {}
+  const placed = rids.slice(0, 7);
+  const first = TPL_BY_ID[placed[0]];
+  const name = t('sel.weekDefault', { name: first ? tplField(first, 'nombre') : '' });
+  let ref;
+  try { ref = await addDoc(collection(db, 'routine_templates'), selWeekDoc(name, placed)); }
+  catch { toast(t('common.error'), true); return; }
+  TPL_STATE = 'idle';
+  try { await tplEnsure(); } catch {}
+  toast(t('sel.weekSaved'));
+  if (window.libSelRClear) window.libSelRClear();
+  if (rids.length > 7) setTimeout(() => toast(t('sel.weekExtraNote')), 400);
+  selWeekOpen(ref.id);
+}
+/* §5.1 PANTALLA DE SEMANA: nombre editable, los 7 días con su
+   rutina o «Descanso», y la selección de días (solo los que tienen
+   rutina) para duplicar o asignar. Tocar el nombre de la rutina
+   (si puede editar) cambia la ranura. */
+function selWeekOpen(weekId) {
+  const wk = TPL_BY_ID[weekId];
+  if (!wk || !tplIsWeek665(wk)) return;
+  SEL_WEEK = { id: weekId, daysSel: new Set() };
+  selOpen(tplField(wk, 'nombre'));
+  selWeekPaint();
+}
+function selWeekPaint() {
+  const W = SEL_WEEK; if (!W) return;
+  const wk = TPL_BY_ID[W.id]; if (!wk) return;
+  const canEdit = tplCanEdit(wk);
+  const isStaff = ROLE === 'entrenador' || ROLE === 'administrador';
+  const trainDays = wk.days.filter(d => d.rutinaId).length;
+  const rows = wk.days.map((d, i) => {
+    const tpl = d.rutinaId ? TPL_BY_ID[d.rutinaId] : null;
+    const nm = tpl ? tplField(tpl, 'nombre') : '';
+    const marked = W.daysSel.has(i);
+    return `<div class="sel-week-row${marked ? ' on' : ''}">
+      ${d.rutinaId ? `<button type="button" class="sel-circle${marked ? ' on' : ''}" data-sel-wday="${i}" aria-label="${esc(selWeekdayName(i))}">${marked ? '✓' : ''}</button>` : '<span class="sel-circle sel-circle-off"></span>'}
+      <span class="sel-week-dow">${esc(selWeekdayName(i))}</span>
+      ${d.rutinaId
+        ? (canEdit ? `<button type="button" class="sel-week-rname" data-sel-wslot="${i}">${esc(nm || d.rutinaId)}</button>` : `<span class="sel-week-rname-t">${esc(nm || d.rutinaId)}</span>`)
+        : `<span class="sel-week-rest">${esc(t('sel.restDay'))}</span>`}
+    </div>`;
+  }).join('');
+  selPaint(`
+    ${canEdit ? `<div class="eval-field"><label for="sel-wk-name">${esc(t('sel.weekName'))}</label><input type="text" id="sel-wk-name" value="${esc(tplField(wk, 'nombre'))}"></div>` : ''}
+    ${trainDays ? `<p class="muted">${esc(t('sel.tapDayHint'))}</p>` : ''}
+    <div class="sel-week-list">${rows}</div>
+    ${W.daysSel.size ? `<div class="sel-bar sel-bar-static">
+      <div class="sel-bar-count">${esc(W.daysSel.size === 1 ? t('sel.daysSelected1') : t('sel.daysSelectedN', { n: W.daysSel.size }))}</div>
+      <div class="sel-actions">
+        <button type="button" class="btn-primary" id="sel-wk-dup">${esc(t('sel.duplicateWeek'))}</button>
+        ${isStaff ? `<button type="button" class="btn-ghost" id="sel-wk-assign">${esc(t('sel.assign'))}</button>` : ''}
+      </div>
+      <p class="muted sel-foot">${esc(t('sel.duplicateNote'))}</p>
+    </div>` : ''}
+    <div class="sel-actions">${selBackHTML()}</div>`);
+  const body = $('sel-float-body');
+  body.querySelector('[data-sel-back]').onclick = () => selClose();
+  body.querySelectorAll('[data-sel-wday]').forEach(b => b.onclick = () => {
+    const i = Number(b.dataset.selWday);
+    if (W.daysSel.has(i)) W.daysSel.delete(i); else W.daysSel.add(i);
+    selWeekPaint();
+  });
+  body.querySelectorAll('[data-sel-wslot]').forEach(b => b.onclick = () => selWeekSlotScreen(Number(b.dataset.selWslot)));
+  const nameInp = $('sel-wk-name');
+  if (nameInp) nameInp.onchange = () => selWeekRename(nameInp.value);
+  const dup = $('sel-wk-dup'); if (dup) dup.onclick = () => selWeekDuplicate();
+  const asg = $('sel-wk-assign'); if (asg) asg.onclick = () => selWeekAssignScreen();
+}
+async function selWeekRename(value) {
+  const W = SEL_WEEK; if (!W) return;
+  const name = (value || '').trim(); if (!name) return;
+  try {
+    await setDoc(doc(db, 'routine_templates', W.id), { nombre_es: name, nombre_en: name, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid }, { merge: true });
+    TPL_STATE = 'idle'; await tplEnsure();
+    const tt = $('sel-float-title'); if (tt) tt.textContent = name;
+    if (window.libRenderWeeks) window.libRenderWeeks();
+  } catch { toast(t('common.error'), true); }
+}
+function selWeekSlotScreen(i) {
+  const W = SEL_WEEK; if (!W) return;
+  const list = (TPL || []).filter(x => !tplIsWeek665(x) && tplCanRead(x))
+    .sort((a, b) => tplField(a, 'nombre').localeCompare(tplField(b, 'nombre')));
+  selOpen(t('sel.pickRoutineForDay', { day: selWeekdayName(i) }));
+  selPaint(`
+    <div class="sel-clients">
+      <button type="button" class="sel-client" data-sel-slot-rest="1"><b>${esc(t('sel.restDay'))}</b></button>
+      ${list.map(x => `<button type="button" class="sel-client" data-sel-slot-tpl="${esc(x.id)}"><b>${esc(tplField(x, 'nombre'))}</b></button>`).join('')}
+    </div>
+    <div class="sel-actions">${selBackHTML()}</div>`);
+  const body = $('sel-float-body');
+  body.querySelector('[data-sel-back]').onclick = () => { const wk = TPL_BY_ID[W.id]; if (wk) { selOpen(tplField(wk, 'nombre')); selWeekPaint(); } };
+  body.querySelector('[data-sel-slot-rest]').onclick = () => selWeekSlotDo(i, null);
+  body.querySelectorAll('[data-sel-slot-tpl]').forEach(b => b.onclick = () => selWeekSlotDo(i, b.dataset.selSlotTpl));
+}
+async function selWeekSlotDo(i, tplId) {
+  const W = SEL_WEEK; if (!W) return;
+  try {
+    const ref = doc(db, 'routine_templates', W.id);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) { toast(t('common.error'), true); return; }
+    const prev = snap.data();
+    const days = (prev.days || []).map(d => ({ ...d }));
+    if (!days[i]) { toast(t('common.error'), true); return; }
+    days[i].rutinaId = tplId || null;
+    await setDoc(ref, { days, dias_por_semana: days.filter(d => d.rutinaId).length, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid }, { merge: true });
+    TPL_STATE = 'idle'; await tplEnsure();
+  } catch { toast(t('common.error'), true); return; }
+  const wk = TPL_BY_ID[W.id];
+  if (wk) { selOpen(tplField(wk, 'nombre')); selWeekPaint(); }
+  if (window.libRenderWeeks) window.libRenderWeeks();
+}
+/* §5.3 DUPLICAR: otra semana con las MISMAS referencias en los
+   días marcados (los no marcados quedan en «Descanso»); el nombre
+   gana el sufijo de la semana siguiente y se edita en su pantalla. */
+async function selWeekDuplicate() {
+  const W = SEL_WEEK; if (!W) return;
+  const wk = TPL_BY_ID[W.id]; if (!wk) return;
+  const slots = wk.days.map((d, i) => W.daysSel.has(i) ? (d.rutinaId || null) : null);
+  const name = tplField(wk, 'nombre') + (LANG === 'es' ? ' · Semana 2' : ' · Week 2');
+  let ref;
+  try { ref = await addDoc(collection(db, 'routine_templates'), selWeekDoc(name, slots)); }
+  catch { toast(t('common.error'), true); return; }
+  TPL_STATE = 'idle';
+  try { await tplEnsure(); } catch {}
+  toast(t('sel.weekDuplicated'));
+  if (window.libRenderWeeks) window.libRenderWeeks();
+  selWeekOpen(ref.id);
+}
+/* §5.2 ASIGNAR LA SEMANA: alumno + lunes de inicio → plan fechado
+   de 7 días (los marcados entrenan; los demás, descanso). La
+   advertencia evalúa cada día que entrena y nombra el peor. */
+let SEL_WEEK_ASSIGN = null;
+async function selWeekAssignScreen() {
+  const W = SEL_WEEK; if (!W) return;
+  const wk = TPL_BY_ID[W.id]; if (!wk) return;
+  const dow = new Date(todayISO() + 'T12:00:00').getDay();
+  const monday = planISOAddDays(todayISO(), (8 - dow) % 7);
+  SEL_WEEK_ASSIGN = { clientUid: null, monday, clients: null };
+  selOpen(t('sel.assign'));
+  selPaint(`<p class="muted">${esc(t('access.loading'))}</p>`);
+  try { SEL_WEEK_ASSIGN.clients = await libAssignClients(); } catch { SEL_WEEK_ASSIGN.clients = []; }
+  if (!SEL_WEEK_ASSIGN) return;
+  selWeekAssignPaint();
+}
+function selWeekAssignPaint() {
+  const A = SEL_WEEK_ASSIGN, W = SEL_WEEK; if (!A || !W) return;
+  const wk = TPL_BY_ID[W.id]; if (!wk) return;
+  const client = (A.clients || []).find(c => c.id === A.clientUid) || null;
+  selPaint(`
+    <p><b>${esc(tplField(wk, 'nombre'))}</b></p>
+    <div class="eval-field"><label for="sel-wa-date">${esc(t('sel.startingMonday'))}</label><input type="date" id="sel-wa-date" value="${esc(A.monday)}"></div>
+    <div class="sel-sec-t">${esc(t('sel.yourStudents'))}</div>
+    <div class="sel-clients">${(A.clients || []).length ? A.clients.map(c => `<button type="button" class="sel-client${c.id === A.clientUid ? ' on' : ''}" data-sel-waclient="${esc(c.id)}"><b>${esc(c.name || c.email || c.id)}</b></button>`).join('') : `<p class="muted">${esc(t('sel.noStudents'))}</p>`}</div>
+    <div class="sel-actions"><button type="button" class="btn-primary" id="sel-wa-go" ${client ? '' : 'disabled'}>${esc(t('sel.assignWeek', { name: client ? (client.name || '') : '…', nombre: client ? (client.name || '') : '…' }))}</button>${selBackHTML()}</div>`);
+  const body = $('sel-float-body');
+  body.querySelector('[data-sel-back]').onclick = () => { selOpen(tplField(wk, 'nombre')); selWeekPaint(); };
+  $('sel-wa-date').onchange = e => { A.monday = e.target.value || A.monday; };
+  body.querySelectorAll('[data-sel-waclient]').forEach(b => b.onclick = () => { A.clientUid = b.dataset.selWaclient; selWeekAssignPaint(); });
+  const go = $('sel-wa-go');
+  if (go && client) go.onclick = () => selWeekAssignDo();
+}
+/* Construye los 7 días fechados de una semana para un alumno y
+   evalúa su carga; compartido por la asignación de semana. */
+function selWeekPlanDays(wk, marked, mondayISO) {
+  return wk.days.map((d, i) => {
+    const date = planISOAddDays(mondayISO, i);
+    const tpl = marked.has(i) && d.rutinaId ? TPL_BY_ID[d.rutinaId] : null;
+    if (!tpl) return { label: selWeekdayName(i), date, exercises: [], freeDay: true };
+    return { label: selWeekdayName(i), date, exercises: selPourTplDay(tpl, 0) };
+  });
+}
+async function selWeekAssignDo() {
+  const A = SEL_WEEK_ASSIGN, W = SEL_WEEK; if (!A || !W || !A.clientUid) return;
+  const wk = TPL_BY_ID[W.id]; if (!wk) return;
+  const client = (A.clients || []).find(c => c.id === A.clientUid) || null;
+  const cname = client ? (client.name || client.email || '') : '';
+  const days = selWeekPlanDays(wk, W.daysSel, A.monday);
+  const trainDays = days.filter(d => !d.freeDay);
+  let worst = null;
+  for (const d of trainDays) {
+    const load = selDayLoad(d.exercises.map(e => ({ exerciseId: e.exerciseId, sets: e.sets, source: d.label })));
+    if (!worst || load.minutes > worst.load.minutes) worst = { load, label: d.label };
+  }
+  const declared = client && client.entryTrainMins ? Number(client.entryTrainMins) : null;
+  const warned = worst ? selWarnEval(worst.load, declared).length > 0 : false;
+  if (worst) {
+    const ok = await selWarnGate({
+      whoName: cname, declaredMins: declared, load: worst.load,
+      blocks: trainDays.map(d => { const l = selDayLoad(d.exercises.map(e => ({ exerciseId: e.exerciseId, sets: e.sets }))); return { title: d.label, summary: t('sel.daySummary', { ex: l.exCount, sets: l.setsTotal, time: selFmtDur(l.minutes) }) }; }),
+      onReview: () => { if (SEL_WEEK_ASSIGN) { selOpen(t('sel.assign')); selWeekAssignPaint(); } }
+    });
+    if (!ok) return;
+  }
+  const gate = await planGateState(A.clientUid);
+  const hold = gate !== 'valid';
+  const uid = auth.currentUser.uid;
+  const data = {
+    clientUid: A.clientUid, title: tplField(wk, 'nombre'), notes: '', days,
+    active: false, startsAt: A.monday, endsAt: planISOAddDays(A.monday, 6),
+    sessionsPerWeek: trainDays.length, durationPreset: null,
+    createdBy: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    healthHold: hold, holdAuto: hold,
+    genSource: { kind: 'selweek', version: 1, weekTplId: wk.id },
+    assignedBy: uid
+  };
+  if (hold) data.holdSince = serverTimestamp();
+  if (warned) data.avisoAceptado = new Date().toISOString();
+  try { await addDoc(collection(db, 'training_plans'), data); }
+  catch { toast(t('common.error'), true); return; }
+  SEL_WEEK_ASSIGN = null;
+  toast(t('sel.planCreated'));
+  selClose();
+}
+
+/* §2.2 PLAN DIRECTO desde las rutinas marcadas: se turnan una por
+   día durante la duración elegida, desde la fecha elegida, para
+   uno mismo o para un alumno. La advertencia evalúa el día peor
+   del ciclo antes de crear. */
+let SEL_PD = null;
+async function selPlanDirectScreen() {
+  const rids = (window.LIBSELR && Array.isArray(window.LIBSELR.ids)) ? window.LIBSELR.ids.slice() : [];
+  if (!rids.length || !auth.currentUser) return;
+  try { await tplEnsure(); } catch {}
+  SEL_PD = { dur: 30, start: todayISO(), who: 'me', clientUid: null, clients: null };
+  selOpen(t('sel.createPlanDirect'));
+  if (ROLE === 'entrenador' || ROLE === 'administrador') {
+    try { SEL_PD.clients = await libAssignClients(); } catch { SEL_PD.clients = []; }
+  }
+  if (!SEL_PD) return;
+  selPlanDirectPaint();
+}
+function selPlanDirectPaint() {
+  const P = SEL_PD; if (!P) return;
+  const rids = (window.LIBSELR && Array.isArray(window.LIBSELR.ids)) ? window.LIBSELR.ids : [];
+  const isStaff = ROLE === 'entrenador' || ROLE === 'administrador';
+  const client = (P.clients || []).find(c => c.id === P.clientUid) || null;
+  const ready = P.who === 'me' || !!client;
+  selPaint(`
+    <p>${esc(t('sel.planIntro', { n: rids.length }))}</p>
+    <div class="sel-opt-row">
+      ${[14, 30, 90].map(d => `<button type="button" class="sel-opt${P.dur === d ? ' on' : ''}" data-sel-pd-dur="${d}">${esc(t(d === 14 ? 'sel.duration14' : d === 30 ? 'sel.duration30' : 'sel.duration90'))}</button>`).join('')}
+    </div>
+    <div class="eval-field"><label for="sel-pd-start">${esc(t('train.dates.start'))}</label><input type="date" id="sel-pd-start" value="${esc(P.start)}"></div>
+    ${isStaff ? `<div class="sel-sec-t">${esc(t('sel.forWhom'))}</div>
+    <div class="sel-opt-row">
+      <button type="button" class="sel-opt${P.who === 'me' ? ' on' : ''}" data-sel-pd-who="me">${esc(t('sel.forMe'))}</button>
+      <button type="button" class="sel-opt${P.who === 'student' ? ' on' : ''}" data-sel-pd-who="student">${esc(t('sel.forStudent'))}</button>
+    </div>
+    ${P.who === 'student' ? `<div class="sel-clients">${(P.clients || []).length ? P.clients.map(c => `<button type="button" class="sel-client${c.id === P.clientUid ? ' on' : ''}" data-sel-pd-client="${esc(c.id)}"><b>${esc(c.name || c.email || c.id)}</b></button>`).join('') : `<p class="muted">${esc(t('sel.noStudents'))}</p>`}</div>` : ''}` : ''}
+    <div class="sel-actions"><button type="button" class="btn-primary" id="sel-pd-go" ${ready ? '' : 'disabled'}>${esc(t('sel.createPlanDirect'))}</button>${selBackHTML()}</div>`);
+  const body = $('sel-float-body');
+  body.querySelector('[data-sel-back]').onclick = () => selClose();
+  body.querySelectorAll('[data-sel-pd-dur]').forEach(b => b.onclick = () => { P.dur = Number(b.dataset.selPdDur); selPlanDirectPaint(); });
+  body.querySelectorAll('[data-sel-pd-who]').forEach(b => b.onclick = () => { P.who = b.dataset.selPdWho; selPlanDirectPaint(); });
+  body.querySelectorAll('[data-sel-pd-client]').forEach(b => b.onclick = () => { P.clientUid = b.dataset.selPdClient; selPlanDirectPaint(); });
+  $('sel-pd-start').onchange = e => { P.start = e.target.value || P.start; };
+  const go = $('sel-pd-go');
+  if (go && ready) go.onclick = () => selPlanDirectDo();
+}
+async function selPlanDirectDo() {
+  const P = SEL_PD; if (!P) return;
+  const rids = (window.LIBSELR && Array.isArray(window.LIBSELR.ids)) ? window.LIBSELR.ids.slice() : [];
+  const tpls = rids.map(id => TPL_BY_ID[id]).filter(x => x && !tplIsWeek665(x));
+  if (!tpls.length) return;
+  const uid = auth.currentUser.uid;
+  const targetUid = P.who === 'student' ? P.clientUid : uid;
+  if (!targetUid) return;
+  const client = (P.clients || []).find(c => c.id === targetUid) || null;
+  const targetName = P.who === 'student' ? (client ? (client.name || client.email || '') : '') : ((UDATA && (UDATA.name || UDATA.displayName)) || '');
+  const days = [];
+  for (let k = 0; k < P.dur; k++) {
+    const tpl = tpls[k % tpls.length];
+    const date = planISOAddDays(P.start, k);
+    const dow = new Date(date + 'T12:00:00').getDay();
+    days.push({ label: selWeekdayName((dow + 6) % 7), date, exercises: selPourTplDay(tpl, 0) });
+  }
+  let worst = null;
+  for (const tpl of tpls) {
+    const load = selDayLoad(selLoadItemsFromTplDay(tpl, 0));
+    if (!worst || load.minutes > worst.load.minutes) worst = { load, tpl };
+  }
+  const declared = P.who === 'student' ? (client && client.entryTrainMins ? Number(client.entryTrainMins) : null) : (UDATA && UDATA.entryTrainMins ? Number(UDATA.entryTrainMins) : null);
+  const warned = worst ? selWarnEval(worst.load, declared).length > 0 : false;
+  if (worst) {
+    const ok = await selWarnGate({
+      whoName: targetName, declaredMins: declared, load: worst.load,
+      blocks: tpls.map(tpl => { const l = selDayLoad(selLoadItemsFromTplDay(tpl, 0)); return { title: tplField(tpl, 'nombre'), summary: t('sel.daySummary', { ex: l.exCount, sets: l.setsTotal, time: selFmtDur(l.minutes) }) }; }),
+      onReview: () => { if (SEL_PD) { selOpen(t('sel.createPlanDirect')); selPlanDirectPaint(); } }
+    });
+    if (!ok) return;
+  }
+  const gate = await planGateState(targetUid);
+  const hold = gate !== 'valid';
+  const title = tpls.length === 1 ? tplField(tpls[0], 'nombre') : t('sel.planTitleMulti', { first: tplField(tpls[0], 'nombre'), n: tpls.length - 1 });
+  const data = {
+    clientUid: targetUid, title, notes: '', days,
+    active: false, startsAt: P.start, endsAt: planISOAddDays(P.start, P.dur - 1),
+    sessionsPerWeek: 7, durationPreset: null,
+    createdBy: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    healthHold: hold, holdAuto: hold,
+    genSource: { kind: 'selplan', version: 1, routineIds: rids }
+  };
+  if (targetUid !== uid) data.assignedBy = uid;
+  if (hold) data.holdSince = serverTimestamp();
+  if (warned) data.avisoAceptado = new Date().toISOString();
+  try { await addDoc(collection(db, 'training_plans'), data); }
+  catch { toast(t('common.error'), true); return; }
+  SEL_PD = null;
+  toast(t('sel.planCreated'));
+  if (window.libSelRClear) window.libSelRClear();
+  selClose();
+}
+
+/* ---- 665 · CAMBIO DE EJERCICIO (§6) ---------------------------
+   Pantalla compartida: la cabecera dice la regla y las series que
+   se conservan; las alternativas comparten el grupo principal
+   estructurado de la ficha que sale (respaldo: el grupo libre) y
+   el buscador del final sale del grupo. onPick(newId) aplica el
+   cambio en la superficie llamante; tras cambiar, la pantalla
+   ofrece «Deshacer» (vuelve a llamar con el id original). */
+function selSwapAlternatives(cur) {
+  const code = selPrimaryOf(cur);
+  let alts = code ? LIB.filter(e => e.id !== cur.id && selPrimaryOf(e) === code) : [];
+  if (!alts.length && cur.grupo_muscular_es) alts = LIB.filter(e => e.id !== cur.id && e.grupo_muscular_es === cur.grupo_muscular_es);
+  return alts.sort((a, b) => ((b.equipo_es === cur.equipo_es ? 1 : 0) - (a.equipo_es === cur.equipo_es ? 1 : 0)) || libNameOf(a).localeCompare(libNameOf(b)));
+}
+function selSwapOpen(opts) {
+  const cur = selEntryOf(opts.exId);
+  if (!cur) return;
+  try { libEnsure(); } catch {}
+  selOpen(t('sel.swap'));
+  const paintDone = newId => {
+    const ne = selEntryOf(newId);
+    selPaint(`
+      <p><b>${esc(t('sel.swapped', { name: ne ? libNameOf(ne) : newId }))}</b></p>
+      <p class="muted">${esc(t('sel.swapKeeps', { sets: opts.setsText }))}</p>
+      <div class="sel-actions"><button type="button" class="btn-ghost" id="sel-swap-undo">${esc(t('sel.undo'))}</button>${selBackHTML()}</div>`);
+    const body = $('sel-float-body');
+    body.querySelector('[data-sel-back]').onclick = () => selClose();
+    $('sel-swap-undo').onclick = () => { opts.onPick(opts.exId); paintMain(); };
+  };
+  const rowHTML = e => `<div class="sel-swap-row">${e.foto_url ? `<img class="sel-thumb" src="${esc(e.foto_url)}" alt="" loading="lazy" onerror="this.remove()">` : '<span class="sel-thumb sel-thumb-ph">🏋️</span>'}<span class="sel-cr-name">${esc(libNameOf(e))}<br><span class="muted">${esc([libField(e, 'grupo_muscular'), libField(e, 'equipo')].filter(Boolean).join(' · '))}</span></span><button type="button" class="btn-primary btn-sm" data-sel-swap-pick="${esc(e.id)}">${esc(t('sel.useThis'))}</button></div>`;
+  const paintMain = () => {
+    const alts = selSwapAlternatives(cur);
+    selPaint(`
+      <div class="sel-swap-head">${cur.foto_url ? `<img class="sel-thumb" src="${esc(cur.foto_url)}" alt="" onerror="this.remove()">` : ''}<span><b>${esc(libNameOf(cur))}</b><br><span class="sel-pill">${esc(t('sel.swapSetsHere', { sets: opts.setsText }))}</span></span></div>
+      <p class="sel-swap-rule">${esc(t('sel.swapKeeps', { sets: opts.setsText }))}</p>
+      <div class="sel-sec-t">${esc(t('sel.swapAlts'))}</div>
+      <div id="sel-swap-list">${alts.slice(0, 12).map(rowHTML).join('') || `<p class="muted">${esc(t('train.sub.none'))}</p>`}</div>
+      <div class="sel-sec-t">${esc(t('sel.searchAnother'))}</div>
+      <label class="search-box sel-search"><input type="search" id="sel-swap-q" placeholder="${esc(t('sel.searchAnother'))}" autocomplete="off"></label>
+      <div class="sel-actions">${selBackHTML()}</div>`);
+    const body = $('sel-float-body');
+    body.querySelector('[data-sel-back]').onclick = () => selClose();
+    const wire = () => body.querySelectorAll('[data-sel-swap-pick]').forEach(b => b.onclick = () => { opts.onPick(b.dataset.selSwapPick); paintDone(b.dataset.selSwapPick); });
+    wire();
+    const qi = $('sel-swap-q');
+    qi.oninput = () => {
+      clearTimeout(qi._t);
+      qi._t = setTimeout(() => {
+        const q = libNorm(qi.value || '');
+        const box = $('sel-swap-list'); if (!box) return;
+        if (!q) { box.innerHTML = selSwapAlternatives(cur).slice(0, 12).map(rowHTML).join(''); wire(); return; }
+        const hits = LIB.filter(e => e.id !== cur.id && (libNorm(e.nombre_es || '').includes(q) || libNorm(e.nombre_en || '').includes(q))).slice(0, 12);
+        box.innerHTML = hits.map(rowHTML).join('') || `<p class="muted">${esc(t('train.sub.none'))}</p>`;
+        wire();
+      }, 200);
+    };
+  };
+  paintMain();
+}
+
+/* Puentes para la vista Biblioteca (view-library.js): la barra y
+   los bloques llaman a estas acciones; la lista de semanas y el
+   detector de semana los lee la vista para pintar sus bloques. */
+window.selAddToday = selAddToday;
+window.selCreateRoutineScreen = selCreateRoutineScreen;
+window.selGroupScreen = selGroupScreen;
+window.selAssignScreen = selAssignScreen;
+window.selAddToRoutineScreen = selAddToRoutineScreen;
+window.selShare = selShare;
+window.selDistHTML = selDistHTML;
+window.selGroupKindName = selGroupKindName;
+window.selWeekList = selWeekList;
+window.selWeekOpen = selWeekOpen;
+window.selWeekCreateFromSelection = selWeekCreateFromSelection;
+window.selPlanDirectScreen = selPlanDirectScreen;
+window.selSwapOpen = selSwapOpen;
+window.tplIsWeek665 = tplIsWeek665;
+
 /* El formulario de la ficha es UNO para los dos roles (decisión
    2026-10-24: el alta del entrenador trae los mismos campos que la
    creación del administrador): nombres ES/EN, grupo muscular,
@@ -66238,8 +67210,10 @@ function tplRenderList() {
   if (TPL_STATE !== 'ok' || !TPL) { box.innerHTML = ''; tplFoldCount(null); return; }
   /* N-09: el editor solo lista las plantillas que este rol puede LEER
      (las de fábrica para todos; las de entrenador, solo su autor y el
-     administrador; las privadas, solo su dueño y el administrador). */
-  const vis = TPL.filter(tplCanRead);
+     administrador; las privadas, solo su dueño y el administrador).
+     665: las SEMANAS (tplIsWeek665) no son plantillas de vertido:
+     viven en su bloque de la Biblioteca y aquí no se listan. */
+  const vis = TPL.filter(t => tplCanRead(t) && !tplIsWeek665(t));
   tplFoldCount(vis);
   box.innerHTML = vis.map(tpl => {
     const can = tplCanEdit(tpl);
@@ -66299,6 +67273,7 @@ function tplItemPour(te) {
 async function tplApply(id) {
   const tpl = TPL_BY_ID[id];
   if (!tpl) return;
+  if (tplIsWeek665(tpl)) return; // 665: una semana no se vuelca como plantilla (se asigna desde su pantalla)
   if (tplEditorIsDirty() && !confirm(t('train.tpl.replaceConfirm'))) return;
   /* La biblioteca resuelve nombres y enlaces (las plantillas NO
      guardan nombres de ejercicio: se resuelven por exerciseId,
@@ -66560,7 +67535,8 @@ async function routineScreenOpen(tplId) {
   let h = `<button type="button" class="btn-ghost rtn-back" data-rtn-back="1">${esc(t('routines.back'))}</button>`;
   if (obj) h += `<p class="rtn-obj">${esc(obj)}</p>`;
   if (split) h += `<div class="rtn-split"><span class="rtn-split-lab">${esc(t('routines.split'))}</span> ${esc(split)}</div>`;
-  h += `<div class="rtn-rows">` + (day0.exercises || []).map(te => {
+  const canEdit665 = tplCanEdit(tpl);
+  h += `<div class="rtn-rows">` + (day0.exercises || []).map((te, ei) => {
     const pour = tplItemPour(te);
     const exItem = { exerciseId: te.exerciseId || '' };
     if (pour.variantIndex !== undefined) exItem.variantIndex = pour.variantIndex;
@@ -66572,6 +67548,7 @@ async function routineScreenOpen(tplId) {
       ${photo ? `<img class="rtn-thumb" src="${esc(photo)}" alt="" loading="lazy" decoding="async">` : `<div class="rtn-thumb rtn-thumb-soft" aria-hidden="true">🏋️</div>`}
       <div class="rtn-main"><div class="rtn-name">${esc(te.exerciseId ? (trainExName(exItem) || te.nombre_libre || te.exerciseId) : (te.nombre_libre || ''))}</div>
       ${dose ? `<div class="rtn-dose">${esc(dose)}</div>` : ''}${pour.nota ? `<div class="rtn-note">${esc(pour.nota)}</div>` : ''}</div>
+      ${canEdit665 && te.exerciseId ? `<button type="button" class="rtn-swap" data-rtn-swap="${ei}" aria-label="${esc(t('sel.swap'))}" title="${esc(t('sel.swap'))}">⇄</button>` : ''}
     </div>`;
   }).join('') + `</div>`;
   if (src) h += `<p class="rtn-source">${esc(t('routines.source'))}: ${esc(src)}</p>`;
@@ -66585,6 +67562,20 @@ async function routineScreenOpen(tplId) {
     const open = () => { const id = row.dataset.rtnEx; if (!id) return; const vi = row.dataset.rtnVi != null ? Number(row.dataset.rtnVi) : undefined; libCardOpen(id, Number.isInteger(vi) ? vi : undefined); };
     row.onclick = open;
     row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+  });
+  /* 665 (§6): el botón ⇄ de cada fila (solo si puede editar la
+     plantilla) abre la pantalla de cambio; escribe en la
+     plantilla conservando series, repeticiones y nota de la
+     ranura (variantIndex/dictLoad son de la ficha que sale). */
+  body.querySelectorAll('[data-rtn-swap]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const ei = Number(b.dataset.rtnSwap);
+    const te = ((tpl.days || [])[0] || {}).exercises[ei];
+    if (!te || !te.exerciseId) return;
+    const sets = te.series != null ? String(te.series) : '';
+    const reps = te.repeticiones != null ? String(te.repeticiones) : '';
+    const dose = reps ? (sets ? sets + ' × ' + reps : reps) : (sets || '3');
+    selSwapOpen({ exId: te.exerciseId, setsText: dose, onPick: newId => routineScreenSwapDo(tplId, ei, newId) });
   });
   const todayBtn = body.querySelector('[data-rtn-today]');
   if (todayBtn) todayBtn.onclick = () => routineDoToday(tplId);
@@ -66640,8 +67631,27 @@ async function routineDoToday(tplId) {
 /* «ASIGNAR» (D5, solo entrenador/administrador): dentro de la
    misma pantalla — elegir alumno (el alcance de libAssignClients)
    y luego el día de SU plan activo; el vertido escribe con el
-   patrón exacto de libAssignDoConfirm. En este destino NO existe
-   sistema de advertencia de carga: no se inventa ninguno. */
+   patrón exacto de libAssignDoConfirm. La advertencia de carga
+   (§7 del informe de la 665) se engancha en routineAssignDo. */
+/* 665 (§6): el cambio desde la pantalla de la rutina escribe en
+   la plantilla (relectura fresca + merge de days, el patrón de
+   selAddToRoutineDo) y repinta la pantalla. */
+async function routineScreenSwapDo(tplId, ei, newId) {
+  try {
+    const ref = doc(db, 'routine_templates', tplId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) { toast(t('common.error'), true); return; }
+    const prev = snap.data();
+    const days = (prev.days || []).map(d => ({ ...d, exercises: [...((d && d.exercises) || [])] }));
+    if (!days[0] || !days[0].exercises[ei]) { toast(t('common.error'), true); return; }
+    const next = { ...days[0].exercises[ei], exerciseId: newId };
+    delete next.variantIndex; delete next.dictLoad;
+    days[0].exercises[ei] = next;
+    await setDoc(ref, { days, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid }, { merge: true });
+    TPL_STATE = 'idle'; await tplEnsure();
+    routineScreenOpen(tplId);
+  } catch { toast(t('common.error'), true); }
+}
 async function routineAssignOpen(tplId) {
   const body = $('routine-float-body');
   if (!body) return;
@@ -66705,6 +67715,28 @@ async function routineAssignDo(tplId, plan, di) {
       return e;
     });
     const dd = planDedupList(days[di].exercises, incoming);
+    /* 665 (§7.4): la advertencia de carga gobierna también este
+       destino — la 664 lo dejó declarado sin sistema de aviso —.
+       Se evalúa el día RESULTANTE (lo que ya había + lo que entra,
+       con su origen distinguido para el motivo «se repite»); si
+       avisa y la persona lo acepta, la marca avisoAceptado viaja
+       en la misma escritura. «Déjame revisar» no guarda nada: la
+       pantalla de días de la rutina sigue abierta detrás. */
+    const stu665 = (await libAssignClients()).find(c => c.id === plan.clientUid) || null;
+    const beforeItems665 = days[di].exercises.filter(e => e && e.exerciseId).map(e => ({ exerciseId: e.exerciseId, sets: e.sets, source: 'prev' }));
+    const keptItems665 = dd.kept.filter(e => e && e.exerciseId).map(e => ({ exerciseId: e.exerciseId, sets: e.sets, source: tplId }));
+    const fullLoad665 = selDayLoad(beforeItems665.concat(keptItems665));
+    const declared665 = stu665 && stu665.entryTrainMins ? Number(stu665.entryTrainMins) : null;
+    const warned665 = selWarnEval(fullLoad665, declared665).length > 0;
+    if (warned665) {
+      const incLoad665 = selDayLoad(keptItems665);
+      const ok665 = await selWarnGate({
+        whoName: stu665 ? (stu665.name || stu665.email || '') : '',
+        declaredMins: declared665, load: fullLoad665,
+        blocks: [{ title: tplField(tpl, 'nombre'), summary: t('sel.daySummary', { ex: incLoad665.exCount, sets: incLoad665.setsTotal, time: selFmtDur(incLoad665.minutes) }) }]
+      });
+      if (!ok665) return;
+    }
     /* 653 (R2): el grupo de la plantilla viaja también en esta
        vía (asignar rutina a un día existente): los idx se
        traducen a las posiciones anexadas que sobreviven a la
@@ -66722,7 +67754,9 @@ async function routineAssignDo(tplId, plan, di) {
     }
     days[di].exercises = [...days[di].exercises, ...dd.kept];
     await addDoc(collection(db, 'training_plans'), { ...prev, isSnapshot: true, sourcePlanId: plan.id, snapshotAt: serverTimestamp(), active: false });
-    await setDoc(ref, { days, updatedAt: serverTimestamp() }, { merge: true });
+    const upd665 = { days, updatedAt: serverTimestamp() };
+    if (warned665) upd665.avisoAceptado = new Date().toISOString();
+    await setDoc(ref, upd665, { merge: true });
     routineScreenClose();
     toast(t('routines.assignedDone'));
     if (dd.omitted.length) planDupToastOmitted(dd.omitted.length);
@@ -67042,6 +68076,7 @@ function mybExCardHTML(ex, di, ei) {
     <div class="myb-ex-ctrls">
       <div class="myb-ctl"><label for="myb-sets-${di}-${ei}">${esc(t('train.n09.setsPh'))}</label><input type="text" id="myb-sets-${di}-${ei}" data-myb-sets="${di}-${ei}" value="${esc(ex.series || '')}"></div>
       <div class="myb-ctl"><label for="myb-reps-${di}-${ei}">${esc(t('train.n09.repsPh'))}</label><input type="text" id="myb-reps-${di}-${ei}" data-myb-reps="${di}-${ei}" value="${esc(ex.repeticiones || '')}"></div>
+      ${ex.exerciseId ? `<button type="button" class="btn-ghost btn-sm myb-swap" data-myb-swap="${di}-${ei}">⇄ ${esc(t('sel.swap'))}</button>` : ''}
     </div>
   </div>`;
 }
@@ -67118,6 +68153,23 @@ function mybSheetRender() {
   }));
   sheet.querySelectorAll('[data-myb-delday]').forEach(b => b.onclick = () => { mybHarvest(); const di = Number(b.dataset.mybDelday); MYB.days.splice(di, 1); if (!MYB.days.length) MYB.days.push({ label: '', exercises: [] }); MYB_OPEN_DAY = Math.min(di, MYB.days.length - 1); mybSheetRender(); });
   sheet.querySelectorAll('[data-myb-delex]').forEach(b => b.onclick = () => { mybHarvest(); const [di, ei] = b.dataset.mybDelex.split('-').map(Number); MYB.days[di].exercises.splice(ei, 1); mybSheetRender(); });
+  /* 665 (§6): «Cambiar por otro ejercicio» en la tarjeta del
+     constructor — la pantalla de cambio conserva las series y las
+     repeticiones de la ranura (solo cambian ficha y nombre). */
+  sheet.querySelectorAll('[data-myb-swap]').forEach(b => b.onclick = () => {
+    mybHarvest();
+    const [di, ei] = b.dataset.mybSwap.split('-').map(Number);
+    const ex = MYB.days[di] && MYB.days[di].exercises[ei];
+    if (!ex || !ex.exerciseId) return;
+    const setsText = (ex.series || '3') + (ex.repeticiones ? ' × ' + ex.repeticiones : '');
+    selSwapOpen({ exId: ex.exerciseId, setsText, onPick: newId => {
+      const e2 = selEntryOf(newId); if (!e2) return;
+      const row = MYB.days[di] && MYB.days[di].exercises[ei];
+      if (!row) return;
+      row.exerciseId = newId; row.name = libNameOf(e2);
+      mybSheetRender();
+    } });
+  });
   sheet.querySelectorAll('[data-myb-door]').forEach(b => b.onclick = () => { mybHarvest(); mybPickOpen(Number(b.dataset.mybDoor)); });
   $('myb-addday').onclick = () => { mybHarvest(); MYB.days.push({ label: '', exercises: [] }); MYB_OPEN_DAY = MYB.days.length - 1; mybSheetRender(); };
   $('myb-cancel').onclick = () => { MYB = null; renderMyBuilder(); };
@@ -67287,6 +68339,10 @@ async function mybSave() {
   renderMyBuilder();
 }
 function mybOpenEdit(tpl) {
+  /* 665: una semana no se edita en el constructor de rutinas (sus
+     días referencian rutinas; el constructor los destruiría):
+     se abre en su pantalla de semana. */
+  if (tpl && tplIsWeek665(tpl)) { selWeekOpen(tpl.id); return; }
   if (!tpl || tplVisibility(tpl) !== 'private' || !tplCanEdit(tpl)) { toast(t('train.n09.lockedNote'), true); return; }
   MYB = {
     editId: tpl.id, name: tplField(tpl, 'nombre'),

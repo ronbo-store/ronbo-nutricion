@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261204-programa">
+<link rel="stylesheet" href="styles.css?v=20261204-seleccion">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2566,6 +2566,20 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="lib-assign-body"></div>
   </div>
 
+  <!-- 665 · HOJA DE LA SELECCIÓN: el mismo molde de
+       #lib-assign-float; el cuerpo lo pinta el núcleo
+       (selOpen/selPaint) con las pantallas de la selección:
+       crear rutina, grupo, asignar, añadir a una rutina, semana,
+       plan directo, cambio de ejercicio y la advertencia de
+       carga. La hoja no escribe nada por sí misma. -->
+  <div class="act-float act-sheet" id="sel-float" style="display:none" role="dialog">
+    <div class="pend-head">
+      <h2 id="sel-float-title"></h2>
+      <button type="button" class="pend-close" id="btn-sel-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div id="sel-float-body"></div>
+  </div>
+
   <!-- ============ VISTA: MI PERFIL (perfil-visible, 2026-10-24) ============
        Superficie propia y ÚNICA del perfil: tarjeta básica del usuario
        con sesión (#profile-card-box, la pinta renderProfileView) y, solo
@@ -2918,12 +2932,17 @@ cuando no hay declaración legible (decisión 5). -->
     <div class="lib592-headrow">
       <h2><span data-i18n="libadm.title">📚 Exercise library</span> <span class="h2-sub" id="lib-role-sub">· administrator</span></h2>
       <button type="button" class="btn-primary btn-sm" id="lib-admin-new" data-i18n="libadm.new">＋ New exercise</button>
+      <button type="button" class="btn-ghost btn-sm" id="lib-sel-btn" data-i18n="sel.select">Select</button>
     </div>
     <button type="button" class="prog569-line lib592-hintline" id="lib592-hint-btn" aria-expanded="false"><span class="p569-tx" data-i18n="lib592.whatIs">What is this view?</span><span class="p569-chev" aria-hidden="true">▾</span></button>
     <p class="progress-hint" id="lib-hint" data-i18n="libadm.hint" style="display:none">The library that feeds the plan editor. Everyone reads it; trainers contribute new exercises and the administrator approves them before they appear for everyone. Edits apply to the library itself — plans already saved keep their own copies.</p>
     <!-- 664: bloque «Rutinas» de la Biblioteca — lo pinta la
          vista (libRenderRoutines): nace plegado en su línea. -->
     <div id="lib-routines-box"></div>
+    <!-- 665: bloque «Semanas» de la Biblioteca — lo pinta la
+         vista (libRenderWeeks) con las semanas del núcleo
+         (selWeekList); nace plegado en su línea, como Rutinas. -->
+    <div id="lib-weeks-box"></div>
     <!-- 655: puerta «Conoce tu equipo» DENTRO de la pestaña
          (decisión D3 de Ronald) — la pinta la vista
          (libRenderEquipDoor): una línea-puerta que abre el
@@ -2935,6 +2954,9 @@ cuando no hay declaración legible (decisión 5). -->
     <div class="eval-actions" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
       <label class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="lib-admin-q" data-i18n-ph="libadm.search" placeholder="Search by name, muscle group or equipment…" autocomplete="off"></label>
     </div>
+    <!-- 665: barra de selección (la pinta la vista cuando el modo
+         selección está activo; pegajosa sobre la lista). -->
+    <div id="lib-sel-bar"></div>
     <div id="lib-admin-chips" class="libcat-chips"></div>
     <div id="lib-admin-subchips" class="libcat-chips libcat-subchips"></div>
     <div class="libcat-filters">
@@ -4005,7 +4027,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261204-programa"></script>
+<script type="module" src="app.js?v=20261204-seleccion"></script>
 
 </body>
 </html>

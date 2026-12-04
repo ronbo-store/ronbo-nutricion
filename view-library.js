@@ -30,7 +30,11 @@
  * libFacetCounted, libFacetBtnFace, libFacetBtnWire,
  * libFacetValueLabel, libThumbSrc, ytThumbOf, libCardOpen,
  * libOpenEditor, libMemPut, libMemDrop, libAssignOpen, coverSync,
- * routinesList, routineScreenOpen, equipOpen, isAutonomousUser), enlaces del SDK (auth, db,
+ * routinesList, routineScreenOpen, equipOpen, isAutonomousUser,
+ * selDistHTML, selGroupKindName, selAddToday, selCreateRoutineScreen,
+ * selGroupScreen, selAssignScreen, selAddToRoutineScreen, selShare,
+ * selWeekList, selWeekOpen, selWeekCreateFromSelection,
+ * selPlanDirectScreen, tplIsWeek665), enlaces del SDK (auth, db,
  * setDoc, deleteDoc, doc, serverTimestamp) y estado/constantes
  * (ROLE, LANG, LIB, LIB_BY_ID, LIB_OWN, LIB_PENDING, LIB_STATE,
  * LIBADM_WRITE_ENABLED, LIB_CAT_ORDER, LIB_LEVEL_ORDER) —. La
@@ -69,6 +73,14 @@
    como estaban. Las reglas del paquete son la barrera real; la
    interfaz solo ofrece lo que cada rol puede hacer. */
 const LIBADM_F = { group: '', cat: '', level: '' }; // facetas de la vista (paquete de categorías): grupo (chip) + categoría + nivel
+/* 665 · SELECCIÓN: el estado de la selección vive en la VISTA
+   (ids en el orden en que se marcaron) y el núcleo lo lee por
+   window.LIBSEL / window.LIBSELR para sus pantallas de acción
+   (#sel-float) y lo limpia por window.libSelClear/libSelRClear.
+   LIBSEL = ejercicios del catálogo (staff); LIBSELR = rutinas
+   diarias del bloque «Rutinas» (todos los roles de la vista). */
+const LIBSEL = { on: false, ids: [], moreOpen: false };
+const LIBSELR = { on: false, ids: [] };
 /* AUTH-592 (pliegues nº 10): estado de los tres pliegues de la
    vista — el texto explicativo fijo, la bandeja del
    administrador y «Mis aportes» nacen recogidos en su línea
@@ -93,6 +105,7 @@ async function renderLibrary() {
     hideA('lib-admin-new'); hideA('lib592-hint-btn'); hideA('lib-hint');
     hideA('lib-pending-box'); hideA('lib-admin-chips'); hideA('lib-admin-subchips');
     hideA('lib-admin-count'); hideA('lib-admin-list'); hideA('lib-mine-box');
+    hideA('lib-sel-btn'); hideA('lib-sel-bar');
     const qA = $('lib-admin-q'); if (qA) { const cA = qA.closest('.eval-actions'); if (cA) cA.style.display = 'none'; }
     const fA = $('lib-admin-filters-btn'); if (fA) { const cF = fA.closest('.libcat-filters'); if (cF) cF.style.display = 'none'; }
     await libEnsure();
@@ -101,6 +114,7 @@ async function renderLibrary() {
        alumno autónomo, como el bloque Rutinas: no está en la
        lista de ocultación de arriba a propósito. */
     libRenderEquipDoor();
+    libRenderWeeks();
     return;
   }
   const sub = $('lib-role-sub');
@@ -138,13 +152,24 @@ async function renderLibrary() {
      repintar (240 fichas: el repintado de 40 filas por tecla se
      notaba en aparatos justos). */
   if (q && !q.dataset.wired) { q.dataset.wired = '1'; let qt = 0; q.addEventListener('input', () => { if (qt) clearTimeout(qt); qt = setTimeout(() => { qt = 0; libAdminListReset(); }, 150); }); }
+  /* 665: el botón «Seleccionar» de la cabecera enciende/apaga el
+     modo selección del catálogo; la barra (#lib-sel-bar) la pinta
+     libSelBarPaint y las filas cambian su botón «Acciones» por el
+     círculo de marcado (libAdminRowHTML). */
+  const sb = $('lib-sel-btn');
+  if (sb && !sb.dataset.wired) {
+    sb.dataset.wired = '1';
+    sb.onclick = () => { if (LIBSEL.on) libSelClear(); else { LIBSEL.on = true; libSelBarPaint(); libAdminRenderList(); } };
+  }
   await libEnsure();
   LIBADM_SHOWN = LIB_CHUNK;
   libRenderRoutines();
   libRenderEquipDoor();
+  libRenderWeeks();
   libRenderTray();
   libAdminRenderList();
   libRenderMine();
+  libSelBarPaint();
 }
 /* 655 · PUERTA «CONOCE TU EQUIPO» (D3): la puerta del glosario
    vive DENTRO de esta pestaña, bajo el bloque Rutinas, como una
@@ -225,20 +250,136 @@ async function libRenderRoutines() {
   try { list = await routinesList(); } catch { list = []; }
   let h = `<button type="button" class="prog569-line lib592-foldline" data-lib664-routines aria-expanded="${LIB664_ROUTINES_OPEN ? 'true' : 'false'}"><span class="p569-tx">${esc(t('routines.title'))} · ${list.length}</span><span class="p569-chev" aria-hidden="true">${LIB664_ROUTINES_OPEN ? '▴' : '▾'}</span></button>`;
   if (LIB664_ROUTINES_OPEN) {
-    h += list.length ? list.map(r => `
-    <div class="user-row lib-ex-row lib-card-row rtn-card" data-lib664-routine="${esc(r.id)}" role="button" tabindex="0">
+    /* 665: la fila de encendido del modo selección de rutinas
+       (crear semana / plan directo); con el modo activo, las
+       tarjetas marcan en vez de abrir y la barra va al final. */
+    h += `<div class="selr-toggle-row"><button type="button" class="btn-ghost btn-sm" data-libselr-toggle>${esc(LIBSELR.on ? t('sel.cancel') : t('sel.select'))}</button>${LIBSELR.on ? `<span class="muted">${esc(t('sel.tapRoutineHint'))}</span>` : ''}</div>`;
+    h += list.length ? list.map(r => {
+      const marked = LIBSELR.on && LIBSELR.ids.includes(r.id);
+      return `
+    <div class="user-row lib-ex-row lib-card-row rtn-card${marked ? ' sel-on' : ''}" data-lib664-routine="${esc(r.id)}" role="button" tabindex="0">
+      ${LIBSELR.on ? `<button type="button" class="sel-circle${marked ? ' on' : ''}" data-libselr-circle="${esc(r.id)}" aria-label="${esc(r.name)}">${marked ? '✓' : ''}</button>` : ''}
       ${(r.firstExId && LIB_BY_ID[r.firstExId]) ? libCardMediaHTML(LIB_BY_ID[r.firstExId]) : `<div class="lib-thumb lib-thumb-soft" aria-hidden="true"><span class="lib-thumb-glyph">🏋️</span></div>`}
       <div class="lib-card-main"><div><b>${esc(r.name)}</b>${r.objective ? `<br><span class="muted">${esc(r.objective)}</span>` : ''}<br><span class="muted">${esc(t('routines.exCount', { n: r.exCount }))}</span></div></div>
-    </div>`).join('') : `<div class="wempty">${esc(t('routines.empty'))}</div>`;
+    </div>`;
+    }).join('') : `<div class="wempty">${esc(t('routines.empty'))}</div>`;
+    if (LIBSELR.on && LIBSELR.ids.length) {
+      const n = LIBSELR.ids.length;
+      h += `<div class="sel-bar sel-bar-routines">
+        <div class="sel-bar-top"><span class="sel-bar-count">${esc(n === 1 ? t('sel.routinesSelected1') : t('sel.routinesSelectedN', { n }))}</span></div>
+        <div class="sel-bar-btns">
+          <button type="button" class="btn-primary" data-selr-week>${esc(t('sel.createWeek'))}</button>
+          <button type="button" class="btn-ghost" data-selr-plan>${esc(t('sel.createPlanDirect'))}</button>
+          <button type="button" class="btn-ghost" data-selr-cancel>${esc(t('sel.cancel'))}</button>
+        </div>
+      </div>`;
+    }
   }
   box.innerHTML = h;
   const fb = box.querySelector('[data-lib664-routines]');
   if (fb) fb.onclick = () => { LIB664_ROUTINES_OPEN = !LIB664_ROUTINES_OPEN; libRenderRoutines(); };
+  const tg = box.querySelector('[data-libselr-toggle]');
+  if (tg) tg.onclick = () => { if (LIBSELR.on) libSelRClear(); else { LIBSELR.on = true; libRenderRoutines(); } };
+  box.querySelectorAll('[data-libselr-circle]').forEach(b => b.onclick = e => { e.stopPropagation(); libSelRToggle(b.dataset.libselrCircle); });
+  const wk = box.querySelector('[data-selr-week]'); if (wk) wk.onclick = () => selWeekCreateFromSelection();
+  const pl = box.querySelector('[data-selr-plan]'); if (pl) pl.onclick = () => selPlanDirectScreen();
+  const cx = box.querySelector('[data-selr-cancel]'); if (cx) cx.onclick = () => libSelRClear();
   box.querySelectorAll('[data-lib664-routine]').forEach(c => {
-    const open = () => routineScreenOpen(c.dataset.lib664Routine);
+    const open = () => { if (LIBSELR.on) { libSelRToggle(c.dataset.lib664Routine); return; } routineScreenOpen(c.dataset.lib664Routine); };
     c.onclick = open;
     c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
   });
+}
+function libSelRToggle(id) {
+  const i = LIBSELR.ids.indexOf(id);
+  if (i >= 0) LIBSELR.ids.splice(i, 1); else LIBSELR.ids.push(id);
+  libRenderRoutines();
+}
+function libSelRClear() { LIBSELR.on = false; LIBSELR.ids = []; libRenderRoutines(); }
+
+/* 665 · BLOQUE «SEMANAS»: la misma línea plegada de la casa; las
+   semanas las lee del núcleo (selWeekList, con su permiso ya
+   aplicado) y el toque abre la pantalla de semana del núcleo. */
+let LIB665_WEEKS_OPEN = false;
+async function libRenderWeeks() {
+  const box = $('lib-weeks-box'); if (!box) return;
+  let list = [];
+  try { list = selWeekList(); } catch { list = []; }
+  let h = `<button type="button" class="prog569-line lib592-foldline" data-lib665-weeks aria-expanded="${LIB665_WEEKS_OPEN ? 'true' : 'false'}"><span class="p569-tx">${esc(t('sel.weeksTitle'))} · ${list.length}</span><span class="p569-chev" aria-hidden="true">${LIB665_WEEKS_OPEN ? '▴' : '▾'}</span></button>`;
+  if (LIB665_WEEKS_OPEN) {
+    h += list.length ? list.map(w => {
+      const nm = w['nombre_' + LANG] || w.nombre_es || w.nombre_en || '';
+      const nd = (w.days || []).filter(d => d && d.rutinaId).length;
+      return `
+    <div class="user-row lib-ex-row lib-card-row rtn-card" data-lib665-week="${esc(w.id)}" role="button" tabindex="0">
+      <div class="lib-thumb lib-thumb-soft" aria-hidden="true"><span class="lib-thumb-glyph">🗓️</span></div>
+      <div class="lib-card-main"><div><b>${esc(nm)}</b><br><span class="muted">${esc(t('sel.weekDays', { n: nd }))}</span></div></div>
+    </div>`;
+    }).join('') : `<div class="wempty">${esc(t('sel.weekEmpty'))}</div>`;
+  }
+  box.innerHTML = h;
+  const fb = box.querySelector('[data-lib665-weeks]');
+  if (fb) fb.onclick = () => { LIB665_WEEKS_OPEN = !LIB665_WEEKS_OPEN; libRenderWeeks(); };
+  box.querySelectorAll('[data-lib665-week]').forEach(c => {
+    const open = () => selWeekOpen(c.dataset.lib665Week);
+    c.onclick = open;
+    c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+  });
+}
+
+/* 665 · BARRA DE SELECCIÓN DE EJERCICIOS (§3, muestra 4): vive
+   sobre la lista del catálogo mientras el modo está activo —
+   cancelar, conteo, las dos acciones grandes, el botón de grupo
+   con su nombre por conteo (desactivado con menos de 2), el
+   reparto y «Más acciones» plegado. Sus botones llaman a las
+   pantallas del núcleo (#sel-float). */
+function libSelBarPaint() {
+  const bar = $('lib-sel-bar'); if (!bar) return;
+  const btn = $('lib-sel-btn'); if (btn) btn.textContent = t(LIBSEL.on ? 'sel.cancel' : 'sel.select');
+  if (!LIBSEL.on) { bar.innerHTML = ''; return; }
+  const n = LIBSEL.ids.length;
+  const items = LIBSEL.ids.map(id => ({ exerciseId: id, sets: '3' }));
+  const isStaff = ROLE === 'entrenador' || ROLE === 'administrador';
+  bar.innerHTML = `<div class="sel-bar">
+    <div class="sel-bar-top">
+      <button type="button" class="btn-ghost btn-sm" data-selbar-cancel>✕ ${esc(t('sel.cancel'))}</button>
+      <span class="sel-bar-count">${esc(n === 1 ? t('sel.selected1') : t('sel.selectedN', { n }))}</span>
+    </div>
+    <p class="muted sel-bar-hint">${esc(t('sel.tapHint'))}</p>
+    <div class="sel-bar-btns">
+      <button type="button" class="btn-primary" data-selbar-today ${n ? '' : 'disabled'}>${esc(t('sel.addToday'))}</button>
+      <button type="button" class="btn-ghost sel-btn-outline" data-selbar-routine ${n ? '' : 'disabled'}>${esc(t('sel.createRoutine', { n }))}</button>
+    </div>
+    <button type="button" class="btn-ghost sel-btn-group" data-selbar-group ${n >= 2 ? '' : 'disabled'}>${n >= 2 ? esc(t('sel.createGroup', { n, name: selGroupKindName(n) })) : esc(t('sel.groupNeed2'))}</button>
+    ${n ? selDistHTML(items) : ''}
+    <button type="button" class="prog569-line sel-more-line" data-selbar-more aria-expanded="${LIBSEL.moreOpen ? 'true' : 'false'}"><span class="p569-tx">${esc(t('sel.more'))}</span><span class="p569-chev" aria-hidden="true">${LIBSEL.moreOpen ? '▴' : '▾'}</span></button>
+    ${LIBSEL.moreOpen ? `<div class="sel-more-box">
+      ${isStaff ? `<button type="button" class="sel-more-opt" data-selbar-assign ${n ? '' : 'disabled'}><b>${esc(t('sel.assign'))}</b><br><span class="muted">${esc(t('sel.assignHint'))}</span></button>` : ''}
+      <button type="button" class="sel-more-opt" data-selbar-existing ${n ? '' : 'disabled'}><b>${esc(t('sel.addExisting'))}</b><br><span class="muted">${esc(t('sel.addExistingHint'))}</span></button>
+      <button type="button" class="sel-more-opt" data-selbar-share ${n ? '' : 'disabled'}><b>${esc(t('sel.share'))}</b><br><span class="muted">${esc(t('sel.shareHint'))}</span></button>
+    </div>` : ''}
+  </div>`;
+  const q = (s) => bar.querySelector(s);
+  q('[data-selbar-cancel]').onclick = () => libSelClear();
+  q('[data-selbar-more]').onclick = () => { LIBSEL.moreOpen = !LIBSEL.moreOpen; libSelBarPaint(); };
+  const wire = (s, fn) => { const b = q(s); if (b) b.onclick = fn; };
+  wire('[data-selbar-today]', () => selAddToday());
+  wire('[data-selbar-routine]', () => selCreateRoutineScreen());
+  wire('[data-selbar-group]', () => selGroupScreen());
+  wire('[data-selbar-assign]', () => selAssignScreen());
+  wire('[data-selbar-existing]', () => selAddToRoutineScreen());
+  wire('[data-selbar-share]', () => selShare());
+}
+function libSelToggle(id) {
+  const i = LIBSEL.ids.indexOf(id);
+  if (i >= 0) LIBSEL.ids.splice(i, 1); else LIBSEL.ids.push(id);
+  libSelBarPaint();
+  libAdminRenderList();
+}
+function libSelClear() {
+  LIBSEL.on = false; LIBSEL.ids = []; LIBSEL.moreOpen = false;
+  libSelBarPaint();
+  libAdminRenderList();
 }
 async function libDecide(id, approve) {
   if (ROLE !== 'administrador') return;
@@ -315,6 +456,19 @@ function libAdminFaceted(ignore) {
   return rows;
 }
 function libAdminRowHTML(ex) {
+  /* 665: con el modo selección activo, la fila cambia su botón
+     «Acciones» por el círculo de marcado de 44 px y la tarjeta
+     marcada lleva su tinte; el toque en la tarjeta marca y
+     desmarca (el oyente delegado de la lista lo resuelve). */
+  if (LIBSEL.on) {
+    const marked = LIBSEL.ids.includes(ex.id);
+    return `
+    <div class="user-row lib-ex-row lib-card-row${marked ? ' sel-on' : ''}" data-lib-card="${esc(ex.id)}">
+      <button type="button" class="sel-circle${marked ? ' on' : ''}" data-libsel-circle="${esc(ex.id)}" aria-label="${esc(libNameOf(ex))}">${marked ? '✓' : ''}</button>
+      ${libCardMediaHTML(ex)}
+      <div class="lib-card-main"><div><b>${esc(libNameOf(ex))}</b>${gripPendMarkHTML(ex)} <span class="muted">${esc(ex.id)}</span><br><span class="muted">${esc(libField(ex, 'grupo_muscular'))}${(ex.equipo_es || ex.equipo_en) ? ' · ' + esc(libField(ex, 'equipo')) : ''}</span>${libByLineHTML(ex)}</div></div>
+    </div>`;
+  }
   return `
     <div class="user-row lib-ex-row lib-card-row" data-lib-card="${esc(ex.id)}">
       ${libCardMediaHTML(ex)}
@@ -436,7 +590,11 @@ function libAdminRenderList() {
     box.addEventListener('click', e => {
       if (e.target.closest('button, a, input, select, textarea, label')) return;
       const row = e.target.closest('[data-lib-card]');
-      if (row) libCardOpen(row.dataset.libCard);
+      if (!row) return;
+      /* 665: en modo selección, el toque en la tarjeta marca o
+         desmarca en vez de abrir la ficha. */
+      if (LIBSEL.on) { libSelToggle(row.dataset.libCard); return; }
+      libCardOpen(row.dataset.libCard);
     });
   }
 }
@@ -493,6 +651,8 @@ function libAdminWireRows(scope) {
      sobre [data-lib-assign], que queda sin elementos) — su
      botón «Acciones» abre la hoja de acciones de la fila. */
   scope.querySelectorAll('[data-lib592-actions]').forEach(b => b.onclick = () => libRowActionsOpen(b.dataset.lib592Actions, 'admin'));
+  /* 665: el círculo de marcado de cada fila en modo selección. */
+  scope.querySelectorAll('[data-libsel-circle]').forEach(b => b.onclick = e => { e.stopPropagation(); libSelToggle(b.dataset.libselCircle); });
 }
 function libAdminWireMore(box) {
   box.querySelectorAll('[data-lib-more]').forEach(b => b.onclick = () => libAdminShowMore());
@@ -522,7 +682,17 @@ function libAdminShowMore() {
    (libViewRepaint): la revalidación del catálogo con la sección
    visible y el guardado de una ficha repintan bandeja, lista y
    aportes, como hacían las tres llamadas directas de antes. */
-function libViewRepaint() { libRenderRoutines(); libRenderEquipDoor(); libRenderTray(); libAdminRenderList(); libRenderMine(); }
+function libViewRepaint() { libRenderRoutines(); libRenderEquipDoor(); libRenderWeeks(); libRenderTray(); libAdminRenderList(); libRenderMine(); libSelBarPaint(); }
+
+/* 665: puentes de la selección para el núcleo — su estado
+   (window.LIBSEL/LIBSELR, objetos vivos que la vista muta) y sus
+   dos limpiezas, que las pantallas del núcleo llaman al terminar
+   una acción; libRenderWeeks la repinta el renombrado de semana. */
+window.LIBSEL = LIBSEL;
+window.LIBSELR = LIBSELR;
+window.libSelClear = libSelClear;
+window.libSelRClear = libSelRClear;
+window.libRenderWeeks = libRenderWeeks;
 
 /* Únicas exportaciones de la vista: las dos puertas que el núcleo
    conoce (renderLibrary para switchTab y libViewRepaint para la
