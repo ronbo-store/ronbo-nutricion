@@ -6764,6 +6764,9 @@ onAuthStateChanged(auth, async user => {
     /* AUTH-549: con el enlace del reto en la URL, la portada del
        carrusel se ve SIN cuenta, sobre la pantalla de acceso. */
     try { retoCoverMaybeShow(); } catch {}
+    /* QR-REGISTRO: la puerta sin sesión consume el enlace del
+       código QR de registro y abre directo el formulario. */
+    try { registroLinkApply(); } catch {}
     $('auth-view').style.display = '';
     $('app-view').style.display = 'none';
     $('actions-dock').style.display = 'none';
@@ -23812,6 +23815,15 @@ function captureSignupLinks() {
        sección donde sube sus fotos. Solo se acepta el valor exacto
        «1»; cualquier otro valor se ignora y no se captura nada. */
     if (q.get('fotos') === '1') { try { sessionStorage.setItem('rf-link-fotos', '1'); } catch {} captured = true; }
+    /* QR-REGISTRO (orden de Ronald 2026-12-04): el enlace del
+       código QR de registro (?registro=1) se captura con el MISMO
+       patrón — solo el valor exacto «1» — y sobrevive en
+       sessionStorage hasta que la pantalla de acceso SIN sesión
+       lo consume una sola vez (registroLinkApply) abriendo
+       directo el formulario de registro. Sin este parámetro NO
+       existía forma de caer directo en el registro: la puerta
+       abría siempre en «Entrar». */
+    if (q.get('registro') === '1') { try { sessionStorage.setItem('rf-link-registro', '1'); } catch {} captured = true; }
     /* D5 (punto 106): el enlace del aviso de la base (?base=peso|
        datos|privado|objetivo) se captura con el MISMO patrón: solo
        el conjunto cerrado de pasos; sobrevive al inicio de sesión
@@ -23891,6 +23903,22 @@ function signupStoredLink(kind) {
 function signupClearLink(kind) {
   try { sessionStorage.removeItem('rf-link-' + kind); } catch {}
 }
+function registroLinkApply() {
+  /* QR-REGISTRO: si el enlace del código QR (?registro=1) espera
+     en sessionStorage, la pantalla de acceso abre DIRECTA en el
+     formulario de registro — el mismo gesto que tocar la pestaña
+     «Crear cuenta», con su carga del directorio de entrenadores —
+     y el enlace se consume: no vuelve a saltar en esta pestaña.
+     Solo lo invoca la rama SIN sesión al mostrar la puerta; con
+     sesión abierta la puerta de enlaces lo descarta en silencio
+     (quien escanea ya tiene cuenta: cae en la app, como debe). */
+  try {
+    if (sessionStorage.getItem('rf-link-registro') !== '1') return;
+    sessionStorage.removeItem('rf-link-registro');
+    const tb = $('tab-register');
+    if (tb) tb.click();
+  } catch {}
+}
 function signupPaintConfirmHint() {
   /* AUTH-070: aviso PERSISTENTE en la pantalla de acceso cuando un
      enlace de confirmación espera sesión: sin sesión la puerta no
@@ -23914,6 +23942,9 @@ async function signupLinkDoor(user) {
   try {
     if (!user) return out;
     captureSignupLinks();
+    /* QR-REGISTRO: con sesión abierta, el enlace del QR de
+       registro se descarta — la persona ya tiene cuenta. */
+    try { sessionStorage.removeItem('rf-link-registro'); } catch {}
     const cl = signupStoredLink('confirm');
     if (cl) {
       if (cl.uid !== user.uid) { toast(t('signup.confirmWrong'), true); signupClearLink('confirm'); }
@@ -53949,7 +53980,7 @@ function prog22DoorHTML() {
   } else {
     inner = `<p class="chal-metric">${esc(t('prog22.ghostNote'))}</p><p><span class="chal-tag">${esc(t('prog22.ghostChip'))}</span></p>`;
   }
-  return `<div class="chal-item chal-p22"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('prog22.name'))} · ${esc(t('prog22.tagline'))}</b></span></div><p class="chal-metric">${esc(t('prog22.subtitle'))}</p>${inner}${achOwnSectionHTML(achCfgOf('prog22'))}</div>`;
+  return `<div class="chal-item chal-p22"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('prog22.name'))} · ${esc(t('prog22.tagline'))}</b></span></div><p class="chal-metric">${esc(t('prog22.subtitle'))}</p>${inner}${achOwnSectionHTML(achCfgOf('prog22'))}${chalQrRowHTML('prog22')}</div>`;
 }
 /* La puerta en la vista de Entrenamiento: vive en su propio
    hueco (#p22-door-slot) y solo se pinta cuando el plan del
@@ -54574,7 +54605,7 @@ function gfDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('gf.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="gfopen">${esc(t('gf.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('gluteo') : '';
-  return `<div class="chal-item chal-gf"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gf.name'))} · ${esc(t('gf.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gf.accessPaid') : t('gf.accessFree'))}</p>${inner}${achOwnSectionHTML(achCfgOf('gluteo'))}${share}</div>`;
+  return `<div class="chal-item chal-gf"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gf.name'))} · ${esc(t('gf.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gf.accessPaid') : t('gf.accessFree'))}</p>${inner}${achOwnSectionHTML(achCfgOf('gluteo'))}${share}${chalQrRowHTML('gluteo')}</div>`;
 }
 /* ── LA PANTALLA DE GLÚTEO FUERTE (#gf-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
@@ -54893,7 +54924,7 @@ function ghDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('gh.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ghopen">${esc(t('gh.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('gluteocasa') : '';
-  return `<div class="chal-item chal-gh"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gh.name'))} · ${esc(t('gh.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gh.accessPaid') : t('gh.accessFree'))}</p>${inner}${achOwnSectionHTML(achCfgOf('gluteocasa'))}${share}</div>`;
+  return `<div class="chal-item chal-gh"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gh.name'))} · ${esc(t('gh.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gh.accessPaid') : t('gh.accessFree'))}</p>${inner}${achOwnSectionHTML(achCfgOf('gluteocasa'))}${share}${chalQrRowHTML('gluteocasa')}</div>`;
 }
 /* ── LA PANTALLA DE GLÚTEO EN CASA (#gh-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
@@ -55190,7 +55221,7 @@ function lbDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('lb.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="lbopen">${esc(t('lb.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('lumbar14') : '';
-  return `<div class="chal-item chal-lb"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('lb.name'))} · ${esc(t('lb.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('lb.accessPaid') : t('lb.accessFree'))}</p>${inner}${share}</div>`;
+  return `<div class="chal-item chal-lb"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('lb.name'))} · ${esc(t('lb.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('lb.accessPaid') : t('lb.accessFree'))}</p>${inner}${share}${chalQrRowHTML('lumbar14')}</div>`;
 }
 /* ── LA PANTALLA DEL RETO LUMBAR (#lb-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
@@ -55519,7 +55550,7 @@ function fxDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('fx.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="fxopen">${esc(t('fx.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('flexibilidad') : '';
-  return `<div class="chal-item chal-fx"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('fx.name'))} · ${esc(t('fx.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('fx.accessPaid') : t('fx.accessFree'))}</p>${inner}${share}</div>`;
+  return `<div class="chal-item chal-fx"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('fx.name'))} · ${esc(t('fx.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('fx.accessPaid') : t('fx.accessFree'))}</p>${inner}${share}${chalQrRowHTML('flexibilidad')}</div>`;
 }
 /* ── LA PANTALLA DEL RETO FLEXIBILIDAD (#fx-float): pantalla
    propia con «Volver» fijo, como las demás de la casa. ── */
@@ -55939,6 +55970,49 @@ function retoShareWire(root) {
     };
   });
 }
+/* ═══ QR-REGISTRO (pieza 2, orden de Ronald 2026-12-04) · EL
+   CÓDIGO QR DE CADA RETO ═══
+   Cada reto tiene, además de su enlace corto de compartir, su
+   propio código QR servido como imagen de la app (el patrón de
+   assets de la 679). El QR codifica EXACTAMENTE el enlace corto
+   SIN atribución que retoShortURL produce para ese reto — el
+   mismo que la tarjeta de compartir enseña sin entrenador — y
+   cada imagen se verificó DECODIFICÁNDOLA de vuelta contra esa
+   dirección antes de entrar en el paquete. La fila del QR vive
+   al final de la puerta de cada reto, en todos sus estados; al
+   tocarla, el código se muestra A TODA LA PANTALLA (su pantalla
+   propia #chalqr-float, con el «Volver» visible de siempre —
+   la regla de navegación de la casa), grande y con su zona
+   quieta, listo para escanearlo desde otro teléfono. */
+const CHAL_QR = {
+  'plan-21':      { img: 'assets/qr-reto-21.png',           nameKey: 'plan21.title' },
+  'prog22':       { img: 'assets/qr-reto-prog22.png',       nameKey: 'prog22.name' },
+  'gluteo':       { img: 'assets/qr-reto-gluteo.png',       nameKey: 'gf.name' },
+  'gluteocasa':   { img: 'assets/qr-reto-gluteocasa.png',   nameKey: 'gh.name' },
+  'lumbar14':     { img: 'assets/qr-reto-lumbar14.png',     nameKey: 'lb.name' },
+  'flexibilidad': { img: 'assets/qr-reto-flexibilidad.png', nameKey: 'fx.name' },
+};
+function chalQrRowHTML(retoId) {
+  const q = CHAL_QR[retoId]; if (!q) return '';
+  return `<div class="chalqr-row"><button type="button" class="chalqr-btn" data-chalqr="${esc(retoId)}"><img class="chalqr-thumb" src="${esc(q.img)}" alt="" loading="lazy"><span class="chalqr-lbl">${esc(t('qrreg.chalLine'))}</span></button></div>`;
+}
+function chalQrWire(root) {
+  if (!root) return;
+  root.querySelectorAll('[data-chalqr]').forEach(b => {
+    b.onclick = () => { chalQrOpen(b.dataset.chalqr); };
+  });
+}
+function chalQrOpen(retoId) {
+  const q = CHAL_QR[retoId]; if (!q) return;
+  const fl = $('chalqr-float'); if (!fl) return;
+  const url = retoShortURL(retoId);
+  const tt = $('chalqr-title'); if (tt) tt.textContent = t(q.nameKey);
+  const body = $('chalqr-body');
+  if (body) body.innerHTML = `<img class="chalqr-big" src="${esc(q.img)}" alt="${esc(t('qrreg.alt'))}"><p class="chalqr-hint">${esc(t('qrreg.chalHint'))}</p><p class="chalqr-url">${esc(url.replace('https://', ''))}</p>`;
+  const bk = $('chalqr-back'); if (bk) bk.onclick = () => chalQrClose();
+  fl.style.display = '';
+}
+function chalQrClose() { const fl = $('chalqr-float'); if (fl) fl.style.display = 'none'; }
 /* La explicación pública del reto. El hueco del arte se
    presenta con la casa (degradado y trofeo) mientras el reto no
    tenga imagen propia; cuando la tenga, ese hueco la enseña. */
@@ -63855,6 +63929,7 @@ function switchTab(name) {
   try { asstFabSync(name); } catch {}
   try { goalsCardSync(name); } catch {}
   try { weightCardSync(name); } catch {}
+  try { qrRegCardSync(name); } catch {}
   const __navY = NAV_PILL_SCROLL[name];
   if (typeof __navY === 'number' && __navY > 0) { try { window.scrollTo(0, __navY); } catch {} }
   /* AUTH-595: al salir de «Mi perfil», sus pantallas propias se
@@ -65375,6 +65450,18 @@ function weightChartSVG(data) {
    plegado en cada arranque, como los demás pliegues de la
    casa (AUTH-452). */
 function weightCardSync(tabName) { const c = $('weight-log-line'); if (c) c.style.display = (tabName === 'track') ? '' : 'none'; }
+/* QR-REGISTRO (orden de Ronald 2026-12-04): el bloque del código
+   QR de registro (#qrreg-card) vive en el flujo común de
+   #app-view, junto a la tarjeta de metas y la línea de peso, y
+   como ellas se muestra SOLO en Inicio — pero, a diferencia de
+   los bloques que nacen plegados, este nace DESPLEGADO y
+   permanece visible: es orden expresa de Ronald («visible
+   permanentemente en el home para todos») y prima sobre la
+   regla de la casa de nacer plegado. No lleva estado ni se
+   pliega: es una imagen servida de la app (assets/qr-registro.png,
+   que codifica https://fit.ronbo.store/?registro=1) con su línea
+   de invitación a MOSTRARLO a otra persona. */
+function qrRegCardSync(tabName) { const c = $('qrreg-card'); if (c) c.style.display = (tabName === 'track') ? '' : 'none'; }
 let MPW_OPEN = false;
 /* AUTH-569 (programa «Plegar todo» nº 7): en Medidas, la gráfica y la
    tabla completa de pesajes viven tras la línea «Historial completo»;
@@ -79296,7 +79383,7 @@ function chalP21CardDecorate(h, shareHTML) {
     if (st.plan && !h.includes('data-chal-act="p21view"')) actions += `<button type="button" class="btn-primary" data-chal-act="p21view">${esc(t('chal.p21ViewBtn'))}</button>`;
     actions += `<button type="button" class="btn-leave" data-chal-act="p21leave">${esc(t(kind === 'leave' ? 'r10.leaveReto' : 'r10.cancelEnroll'))}</button>`;
   }
-  const tail = `<div class="chal-card-actions">${actions}</div>${shareHTML ? `<div class="chal-share-in">${shareHTML}</div>` : ''}`;
+  const tail = `<div class="chal-card-actions">${actions}</div>${shareHTML ? `<div class="chal-share-in">${shareHTML}</div>` : ''}${chalQrRowHTML('plan-21')}`;
   const lastIx = h.lastIndexOf('</div>');
   if (lastIx > 0) h = h.slice(0, lastIx) + tail + h.slice(lastIx);
   if (enrolled && h.includes('<span class="chal-tag">')) h = h.replace('<span class="chal-tag">', '<span class="chal-state-line">' + esc(t('r10.stateEnrolled')) + '</span> <span class="chal-tag">');
@@ -79468,6 +79555,7 @@ function chalRenderPaint() {
      llegar se repinta la pestaña (una sola vez por carga). */
   if (st && st.state === 'none' && LIB_STATE !== 'ok' && LIB_STATE !== 'unavailable') libEnsure().then(() => { try { if (NAV_TAB === 'challenges') chalRenderPaint(); } catch {} });
   try { retoShareWire(body); } catch {}
+  try { chalQrWire(body); } catch {}
 }
 function chalManageHTML() {
   const me = chalMe();

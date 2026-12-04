@@ -3553,6 +3553,17 @@ body.nav-lock.prog-page #act-flame { visibility: visible; }
 .weight-log-line:active { opacity: .6; }
 .wll-txt { flex: 1; min-width: 0; }
 .wll-chev { flex: none; font-size: 19px; font-weight: 800; color: #0d9488; }
+/* Bloque del QR de registro en Inicio (QR-REGISTRO, orden de
+   Ronald 2026-12-04): tarjeta blanca de la casa, SIEMPRE
+   desplegada (orden expresa que prima sobre nacer plegado),
+   visible solo en Inicio por qrRegCardSync. La imagen lleva su
+   propio fondo blanco y acolchado extra sobre la zona quieta
+   que ya trae el PNG, para que se escanee desde otra pantalla
+   sin esfuerzo. */
+.qrreg-card { background: #fff; border-radius: 12px; padding: 14px 20px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); text-align: center; }
+.qrreg-txt { margin: 0 0 10px; font-size: 15.5px; font-weight: 700; color: #1f2a44; }
+.qrreg-img { display: block; margin: 0 auto; width: min(220px, 62vw); height: auto; background: #fff; padding: 8px; box-sizing: border-box; }
+.qrreg-url { margin: 8px 0 0; font-size: 13.5px; font-weight: 700; letter-spacing: .04em; color: #0d9488; }
 .mp-weight { margin-top: 14px; }
 .mpw-fold-head { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 52px; box-sizing: border-box; padding: 10px 14px; background: #fff; border: 1px solid var(--line, #d8e2de); border-radius: 14px; box-shadow: 0 1px 3px rgba(15,23,42,.05); font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .mpw-fold-head:active { opacity: .6; }
@@ -8201,6 +8212,21 @@ button.rcard-head.reco-fold-head { width: 100%; box-sizing: border-box; backgrou
    (arte encima del nombre, la rutina plegada y el botón de
    apuntarse). Toques ≥44 px; el pliegue nace cerrado. */
 .rlink-card { background: #fff; border: 1px solid var(--line, #d8e2de); border-radius: 14px; padding: 14px; margin-top: 12px; box-shadow: 0 1px 3px rgba(15,23,42,.05); }
+/* Fila del QR de cada reto en su puerta y su pantalla completa
+   (QR-REGISTRO, pieza 2): el botón entero es la zona tocable
+   (≥44 px de alto) con la miniatura del código y su línea; la
+   pantalla completa centra el código en grande — hasta 78vw y
+   nunca más de 420 px — con fondo blanco y acolchado que
+   refuerza la zona quieta del PNG. */
+.chalqr-row { margin-top: 12px; }
+.chalqr-btn { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 52px; padding: 6px 12px; background: #fff; border: 1px solid var(--line, #d8e2de); border-radius: 12px; font: inherit; font-size: 14.5px; font-weight: 700; color: #1f2a44; text-align: left; cursor: pointer; }
+.chalqr-btn:active { opacity: .6; }
+.chalqr-thumb { flex: none; width: 44px; height: 44px; background: #fff; }
+.chalqr-lbl { flex: 1; min-width: 0; }
+.chalqr-body { text-align: center; padding-top: 10px; }
+.chalqr-big { display: block; margin: 0 auto; width: min(420px, 78vw); height: auto; background: #fff; padding: 12px; box-sizing: border-box; }
+.chalqr-hint { margin: 14px auto 0; max-width: 420px; font-size: 15.5px; font-weight: 700; color: #1f2a44; }
+.chalqr-url { margin: 8px 0 0; font-size: 14px; font-weight: 700; letter-spacing: .04em; color: #0d9488; }
 .rlink-card-t { font-weight: 800; font-size: 16px; }
 .rlink-card-b { font-size: 13.5px; line-height: 1.5; color: var(--muted, #5b6b66); margin: 6px 0 10px; }
 .rlink-url { font-size: 14px; font-weight: 600; word-break: break-all; background: #f2f7f5; border: 1px dashed #b9cfc8; border-radius: 10px; padding: 10px 12px; }
