@@ -2907,12 +2907,28 @@ div.cgrid-cell { cursor: default; }
    ancho completo, nunca un botón pequeño fantasma. */
 .train-blank-door { margin: 10px 0 4px; }
 .train-blank-door h4 { margin: 0 0 8px; color: #134e4a; font-size: 16px; }
-.train-door-btns { display: flex; flex-direction: column; gap: 8px; }
-.train-door-btn { min-height: 48px; width: 100%; box-sizing: border-box; font-size: 15px; font-weight: 700; }
+.train-door-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.train-door-btn { min-height: 48px; width: 100%; box-sizing: border-box; font-size: 15px; font-weight: 700; line-height: 1.25; }
 .train-blank-door .progress-hint { margin: 8px 0 0; }
 .train-end-note { background: #fff7ed; border: 1px solid #fed7aa; color: #7c2d12; border-radius: 10px; padding: 8px 10px; margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
 .bring-list { display: flex; flex-direction: column; }
 .bring-sec { font-weight: 700; font-size: 15px; margin: 10px 0 8px; }
+/* PUERTA 672: la hoja de las acciones de traer (plan completo,
+   rutina, reto) y su cadena de configuración compartida — chips
+   propios con el mismo lenguaje visual de los del asistente
+   (min-height 48 px: toques grandes de la casa). */
+.door-body { padding: 4px 2px 8px; }
+.door-h { margin: 10px 0 6px; font-size: 16px; color: #134e4a; }
+.door-chips { display: flex; flex-wrap: wrap; gap: 9px; margin: 4px 0; }
+.door-chip { min-height: 48px; padding: 10px 18px; border-radius: 999px; border: 2px solid #E7E1D3; background: #fff; font: inherit; font-size: 16px; font-weight: 700; color: #111827; cursor: pointer; }
+.door-chip.on { border-color: #0D9488; background: #0D9488; color: #fff; }
+.door-nav { display: flex; gap: 8px; margin-top: 14px; }
+.door-nav .door-go { flex: 1; min-height: 48px; }
+.door-time-row { font-size: 17px; margin: 6px 0; }
+.door-map-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 7px 2px; border-bottom: 1px solid #eee7d8; font-size: 15px; }
+.door-map-arrow { color: #0D9488; font-weight: 700; }
+.door-warn { background: #fff7ed; border: 1px solid #fed7aa; color: #7c2d12; border-radius: 10px; padding: 8px 10px; margin: 10px 0 0; font-size: 14px; line-height: 1.45; }
+.door-done { font-size: 16px; font-weight: 700; color: #134e4a; margin: 8px 0 0; }
 /* La hoja de asignación: pasos con opciones de ancho completo. */
 .lasign-ex { font-size: 15px; margin: 2px 0 10px; }
 .lasign-q { font-size: 14.5px; font-weight: 700; color: #14201f; margin: 10px 0 8px; }
