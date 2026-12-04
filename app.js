@@ -31828,90 +31828,339 @@ function planEndInfo(plan, plans, today) {
 /* La fecha del fin del plan como la nombra la casa: día de semana
    + fecha larga («domingo 8 de noviembre de 2026»). */
 function planEndDateText(iso) { return weekdayName(iso) + ' ' + dateName(iso); }
-/* Metadatos de un día del plan para el selector de «Traer un día»:
-   su fecha propia más reciente (lastIso) y su próxima fecha
-   (nextIso) según el MISMO resolvedor fecha→día de la vista
-   (diForDate), y si ese día ya se entrenó en su fecha reciente
-   (registro cerrado hecho/parcial con su dayIndex en lastIso).
-   Ventana de ±42 días: cubre cualquier cadencia real sin lecturas
-   nuevas — los registros ya viajan cargados en la vista. */
-function bringDayMeta(diForDate, logs, di, today) {
-  let lastIso = null, nextIso = null;
-  for (let k = -42; k <= 42; k++) {
-    const iso = addDaysISO(today, k);
-    if (diForDate(iso) !== di) continue;
-    if (iso <= today) lastIso = iso;
-    if (iso >= today && nextIso == null) nextIso = iso;
-  }
-  const trained = !!(lastIso && (logs || []).some(l => {
-    if (!l || l.date !== lastIso || l.dayIndex !== di) return false;
-    const st = trainLogStatus(l);
-    return st === 'done' || st === 'partial';
-  }));
-  return { lastIso, nextIso, trained };
+/* PUERTA «¿QUIERES ENTRENAR HOY?» — LAS CUATRO ACCIONES
+   (paquete 672; decisiones D1–D5 de Ronald, Auditoría
+   2026-12-01): la rejilla 2×2 de la puerta (Armar mi día ·
+   Traer un plan completo · Traer rutina · Traer reto) y los
+   flujos de las tres acciones de traer viven aquí. «Armar mi
+   día» conserva su cableado de siempre (data-train-free en
+   loadMyTraining); las otras tres abren la hoja de la casa
+   (#door-sheet, molde .swap-sheet) y, si la configuración
+   permanente de días/tiempo está incompleta, corren antes la
+   cadena compartida de configuración (días → minutos → hora,
+   mínimo 1 día, con los textos entry.* del paso de tiempo de
+   la 651 reutilizados tal cual).
+   LA CASA DE LECTURA de la configuración permanente es UNA:
+   users/{uid} — availDays, entryTrainMins, entryTrainTime (la
+   que escribe la entrada a retos de la 651). Las otras casas
+   (nutrition_sched.trainTimes, pendconfig.trainDays) no se
+   leen desde esta puerta: cada una sigue con su dueño.
+   D5: lo respondido en la cadena SOLO se siembra como
+   configuración permanente si la casa estaba VACÍA (ninguno
+   de los tres datos); con permanente previa — aunque sea
+   parcial — vale solo para esta traída y no sobrescribe nada.
+   La siembra escribe en las mismas casas y con la misma forma
+   que r21SaveTime651 (users + trainTimes del horario), sin
+   crear ninguna casa nueva.
+   D2: el selector «Traer un día de mi plan» (trainBringOpen y
+   su hoja #bring-sheet, con bringDayMeta y trainBringTitle)
+   se retira por completo: su único llamador era el cableado
+   de esta puerta. Las bases {kind:'brought'} ya escritas en
+   el pasado siguen resolviendo igual — trainBaseWrite y
+   trainBaseRead no se tocan. */
+let TRAIN_DOOR = null;   // { action, plan, doorIso, step, days:Set, mins, time, hadPerm, tpl, remap, listHTML, confirmHTML, doneHTML, busy } — solo memoria
+
+function trainDoorCfg() {
+  const u = (typeof UDATA !== 'undefined' && UDATA) || {};
+  const days = Array.isArray(u.availDays) ? [...new Set(u.availDays.map(Number).filter(d => d >= 0 && d <= 6))] : [];
+  const mins = Number(u.entryTrainMins) || null;
+  const time = /^\d{2}:\d{2}$/.test(String(u.entryTrainTime || '')) ? String(u.entryTrainTime) : '';
+  return { days, mins, time, complete: days.length > 0 && !!mins && !!time, hadPerm: days.length > 0 || !!u.entryTrainMins || !!u.entryTrainTime };
 }
-/* SELECTOR «TRAER UN DÍA DE MI PLAN»: hoja de la casa (.swap-sheet)
-   con TODOS los días del plan activo — traer ya no es solo el
-   próximo día mapeado. Cada fila nombra el día («Día 4 · Piernas
-   femorales – Hombros»), dice su próxima fecha propia (o que ya no
-   le queda ninguna en este plan) y marca si ya se entrenó en su
-   fecha. El toque escribe la base de sesión de siempre
-   ({kind:'brought', di, from}) — from = su próxima fecha propia, o
-   la reciente si ya no le queda próxima — y re-pinta la vista: la
-   fecha original conserva su rutina pendiente, como manda la base
-   (el plan no se escribe jamás desde aquí). */
-let TRAIN_BRING = null;   // { plan, diForDate, logs, today, targetIso } — solo memoria
-function trainBringOpen(plan, diForDate, logs, today, targetIso) {
-  TRAIN_BRING = { plan, diForDate, logs, today, targetIso: targetIso || today };
-  trainBringSync();
+async function trainDoorSaveCfg(days, mins, time) {
+  const uid = auth.currentUser.uid;
+  const arr = WIZ_DAY_ORDER.filter(d => days.has(d));
+  await setDoc(doc(db, 'users', uid), { availDays: arr, entryTrainMins: Number(mins), entryTrainTime: String(time) }, { merge: true });
+  if (UDATA) { UDATA.availDays = arr; UDATA.entryTrainMins = Number(mins); UDATA.entryTrainTime = String(time); }
+  try {
+    const ref = schedPrefsRef(); const snap = await getDoc(ref); const cur = snap && snap.exists() ? (snap.data() || {}) : {};
+    const tt = { ...((cur && cur.trainTimes) || {}) };
+    for (const wd of arr) tt[String(wd)] = { time: String(time), durMin: Number(mins) };
+    await setDoc(ref, { trainTimes: tt }, { merge: true });
+    if (typeof SCHED_PREFS !== 'undefined' && SCHED_PREFS) SCHED_PREFS.trainTimes = tt;
+  } catch {}
 }
-function trainBringClose() { TRAIN_BRING = null; trainBringSync(); }
-function trainBringTitle(plan, di) {
-  const day = (plan.days || [])[di] || {};
-  const num = (LANG === 'es' ? 'Día ' : 'Day ') + (di + 1);
-  const lab = String(day.label || '').trim();
-  if (!lab || lab === num) return num;
-  if (/^(día|day)\s*\d+/i.test(lab)) return lab;
-  return num + ' · ' + lab;
+function trainDoorOpen(action, plan, doorIso) {
+  const cfg = trainDoorCfg();
+  TRAIN_DOOR = {
+    action, plan, doorIso: doorIso || todayISO(),
+    step: cfg.complete ? 'list' : 'cfg1',
+    days: new Set(cfg.days), mins: cfg.mins, time: cfg.time || '07:30',
+    hadPerm: cfg.hadPerm, tpl: null, remap: null, listHTML: null, confirmHTML: null, doneHTML: null, busy: false
+  };
+  trainDoorSync();
+  if (TRAIN_DOOR && TRAIN_DOOR.step === 'list') trainDoorLoadList();
 }
-function trainBringSync() {
-  let sheet = document.getElementById('bring-sheet');
-  const B = TRAIN_BRING;
-  if (!B) {
+function trainDoorClose() { TRAIN_DOOR = null; trainDoorSync(); }
+const TRAIN_DOOR_TITLES = { plan: 'train.door.bringPlanBtn', routine: 'train.door.bringRoutineBtn', chal: 'train.door.bringChallengeBtn' };
+function trainDoorSync() {
+  let sheet = document.getElementById('door-sheet');
+  const D = TRAIN_DOOR;
+  if (!D) {
     if (sheet) sheet.remove();
     document.body.classList.remove('swap-sheet-open');
     return;
   }
   if (!sheet) {
     sheet = document.createElement('div');
-    sheet.id = 'bring-sheet';
-    sheet.className = 'swap-sheet bring-sheet';
+    sheet.id = 'door-sheet';
+    sheet.className = 'swap-sheet door-sheet';
     document.body.appendChild(sheet);
   }
   document.body.classList.add('swap-sheet-open');
-  const rows = (B.plan.days || []).map((day, di) => {
-    const meta = bringDayMeta(B.diForDate, B.logs, di, B.today);
-    const sub = meta.nextIso ? t('train.bring.nextDate', { date: dateName(meta.nextIso) }) : t('train.bring.noDate');
-    const tag = meta.trained && meta.lastIso ? `<span class="swap-card-tag">${esc(t('train.bring.trainedOn', { date: dateName(meta.lastIso) }))}</span>` : '';
-    return `<button type="button" class="swap-card" data-bring-pick="${di}">
-      <span class="swap-card-main"><span class="swap-card-name">${esc(trainBringTitle(B.plan, di))}</span>
-      <span class="swap-card-sub">${esc(sub)}</span>${tag}</span>
-      <span class="swap-card-btn">${esc(t('train.bring.pickBtn'))}</span>
-    </button>`;
-  }).join('');
-  sheet.innerHTML = `<div class="swap-sheet-head"><span class="swap-sheet-title">${esc(t('train.bring.pickTitle'))}</span><button type="button" class="swap-sheet-x" data-bring-close="1" aria-label="✕">✕</button></div><div class="bring-list">${rows}</div>`;
-  const cx = sheet.querySelector('[data-bring-close]');
-  if (cx) cx.onclick = () => trainBringClose();
-  sheet.querySelectorAll('[data-bring-pick]').forEach(b => b.onclick = () => {
-    const di = Number(b.dataset.bringPick);
-    const meta = bringDayMeta(B.diForDate, B.logs, di, B.today);
-    const tgt = B.targetIso || B.today;
-    trainBaseWrite(B.plan.id, { kind: 'brought', di, from: meta.nextIso || meta.lastIso || '' }, tgt);
-    trainBringClose();
-    if (TRAIN_VIEW.sel !== tgt) TRAIN_VIEW.sel = tgt;
-    loadMyTraining();
-  });
+  let head = '', body = '';
+  if (D.step === 'cfg1' || D.step === 'cfg2' || D.step === 'cfg3') {
+    head = t('train.door.cfgTitle');
+    if (D.step === 'cfg1') {
+      const chips = WIZ_DAY_ORDER.map(d => `<button type="button" class="door-chip${D.days.has(d) ? ' on' : ''}" data-door-day="${d}">${esc(plan21DayName(d))}</button>`).join('');
+      body = `<h3 class="door-h">${esc(t('entry.daysQ'))}</h3><div class="door-chips">${chips}</div>
+        <div class="door-nav"><button type="button" class="btn-primary door-go" data-door-next="1"${D.days.size ? '' : ' disabled'}>${esc(t('entry.follow'))}</button></div>`;
+    } else if (D.step === 'cfg2') {
+      const chips = ENTRY_MINS.map(m => `<button type="button" class="door-chip${Number(D.mins) === m ? ' on' : ''}" data-door-mins="${m}">${m} ${esc(t('entry.minUnit'))}</button>`).join('');
+      body = `<h3 class="door-h">${esc(t('entry.minsQ'))}</h3><div class="door-chips">${chips}</div>
+        <div class="door-nav"><button type="button" class="btn-ghost door-go" data-door-back="1">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary door-go" data-door-next="1"${D.mins ? '' : ' disabled'}>${esc(t('entry.follow'))}</button></div>`;
+    } else {
+      body = `<h3 class="door-h">${esc(t('entry.timeQ'))}</h3>
+        <p class="door-time-row">🕐 <input type="time" id="door-time" class="big-input wiz-time" value="${esc(D.time || '07:30')}"></p>
+        <div class="door-nav"><button type="button" class="btn-ghost door-go" data-door-back="1">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary door-go" data-door-next="1">${esc(t('entry.follow'))}</button></div>`;
+    }
+  } else if (D.step === 'list') {
+    head = t(TRAIN_DOOR_TITLES[D.action]);
+    body = D.listHTML != null ? D.listHTML : `<div class="wempty compact">${esc(t('train.loading'))}</div>`;
+  } else if (D.step === 'confirm') {
+    head = t(TRAIN_DOOR_TITLES.plan);
+    body = D.confirmHTML || '';
+  } else if (D.step === 'done') {
+    head = t(TRAIN_DOOR_TITLES.plan);
+    body = D.doneHTML || '';
+  }
+  sheet.innerHTML = `<div class="swap-sheet-head"><span class="swap-sheet-title">${esc(head)}</span><button type="button" class="swap-sheet-x" data-door-close="1" aria-label="✕">✕</button></div><div class="door-body">${body}</div>`;
+  trainDoorWire(sheet);
 }
+function trainDoorWire(sheet) {
+  const D = TRAIN_DOOR; if (!D) return;
+  const cx = sheet.querySelector('[data-door-close]');
+  if (cx) cx.onclick = () => { const wasDone = D.step === 'done'; trainDoorClose(); if (wasDone) loadMyTraining(); };
+  sheet.querySelectorAll('[data-door-day]').forEach(b => b.onclick = () => { const d = Number(b.dataset.doorDay); if (D.days.has(d)) D.days.delete(d); else D.days.add(d); trainDoorSync(); });
+  sheet.querySelectorAll('[data-door-mins]').forEach(b => b.onclick = () => { D.mins = Number(b.dataset.doorMins); trainDoorSync(); });
+  const nx = sheet.querySelector('[data-door-next]'); if (nx) nx.onclick = () => trainDoorNext();
+  const bk = sheet.querySelector('[data-door-back]'); if (bk) bk.onclick = () => { D.step = D.step === 'cfg3' ? 'cfg2' : 'cfg1'; trainDoorSync(); };
+  sheet.querySelectorAll('[data-door-pick-plan]').forEach(b => b.onclick = () => trainDoorPickPlan(b.dataset.doorPickPlan));
+  sheet.querySelectorAll('[data-door-pick-p21]').forEach(b => b.onclick = () => { trainDoorClose(); r21Open('retos'); });
+  sheet.querySelectorAll('[data-door-pick-routine]').forEach(b => b.onclick = () => trainDoorPickRoutine(b.dataset.doorPickRoutine));
+  sheet.querySelectorAll('[data-door-pick-chal]').forEach(b => b.onclick = () => trainDoorPickChal(b.dataset.doorPickChal));
+  const cf = sheet.querySelector('[data-door-confirm]'); if (cf) cf.onclick = () => trainDoorConfirm();
+  const cb = sheet.querySelector('[data-door-tolist]'); if (cb) cb.onclick = () => { D.step = 'list'; trainDoorSync(); };
+}
+async function trainDoorNext() {
+  const D = TRAIN_DOOR; if (!D || D.busy) return;
+  if (D.step === 'cfg1') { if (!D.days.size) return; D.step = 'cfg2'; trainDoorSync(); return; }
+  if (D.step === 'cfg2') { if (!D.mins) return; D.step = 'cfg3'; trainDoorSync(); return; }
+  if (D.step !== 'cfg3') return;
+  const el = document.getElementById('door-time'); if (el && el.value) D.time = el.value;
+  if (!/^\d{2}:\d{2}$/.test(String(D.time || ''))) return;
+  if (!D.hadPerm) {
+    D.busy = true;
+    try { await trainDoorSaveCfg(D.days, D.mins, D.time); }
+    catch (e) { D.busy = false; failToast(e); return; }
+    D.busy = false;
+  }
+  D.step = 'list'; trainDoorSync(); trainDoorLoadList();
+}
+async function trainDoorLoadList() {
+  const D = TRAIN_DOOR; if (!D || D.step !== 'list') return;
+  if (D.action === 'chal') { D.listHTML = trainDoorChalListHTML(); trainDoorSync(); return; }
+  await tplEnsure();
+  if (!TRAIN_DOOR || TRAIN_DOOR !== D || D.step !== 'list') return;
+  D.listHTML = D.action === 'plan' ? trainDoorPlanListHTML() : trainDoorRoutineListHTML();
+  trainDoorSync();
+}
+/* TRAER UN PLAN COMPLETO (D3): la lista es TODA plantilla que
+   el usuario ya puede ver (tplCanRead) y que es un plan (más
+   de un día). La plantilla del Reto 21 no se copia en genérico
+   — su puerta es la de siempre (el mismo trato que el panel
+   de plantillas de la sesión): su fila lleva a r21Open. */
+function trainDoorPlanListHTML() {
+  if (TPL_STATE !== 'ok' || !TPL) return `<div class="wempty compact">${esc(t('train.door.plansEmpty'))}</div>`;
+  const vis = TPL.filter(tplCanRead);
+  const p21 = vis.find(x => x.plan21 === true);
+  const plans = vis.filter(x => x.plan21 !== true && (x.days || []).length >= 2);
+  let rows = '';
+  if (p21) rows += `<button type="button" class="swap-card" data-door-pick-p21="1"><span class="swap-card-main"><span class="swap-card-name">${esc(tplField(p21, 'nombre'))}</span><span class="swap-card-sub">${esc(t('plan21.catalogLine'))}</span></span><span class="swap-card-btn">${esc(t('plan21.startBtn'))}</span></button>`;
+  rows += plans.map(x => {
+    const meta = [tplField(x, 'nivel'), t('train.tpl.perWeek', { n: x.dias_por_semana }), tplField(x, 'objetivo')].filter(Boolean).join(' · ');
+    return `<button type="button" class="swap-card" data-door-pick-plan="${esc(x.id)}"><span class="swap-card-main"><span class="swap-card-name">${esc(tplField(x, 'nombre'))}</span>${meta ? `<span class="swap-card-sub">${esc(meta)}</span>` : ''}</span><span class="swap-card-btn">${esc(t('train.bring.pickBtn'))}</span></button>`;
+  }).join('');
+  if (!rows) return `<div class="wempty compact">${esc(t('train.door.plansEmpty'))}</div>`;
+  return `<div class="bring-list">${rows}</div>`;
+}
+/* TRAER RUTINA: la lista es la del apartado «Rutinas» de la
+   Biblioteca (664) — su misma definición viva, routineIsSection
+   (factory de un día publicada como rutina, legible por
+   tplCanRead). Sin ninguna publicada, la hoja lo dice con su
+   texto y el botón de la rejilla sigue existiendo. */
+function trainDoorRoutineListHTML() {
+  const list = (TPL || []).filter(routineIsSection);
+  if (!list.length) return `<div class="wempty compact">${esc(t('train.door.routinesEmpty'))}</div>`;
+  const rows = list.map(x => {
+    const day0 = (x.days || [])[0] || {};
+    const meta = [tplField(x, 'objetivo'), t('train.exCount', { n: (day0.exercises || []).length })].filter(Boolean).join(' · ');
+    return `<button type="button" class="swap-card" data-door-pick-routine="${esc(x.id)}"><span class="swap-card-main"><span class="swap-card-name">${esc(tplField(x, 'nombre'))}</span>${meta ? `<span class="swap-card-sub">${esc(meta)}</span>` : ''}</span><span class="swap-card-btn">${esc(t('train.bring.pickBtn'))}</span></button>`;
+  }).join('');
+  return `<div class="bring-list">${rows}</div>`;
+}
+/* TRAER RETO: la lista son los retos-programa con puerta viva
+   (Reto 21, Glúteo Fuerte, Glúteo en Casa) — el módulo de
+   hábitos CHAL_CATALOG no trae programas y queda fuera. Elegir
+   uno abre SU puerta vigente, la misma de la pestaña Retos:
+   esta puerta es un acceso más, no una segunda inscripción. */
+function trainDoorChalListHTML() {
+  const defs = [
+    { k: 'p21', name: t('plan21.title') },
+    { k: 'gf', name: t('gf.name') },
+    { k: 'gh', name: t('gh.name') }
+  ];
+  const rows = defs.map(d => `<button type="button" class="swap-card" data-door-pick-chal="${d.k}"><span class="swap-card-main"><span class="swap-card-name">${esc(d.name)}</span></span><span class="swap-card-btn">›</span></button>`).join('');
+  return `<div class="bring-list">${rows}</div>`;
+}
+function trainDoorPickChal(k) {
+  trainDoorClose();
+  if (k === 'p21') r21Open('retos');
+  else if (k === 'gf') gfOpen();
+  else if (k === 'gh') ghOpen();
+}
+/* EL REACOMODO (D4): los días de entrenamiento de la plantilla
+   EN SU ORDEN (sin contar sus días libres) caen, en orden,
+   sobre los días disponibles del usuario (orden de semana
+   lunes→domingo, WIZ_DAY_ORDER). Si la plantilla trae más
+   días por semana (N) que disponibles tiene el usuario (M),
+   los días M+1…N quedan FUERA del plan creado y se nombran en
+   la advertencia — la plantilla origen no se toca jamás. */
+function trainDoorTplDayName(d, idx) {
+  const nm = LANG === 'es' ? (d.dia_nombre_es || d.dia_nombre_en || '') : (d.dia_nombre_en || d.dia_nombre_es || '');
+  return nm || ((LANG === 'es' ? 'Día ' : 'Day ') + (idx + 1));
+}
+function trainDoorWdName(wd) {
+  try {
+    const s = new Intl.DateTimeFormat(LANG === 'es' ? 'es' : 'en', { weekday: 'long' }).format(new Date(2024, 0, wd === 0 ? 7 : wd));
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  } catch { return plan21DayName(wd); }
+}
+function trainDoorRemap(tpl, daysSet) {
+  const src = (tpl.days || []).filter(d => d && d.libre !== true).slice()
+    .sort((a, b) => Number(a.dia_num || 0) - Number(b.dia_num || 0));
+  const mine = WIZ_DAY_ORDER.filter(d => daysSet.has(d));
+  const pairs = [];
+  for (let k = 0; k < Math.min(src.length, mine.length); k++) pairs.push({ wd: mine[k], src: src[k], idx: k });
+  const outNames = [];
+  for (let j = mine.length; j < src.length; j++) outNames.push(trainDoorTplDayName(src[j], j));
+  return { pairs, outNames, n: src.length, m: mine.length };
+}
+function trainDoorTplWeeks(tpl) {
+  const w = Number(tpl && (tpl.duracion_semanas != null ? tpl.duracion_semanas : tpl.durationWeeks));
+  return Number.isFinite(w) && w > 0 ? Math.floor(w) : 0;
+}
+function trainDoorTplEndsAt(tpl) {
+  const w = trainDoorTplWeeks(tpl);
+  return w ? addDaysISO(todayISO(), w * 7 - 1) : '';
+}
+function trainDoorPickPlan(id) {
+  const D = TRAIN_DOOR; if (!D) return;
+  const tpl = TPL_BY_ID[id]; if (!tpl) return;
+  D.tpl = tpl; D.remap = trainDoorRemap(tpl, D.days);
+  D.step = 'confirm'; D.confirmHTML = trainDoorConfirmHTML();
+  trainDoorSync();
+}
+function trainDoorWarnHTML(R) {
+  return R.outNames.length ? `<p class="door-warn">${esc(t('train.door.planOverflowWarn', { n: R.n, m: R.m, days: R.outNames.join(', ') }))}</p>` : '';
+}
+function trainDoorConfirmHTML() {
+  const D = TRAIN_DOOR, tpl = D.tpl, R = D.remap;
+  const rows = R.pairs.map(p => `<div class="door-map-row"><span>${esc(trainDoorTplDayName(p.src, p.idx))}</span><span class="door-map-arrow">→</span><span><b>${esc(trainDoorWdName(p.wd))}</b></span></div>`).join('');
+  const ends = trainDoorTplEndsAt(tpl);
+  const span = `<p class="progress-hint">${esc(dateName(todayISO()))}${ends ? ' → ' + esc(dateName(ends)) : ''}</p>`;
+  return `<p class="door-done">${esc(tplField(tpl, 'nombre'))}</p>${span}${rows}${trainDoorWarnHTML(R)}
+    <div class="door-nav"><button type="button" class="btn-ghost door-go" data-door-tolist="1">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary door-go" data-door-confirm="1">${esc(t('train.door.bringConfirmBtn'))}</button></div>`;
+}
+/* El ejercicio de plantilla en la forma de un día de plan: la
+   MISMA conversión de tplApply (la biblioteca resuelve nombre,
+   foto y vídeo por exerciseId; la variante y la nota del ítem
+   viajan por tplItemPour; la carga guardada viaja como en el
+   editor). */
+function trainDoorMapEx(te) {
+  const entry = te.exerciseId ? (LIB_BY_ID[te.exerciseId] || null) : null;
+  const mapped = {
+    name: entry ? libNameOf(entry) : (te.nombre_libre || te.exerciseId || ''),
+    sets: te.series || '', reps: te.repeticiones || '', note: '',
+    exerciseId: te.exerciseId || '',
+    photoUrl: entry ? (entry.foto_url || '') : '',
+    videoUrl: entry ? (entry.video_youtube_url || '') : '',
+    rest: te.descanso_es || '', rest_en: te.descanso_en || '',
+    warmup: te.aproximacion_es || '', warmup_en: te.aproximacion_en || ''
+  };
+  const pour = tplItemPour(te);
+  if (pour.variantIndex !== undefined) mapped.variantIndex = pour.variantIndex;
+  if (pour.nota) mapped.note = pour.nota;
+  if (typeof te.dictLoad === 'number' && te.dictLoad > 0) { mapped.dictLoad = te.dictLoad; mapped.dictLoadUnit = te.dictLoadUnit === 'lb' ? 'lb' : 'kg'; }
+  return mapped;
+}
+async function trainDoorConfirm() {
+  const D = TRAIN_DOOR; if (!D || D.busy || !D.tpl) return;
+  D.busy = true;
+  try {
+    await libEnsure();
+    const tpl = D.tpl, R = D.remap, uid = auth.currentUser.uid, today = todayISO();
+    const blocksByDay = {};
+    (tpl.session || []).forEach(s => { blocksByDay[Number(s.dia_num)] = tplSessionBlocks(s); });
+    const days = R.pairs.map(p => ({
+      label: trainDoorWdName(p.wd) + ' · ' + trainDoorTplDayName(p.src, p.idx),
+      exercises: planDedupList([], (p.src.exercises || []).map(te => trainDoorMapEx(te))).kept,
+      sessionBlocks: blocksByDay[Number(p.src.dia_num)] || []
+    }));
+    const data = {
+      clientUid: uid, title: tplField(tpl, 'nombre'), notes: tplField(tpl, 'notas') || '',
+      days, active: true, startsAt: today, sessionsPerWeek: days.length, durationPreset: null,
+      createdBy: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      sourceRoutineId: tpl.id, sourceRoutineVersion: tpl.version || '',
+      genSource: { kind: 'doorPlan', templateId: tpl.id }
+    };
+    const ends = trainDoorTplEndsAt(tpl); if (ends) data.endsAt = ends;
+    const ref = await addDoc(collection(db, 'training_plans'), data);
+    const others = await fetchPlans(uid);
+    for (const o of others) if (o.id !== ref.id && o.active === true) {
+      try { await setDoc(doc(db, 'training_plans', o.id), { active: false, updatedAt: serverTimestamp() }, { merge: true }); } catch {}
+    }
+    D.step = 'done';
+    D.doneHTML = `<p class="door-done">${esc(tplField(tpl, 'nombre'))}</p>${trainDoorWarnHTML(R)}`;
+    D.busy = false; trainDoorSync();
+  } catch (e) { D.busy = false; failToast(e); }
+}
+/* TRAER RUTINA: la rutina se vuelca en la sesión de la fecha
+   de la puerta con la mecánica vigente del panel «Añadir
+   ejercicios → Plantillas» (elegir el día y revisarlo antes de
+   volcar, con sus marcas de lo que ya vive en el día): si la
+   fecha aún no tiene base de sesión, nace la base {kind:'extra'}
+   — el mismo primer paso de «Armar mi día» — y el panel queda
+   abierto en la vista del día de esa rutina. El ajuste al
+   tiempo de esta acción es la cadena de configuración ya
+   corrida: ningún recorte de ejercicios por minutos se inventa
+   aquí (hueco cerrado del informe). */
+async function trainDoorPickRoutine(id) {
+  const D = TRAIN_DOOR; if (!D) return;
+  const plan = D.plan, iso = D.doorIso;
+  trainDoorClose();
+  await tplEnsure(); await libEnsure();
+  if (!trainBaseRead(plan.id, iso)) trainBaseWrite(plan.id, { kind: 'extra' }, iso);
+  if (TRAIN_VIEW.sel !== iso) TRAIN_VIEW.sel = iso;
+  await loadMyTraining();
+  TRAIN_CUSTOM_OPEN = true; TRAIN_CUSTOM_OPEN_STASH = null;
+  TRAIN_PICK = { kind: 'add' };
+  SWAP_PRESET_GROUP = null; SWAP_NAV_GROUP = null; SWAP_NAV_POINT = null; SWAP_SHOW_ALL = false;
+  TRAIN_ADD_TPL = id; TRAIN_ADD_VIEW = 'tplday';
+  await trainDayRepaint();
+  setTimeout(() => { const tc = $('train-custom-tools'); if (tc) tc.scrollIntoView({ block: 'start' }); }, 80);
+}
+
 /* REESTRUCTURA ESTE DÍA AUTOMÁTICAMENTE (AUTH-440 — pedido de
    Ronald, 2026-11-12 22:54 CST; propuesta aprobada con sus seis
    decisiones de esa noche): un botón en la CABEZA de la tarjeta
@@ -50574,21 +50823,30 @@ async function trainViewPaint(light) {
       + `<div style="margin-top:8px">${trainStatusBadge(trainLogStatus(log))}${trainLogMetaHTML(log)}</div>`;
     return trainDressedCardHTML(plan, logs, log.dayIndex, sel, inner, 'is-readonly');
   };
-  /* PUERTA ÚNICA «ARMAR MI DÍA» (2026-11-08, D6): UNA sola
-     tarjeta-puerta para el día sin sesión — un día futuro que se
-     prepara (D4), un día libre asignado que se quiere entrenar o
-     el día suelto sin plan —: dentro van las dos vías (traer un
-     día del plan / armar el propio) y cada botón lleva su fecha
-     destino: la base de sesión se escribe PARA ESA FECHA. La
-     puerta de hoy conserva su forma de AUTH-282 (con su aviso de
-     fin de plan) y emite los mismos botones con su fecha. El
-     antiguo botón de sesión libre ya no lo pinta nadie. */
+  /* LA PUERTA «¿QUIERES ENTRENAR HOY?» (672; antes la puerta
+     única de 2026-11-08, D6): UNA sola tarjeta-puerta para el
+     día sin sesión — un día futuro que se prepara (D4), un día
+     libre asignado que se quiere entrenar o el día suelto sin
+     plan — con la rejilla 2×2 de las cuatro acciones en orden
+     fijo: «Armar mi día» · «Traer un plan completo» · «Traer
+     rutina» · «Traer reto», los cuatro con el mismo tratamiento
+     (el verde primario queda para las confirmaciones dentro de
+     cada flujo) y una sola ayuda debajo. «Armar mi día» y
+     «Traer rutina» llevan la fecha de la puerta (la base de
+     sesión se escribe PARA ESA FECHA); «Traer un plan completo»
+     y «Traer reto» abren flujos que empiezan desde hoy. El
+     selector «Traer un día de mi plan» se retira con su botón
+     (D2 de la 672): las bases {kind:'brought'} del pasado siguen
+     resolviendo igual. La puerta de hoy conserva su forma (con
+     su aviso de fin de plan) y emite la misma rejilla. */
   const blankDoorHTML = isoDoor => {
-    const doorBtns = [];
-    if ((plan.days || []).length) doorBtns.push(`<button type="button" class="btn-primary train-door-btn" data-train-bring-open="1" data-door-date="${isoDoor}">${t('train.bring.anyBtn')}</button>`);
-    doorBtns.push(`<button type="button" class="btn-ghost train-door-btn" data-train-free="1" data-door-date="${isoDoor}">${t('train.free.armBtn')}</button>`);
-    const hint = (plan.days || []).length ? t('train.blank.hintDoor') : t('train.blank.hintDoorNoDays');
-    return `<div class="train-blank-door"><h4>${isoDoor === today ? t('train.today.wantTitle') : t('train.today.wantTitleDay')}</h4><div class="train-door-btns">${doorBtns.join('')}</div><p class="progress-hint">${hint}</p></div>`;
+    const doorBtns = [
+      `<button type="button" class="btn-ghost train-door-btn" data-train-free="1" data-door-date="${isoDoor}">${t('train.free.armBtn')}</button>`,
+      `<button type="button" class="btn-ghost train-door-btn" data-train-door-plan="1" data-door-date="${isoDoor}">${t('train.door.bringPlanBtn')}</button>`,
+      `<button type="button" class="btn-ghost train-door-btn" data-train-door-routine="1" data-door-date="${isoDoor}">${t('train.door.bringRoutineBtn')}</button>`,
+      `<button type="button" class="btn-ghost train-door-btn" data-train-door-chal="1" data-door-date="${isoDoor}">${t('train.door.bringChallengeBtn')}</button>`
+    ];
+    return `<div class="train-blank-door"><h4>${isoDoor === today ? t('train.today.wantTitle') : t('train.today.wantTitleDay')}</h4><div class="train-door-btns">${doorBtns.join('')}</div><p class="progress-hint">${t('train.door.hint')}</p></div>`;
   };
   TRAIN_GUIDE_DOOR = false;   /* AUTH-370: se rearma si la tarjeta de hoy nace interactiva (dressedTodayCard) */
   TRAIN_MANAGE_DOOR = null;   /* AUTH-410: se rearma en dressedTodayCard SOLO si la tarjeta de hoy lleva la sesión guardada a medias */
@@ -50635,26 +50893,28 @@ async function trainViewPaint(light) {
           const ndi = diForDate(nd);
           if (ndi != null) { nextFound = { iso: nd, di: ndi }; nextLine = k === 1 ? t('train.today.nextTomorrow', { label: dayLabelOf(ndi) }) : t('train.today.nextOn', { date: dateName(nd), label: dayLabelOf(ndi) }); break; }
         }
-        /* PUERTA DE «ENTRENAR HOY» (2026-11-06): bajo la tarjeta de
-           descanso, la puerta de verdad del día en blanco — DOS
-           botones grandes (≥48 px, nunca btn-sm): «Traer un día de
-           mi plan» abre el selector con TODOS los días del plan (no
-           solo el próximo mapeado) y solo se pinta si el plan tiene
-           días; «Armar mi día» es el día libre de siempre con su
-           nombre claro. Si el plan termina pronto o ya terminó sin
+        /* PUERTA DE «ENTRENAR HOY» (672): bajo la tarjeta de
+           descanso, la puerta de verdad del día en blanco — la
+           rejilla 2×2 de las cuatro acciones (botones grandes
+           ≥48 px, nunca btn-sm, con el mismo tratamiento los
+           cuatro): «Armar mi día», «Traer un plan completo»,
+           «Traer rutina» y «Traer reto», con la ayuda única de la
+           puerta. Si el plan termina pronto o ya terminó sin
            sucesor (planEndInfo, la definición única que también
-           alimenta la alerta A6 del entrenador), la tarjeta lo dice
-           con su fecha. La ayuda nombra SOLO las salidas pintadas —
-           jamás promete un botón ausente (el defecto del diagnóstico:
-           con el plan de Ronald sin próximo día, el botón ni salía y
-           el texto lo prometía igual). nextFound sigue alimentando
-           la línea informativa «Mañana: … / El {fecha}: …». */
+           alimenta la alerta A6 del entrenador), la tarjeta lo
+           dice con su fecha — el aviso de fin de plan sigue
+           intacto sobre la tarjeta, fuera de esta puerta.
+           nextFound sigue alimentando la línea informativa
+           «Mañana: … / El {fecha}: …». */
         const endInfo = planEndInfo(plan, plans, today);
-        const doorBtns = [];
-        if ((plan.days || []).length) doorBtns.push(`<button type="button" class="btn-primary train-door-btn" data-train-bring-open="1" data-door-date="${today}">${t('train.bring.anyBtn')}</button>`);
-        doorBtns.push(`<button type="button" class="btn-ghost train-door-btn" data-train-free="1" data-door-date="${today}">${t('train.free.armBtn')}</button>`);
+        const doorBtns = [
+          `<button type="button" class="btn-ghost train-door-btn" data-train-free="1" data-door-date="${today}">${t('train.free.armBtn')}</button>`,
+          `<button type="button" class="btn-ghost train-door-btn" data-train-door-plan="1" data-door-date="${today}">${t('train.door.bringPlanBtn')}</button>`,
+          `<button type="button" class="btn-ghost train-door-btn" data-train-door-routine="1" data-door-date="${today}">${t('train.door.bringRoutineBtn')}</button>`,
+          `<button type="button" class="btn-ghost train-door-btn" data-train-door-chal="1" data-door-date="${today}">${t('train.door.bringChallengeBtn')}</button>`
+        ];
         const endLine = endInfo ? `<p class="train-end-note">${esc(endInfo.state === 'ending' ? t('train.plan.endsSoon', { date: planEndDateText(endInfo.endsAt) }) : t('train.plan.ended', { date: planEndDateText(endInfo.endsAt) }))}</p>` : '';
-        const blankActions = `<div class="train-blank-door"><h4>${t('train.today.wantTitle')}</h4>${endLine}<div class="train-door-btns">${doorBtns.join('')}</div><p class="progress-hint">${(plan.days || []).length ? t('train.blank.hintDoor') : t('train.blank.hintDoorNoDays')}</p></div>`;
+        const blankActions = `<div class="train-blank-door"><h4>${t('train.today.wantTitle')}</h4>${endLine}<div class="train-door-btns">${doorBtns.join('')}</div><p class="progress-hint">${t('train.door.hint')}</p></div>`;
         selCard = `<div class="train-day train-rest"><img class="train-rest-face" src="${PLAN_FACE_REST}" alt="" onerror="this.remove()"><h4>${t('train.today.restToday')}</h4>${nextLine ? `<p class="progress-hint">${esc(nextLine)}</p>` : ''}</div>` + blankActions + extra;
       } else if (sel > today) {
         /* PREPARAR UN DÍA FUTURO (2026-11-08, D4): el día en
@@ -51388,12 +51648,21 @@ function trainTodayWire(box, W) {
      lógica duplicada. (AUTH-287: ya no existe un segundo botón
      «+ Agregar ejercicio» dentro del desplegable al que delegar —
      la fila fija TRAIN_PICK directamente.) */
-  /* PUERTA DE «ENTRENAR HOY»: «Traer un día de mi plan» abre el
-     selector con todos los días (trainBringSync escribe la base al
-     elegir); el cableado directo de traer-el-próximo se retira con
-     su botón — ningún pintor lo emite ya. */
-  box.querySelectorAll('[data-train-bring-open]').forEach(b => b.onclick = () => {
-    trainBringOpen(plan, diForDate, logs, today, b.dataset.doorDate || today);
+  /* PUERTA «¿QUIERES ENTRENAR HOY?» (672): la rejilla 2×2 —
+     «Armar mi día» conserva su cableado de siempre
+     (data-train-free, justo debajo); las tres acciones de traer
+     abren la hoja de la puerta (trainDoorOpen) con la fecha de
+     la puerta en su data-door-date. El selector «Traer un día
+     de mi plan» se retira con su botón (D2): ningún pintor lo
+     emite ya y trainBringOpen deja de existir. */
+  box.querySelectorAll('[data-train-door-plan]').forEach(b => b.onclick = () => {
+    trainDoorOpen('plan', plan, b.dataset.doorDate || today);
+  });
+  box.querySelectorAll('[data-train-door-routine]').forEach(b => b.onclick = () => {
+    trainDoorOpen('routine', plan, b.dataset.doorDate || today);
+  });
+  box.querySelectorAll('[data-train-door-chal]').forEach(b => b.onclick = () => {
+    trainDoorOpen('chal', plan, b.dataset.doorDate || today);
   });
   box.querySelectorAll('[data-train-free]').forEach(b => b.onclick = () => {
     const isoDoor = b.dataset.doorDate || today;
