@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261203-delia">
+<link rel="stylesheet" href="styles.css?v=20261204-comunicacion">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -401,6 +401,8 @@
   <button type="button" class="asst-fab" id="btn-asst-fab" style="display:none" aria-label="Talk to your virtual trainer" data-i18n-aria="asst.open"><img class="asst-fab-img" src="https://ronbo-store.github.io/ronbo-nutri-assets/coach-virtual-avatar-comico.webp" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display=''"><span class="asst-av-fb" style="display:none"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" aria-hidden="true"><circle cx="24" cy="19" r="8.5" fill="#fff" opacity=".95"/><path d="M10 40c1.5-7 7-10.5 14-10.5S36.5 33 38 40" fill="#fff" opacity=".95"/><path d="M12.5 20a11.5 11.5 0 0 1 23 0" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="8.5" y="19" width="5" height="9" rx="2.5" fill="#fff"/><rect x="34.5" y="19" width="5" height="9" rx="2.5" fill="#fff"/><path d="M36.5 28v3a5 5 0 0 1-5 5H27" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="25" cy="36" r="2" fill="#fff"/></svg></span></button>
   <!-- AUTH-666 · Señal de entrenamiento en vivo: franja flotante bajo el disco del Coach; la pinta stuLiveStripPaint() y solo existe en pantalla cuando hay alumnos con actividad hoy (D1/D4). -->
   <div id="students-live-strip" role="group" aria-label="Training today" data-i18n-aria="students.live.title" style="display:none"></div>
+  <!-- 670 · LA BURBUJA DE ENTREGA DE RONBO: anclada al disco del Coach, muestra al alumno el comentario MÁS RECENTE no visto de su entrenador (progress_comments), con su único botón «Entendido», que es el que marca el visto (nutrition_progress/smsgseen_<uid>). Sin respuesta (D5: la conversación es la 647). La pintan y la mueven smsgBubbleCheck / smsgBubblePaint / smsgBubbleOk (app.js). -->
+  <div id="smsg-bubble" role="dialog" style="display:none"></div>
 
   <div class="tab-pane" id="tab-track">
   <!-- La tarjeta-resumen de pendientes que vivía aquí se RETIRÓ
@@ -1275,6 +1277,34 @@
       <h2><span id="smsg-when-title"></span></h2>
     </div>
     <div id="smsg-when-body"></div>
+  </div>
+
+  <!-- 670 · LA VISTA PREVIA «ASÍ LO RECIBIRÁ»: se abre ENCIMA de
+       #smsg-float (y de #smsg-when-float en el camino programado)
+       y muestra LA BURBUJA TAL CUAL la verá el alumno, con el texto
+       exacto que se escribirá. Ningún mensaje de Comunicación se
+       escribe sin pasar por esta hoja. La pintan y la mueven
+       smsgPrevOpen / smsgPrevClose (app.js). -->
+  <div class="pend-float pend-consult r10-screen" id="smsg-prev-float" style="display:none" role="dialog">
+    <div class="pend-head">
+      <button type="button" class="pend-back" id="smsg-prev-back">‹ <span id="smsg-prev-back-lbl">Volver</span></button>
+      <h2><span id="smsg-prev-title"></span></h2>
+    </div>
+    <div id="smsg-prev-body"></div>
+  </div>
+
+  <!-- 670 · EL EDITOR DEL MENSAJE PERSONALIZADO: texto libre del
+       entrenador (500 caracteres, contador vivo), que se guarda y
+       se entrega TAL CUAL, sin traducción. De aquí se pasa a la
+       previa (envío inmediato) o a la hoja de cuándo y de ahí a
+       la previa (programado). Lo pintan y lo mueven
+       smsgCustomOpen / smsgCustomClose (app.js). -->
+  <div class="pend-float pend-consult r10-screen" id="smsg-custom-float" style="display:none" role="dialog">
+    <div class="pend-head">
+      <button type="button" class="pend-back" id="smsg-custom-back">‹ <span data-i18n="r10.backLbl">Volver</span></button>
+      <h2><span id="smsg-custom-title"></span></h2>
+    </div>
+    <div id="smsg-custom-body"></div>
   </div>
 
   <!-- AUTH-586 (punto 3): la confirmación de «Dejar de ser su
@@ -3764,7 +3794,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261203-delia"></script>
+<script type="module" src="app.js?v=20261204-comunicacion"></script>
 
 </body>
 </html>
