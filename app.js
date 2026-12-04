@@ -963,6 +963,7 @@ async function loadMyMealRequest() {
    (AUTH-015): cada carga nace recogida y un repintado no la
    cierra a mitad de tarea. */
 let MT_CARD_OPEN = false;
+let MT_CHOOSE_OPEN = false; // Paquete 678: el selector de «Mi entrenador» solo se despliega a petición de quien entrena por su cuenta
 async function renderMyTrainerBox() {
   const box = $('my-trainer-box');
   if (!box) return;
@@ -1071,6 +1072,19 @@ async function renderMyTrainerBox() {
      siempre; jamás el uid ni un correo) + titular del dossier.
      En espera: la misma frase de estado que hoy abre la tarjeta. */
   const lineHtml = `<button type="button" class="mt-toggle" id="mt-toggle" aria-expanded="${MT_CARD_OPEN ? 'true' : 'false'}">${rel.trainerUid ? `<span class="mt-thumb"><span class="mt-thumb-initials">${esc(tInitials)}</span>${tPhoto ? `<img class="mt-thumb-img" src="${esc(tPhoto)}" alt="">` : ''}</span><span class="mt-toggle-text"><b>${esc(tNameSafe || t('esc.currentTrainer'))}</b>${tNameSafe ? ' ' + roleDiscHTML('trainer') : ''}${tHeadline ? `<span class="mt-toggle-head"> · ${esc(tHeadline)}</span>` : ''}</span>` : `<span class="mt-thumb mt-thumb-wait"><span class="mt-thumb-emoji" aria-hidden="true">🧑‍🏫</span></span><span class="mt-toggle-text"><span class="mt-toggle-wait">${esc(t(rel.selfTrained ? 'esc.selfNoTrainer' : 'esc.noTrainerYet'))}</span></span>`}<span class="mt-chev" aria-hidden="true">▾</span></button>`;
+  /* Paquete 678 (P1-7): el selector completo vive en su bloque;
+     para quien entrena por su cuenta se pinta SOLO tras tocar
+     «Elegir entrenador» (MT_CHOOSE_OPEN) y su opción vacía dice
+     «Seguir entrenando por mi cuenta» — nunca «esperar
+     asignación», que la persona no pidió. Nada cambia su
+     elección automáticamente. */
+  const chooseBlock678 = `<label class="muted">${esc(t('esc.changeTrainer'))}
+      <select id="my-trainer-sel">
+        <option value="">${esc(t(rel.selfTrained && !rel.trainerUid ? 'esc.keepOwn' : 'esc.waitOption'))}</option>
+        ${pool.map(p => `<option value="${esc(p.uid)}"${p.full ? ' disabled' : ''}${rel.trainerUid === p.uid ? ' selected' : ''}>${esc(p.name)}${p.full ? esc(t('esc.poolFull')) : ''}</option>`).join('')}
+      </select></label>
+    <div class="eval-actions"><button type="button" class="btn-primary btn-sm" id="btn-change-trainer">${esc(t('esc.changeBtn'))}</button></div>
+    <div class="dos-pool-links">${pool.map(p => `<button type="button" class="slot-link" data-dossier-open="${esc(p.uid)}">👤 ${esc(p.name)}</button>`).join(' ')}</div>`;
   const bodyHtml = `${rel.trainerUid ? `<div class="mt-head">
       <div class="mt-info">
         <h3 class="history-title">${esc(t('esc.myTrainerTitle'))}</h3>
@@ -1088,13 +1102,7 @@ async function renderMyTrainerBox() {
     <p class="progress-hint">${esc(t(rel.selfTrained ? 'esc.selfNoTrainer' : 'esc.noTrainerYet'))}</p>`}
     ${rejectedNote}
     ${modHtml}
-    <label class="muted">${esc(t('esc.changeTrainer'))}
-      <select id="my-trainer-sel">
-        <option value="">${esc(t('esc.waitOption'))}</option>
-        ${pool.map(p => `<option value="${esc(p.uid)}"${p.full ? ' disabled' : ''}${rel.trainerUid === p.uid ? ' selected' : ''}>${esc(p.name)}${p.full ? esc(t('esc.poolFull')) : ''}</option>`).join('')}
-      </select></label>
-    <div class="eval-actions"><button type="button" class="btn-primary btn-sm" id="btn-change-trainer">${esc(t('esc.changeBtn'))}</button></div>
-    <div class="dos-pool-links">${pool.map(p => `<button type="button" class="slot-link" data-dossier-open="${esc(p.uid)}">👤 ${esc(p.name)}</button>`).join(' ')}</div>
+    ${rel.selfTrained && !rel.trainerUid && !MT_CHOOSE_OPEN ? `<div class="eval-actions"><button type="button" class="btn-ghost btn-sm" id="btn-choose-trainer">${esc(t('esc.chooseTrainerBtn'))}</button></div>` : chooseBlock678}
     ${mealsHtml}`;
   box.innerHTML = `
   <div class="panel">
@@ -1139,6 +1147,10 @@ async function renderMyTrainerBox() {
     toast(t('esc.modRequested'));
     renderMyTrainerBox();
   };
+  /* Paquete 678 (P1-7): «Elegir entrenador» despliega el selector
+     SOLO a petición de quien entrena por su cuenta. */
+  const chooseBtn = $('btn-choose-trainer');
+  if (chooseBtn) chooseBtn.onclick = () => { MT_CHOOSE_OPEN = true; renderMyTrainerBox(); };
   const chBtn = $('btn-change-trainer');
   if (chBtn) chBtn.onclick = async () => {
     const sel = $('my-trainer-sel');
@@ -2809,7 +2821,7 @@ adm597HintWire('adm597-trainers-hint-btn', 'adm597-trainers-hint');
    nunca se repintan al plegar, así que nada tecleado se pierde.
    Las rutas que aterrizan en un apartado (declaración de salud,
    tipo corporal, metas) lo despliegan con perms597Open. */
-const PERMS597 = ['health', 'energy', 'bt', 'actshare', 'units', 'privacy', 'pk'];
+const PERMS597 = ['health', 'share', 'energy', 'bt', 'actshare', 'units', 'privacy', 'pk']; // 'share': paquete 678
 function perms597Set(key, open) {
   const body = document.getElementById('perms597-' + key + '-body');
   const btn = document.getElementById('perms597-' + key + '-btn');
@@ -6012,7 +6024,7 @@ function purposeMaybeAsk() {
    coach de alimentación. La Administración jamás se ofrece.
    El selector de uso de la vieja caja sigue dentro, plegado,
    para quien entrena por su cuenta, con su escritura de siempre. */
-let ROL = { kind: null, level: '', formation: '', use: 'both', busy: false };
+let ROL = { kind: null, level: '', formation: '', use: 'both', busy: false, view: 'form' }; // view: paquete 678 — 'info' antes del formulario
 function rolPathKind(u) {
   if (!u) return 'waiting';
   if (selfTrainedOf(u)) return 'own';
@@ -6062,7 +6074,7 @@ function renderPurposeProfileBox() {
     ? `<div class="user-row"><div><b>💪 ${esc(t('rol.reqTrainer'))}</b><br><span class="muted">${esc(t('rol.inReview'))}</span></div><div class="user-actions"><button type="button" class="btn-ghost purpose-cta" data-rol-withdraw>${esc(t('rol.withdraw'))}</button></div></div>`
     : ts === 'rejected'
     ? `<div class="user-row"><div><b>💪 ${esc(t('rol.reqTrainer'))}</b><br><span class="muted">${esc(t('rol.notApproved'))}</span></div><div class="user-actions"><button type="button" class="btn-primary purpose-cta" data-rol-open="trainer">${esc(t('rol.tryAgain'))}</button></div></div>`
-    : `<div class="user-row"><div><b>💪 ${esc(t('rol.reqTrainer'))}</b><br><span class="muted">${esc(t('rol.reqTrainerSub'))}</span></div><div class="user-actions"><button type="button" class="btn-primary purpose-cta" data-rol-open="trainer">${esc(t('rol.reqTrainer'))}</button></div></div>`;
+    : `<div class="user-row"><div><b>💪 ${esc(t('rol.becomeTrainer'))}</b><br><span class="muted">${esc(t('rol.reqTrainerSub'))}</span></div><div class="user-actions"><button type="button" class="btn-primary purpose-cta" data-rol-open="trainer">${esc(t('rol.becomeTrainer'))}</button></div></div>`;
   const coachRow = cs === 'approved'
     ? `<div class="user-row"><div><b>🩺 ${esc(t('rol.reqCoach'))}</b><br><span class="muted">${esc(t('rol.stateApproved'))}</span></div></div>`
     : cs === 'review'
@@ -6071,7 +6083,7 @@ function renderPurposeProfileBox() {
     ? `<div class="user-row"><div><b>🩺 ${esc(t('rol.reqCoach'))}</b><br><span class="muted">${esc(t('rol.notApproved'))}</span></div></div>`
     : cs === 'suspended'
     ? `<div class="user-row"><div><b>🩺 ${esc(t('rol.reqCoach'))}</b><br><span class="muted">${esc(t('rol.coachSuspended'))}</span></div></div>`
-    : `<div class="user-row"><div><b>🩺 ${esc(t('rol.reqCoach'))}</b><br><span class="muted">${esc(t('rol.reqCoachSub'))}</span></div><div class="user-actions"><button type="button" class="btn-primary purpose-cta" data-rol-open="coach">${esc(t('rol.reqCoach'))}</button></div></div>`;
+    : `<div class="user-row"><div><b>🩺 ${esc(t('rol.becomeCoach'))}</b><br><span class="muted">${esc(t('rol.reqCoachSub'))}</span></div><div class="user-actions"><button type="button" class="btn-primary purpose-cta" data-rol-open="coach">${esc(t('rol.becomeCoach'))}</button></div></div>`;
   box.innerHTML = `
   <div class="panel">
     <h3 class="history-title">${esc(t('rol.title'))} ${discs}</h3>
@@ -6153,6 +6165,10 @@ function rolSheetOpen(kind) {
      antes para que la gestión de tapas vea una sola abierta. */
   try { prof595CloseAll(); } catch {}
   ROL.kind = kind; ROL.level = ''; ROL.busy = false;
+  /* Paquete 678 (P1-4): entrenador y coach abren PRIMERO su
+     pantalla breve de requisitos; el formulario de solicitud es
+     el paso siguiente y abrir la información no envía nada. */
+  ROL.view = (kind === 'trainer' || kind === 'coach') ? 'info' : 'form';
   ROL.use = (UDATA && UDATA.purposeUse) || 'both';
   if (kind === 'coach') ROL.formation = '';
   rolSheetRender();
@@ -6174,7 +6190,22 @@ function rolSheetRender() {
     <button type="button" class="pend-close" data-rol-x aria-label="✕">✕</button>
   </div>`;
   let body = '';
-  if (ROL.kind === 'trainer') {
+  if (ROL.view === 'info' && (ROL.kind === 'trainer' || ROL.kind === 'coach')) {
+    /* Paquete 678 (P1-4): pantalla breve con los requisitos
+       VIGENTES — los que el propio flujo actual exige (cuenta
+       activa, nivel de membresía, formación en el caso del coach
+       y revisión del administrador). No hay más definiciones
+       aprobadas; no se inventan requisitos. */
+    const tk = ROL.kind === 'trainer' ? 'rol.becomeTrainer' : 'rol.becomeCoach';
+    const sk = ROL.kind === 'trainer' ? 'rol.reqTrainerSub' : 'rol.reqCoachSub';
+    const rk = ROL.kind === 'trainer' ? 'rol.infoTrainerReqs' : 'rol.infoCoachReqs';
+    body = `${head(tk)}
+    <p class="purpose-sub">${esc(t(sk))}</p>
+    <p class="purpose-sub"><b>${esc(t('rol.infoReqTitle'))}</b></p>
+    <ul class="rol-info-reqs">${t(rk).split('|').map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    <p class="progress-hint">${esc(t('rol.infoNoSend'))}</p>
+    <div class="purpose-foot"><button type="button" class="btn-ghost purpose-back" data-rol-x>${esc(t('purpose.backBtn'))}</button><button type="button" class="btn-primary purpose-cta" data-rol-continue>${esc(t('rol.infoContinue'))}</button></div>`;
+  } else if (ROL.kind === 'trainer') {
     body = `${head('rol.reqTrainer')}
     <p class="purpose-sub">${esc(t('rol.reqTrainerSub'))}</p>
     <p class="purpose-sub"><b>${esc(t('rol.levelPick'))}</b> <span class="purpose-chip">${esc(t('rol.noCharge'))}</span></p>
@@ -6203,6 +6234,7 @@ function rolSheetRender() {
   f.style.display = '';
   try { coverSync(); } catch {}
   f.querySelectorAll('[data-rol-x]').forEach(b => b.onclick = () => rolSheetClose());
+  f.querySelectorAll('[data-rol-continue]').forEach(b => b.onclick = () => { ROL.view = 'form'; rolSheetRender(); });
   f.querySelectorAll('[data-rol-memb]').forEach(b => b.onclick = () => { ROL.level = b.dataset.rolMemb; rolSheetRender(); });
   f.querySelectorAll('[data-rol-ownuse]').forEach(b => b.onclick = () => { ROL.use = b.dataset.rolOwnuse; rolSheetRender(); });
   const pf = $('rol-formation'); if (pf) pf.oninput = () => { ROL.formation = pf.value; const s = f.querySelector('[data-rol-send]'); if (s) s.disabled = !(ROL.level && ROL.formation.trim()); };
@@ -6884,6 +6916,7 @@ onAuthStateChanged(auth, async user => {
   switchTab('track');
   await loadAll();
   try { lvlGateMaybe(); } catch {}   /* AUTH-635: la pantalla única de declaración de nivel, si falta */
+  try { mascotSelfHintMaybe(); } catch {}   /* Paquete 678 (P1-7): la mascota ofrece elegir entrenador, solo en uso activo */
   /* D1/D2 (puntos 19–20): un borrador de análisis en texto que quedó
      esperando se restaura y se ofrece — sin llamar a la IA otra vez. */
   try { aiDraftRestore(); } catch {}
@@ -28678,6 +28711,43 @@ function consentBatch(uid, cur, cambios, type, version) {
   batch.set(receiptRef(rid), { uid, email: (cur && cur.email) || (auth.currentUser && auth.currentUser.email) || '', type, version, at: serverTimestamp() });
   return { batch, seq, rid };
 }
+async function freshUserDocServer(uid) {
+  const s = await getDocFromServer(doc(db, 'users', uid));
+  return s.exists() ? s.data() : null;
+}
+/* Paquete 678 — suelo de secuencia de recibos: la secuencia del
+   próximo recibo se calcula contra el SERVIDOR (documento fresco +
+   el mayor recibo propio existente), nunca desde una copia local
+   que pueda ir atrasada. El defecto que corrige: si el documento
+   no traía consentSeq entero (o la lectura local devolvía null),
+   consentBatch apuntaba al recibo {uid}_1 — el del registro, ya
+   existente — y las reglas, que prohiben ACTUALIZAR recibos,
+   denegaban el lote entero del consentimiento con el aviso
+   «Tu cuenta no tiene permiso para hacer esto». */
+async function consentSeqFloor(uid, cur) {
+  let floor = cur && Number.isInteger(cur.consentSeq) ? cur.consentSeq : 0;
+  try {
+    const snap = await getDocsFromServer(query(collection(db, 'consent_receipts'), where('uid', '==', uid)));
+    snap.forEach(d => {
+      const m = String(d.id).match(/_(\d+)$/);
+      if (m && String(d.id).startsWith(uid + '_')) floor = Math.max(floor, parseInt(m[1], 10) || 0);
+    });
+  } catch {}
+  return floor;
+}
+/* Como consentBatch, pero con la secuencia blindada por
+   consentSeqFloor y el documento leído del servidor. */
+async function consentBatchSafe(uid, cambios, type, version) {
+  const cur = await freshUserDocServer(uid);
+  const floor = await consentSeqFloor(uid, cur);
+  const seq = floor + 1;
+  const rid = uid + '_' + seq;
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'users', uid), { ...cambios, consentSeq: seq, consentReceiptId: rid }, { merge: true });
+  batch.set(receiptRef(rid), { uid, email: (cur && cur.email) || (auth.currentUser && auth.currentUser.email) || '', type, version, at: serverTimestamp() });
+  return { batch, seq, rid, cur };
+}
+
 /* === Protección de la ventana D→E (sonda de época de reglas) ===
    Las operaciones de consentimiento de A2 viajan acopladas a un
    recibo en consent_receipts. Con las reglas H-C1 esa colección no
@@ -29721,7 +29791,7 @@ $('btn-delete-account') && $('btn-delete-account').addEventListener('click', asy
    - El entrenador solo lee la declaración VIGENTE y solo con
      consentimiento específico activo; nunca escribe respuestas.
    - Retirar el específico bloquea la vigente; no borra nada. */
-const SPEC_VERSION = 'v1-2026-10-16';
+const SPEC_VERSION = 'v2-2026-12-03'; // Paquete 678: el texto v2 cubre SOLO el tratamiento de la declaración por ronbo.nutri; la visibilidad del entrenador es un permiso APARTE (healthShareConsent, SHARE_VERSION). Los otorgamientos bajo v1 ('v1-2026-10-16') siguen vigentes para el tratamiento (specIsActive no compara versión) y su visibilidad heredada se gobierna por shareEffectiveFor.
 /* F-02 (2026-11-09, decisión de Ronald): la declaración pregunta
    por fin TODAS las condiciones con freno del §E — se añaden
    Enfermedad renal, Prediabetes, Hipoglucemia, Uso de insulina o
@@ -29752,6 +29822,25 @@ let healthEditing = false;
    (permsOpen) se declara junto a syncPermsPanel, más arriba. */
 const specOf = u => (u && u.healthConsent) || null;
 const specIsActive = u => { const s = specOf(u); return !!s && s.status === 'accepted'; };
+
+/* === Paquete 678 — permiso APARTE para compartir la declaración
+   con el entrenador (healthShareConsent). El consentimiento
+   específico (texto v2) cubre SOLO el tratamiento por ronbo.nutri;
+   la visibilidad del entrenador exige este permiso, retirado por
+   defecto. Visibilidad efectiva: permiso vigente, O consentimiento
+   específico aceptado bajo el texto v1 ('v1-2026-10-16'), que SÍ
+   incluía esa visibilidad — lo ya otorgado no se pierde; lo nuevo
+   no se comparte sin pedirlo. Las reglas espejan esta condición
+   en la lectura de healthDeclarations por el entrenador. === */
+const SHARE_VERSION = 'v1-2026-12-03';
+function shareOf(u) { return (u && u.healthShareConsent) || null; }
+function shareIsActive(u) { const s = shareOf(u); return !!s && s.status === 'accepted'; }
+function shareEffectiveFor(u) {
+  const sh = shareOf(u);
+  if (sh) return sh.status === 'accepted';
+  const sp = specOf(u);
+  return !!sp && sp.status === 'accepted' && sp.version === 'v1-2026-10-16';
+}
 const declCol = uid => collection(db, 'users', uid, 'healthDeclarations');
 const activeDecl = () => MY_DECLS.find(d => d.state === 'active') || null;
 async function fetchDeclarations(uid) {
@@ -29783,6 +29872,10 @@ async function fetchClientHealth(uid, userData) {
   }
   if (typeof IS_OWNER !== 'undefined' && IS_OWNER && userData.acceptedTerms !== true)
     return { available: false, decl: null, cause: 'terms' };
+  /* Paquete 678: sin el permiso de compartir (ni el consentimiento
+     heredado v1 que sí lo incluía), la declaración existe pero NO
+     es visible para el entrenador. */
+  if (!shareEffectiveFor(userData)) return { available: false, decl: null, cause: 'notshared' };
   try {
     const snap = await getDocs(query(declCol(uid), where('state', '==', 'active')));
     let decl = null;
@@ -29800,6 +29893,7 @@ function clientHealthCauseText(ch) {
     case 'never': return t('client.healthNoConsent');
     case 'withdrawn': return t('client.healthWithdrawn');
     case 'nodecl': return t('client.healthNoDecl');
+    case 'notshared': return t('client.healthNotShared');
     case 'terms': return t('client.healthTerms');
     case 'error': return t('client.healthUnknown');
   }
@@ -29977,8 +30071,16 @@ function renderHealthPanel() {
   let fourActionsInList = false;
   let blockedInList = false;
   const withdrawItem = `<button type="button" class="manage-item danger" id="btn-spec-withdraw"><span class="menu-num"></span><span class="manage-label">${t('health.withdrawSpec')}</span><span class="manage-go">›</span></button>`;
+  /* Paquete 678 (P0-6): la línea de estado distingue SIEMPRE los
+     tres estados — consentimiento pendiente / consentimiento
+     guardado · declaración pendiente / declaración guardada — y
+     el panel nunca vuelve a pedir lo que ya está guardado. */
+  const stateLine678 = `<p class="spec-state-line" role="status"><strong>${esc(t(!specIsActive(UDATA) ? 'health.stateConsentPending' : (act ? 'health.stateDeclSaved' : 'health.stateDeclPending')))}</strong></p>`;
+  const renewItem678 = specIsActive(UDATA) && spec && spec.version !== SPEC_VERSION
+    ? `<button type="button" class="manage-item" id="btn-grant-reveal"><span class="menu-num"></span><span class="manage-label">${t('health.renewSpec')}</span><span class="manage-go">›</span></button>` : '';
+  const renewLegal678 = renewItem678 ? specLegalHTML('btn-spec-renew', t('health.renewSpec')) : '';
   if (specIsActive(UDATA)) {
-    const statusP = `<p class="progress-hint">${t('health.statusActive', { v: esc(spec.version || ''), date: esc(fmtD(spec.acceptedAt)) })}</p>`;
+    const statusP = stateLine678 + `<p class="progress-hint">${t('health.statusActive', { v: esc(spec.version || ''), date: esc(fmtD(spec.acceptedAt)) })}</p>`;
     if (declLoadState === 'error') {
       /* Fallo de carga de las declaraciones: mensaje propio y
          veraz — nunca se pinta como «sin declaración» ni como un
@@ -29995,9 +30097,10 @@ function renderHealthPanel() {
       html += healthManageListHTML(
         statusP + `<h3 class="history-title">${t('health.currentTitle')}</h3>${declSummaryHTML(act)}${stageCardsHTML(act)}`,
         `<button type="button" class="manage-item" id="btn-decl-edit"><span class="menu-num"></span><span class="manage-label">${t('health.editDecl')}</span><span class="manage-go">›</span></button>`
+        + renewItem678
         + fourActionsItemHTML()
         + withdrawItem,
-        blockedListHTML());
+        renewLegal678 + blockedListHTML());
       fourActionsInList = true;
       blockedInList = true;
     } else {
@@ -30012,7 +30115,7 @@ function renderHealthPanel() {
     }
   } else if (spec && spec.status === 'withdrawn') {
     html += healthManageListHTML(
-      `<p class="progress-hint">${t('health.statusWithdrawnSpec')}</p>
+      stateLine678 + `<p class="progress-hint">${t('health.statusWithdrawnSpec')}</p>
       <p class="progress-hint">${t('health.specSummary')}</p>`,
       `<button type="button" class="manage-item" id="btn-grant-reveal"><span class="menu-num"></span><span class="manage-label">${t('health.renewSpec')}</span><span class="manage-go">›</span></button>`
       + fourActionsItemHTML(),
@@ -30021,7 +30124,7 @@ function renderHealthPanel() {
     blockedInList = true;
   } else {
     html += healthManageListHTML(
-      `<p class="progress-hint">${t('health.statusNone')}</p>
+      stateLine678 + `<p class="progress-hint">${t('health.statusNone')}</p>
       <p class="progress-hint">${t('health.specSummary')}</p>`,
       `<button type="button" class="manage-item" id="btn-grant-reveal"><span class="menu-num"></span><span class="manage-label">${t('health.startBtn')}</span><span class="manage-go">›</span></button>`
       + fourActionsItemHTML(),
@@ -30072,6 +30175,7 @@ function renderHealthPanel() {
   /* Módulo Nivel 2 (desarrollo): la sección de estimación visual
      de tipo corporal vive en el mismo panel único y se repinta
      con él (también al cambiar de idioma). */
+  try { renderSharePanel(); } catch {}
   try { renderBtPanel(); } catch {}
   /* Integración de actividad P1: la sección «Datos que comparto»
      vive en el mismo panel único y se repinta con él. */
@@ -30093,9 +30197,18 @@ async function grantSpec(isRenew) {
   if (!ok || !ok.checked) { toast(t('health.needSpec'), true); return; }
   if (isRenew && !confirm(t('health.renewSpecConfirm'))) return;
   if (!(await consentOpsAllowed())) return;
+  /* Paquete 678 (P0-2): el toque responde AL INSTANTE — el botón
+     se deshabilita y muestra la carga mientras el lote viaja; un
+     segundo toque no puede duplicar el acto. */
+  const btn678 = $(isRenew ? 'btn-spec-renew' : 'btn-spec-start');
+  const btn678Html = btn678 ? btn678.innerHTML : '';
+  if (btn678) { btn678.disabled = true; btn678.textContent = t('msg.saving'); }
   try {
     const uid = auth.currentUser.uid;
-    const cur = await freshUserDoc(uid);
+    /* Paquete 678: documento leído del SERVIDOR y secuencia
+       blindada por el suelo de recibos (consentBatchSafe):
+       el lote nunca apunta a un recibo ya existente. */
+    const cur = await freshUserDocServer(uid);
     const prev = specOf(cur) || {};
     const next = { status: 'accepted', version: SPEC_VERSION, acceptedAt: serverTimestamp() };
     if (prev.withdrawnAt) next.withdrawnAt = prev.withdrawnAt; // el historial de retirada se conserva
@@ -30103,7 +30216,7 @@ async function grantSpec(isRenew) {
        ('specific-granted' o 'specific-renewed', según el estado
        previo real). Renovar habilita una declaración NUEVA;
        nunca reactiva las bloqueadas. */
-    const { batch, seq, rid } = consentBatch(uid, cur, { healthConsent: next },
+    const { batch, seq, rid } = await consentBatchSafe(uid, { healthConsent: next },
       isRenew ? 'specific-renewed' : 'specific-granted', SPEC_VERSION);
     await batch.commit();
     UDATA.consentSeq = seq; UDATA.consentReceiptId = rid;
@@ -30116,7 +30229,7 @@ async function grantSpec(isRenew) {
        consentimiento completa los dos hechos — sus planes
        propios en espera se evalúan en este mismo momento. */
     planHoldEvaluate(uid, { soloPropios: true }).catch(() => []);
-  } catch (e) { failToast(e); }
+  } catch (e) { if (btn678) { btn678.disabled = false; btn678.innerHTML = btn678Html; } failToast(e); }
 }
 async function withdrawSpec() {
   if (!auth.currentUser) return;
@@ -30124,13 +30237,15 @@ async function withdrawSpec() {
   if (!(await consentOpsAllowed())) return;
   try {
     const uid = auth.currentUser.uid;
-    const cur = await freshUserDoc(uid);
+    /* Paquete 678: lectura del servidor y secuencia blindada
+       (consentBatchSafe), como en grantSpec. */
+    const cur = await freshUserDocServer(uid);
     const prev = specOf(cur) || {};
     const next = { status: 'withdrawn', version: prev.version || SPEC_VERSION, withdrawnAt: serverTimestamp() };
     if (prev.acceptedAt) next.acceptedAt = prev.acceptedAt; // se conserva la fecha de aceptación como historial
     /* A2: UN solo lote — consentimiento retirado + su recibo
        'specific-withdrawn' + bloqueo de la declaración vigente. */
-    const { batch, seq, rid } = consentBatch(uid, cur, { healthConsent: next }, 'specific-withdrawn', next.version);
+    const { batch, seq, rid } = await consentBatchSafe(uid, { healthConsent: next }, 'specific-withdrawn', next.version);
     const act = activeDecl();
     if (act) batch.update(doc(declCol(uid), act.id), { state: 'blocked', blockedAt: serverTimestamp() });
     await batch.commit();
@@ -30143,6 +30258,78 @@ async function withdrawSpec() {
     pendRefreshAfterSave();
   } catch (e) { failToast(e); }
 }
+/* === Paquete 678 — sección «Compartir con mi entrenador» === */
+function shareLegalHTML() {
+  return `<div id="share-legal" style="display:none">
+    <p class="progress-hint">${t('health.shareHelp')}</p>
+    <label class="consent-check"><input type="checkbox" id="share-ok"><span>${t('health.shareText')}</span></label>
+    <div class="privacy-btns"><button type="button" class="btn-primary btn-sm" id="btn-share-start">${t('health.shareStartBtn')}</button></div>
+  </div>`;
+}
+function renderSharePanel() {
+  const sec = $('share-section'); const box = $('share-panel-body');
+  if (!sec || !box || !auth.currentUser) return;
+  const u = UDATA || {};
+  const sh = shareOf(u);
+  const fmtD = ts => { try { return ts && ts.toDate ? ts.toDate().toLocaleDateString(LANG === 'es' ? 'es-MX' : 'en-US') : ''; } catch { return ''; } };
+  let html = '';
+  if (shareIsActive(u)) {
+    html += `<p class="progress-hint">${t('health.shareOn', { date: esc(fmtD(sh.acceptedAt)) })}</p>`;
+    html += `<div class="privacy-btns"><button type="button" class="btn-ghost btn-sm danger" id="btn-share-withdraw">${t('health.shareWithdraw')}</button></div>`;
+  } else {
+    if (sh && sh.status === 'withdrawn') html += `<p class="progress-hint">${t('health.shareWithdrawnState')}</p>`;
+    else if (!sh && shareEffectiveFor(u)) html += `<p class="progress-hint">${t('health.shareLegacyOn')}</p>`;
+    else html += `<p class="progress-hint">${t('health.shareOff')}</p>`;
+    html += `<div class="privacy-btns"><button type="button" class="btn-ghost btn-sm" id="btn-share-reveal">${t('health.shareStartBtn')}</button></div>`;
+    html += shareLegalHTML();
+  }
+  box.innerHTML = html;
+  const wire = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+  wire('btn-share-reveal', () => { const s = $('share-legal'); if (s) { s.style.display = ''; s.scrollIntoView({ block: 'nearest' }); } });
+  wire('btn-share-start', grantShare);
+  wire('btn-share-withdraw', withdrawShare);
+}
+async function grantShare() {
+  const ok = $('share-ok');
+  if (!ok || !ok.checked) { toast(t('health.needShare')); const s = $('share-legal'); if (s) s.style.display = ''; return; }
+  if (!(await consentOpsAllowed())) return;
+  const btn = $('btn-share-start');
+  const btnHtml = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = t('msg.saving'); }
+  try {
+    const uid = auth.currentUser.uid;
+    const cur = await freshUserDocServer(uid);
+    const prev = shareOf(cur) || {};
+    const next = { status: 'accepted', version: SHARE_VERSION, acceptedAt: serverTimestamp() };
+    if (prev.withdrawnAt) next.withdrawnAt = prev.withdrawnAt;
+    const { batch, seq, rid } = await consentBatchSafe(uid, { healthShareConsent: next },
+      prev.status === 'withdrawn' ? 'share-renewed' : 'share-granted', SHARE_VERSION);
+    await batch.commit();
+    UDATA.healthShareConsent = { status: 'accepted', version: SHARE_VERSION, acceptedAt: new Date() };
+    if (prev.withdrawnAt) UDATA.healthShareConsent.withdrawnAt = prev.withdrawnAt;
+    UDATA.consentSeq = seq; UDATA.consentReceiptId = rid;
+    toast(t('health.shareGranted'));
+    renderHealthPanel();
+  } catch (e) { if (btn) { btn.disabled = false; btn.innerHTML = btnHtml; } failToast(e); }
+}
+async function withdrawShare() {
+  if (!confirm(t('health.shareWithdrawConfirm'))) return;
+  try {
+    const uid = auth.currentUser.uid;
+    const cur = await freshUserDocServer(uid);
+    const prev = shareOf(cur) || {};
+    const next = { status: 'withdrawn', version: prev.version || SHARE_VERSION, withdrawnAt: serverTimestamp() };
+    if (prev.acceptedAt) next.acceptedAt = prev.acceptedAt;
+    const { batch, seq, rid } = await consentBatchSafe(uid, { healthShareConsent: next }, 'share-withdrawn', next.version);
+    await batch.commit();
+    UDATA.healthShareConsent = { status: 'withdrawn', version: next.version, withdrawnAt: new Date() };
+    if (prev.acceptedAt) UDATA.healthShareConsent.acceptedAt = prev.acceptedAt;
+    UDATA.consentSeq = seq; UDATA.consentReceiptId = rid;
+    toast(t('health.shareWithdrawn'));
+    renderHealthPanel();
+  } catch (e) { failToast(e); }
+}
+
 /* ================= ESTIMACIÓN VISUAL DE TIPO CORPORAL (Nivel 2 — SOLO DESARROLLO) =================
    Autorización expresa de Ronald (correo memphis, 2026-10-23 21:37):
    implementar en DESARROLLO sin esperar al abogado, con D-06
@@ -52231,6 +52418,44 @@ async function planGateRefresh() {
      los planes de SU autoría (createdBy === su uid); los del
      entrenador se activan en el siguiente punto del entrenador.
    Devuelve la lista de planes activados (para el aviso). */
+/* Paquete 678 (P0-8): aviso de «plan activo» al correo del propio
+   alumno. Lo envía el Worker SOLO si el plan consta activo y
+   creado por el propio alumno (verificación suya, con su marca
+   KV anti-duplicados); aquí solo se avisa del hecho, sin datos
+   de salud y sin bloquear el flujo. */
+/* Paquete 678 (P1-7): la mascota puede ofrecer — de forma
+   ocasional (como mucho una vez cada 14 días), discreta (una
+   tarjeta en el flujo, nunca una capa sobre botones) y solo
+   durante el uso activo (nunca sobre la puerta de nivel, el
+   carrusel del reto, un registro o un formulario) — la ayuda de
+   un entrenador a quien entrena por su cuenta. Descartable con
+   «Ahora no»; «Elegir entrenador» abre «Mi entrenador». */
+function mascotSelfHintMaybe() {
+  try {
+    if (!auth.currentUser || !UDATA) return;
+    if (typeof selfTrainedOf !== 'function' || !selfTrainedOf(UDATA)) return;
+    if (document.getElementById('lvl-gate')) return;
+    const rf = document.getElementById('reto21-float');
+    if (rf && rf.style.display !== 'none') return;
+    let st = null;
+    try { st = JSON.parse(localStorage.getItem('ronbofit-selfhint') || 'null'); } catch {}
+    if (st && st.last && (Date.now() - st.last) < 14 * 24 * 3600 * 1000) return;
+    const host = document.getElementById('tab-track');
+    if (!host || document.getElementById('self-hint')) return;
+    const el = document.createElement('div');
+    el.id = 'self-hint'; el.className = 'self-hint';
+    el.innerHTML = `<img class="self-hint-img" src="icons/ronbo-mascota.png" alt="Ronbo" loading="lazy" onerror="this.remove()">
+      <p class="self-hint-tx">${esc(t('selfhint.text'))}</p>
+      <div class="self-hint-btns"><button type="button" class="btn-primary btn-sm" id="self-hint-go">${esc(t('esc.chooseTrainerBtn'))}</button><button type="button" class="btn-ghost btn-sm" id="self-hint-no">${esc(t('selfhint.dismiss'))}</button></div>`;
+    host.insertBefore(el, host.firstChild);
+    const stamp = () => { try { localStorage.setItem('ronbofit-selfhint', JSON.stringify({ last: Date.now() })); } catch {} };
+    const go = $('self-hint-go'); if (go) go.onclick = () => { stamp(); el.remove(); MT_CARD_OPEN = true; try { renderMyTrainerBox(); } catch {} switchTab('trainer'); };
+    const no = $('self-hint-no'); if (no) no.onclick = () => { stamp(); el.remove(); };
+  } catch {}
+}
+function planActiveNotifyCall(planId) {
+  try { signupWorkerCall('/plan-active-notify', { planId }, 15000).catch(() => {}); } catch {}
+}
 async function planHoldEvaluate(clientUid, opts) {
   const o = opts || {};
   if (!clientUid) return [];
@@ -52261,6 +52486,9 @@ async function planHoldEvaluate(clientUid, opts) {
         }
       }
       activated.push(p);
+      /* Paquete 678: plan liberado en la sesión de su propio
+         dueño y creado por él → correo de plan activo. */
+      if (auth.currentUser && auth.currentUser.uid === clientUid && p.createdBy === clientUid) planActiveNotifyCall(p.id);
     } catch {}
   }
   return activated;
@@ -53395,6 +53623,10 @@ async function plan21CreatePlan(uid, built, birth) {
     const others = await fetchPlans(uid);
     for (const o of others) if (o.id !== ref.id && o.active === true)
       await setDoc(doc(db, 'training_plans', o.id), { active: false, updatedAt: serverTimestamp() }, { merge: true });
+    /* Paquete 678: plan nacido activo y creado por su dueño →
+       correo de plan activo (el Worker verifica el estado real
+       del plan antes de enviar nada). */
+    if (data.createdBy === uid) planActiveNotifyCall(ref.id);
   }
   return { id: ref.id, active };
 }
@@ -56724,6 +56956,32 @@ async function r21SaveDecl651() {
   const uid = auth.currentUser.uid;
   const conditions = R21.declNone ? [] : ENTRY_DECL_CONDS.filter(([k]) => R21.declConds.has(k)).map(([, v]) => v);
   try {
+    /* Paquete 678 (P0-6, el defecto central): este paso recogía la
+       declaración SIN registrar el consentimiento específico que
+       las reglas exigen para crearla — denegación garantizada con
+       el aviso «Tu cuenta no tiene permiso para hacer esto» para
+       toda cuenta nueva del reto. Ahora, si el consentimiento no
+       está vigente, se otorga PRIMERO con su casilla y su recibo
+       (lote seguro consentBatchSafe) y SOLO DESPUÉS se escribe la
+       declaración: la regla de la declaración lee el
+       consentimiento del estado PREVIO al lote, así que nunca
+       viajan juntos. Si ya está vigente, no se pide otra vez. */
+    if (!specIsActive(UDATA)) {
+      const okBox = $('r21-spec-ok');
+      if (!okBox || !okBox.checked) { R21.specErr = true; r21Paint(); return false; }
+      if (!(await consentOpsAllowed())) return false;
+      const cur = await freshUserDocServer(uid);
+      const prev = specOf(cur) || {};
+      const next = { status: 'accepted', version: SPEC_VERSION, acceptedAt: serverTimestamp() };
+      if (prev.withdrawnAt) next.withdrawnAt = prev.withdrawnAt;
+      const { batch, seq, rid } = await consentBatchSafe(uid, { healthConsent: next },
+        prev.status === 'withdrawn' ? 'specific-renewed' : 'specific-granted', SPEC_VERSION);
+      await batch.commit();
+      R21.specErr = false;
+      UDATA.consentSeq = seq; UDATA.consentReceiptId = rid;
+      UDATA.healthConsent = { status: 'accepted', version: SPEC_VERSION, acceptedAt: new Date() };
+      if (prev.withdrawnAt) UDATA.healthConsent.withdrawnAt = prev.withdrawnAt;
+    }
     const n = (typeof MY_DECLS !== 'undefined' ? MY_DECLS : []).reduce((m, d) => Math.max(m, d.version || 0), 0) + 1;
     await setDoc(doc(declCol(uid), 'v' + n), { version: n, conditions, details: '', state: 'active', declaredAt: serverTimestamp(), updatedAt: serverTimestamp(), blockedAt: null });
     try { MY_DECLS = await fetchDeclarations(uid); declLoadState = 'ok'; } catch {}
@@ -56838,6 +57096,7 @@ function r21Paint() {
     h += `<div class="entry-mascot"><img class="entry-mascot-img" src="icons/ronbo-mascota.png" alt="Ronbo" loading="lazy" onerror="this.remove()"><div class="entry-bubble"><p>${esc(t('entry.declBubble'))}</p><button type="button" class="btn-ghost entry-listen" data-entry-listen="${esc(t('entry.declBubble'))}">${esc(t('entry.listen'))}</button></div></div>
     <h3 class="wiz-h">${esc(t('entry.declTitle'))}</h3><div class="wiz-body">
     <p class="wiz-expl">${esc(t('entry.declConsent'))}</p>
+    ${specIsActive(UDATA) ? `<p class="wiz-note" style="font-weight:700">✅ ${esc(t('health.stateDeclPending'))}</p>` : `<label class="consent-check"><input type="checkbox" id="r21-spec-ok"><span>${t('health.specText')}</span></label>${R21.specErr ? `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(t('health.needSpec'))}</p>` : ''}`}
     <button type="button" class="rlink-fold" id="r21-decl-fold" aria-expanded="${R21.declMore ? 'true' : 'false'}"><span class="rlink-fold-t">${esc(t('entry.declFull'))}</span><span class="rlink-fold-a" aria-hidden="true">${R21.declMore ? '▾' : '›'}</span></button>
     ${R21.declMore ? `<div class="r21-terms">${t('terms.body')}</div>` : ''}
     <div class="wiz-cards wiz-cards2">${conds}</div>
@@ -63131,12 +63390,19 @@ document.addEventListener('click', async e => {
   if (!b) return;
   const me = auth.currentUser && auth.currentUser.uid;
   if (!me) return;
-  b.disabled = true;
+  /* Paquete 678 (P0-2): el primer toque responde AL INSTANTE —
+     las tres opciones se deshabilitan y la tocada muestra la
+     carga; la puerta no desaparece hasta que el guardado se
+     confirma (sin cambios visuales muertos mientras se espera). */
+  const allPicks = Array.from(document.querySelectorAll('[data-lvl-pick]'));
+  const prevHtml = b.innerHTML;
+  allPicks.forEach(x => { x.disabled = true; });
+  b.innerHTML = `<b>${esc(t('msg.saving'))}</b>`;
   try {
     await lvlSaveLevel(me, b.getAttribute('data-lvl-pick'), 'declared');
     const g = document.getElementById('lvl-gate');
     if (g) g.remove();
-  } catch (err) { b.disabled = false; try { failToast(err); } catch {} }
+  } catch (err) { allPicks.forEach(x => { x.disabled = false; }); b.innerHTML = prevHtml; try { failToast(err); } catch {} }
 });
 document.addEventListener('change', async e => {
   const el = e.target;
@@ -69601,6 +69867,16 @@ $('weight-modal').addEventListener('click', e => { if (e.target.id === 'weight-m
 
 $('form-weight').addEventListener('submit', async e => {
   e.preventDefault();
+  /* Paquete 678 (P0-2/P0-3): el toque en «Guardar» responde AL
+     INSTANTE — el botón se deshabilita y muestra la carga; un
+     segundo toque no duplica el envío (el documento además es
+     determinista por día). Se restaura en cada salida sin éxito;
+     con éxito el modal se cierra y «Peso guardado» sale SOLO tras
+     la confirmación del servidor, como ya hacía este flujo. */
+  const wSaveBtn = e.target.querySelector('button[type="submit"]');
+  const wSaveHtml = wSaveBtn ? wSaveBtn.innerHTML : '';
+  const wSaveRestore = () => { if (wSaveBtn) { wSaveBtn.disabled = false; wSaveBtn.innerHTML = wSaveHtml; } };
+  if (wSaveBtn) { wSaveBtn.disabled = true; wSaveBtn.textContent = t('msg.saving'); }
   const date = $('w-date').value;
   const uid = (weightCtx && weightCtx.uid) || auth.currentUser.uid;
   const docId = (weightCtx && weightCtx.docId) || `${uid}_${date}`;
@@ -69622,7 +69898,7 @@ $('form-weight').addEventListener('submit', async e => {
      unitOriginal}. Rango canónico H-5: 20–400 kg. */
   const wDisp = num($('w-weight').value);
   const wCanon = massToCanonical(wDisp);
-  if (date && wDisp > 0 && !(wCanon >= 20 && wCanon <= 400)) { toast(t('units.errWeightRange'), true); return; }
+  if (date && wDisp > 0 && !(wCanon >= 20 && wCanon <= 400)) { wSaveRestore(); toast(t('units.errWeightRange'), true); return; }
   const data = { ownerUid: uid, date, weight: wCanon, weightOriginal: wDisp, weightUnitOriginal: UNIT_PREFS.mass,
     fat: pctLocked ? Math.max(0, num(prevRec.fat)) : Math.max(0, num($('w-fat').value)),
     muscle: pctLocked ? Math.max(0, num(prevRec.muscle)) : Math.max(0, num($('w-muscle').value)),
@@ -69632,7 +69908,7 @@ $('form-weight').addEventListener('submit', async e => {
     notes: pctLocked ? String(prevRec.notes || '') : $('w-notes').value.trim(),
     updatedAt: serverTimestamp() };
   if (prevFull) { for (const kk of ['skeletal', 'bone', 'protein', 'subcutaneous', 'smi', 'source', 'reportSrc', 'reportAt']) { if (prevFull[kk] !== undefined) data[kk] = prevFull[kk]; } }
-  if (!date || data.weight <= 0) { toast(t('err.weightMissing'), true); return; }
+  if (!date || data.weight <= 0) { wSaveRestore(); toast(t('err.weightMissing'), true); return; }
   /* Aviso HONESTO (corrección «Registrar pesaje», 2026-10-23): si el
      guardado es rechazado (p. ej. las reglas vivas aún no admiten que
      el entrenador cree el primer pesaje de un cliente), el error se
@@ -69665,6 +69941,7 @@ $('form-weight').addEventListener('submit', async e => {
         pendWeightConserve(docId, d2, date);
       }
     } catch {}
+    wSaveRestore();
     return;
   }
   /* CONSERVAR Y SUBIR DESPUÉS: si había un pesaje conservado de este
@@ -74502,6 +74779,7 @@ function pwaPaintInstall() {
     const btn = document.getElementById('pwa-install-btn');
     const guide = document.getElementById('pwa-ios-guide');
     const copy = document.getElementById('pwa-copy-link');
+    const cont = document.getElementById('pwa-continue-browser');
     const showBtn = hasPrompt && !webview;
     const showGuide = !showBtn && iosGuide;
     const showBox = !standalone && !pwaGuideDismissed() && (showBtn || showGuide);
@@ -74509,6 +74787,11 @@ function pwaPaintInstall() {
     if (btn) btn.style.display = showBox && showBtn ? '' : 'none';
     if (guide) { paintGuide(guide); guide.style.display = showBox && showGuide ? '' : 'none'; }
     if (copy) copy.style.display = showBox && showGuide && webview ? '' : 'none';
+    /* Paquete 678 (P0-1): si no se puede instalar (navegador
+       interno o sin prompt), la salida principal es «Continuar en
+       el navegador»: la cuenta y el reto enlazado se conservan y
+       no se repite ningún registro. */
+    if (cont) cont.style.display = showBox && showGuide ? '' : 'none';
   }
   /* «Mi perfil»: fila de estado — botón, guía corta o «instalada». */
   const row = document.getElementById('pwa-profile-row');
@@ -74548,6 +74831,11 @@ async function pwaDoInstall() {
     });
     const c1 = document.getElementById('pwa-copy-link');
     if (c1) c1.addEventListener('click', () => pwaCopyAppLink(c1));
+    const cb = document.getElementById('pwa-continue-browser');
+    if (cb) cb.addEventListener('click', () => {
+      try { localStorage.setItem('ronbofit-pwa-guide-dismissed', '1'); } catch (e) {}
+      pwaPaintInstall();
+    });
     const c2 = document.getElementById('pwa-profile-copy');
     if (c2) c2.addEventListener('click', () => pwaCopyAppLink(c2));
     const c3 = document.getElementById('install-card-copy');
@@ -76248,6 +76536,11 @@ function swTickSync() {
     if (x) x.addEventListener('click', close);
     const ok = document.getElementById('install-card-ok');
     if (ok) ok.addEventListener('click', close);
+    /* Paquete 678 (P0-1): «Continuar en el navegador» cierra la
+       tarjeta y sigue en la web: la sesión, la cuenta y el reto
+       del enlace quedan como están — nada se repite. */
+    const cont = document.getElementById('install-card-continue');
+    if (cont) cont.addEventListener('click', close);
     window.addEventListener('appinstalled', close);
     setTimeout(installCardMaybeShow, 650);
   } catch (e) { /* el mensaje de instalación nunca rompe el acceso */ }
