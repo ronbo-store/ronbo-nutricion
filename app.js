@@ -12716,6 +12716,15 @@ async function loadStudentTraining(uid) {
           if (ix >= 0) STU_PLANS.plans[ix] = actP21;
         }
       }
+      /* AUTH-662: la realineación de los planes de reto ya
+         creados (D4) también en la sesión del entrenador,
+         con la misma sincronización de la caché. */
+      if (await chalDaysAlignEnsure(actP21, logs)) {
+        if (typeof STU_PLANS !== 'undefined' && STU_PLANS && STU_PLANS.uid === uid && Array.isArray(STU_PLANS.plans)) {
+          const ix = STU_PLANS.plans.findIndex(p => p && p.id === actP21.id);
+          if (ix >= 0) STU_PLANS.plans[ix] = actP21;
+        }
+      }
     } catch {}
   }
   const open = (STU_TRAIN.uid === uid && STU_TRAIN.open) || {};
@@ -50291,6 +50300,11 @@ async function loadMyTraining() {
   /* AUTH-584: tras la regla de series, la corrección de los
      10 hallazgos en los días por venir del mismo plan. */
   if (!isLoose && plan) { try { await plan21FixEnsure(plan, logs); } catch {} }
+  /* AUTH-662: tras las correcciones del Reto, la
+     realineación de los planes de reto ya creados a los días
+     declarados de la persona (D4): reubica solo las sesiones
+     por venir de los cuatro retos, sin tocar historial. */
+  if (!isLoose && plan) { try { await chalDaysAlignEnsure(plan, logs); } catch {} }
   try { const ds2 = $('dateSel'); if (ds2 && typeof render === 'function') render(ds2.value); } catch {}
   const today = todayISO();
   const weekStart = mondayISO(today);
@@ -54480,33 +54494,72 @@ function gfSessionDay(code, inp, fams, wk, used, mins) {
   }
   return { exs, trimmed };
 }
+/* AUTH-662 (D1): los días efectivos de los cuatro retos de
+   lista salen de la DECLARACIÓN PERMANENTE de la persona
+   (users.availDays, la misma casa que lee el Reto 21 vía
+   plan21AvailDays). opts.days solo manda cuando un llamante
+   lo pasa expresamente (la hoja que recoge la declaración
+   cuando la persona aún no tiene, o una fixture). NUNCA se
+   inventa un fijo: sin días no hay sesiones que colocar y el
+   constructor devuelve el plan vacío, sin bucle posible. */
+function chalDeclAvail(inp, opts) {
+  const raw = (opts && Array.isArray(opts.days) && opts.days.length) ? opts.days : plan21AvailDays(inp || {});
+  return [...new Set((raw || []).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort((a, b) => a - b);
+}
+/* AUTH-662: los nombres de los días declarados, en el orden
+   de la semana de la casa (lunes primero), para la línea que
+   la hoja de cada reto muestra en vez de preguntar los días. */
+function chalDeclNames(days) {
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  return [...(days || [])].sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(wd => plan21DayName(wd)).join(' · ');
+}
+/* AUTH-662: sesiones del plan cuya fecha ya llegó (hoy
+   inclusive) — la cuenta honesta del avance de la puerta
+   cuando el calendario se estira sobre los días declarados
+   (la semana/día «de calendario» mentiría). */
+function chalSessionsDue(plan, today) {
+  if (!plan || !Array.isArray(plan.days) || !plan.startsAt) return 0;
+  const td = today || todayISO();
+  let n = 0;
+  plan.days.forEach((d, i) => { if (d && !d.freeDay && planISOAddDays(String(plan.startsAt), i) <= td) n++; });
+  return n;
+}
 function gfBuild(inp, opts) {
   opts = opts || {};
   const fam = plan21Families(inp);
-  let avail = [...new Set((opts.days || []).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort((a, b) => a - b);
-  if (avail.length !== 4) avail = [1, 2, 4, 5];
+  const avail = chalDeclAvail(inp, opts);
   const mins = GF_MINS.includes(opts.mins) ? opts.mins : 60;
   const startISO = opts.startISO || plan21StartISO({ ...inp, udata: { ...(inp.udata || {}), availDays: avail } });
   const seq = ['H', 'P', 'H', 'P'];
   const days = [], notes = [];
   let sessIx = 0, hN = 0, pN = 0, trimmedAny = false;
-  for (let i = 0; i < 28; i++) {
+  let blockUsed = new Set();
+  /* AUTH-662 (D1+D2): el programa son sus 16 SESIONES
+     colocadas sobre los días declarados, y el calendario se
+     estira lo que haga falta. La progresión (GF_PROG) y el
+     «sin repetir dentro de la semana» se atan a la semana
+     DEL PROGRAMA — bloques de 4 sesiones — y no a la semana
+     del calendario: con 3 días declarados el bloque dura 10
+     días de calendario y la dosis sigue siendo la de su
+     semana del programa. */
+  for (let i = 0; avail.length && sessIx < 16 && i < 16 * 7 + 7; i++) {
     const iso = planISOAddDays(startISO, i);
-    const wk = Math.floor(i / 7);
     if (!avail.includes(plan21Weekday(iso))) { days.push({ label: t('plan21.restDay'), exercises: [], freeDay: true }); continue; }
-    const code = seq[sessIx % 4]; sessIx++;
-    const used = new Set(days.slice(wk * 7).flatMap(d => (d.exercises || []).map(e => e.exerciseId)));
-    const built = gfSessionDay(code, inp, fam.fams, wk, used, mins);
+    if (sessIx % 4 === 0) blockUsed = new Set();
+    const wk = Math.floor(sessIx / 4);
+    const code = seq[sessIx % 4];
+    const built = gfSessionDay(code, inp, fam.fams, wk, blockUsed, mins);
     if (built.trimmed) trimmedAny = true;
     const n = code === 'H' ? ++hN : ++pN;
     days.push({ label: t(code === 'H' ? 'gf.sessH' : 'gf.sessP') + ' ' + n, exercises: built.exs });
+    sessIx++;
   }
   if (fam.assumed) notes.push(t('plan21.noteAssumedGym'));
   if (trimmedAny) notes.push(t('gf.noteTrim'));
   if (!plan21HasTests(inp)) notes.push(t('plan21.noteSeedNoTest'));
   else if (!inp.hasWeight) notes.push(t('plan21.noteSeedNoWeight'));
   notes.push(t('gf.noteProg'));
-  return { days, startsAt: startISO, endsAt: planISOAddDays(startISO, 27), notes: notes.join(' · '),
+  return { days, startsAt: startISO, endsAt: planISOAddDays(startISO, Math.max(days.length - 1, 0)), notes: notes.join(' · '),
     hp: inp.hp, equipAssumed: fam.assumed, availDays: avail, minsPerDay: mins };
 }
 async function gfCreatePlan(uid, built, birth) {
@@ -54519,6 +54572,7 @@ async function gfCreatePlan(uid, built, birth) {
     healthHold: hold, holdAuto: hold,
     sourceRoutineId: GF_TPL_ID, sourceRoutineVersion: GF_VERSION,
     genSource: { kind: 'gluteo', version: GF_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay },
+    daysAlign662: true,
     gfState: 'proposed' };
   if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
   if (built.markedShift) data.markedShift = built.markedShift;
@@ -54559,8 +54613,11 @@ function gfDoorHTML() {
   const mode = gfAccessMode();
   let inner = '';
   if (st.state === 'active' && st.plan) {
-    const dayIx = Math.round((Date.parse(todayISO() + 'T12:00:00') - Date.parse(String(st.plan.startsAt) + 'T12:00:00')) / 86400000);
-    const wk = Math.max(1, Math.min(4, Math.floor(Math.max(dayIx, 0) / 7) + 1));
+    /* AUTH-662: la semana mostrada es la DEL PROGRAMA
+       (bloques de 4 sesiones ya alcanzadas), no la del
+       calendario — con el calendario estirado, la de
+       calendario mentiría. */
+    const wk = Math.max(1, Math.min(4, Math.floor(Math.max(chalSessionsDue(st.plan) - 1, 0) / 4) + 1));
     inner = `<p class="p21-progress"><b>${esc(t('gf.stateActive', { n: wk }))}</b></p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="gfview">${esc(t('gf.viewBtn'))}</button><button type="button" class="btn-ghost" data-chal-act="gfopen">${esc(t('gf.growthTitle'))}</button></div>`;
   } else if (st.state === 'proposed') {
     inner = `<p class="progress-hint">${esc(t('gf.stateProposed'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="gfopen">${esc(t('gf.activateBtn'))}</button></div>`;
@@ -54591,9 +54648,16 @@ async function gfOpen() {
   const inp = await plan21FetchInputs(me);
   const st = await gfStateOf(me);
   const avail = plan21AvailDays(inp);
-  GF_UI = { inp, state: st, days: new Set(avail.length === 4 ? avail : [1, 2, 4, 5]), mins: 60, mkd: null, built: null, paidOk: await gfPaidOk(me) };
+  /* AUTH-662 (D1): los días salen de la declaración
+     permanente; el asistente ya no pregunta los suyos ni
+     exige 4. Solo si la persona aún NO declaró, la hoja
+     recoge sus días una vez y al crear quedan guardados
+     como su declaración. La vista de días marcados recibe
+     los días reales (mkd.avail), no su fijo propio. */
+  GF_UI = { inp, state: st, days: new Set(avail), declMissing: !avail.length, mins: 60, mkd: null, built: null, paidOk: await gfPaidOk(me) };
   GF_UI.built = gfBuild(inp, { days: [...GF_UI.days], mins: GF_UI.mins });
   GF_UI.mkd = mkdStepNew(me, inp.mkd, GF_UI.built);
+  GF_UI.mkd.avail = [...GF_UI.days];
   gfPaint();
 }
 function gfGrowthHTML() {
@@ -54627,13 +54691,19 @@ function gfPaint() {
      declarado (cualquiera puede entrar), días y minutos. */
   const lvl = lvlDeclaredOf(U.inp.udata);
   const dayBtns = [1, 2, 3, 4, 5, 6, 0].map(wd => `<button type="button" class="wiz-chip${U.days.has(wd) ? ' sel' : ''}" data-gf-day="${wd}" aria-pressed="${U.days.has(wd)}">${esc(plan21DayName(wd))}</button>`).join('');
+  /* AUTH-662: con declaración, la hoja la MUESTRA (no la
+     pregunta); sin declaración, la recoge con la pregunta
+     compartida de los retos. */
+  const daysBlock = U.declMissing
+    ? `<h3 class="wiz-h">${esc(t('chal.daysPickQ'))}</h3><div class="wiz-chips">${dayBtns}</div>`
+    : `<p class="wiz-body">${esc(t('chal.declDays', { days: chalDeclNames(U.days) }))}</p>`;
   const minBtns = GF_MINS.map(m => `<button type="button" class="wiz-chip${U.mins === m ? ' sel' : ''}" data-gf-min="${m}" aria-pressed="${U.mins === m}">${esc(t('gf.minOpt', { n: m }))}</button>`).join('');
   const sessList = (U.built ? U.built.days.filter(d => !d.freeDay) : []).map(d => `<p class="wiz-body">${esc(d.label)} · ${esc((d.exercises || []).map(e => e.name).join(' · '))}</p>`).join('');
   const paidBlock = gfAccessMode() === 'paid' && !U.paidOk ? `<p class="wiz-body" style="color:#b45309">${esc(t('gf.paidNote'))}</p>` : '';
   body.innerHTML = `
     <p class="wiz-body">${esc(t('gf.intro'))}</p>
     <p class="wiz-body">${esc(t('gf.levelLine', { lvl: lvl ? t('train.auto.lvl.' + lvl) : t('gf.levelAny') }))}</p>
-    <h3 class="wiz-h">${esc(t('gf.daysQ'))}</h3><div class="wiz-chips">${dayBtns}</div>
+    ${daysBlock}
     <h3 class="wiz-h">${esc(t('gf.minsQ'))}</h3><div class="wiz-chips">${minBtns}</div>
     <div id="gf-mkd"></div>
     <div class="p22-box"><p class="p22-route-n">${esc(t('gf.planTitle'))}</p>${sessList}</div>
@@ -54649,12 +54719,12 @@ function gfPaint() {
 function gfRebuild() {
   const U = GF_UI; if (!U) return;
   U.built = gfBuild(U.inp, { days: [...U.days], mins: U.mins });
-  if (U.mkd) U.mkd.built = U.built;
+  if (U.mkd) { U.mkd.built = U.built; U.mkd.avail = [...U.days]; }
 }
 async function gfCreate() {
   const U = GF_UI; if (!U) return;
   const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
-  if (U.days.size !== 4) { toast(t('gf.daysNeed'), true); return; }
+  if (!U.days.size) { toast(t('chal.daysNeed1'), true); return; }
   const btn = $('gf-create'); if (btn) { btn.disabled = true; btn.textContent = t('gf.creating'); }
   try {
     if (!plan21SelfManaged()) {
@@ -54668,6 +54738,13 @@ async function gfCreate() {
       toast(t('gf.sentReview'));
       gfPaint();
       return;
+    }
+    if (U.declMissing) {
+      /* AUTH-662: la declaración recogida en esta hoja se
+         guarda UNA vez en su casa permanente (la escritura
+         de la 651) y de ahí la leen todos los retos. */
+      const arr = [...U.days].sort((a, b) => a - b);
+      try { await setDoc(doc(db, 'users', me), { availDays: arr }, { merge: true }); if (typeof UDATA !== 'undefined' && UDATA) UDATA.availDays = arr; if (U.inp && U.inp.udata) U.inp.udata.availDays = arr; U.declMissing = false; } catch {}
     }
     let built = gfBuild(U.inp, { days: [...U.days], mins: U.mins });
     try { built = mkdAdjust(built, mkdBlockedDates(U.mkd), [...U.days]); } catch {}
@@ -54698,7 +54775,7 @@ async function gfApplyForStudent(uid) {
   let days = plan21AvailDays(inp), mins = 60, marked = null;
   try {
     const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
-    snap.forEach(d => { const v = d.data(); if (v && v.type === 'gfStart' && v.status === 'pending') { if (Array.isArray(v.days) && v.days.length === 4) days = v.days; if (GF_MINS.includes(v.mins)) mins = v.mins; if (v.marked && Array.isArray(v.marked.blocked) && v.marked.blocked.length) marked = v.marked; } });
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'gfStart' && v.status === 'pending') { if (Array.isArray(v.days) && v.days.length && !days.length) days = v.days; if (GF_MINS.includes(v.mins)) mins = v.mins; if (v.marked && Array.isArray(v.marked.blocked) && v.marked.blocked.length) marked = v.marked; } });
   } catch {}
   let built = gfBuild(inp, { days, mins });
   if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), days); } catch {} }
@@ -54806,26 +54883,30 @@ function ghSessionDay(code, wk, mins) {
 }
 function ghBuild(inp, opts) {
   opts = opts || {};
-  let avail = [...new Set((opts.days || []).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort((a, b) => a - b);
-  if (avail.length !== 4) avail = [1, 2, 4, 5];
+  const avail = chalDeclAvail(inp, opts);
   const mins = GH_MINS.includes(opts.mins) ? opts.mins : 30;
   const startISO = opts.startISO || plan21StartISO({ ...inp, udata: { ...(inp.udata || {}), availDays: avail } });
   const seq = ['A', 'B', 'A', 'B'];
   const days = [], notes = [];
   let sessIx = 0, n = 0, trimmedAny = false;
-  for (let i = 0; i < 28; i++) {
+  /* AUTH-662 (D1+D2): como Glúteo Fuerte — 16 sesiones sobre
+     los días declarados, calendario estirado, y la progresión
+     (GH_PROG) atada a la semana DEL PROGRAMA (bloques de 4
+     sesiones), no a la del calendario. */
+  for (let i = 0; avail.length && sessIx < 16 && i < 16 * 7 + 7; i++) {
     const iso = planISOAddDays(startISO, i);
-    const wk = Math.floor(i / 7);
     if (!avail.includes(plan21Weekday(iso))) { days.push({ label: t('plan21.restDay'), exercises: [], freeDay: true }); continue; }
-    const code = seq[sessIx % 4]; sessIx++;
+    const wk = Math.floor(sessIx / 4);
+    const code = seq[sessIx % 4];
     const built = ghSessionDay(code, wk, mins);
     if (built.trimmed) trimmedAny = true;
     days.push({ label: t('gh.sess') + ' ' + (++n), exercises: built.exs });
+    sessIx++;
   }
   if (trimmedAny) notes.push(t('gh.noteTrim'));
   notes.push(t('gh.noteProg'));
   notes.push(t('gh.circuitNote'));
-  return { days, startsAt: startISO, endsAt: planISOAddDays(startISO, 27), notes: notes.join(' · '),
+  return { days, startsAt: startISO, endsAt: planISOAddDays(startISO, Math.max(days.length - 1, 0)), notes: notes.join(' · '),
     hp: inp.hp, equipAssumed: false, availDays: avail, minsPerDay: mins };
 }
 async function ghCreatePlan(uid, built, birth) {
@@ -54838,6 +54919,7 @@ async function ghCreatePlan(uid, built, birth) {
     healthHold: hold, holdAuto: hold,
     sourceRoutineId: GH_TPL_ID, sourceRoutineVersion: GH_VERSION,
     genSource: { kind: 'gluteocasa', version: GH_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay },
+    daysAlign662: true,
     ghState: 'proposed' };
   if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
   if (built.markedShift) data.markedShift = built.markedShift;
@@ -54878,8 +54960,8 @@ function ghDoorHTML() {
   const mode = ghAccessMode();
   let inner = '';
   if (st.state === 'active' && st.plan) {
-    const dayIx = Math.round((Date.parse(todayISO() + 'T12:00:00') - Date.parse(String(st.plan.startsAt) + 'T12:00:00')) / 86400000);
-    const wk = Math.max(1, Math.min(4, Math.floor(Math.max(dayIx, 0) / 7) + 1));
+    /* AUTH-662: semana DEL PROGRAMA, como en Glúteo Fuerte. */
+    const wk = Math.max(1, Math.min(4, Math.floor(Math.max(chalSessionsDue(st.plan) - 1, 0) / 4) + 1));
     inner = `<p class="p21-progress"><b>${esc(t('gh.stateActive', { n: wk }))}</b></p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ghview">${esc(t('gh.viewBtn'))}</button><button type="button" class="btn-ghost" data-chal-act="ghopen">${esc(t('gh.growthTitle'))}</button></div>`;
   } else if (st.state === 'proposed') {
     inner = `<p class="progress-hint">${esc(t('gh.stateProposed'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ghopen">${esc(t('gh.activateBtn'))}</button></div>`;
@@ -54910,9 +54992,12 @@ async function ghOpen() {
   const inp = await plan21FetchInputs(me);
   const st = await ghStateOf(me);
   const avail = plan21AvailDays(inp);
-  GH_UI = { inp, state: st, days: new Set(avail.length === 4 ? avail : [1, 2, 4, 5]), mins: 30, mkd: null, built: null, paidOk: await ghPaidOk(me) };
+  /* AUTH-662 (D1): como Glúteo Fuerte — días de la
+     declaración permanente, sin fijo ni exigencia de 4. */
+  GH_UI = { inp, state: st, days: new Set(avail), declMissing: !avail.length, mins: 30, mkd: null, built: null, paidOk: await ghPaidOk(me) };
   GH_UI.built = ghBuild(inp, { days: [...GH_UI.days], mins: GH_UI.mins });
   GH_UI.mkd = mkdStepNew(me, inp.mkd, GH_UI.built);
+  GH_UI.mkd.avail = [...GH_UI.days];
   ghPaint();
 }
 function ghGrowthHTML() {
@@ -54944,13 +55029,18 @@ function ghPaint() {
   if (st.state === 'done') { body.innerHTML = ghGrowthHTML() + `<div data-ach-float="gluteocasa"></div>`; ghWireGrowth(body); try { achFillFloat('gluteocasa', st.plan); } catch {} return; }
   const lvl = lvlDeclaredOf(U.inp.udata);
   const dayBtns = [1, 2, 3, 4, 5, 6, 0].map(wd => `<button type="button" class="wiz-chip${U.days.has(wd) ? ' sel' : ''}" data-gh-day="${wd}" aria-pressed="${U.days.has(wd)}">${esc(plan21DayName(wd))}</button>`).join('');
+  /* AUTH-662: con declaración se muestra; sin ella, se
+     recoge con la pregunta compartida (como Glúteo Fuerte). */
+  const daysBlock = U.declMissing
+    ? `<h3 class="wiz-h">${esc(t('chal.daysPickQ'))}</h3><div class="wiz-chips">${dayBtns}</div>`
+    : `<p class="wiz-body">${esc(t('chal.declDays', { days: chalDeclNames(U.days) }))}</p>`;
   const minBtns = GH_MINS.map(m => `<button type="button" class="wiz-chip${U.mins === m ? ' sel' : ''}" data-gh-min="${m}" aria-pressed="${U.mins === m}">${esc(t('gh.minOpt', { n: m }))}</button>`).join('');
   const sessList = (U.built ? U.built.days.filter(d => !d.freeDay) : []).map(d => `<p class="wiz-body">${esc(d.label)} · ${esc((d.exercises || []).map(e => e.name).join(' · '))}</p>`).join('');
   const paidBlock = ghAccessMode() === 'paid' && !U.paidOk ? `<p class="wiz-body" style="color:#b45309">${esc(t('gh.paidNote'))}</p>` : '';
   body.innerHTML = `
     <p class="wiz-body">${esc(t('gh.intro'))}</p>
     <p class="wiz-body">${esc(t('gh.levelLine', { lvl: lvl ? t('train.auto.lvl.' + lvl) : t('gh.levelAny') }))}</p>
-    <h3 class="wiz-h">${esc(t('gh.daysQ'))}</h3><div class="wiz-chips">${dayBtns}</div>
+    ${daysBlock}
     <h3 class="wiz-h">${esc(t('gh.minsQ'))}</h3><div class="wiz-chips">${minBtns}</div>
     <div id="gh-mkd"></div>
     <div class="p22-box"><p class="p22-route-n">${esc(t('gh.planTitle'))}</p>${sessList}</div>
@@ -54966,12 +55056,12 @@ function ghPaint() {
 function ghRebuild() {
   const U = GH_UI; if (!U) return;
   U.built = ghBuild(U.inp, { days: [...U.days], mins: U.mins });
-  if (U.mkd) U.mkd.built = U.built;
+  if (U.mkd) { U.mkd.built = U.built; U.mkd.avail = [...U.days]; }
 }
 async function ghCreate() {
   const U = GH_UI; if (!U) return;
   const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
-  if (U.days.size !== 4) { toast(t('gh.daysNeed'), true); return; }
+  if (!U.days.size) { toast(t('chal.daysNeed1'), true); return; }
   const btn = $('gh-create'); if (btn) { btn.disabled = true; btn.textContent = t('gh.creating'); }
   try {
     if (!plan21SelfManaged()) {
@@ -54983,6 +55073,12 @@ async function ghCreate() {
       toast(t('gh.sentReview'));
       ghPaint();
       return;
+    }
+    if (U.declMissing) {
+      /* AUTH-662: la declaración recogida se guarda en su
+         casa permanente, como en Glúteo Fuerte. */
+      const arr = [...U.days].sort((a, b) => a - b);
+      try { await setDoc(doc(db, 'users', me), { availDays: arr }, { merge: true }); if (typeof UDATA !== 'undefined' && UDATA) UDATA.availDays = arr; if (U.inp && U.inp.udata) U.inp.udata.availDays = arr; U.declMissing = false; } catch {}
     }
     let built = ghBuild(U.inp, { days: [...U.days], mins: U.mins });
     try { built = mkdAdjust(built, mkdBlockedDates(U.mkd), [...U.days]); } catch {}
@@ -55011,7 +55107,7 @@ async function ghApplyForStudent(uid) {
   let days = plan21AvailDays(inp), mins = 30, marked = null;
   try {
     const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
-    snap.forEach(d => { const v = d.data(); if (v && v.type === 'ghStart' && v.status === 'pending') { if (Array.isArray(v.days) && v.days.length === 4) days = v.days; if (GH_MINS.includes(v.mins)) mins = v.mins; if (v.marked && Array.isArray(v.marked.blocked) && v.marked.blocked.length) marked = v.marked; } });
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'ghStart' && v.status === 'pending') { if (Array.isArray(v.days) && v.days.length && !days.length) days = v.days; if (GH_MINS.includes(v.mins)) mins = v.mins; if (v.marked && Array.isArray(v.marked.blocked) && v.marked.blocked.length) marked = v.marked; } });
   } catch {}
   let built = ghBuild(inp, { days, mins });
   if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), days); } catch {} }
@@ -55110,19 +55206,28 @@ function lbSessionDay(mins, first) {
 function lbBuild(inp, opts) {
   opts = opts || {};
   const mins = LB_MINS.includes(opts.mins) ? opts.mins : 15;
-  const avail = [0, 1, 2, 3, 4, 5, 6];
+  const avail = chalDeclAvail(inp, opts);
   const startISO = opts.startISO || plan21StartISO({ ...inp, udata: { ...(inp.udata || {}), availDays: avail } });
   const days = [], notes = [];
-  let n = 0;
-  for (let i = 0; i < 14; i++) {
-    const built = lbSessionDay(mins, i === 0);
-    days.push({ label: t('lb.sess') + ' ' + (++n), exercises: built.exs });
+  let sessIx = 0;
+  /* AUTH-662 (D3): Lumbar deja de forzar la semana entera —
+     sus 14 sesiones van SOLO en los días declarados de la
+     persona, con los días de por medio como descanso, y el
+     calendario se estira lo que haga falta, igual que en D2.
+     La sesión en sí no cambia: los mismos 12 ejercicios en el
+     mismo orden, con la regla de minutos de siempre. */
+  for (let i = 0; avail.length && sessIx < 14 && i < 14 * 7 + 7; i++) {
+    const iso = planISOAddDays(startISO, i);
+    if (!avail.includes(plan21Weekday(iso))) { days.push({ label: t('plan21.restDay'), exercises: [], freeDay: true }); continue; }
+    const built = lbSessionDay(mins, sessIx === 0);
+    days.push({ label: t('lb.sess') + ' ' + (sessIx + 1), exercises: built.exs });
+    sessIx++;
   }
   notes.push(t('lb.noteTrim'));
   notes.push(t('lb.noteProg'));
   notes.push(t('lb.circuitNote'));
   notes.push(t('lb.noteDaily'));
-  return { days, startsAt: startISO, endsAt: planISOAddDays(startISO, 13), notes: notes.join(' · '),
+  return { days, startsAt: startISO, endsAt: planISOAddDays(startISO, Math.max(days.length - 1, 0)), notes: notes.join(' · '),
     hp: inp.hp, equipAssumed: false, availDays: avail, minsPerDay: mins };
 }
 async function lbCreatePlan(uid, built, birth) {
@@ -55135,6 +55240,7 @@ async function lbCreatePlan(uid, built, birth) {
     healthHold: hold, holdAuto: hold,
     sourceRoutineId: LB_TPL_ID, sourceRoutineVersion: LB_VERSION,
     genSource: { kind: 'lumbar14', version: LB_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay },
+    daysAlign662: true,
     lbState: 'proposed' };
   if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
   if (built.markedShift) data.markedShift = built.markedShift;
@@ -55175,8 +55281,10 @@ function lbDoorHTML() {
   const mode = lbAccessMode();
   let inner = '';
   if (st.state === 'active' && st.plan) {
-    const dayIx = Math.round((Date.parse(todayISO() + 'T12:00:00') - Date.parse(String(st.plan.startsAt) + 'T12:00:00')) / 86400000);
-    const dn = Math.max(1, Math.min(14, Math.max(dayIx, 0) + 1));
+    /* AUTH-662: el «día N» de la puerta es la SESIÓN N
+       (las sesiones cuya fecha ya llegó), no el día de
+       calendario — las sesiones ya no son diarias. */
+    const dn = Math.max(1, Math.min(14, chalSessionsDue(st.plan)));
     inner = `<p class="p21-progress"><b>${esc(t('lb.stateActive', { n: dn }))}</b></p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="lbview">${esc(t('lb.viewBtn'))}</button><button type="button" class="btn-ghost" data-chal-act="lbopen">${esc(t('lb.growthTitle'))}</button></div>`;
   } else if (st.state === 'proposed') {
     inner = `<p class="progress-hint">${esc(t('lb.stateProposed'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="lbopen">${esc(t('lb.activateBtn'))}</button></div>`;
@@ -55206,9 +55314,15 @@ async function lbOpen() {
   await lbAccessLoad();
   const inp = await plan21FetchInputs(me);
   const st = await lbStateOf(me);
-  LB_UI = { inp, state: st, mins: 15, mkd: null, built: null, paidOk: await lbPaidOk(me) };
-  LB_UI.built = lbBuild(inp, { mins: LB_UI.mins });
+  const avail = plan21AvailDays(inp);
+  /* AUTH-662 (D3): los días salen de la declaración
+     permanente; sin declaración, la hoja la recoge una vez
+     (como en los demás retos) y la vista de días marcados
+     recibe los días reales. */
+  LB_UI = { inp, state: st, days: new Set(avail), declMissing: !avail.length, mins: 15, mkd: null, built: null, paidOk: await lbPaidOk(me) };
+  LB_UI.built = lbBuild(inp, { days: [...LB_UI.days], mins: LB_UI.mins });
   LB_UI.mkd = mkdStepNew(me, inp.mkd, LB_UI.built);
+  LB_UI.mkd.avail = [...LB_UI.days];
   lbPaint();
 }
 function lbGrowthHTML() {
@@ -55240,12 +55354,20 @@ function lbPaint() {
   if (st.state === 'done') { body.innerHTML = lbGrowthHTML() + `<div data-ach-float="lumbar14"></div>`; lbWireGrowth(body); try { achFillFloat('lumbar14', st.plan); } catch {} return; }
   const lvl = lvlDeclaredOf(U.inp.udata);
   const minBtns = LB_MINS.map(m => `<button type="button" class="wiz-chip${U.mins === m ? ' sel' : ''}" data-lb-min="${m}" aria-pressed="${U.mins === m}">${esc(t('lb.minOpt', { n: m }))}</button>`).join('');
-  const sessList = (U.built ? U.built.days : []).map(d => `<p class="wiz-body">${esc(d.label)} · ${esc((d.exercises || []).map(e => e.name).join(' · '))}</p>`).join('');
+  const dayBtns = [1, 2, 3, 4, 5, 6, 0].map(wd => `<button type="button" class="wiz-chip${U.days.has(wd) ? ' sel' : ''}" data-lb-day="${wd}" aria-pressed="${U.days.has(wd)}">${esc(plan21DayName(wd))}</button>`).join('');
+  /* AUTH-662: con declaración se muestra; sin ella, se
+     recoge. La lista de sesiones ya no incluye los días de
+     descanso (antes el reto era diario y no los había). */
+  const daysBlock = U.declMissing
+    ? `<h3 class="wiz-h">${esc(t('chal.daysPickQ'))}</h3><div class="wiz-chips">${dayBtns}</div>`
+    : `<p class="wiz-body">${esc(t('chal.declDays', { days: chalDeclNames(U.days) }))}</p>`;
+  const sessList = (U.built ? U.built.days.filter(d => !d.freeDay) : []).map(d => `<p class="wiz-body">${esc(d.label)} · ${esc((d.exercises || []).map(e => e.name).join(' · '))}</p>`).join('');
   const paidBlock = lbAccessMode() === 'paid' && !U.paidOk ? `<p class="wiz-body" style="color:#b45309">${esc(t('lb.paidNote'))}</p>` : '';
   body.innerHTML = `
     <p class="wiz-body">${esc(t('lb.intro'))}</p>
     <p class="wiz-body">${esc(t('lb.levelLine', { lvl: lvl ? t('train.auto.lvl.' + lvl) : t('lb.levelAny') }))}</p>
     <p class="wiz-body">${esc(t('lb.dailyLine'))}</p>
+    ${daysBlock}
     <h3 class="wiz-h">${esc(t('lb.minsQ'))}</h3><div class="wiz-chips">${minBtns}</div>
     <div id="lb-mkd"></div>
     <div class="p22-box"><p class="p22-route-n">${esc(t('lb.planTitle'))}</p>${sessList}</div>
@@ -55253,32 +55375,44 @@ function lbPaint() {
     ${paidBlock}
     <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="lb-create"${lbAccessMode() === 'paid' && !U.paidOk ? ' disabled' : ''}>${esc(t('lb.createBtn'))}</button></div>`;
   body.querySelectorAll('[data-lb-min]').forEach(b => b.onclick = () => { U.mins = Number(b.dataset.lbMin); lbRebuild(); lbPaint(); });
+  body.querySelectorAll('[data-lb-day]').forEach(b => b.onclick = () => { const wd = Number(b.dataset.lbDay); if (U.days.has(wd)) U.days.delete(wd); else U.days.add(wd); lbRebuild(); lbPaint(); });
   const mkdBox = $('lb-mkd'); if (mkdBox && U.mkd) { mkdBox.innerHTML = mkdStepHTML(U.mkd); mkdStepWire(mkdBox, U.mkd, lbPaint); }
   lbWireGrowth(body);
   const cb = $('lb-create'); if (cb) cb.onclick = () => lbCreate();
 }
 function lbRebuild() {
   const U = LB_UI; if (!U) return;
-  U.built = lbBuild(U.inp, { mins: U.mins });
-  if (U.mkd) U.mkd.built = U.built;
+  U.built = lbBuild(U.inp, { days: [...U.days], mins: U.mins });
+  if (U.mkd) { U.mkd.built = U.built; U.mkd.avail = [...U.days]; }
 }
 async function lbCreate() {
   const U = LB_UI; if (!U) return;
   const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  if (!U.days.size) { toast(t('chal.daysNeed1'), true); return; }
   const btn = $('lb-create'); if (btn) { btn.disabled = true; btn.textContent = t('lb.creating'); }
   try {
     if (!plan21SelfManaged()) {
+      /* AUTH-662: la propuesta lleva los días SOLO cuando la
+         persona aún no tenía declaración (los recogió esta
+         hoja); con declaración, el entrenador aplica la suya. */
       await setDoc(doc(db, 'nutrition_progress', `${me}_lbstart_${Date.now()}`), {
         kind: 'planProposal', ownerUid: me, uid: me, planId: '', planTitle: t('lb.planTitle'),
         type: 'lbStart', sourceTemplateId: LB_TPL_ID, mins: U.mins,
+        ...(U.declMissing ? { days: [...U.days].sort((a, b) => a - b) } : {}),
         note: '', status: 'pending', createdAt: serverTimestamp() });
       U.state = { state: 'review', plan: null };
       toast(t('lb.sentReview'));
       lbPaint();
       return;
     }
-    let built = lbBuild(U.inp, { mins: U.mins });
-    try { built = mkdAdjust(built, mkdBlockedDates(U.mkd), [0, 1, 2, 3, 4, 5, 6]); } catch {}
+    if (U.declMissing) {
+      /* AUTH-662: la declaración recogida se guarda en su
+         casa permanente, como en Glúteo Fuerte. */
+      const arr = [...U.days].sort((a, b) => a - b);
+      try { await setDoc(doc(db, 'users', me), { availDays: arr }, { merge: true }); if (typeof UDATA !== 'undefined' && UDATA) UDATA.availDays = arr; if (U.inp && U.inp.udata) U.inp.udata.availDays = arr; U.declMissing = false; } catch {}
+    }
+    let built = lbBuild(U.inp, { days: [...U.days], mins: U.mins });
+    try { built = mkdAdjust(built, mkdBlockedDates(U.mkd), [...U.days]); } catch {}
     const res = await lbCreatePlan(me, built, {});
     U.state = { state: res.hold ? 'hold' : 'proposed', plan: { id: res.id, startsAt: built.startsAt, endsAt: built.endsAt } };
     lbPaint();
@@ -55301,13 +55435,16 @@ async function lbDumpToEditor(uid, built) {
 async function lbApplyForStudent(uid) {
   await libEnsure();
   const inp = await plan21FetchInputs(uid);
-  let mins = 15, marked = null;
+  let mins = 15, marked = null, propDays = null;
   try {
     const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
-    snap.forEach(d => { const v = d.data(); if (v && v.type === 'lbStart' && v.status === 'pending') { if (LB_MINS.includes(v.mins)) mins = v.mins; if (v.marked && Array.isArray(v.marked.blocked) && v.marked.blocked.length) marked = v.marked; } });
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'lbStart' && v.status === 'pending') { if (LB_MINS.includes(v.mins)) mins = v.mins; if (Array.isArray(v.days) && v.days.length) propDays = v.days; if (v.marked && Array.isArray(v.marked.blocked) && v.marked.blocked.length) marked = v.marked; } });
   } catch {}
-  let built = lbBuild(inp, { mins });
-  if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), [0, 1, 2, 3, 4, 5, 6]); } catch {} }
+  /* AUTH-662: manda la declaración del alumno; los días de
+     la propuesta solo cubren cuando aún no declaró. */
+  let days = plan21AvailDays(inp); if (!days.length && propDays) days = propDays;
+  let built = lbBuild(inp, { days, mins });
+  if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), days); } catch {} }
   await lbDumpToEditor(uid, built);
 }
 
@@ -55439,18 +55576,30 @@ function fxSessionDay(dayIx, mins, first) {
 function fxBuild(inp, opts) {
   opts = opts || {};
   const mins = FX_MINS.includes(opts.mins) ? opts.mins : 15;
-  const avail = [0, 1, 2, 3, 4, 5, 6];
+  const avail = chalDeclAvail(inp, opts);
   const startISO = opts.startISO || plan21StartISO({ ...inp, udata: { ...(inp.udata || {}), availDays: avail } });
   const days = [], notes = [];
-  for (let i = 0; i < 21; i++) {
-    const built = fxSessionDay(i, mins, i === 0);
-    days.push({ label: t(FX_ZONE_KEYS[fxZoneOf(i)]) + ' ' + (i + 1), exercises: built.exs });
+  let sessIx = 0;
+  /* AUTH-662 (D3): Flexibilidad deja de forzar la semana
+     entera — sus 21 sesiones van SOLO en los días declarados,
+     con el calendario estirado. La zona, el par de
+     complementos y el escalón de dosis ya se ataban al índice
+     de SESIÓN en fxSessionDay/fxZoneOf (al ser diaria, día y
+     sesión eran lo mismo): ahora el índice es el de la
+     sesión colocada, y la dosis sube por bloques de 7
+     sesiones — la semana DEL PROGRAMA. */
+  for (let i = 0; avail.length && sessIx < 21 && i < 21 * 7 + 7; i++) {
+    const iso = planISOAddDays(startISO, i);
+    if (!avail.includes(plan21Weekday(iso))) { days.push({ label: t('plan21.restDay'), exercises: [], freeDay: true }); continue; }
+    const built = fxSessionDay(sessIx, mins, sessIx === 0);
+    days.push({ label: t(FX_ZONE_KEYS[fxZoneOf(sessIx)]) + ' ' + (sessIx + 1), exercises: built.exs });
+    sessIx++;
   }
   notes.push(t('fx.noteTrim'));
   notes.push(t('fx.noteProg'));
   notes.push(t('fx.circuitNote'));
   notes.push(t('fx.noteDaily'));
-  return { days, startsAt: startISO, endsAt: planISOAddDays(startISO, 20), notes: notes.join(' · '),
+  return { days, startsAt: startISO, endsAt: planISOAddDays(startISO, Math.max(days.length - 1, 0)), notes: notes.join(' · '),
     hp: inp.hp, equipAssumed: false, availDays: avail, minsPerDay: mins };
 }
 async function fxCreatePlan(uid, built, birth) {
@@ -55463,6 +55612,7 @@ async function fxCreatePlan(uid, built, birth) {
     healthHold: hold, holdAuto: hold,
     sourceRoutineId: FX_TPL_ID, sourceRoutineVersion: FX_VERSION,
     genSource: { kind: 'flexibilidad', version: FX_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay },
+    daysAlign662: true,
     fxState: 'proposed' };
   if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
   if (built.markedShift) data.markedShift = built.markedShift;
@@ -55503,8 +55653,9 @@ function fxDoorHTML() {
   const mode = fxAccessMode();
   let inner = '';
   if (st.state === 'active' && st.plan) {
-    const dayIx = Math.round((Date.parse(todayISO() + 'T12:00:00') - Date.parse(String(st.plan.startsAt) + 'T12:00:00')) / 86400000);
-    const dn = Math.max(1, Math.min(21, Math.max(dayIx, 0) + 1));
+    /* AUTH-662: «día N» = sesión N ya alcanzada y «semana»
+       = su bloque de 7 sesiones (la semana del programa). */
+    const dn = Math.max(1, Math.min(21, chalSessionsDue(st.plan)));
     const wk = Math.floor((dn - 1) / 7) + 1;
     inner = `<p class="p21-progress"><b>${esc(t('fx.stateActive', { n: dn, w: wk }))}</b></p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="fxview">${esc(t('fx.viewBtn'))}</button><button type="button" class="btn-ghost" data-chal-act="fxopen">${esc(t('fx.growthTitle'))}</button></div>`;
   } else if (st.state === 'proposed') {
@@ -55535,9 +55686,13 @@ async function fxOpen() {
   await fxAccessLoad();
   const inp = await plan21FetchInputs(me);
   const st = await fxStateOf(me);
-  FX_UI = { inp, state: st, mins: 15, mkd: null, built: null, paidOk: await fxPaidOk(me) };
-  FX_UI.built = fxBuild(inp, { mins: FX_UI.mins });
+  const avail = plan21AvailDays(inp);
+  /* AUTH-662 (D3): días de la declaración permanente, como
+     en Lumbar; sin declaración, la hoja la recoge una vez. */
+  FX_UI = { inp, state: st, days: new Set(avail), declMissing: !avail.length, mins: 15, mkd: null, built: null, paidOk: await fxPaidOk(me) };
+  FX_UI.built = fxBuild(inp, { days: [...FX_UI.days], mins: FX_UI.mins });
   FX_UI.mkd = mkdStepNew(me, inp.mkd, FX_UI.built);
+  FX_UI.mkd.avail = [...FX_UI.days];
   fxPaint();
 }
 function fxGrowthHTML() {
@@ -55569,12 +55724,19 @@ function fxPaint() {
   if (st.state === 'done') { body.innerHTML = fxGrowthHTML() + `<div data-ach-float="flexibilidad"></div>`; fxWireGrowth(body); try { achFillFloat('flexibilidad', st.plan); } catch {} return; }
   const lvl = lvlDeclaredOf(U.inp.udata);
   const minBtns = FX_MINS.map(m => `<button type="button" class="wiz-chip${U.mins === m ? ' sel' : ''}" data-fx-min="${m}" aria-pressed="${U.mins === m}">${esc(t('fx.minOpt', { n: m }))}</button>`).join('');
-  const sessList = (U.built ? U.built.days : []).map(d => `<p class="wiz-body">${esc(d.label)} · ${esc((d.exercises || []).map(e => e.name).join(' · '))}</p>`).join('');
+  const dayBtns = [1, 2, 3, 4, 5, 6, 0].map(wd => `<button type="button" class="wiz-chip${U.days.has(wd) ? ' sel' : ''}" data-fx-day="${wd}" aria-pressed="${U.days.has(wd)}">${esc(plan21DayName(wd))}</button>`).join('');
+  /* AUTH-662: con declaración se muestra; sin ella, se
+     recoge. La lista ya no incluye los días de descanso. */
+  const daysBlock = U.declMissing
+    ? `<h3 class="wiz-h">${esc(t('chal.daysPickQ'))}</h3><div class="wiz-chips">${dayBtns}</div>`
+    : `<p class="wiz-body">${esc(t('chal.declDays', { days: chalDeclNames(U.days) }))}</p>`;
+  const sessList = (U.built ? U.built.days.filter(d => !d.freeDay) : []).map(d => `<p class="wiz-body">${esc(d.label)} · ${esc((d.exercises || []).map(e => e.name).join(' · '))}</p>`).join('');
   const paidBlock = fxAccessMode() === 'paid' && !U.paidOk ? `<p class="wiz-body" style="color:#b45309">${esc(t('fx.paidNote'))}</p>` : '';
   body.innerHTML = `
     <p class="wiz-body">${esc(t('fx.intro'))}</p>
     <p class="wiz-body">${esc(t('fx.levelLine', { lvl: lvl ? t('train.auto.lvl.' + lvl) : t('fx.levelAny') }))}</p>
     <p class="wiz-body">${esc(t('fx.dailyLine'))}</p>
+    ${daysBlock}
     <h3 class="wiz-h">${esc(t('fx.minsQ'))}</h3><div class="wiz-chips">${minBtns}</div>
     <div id="fx-mkd"></div>
     <div class="p22-box"><p class="p22-route-n">${esc(t('fx.planTitle'))}</p>${sessList}</div>
@@ -55582,32 +55744,43 @@ function fxPaint() {
     ${paidBlock}
     <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="fx-create"${fxAccessMode() === 'paid' && !U.paidOk ? ' disabled' : ''}>${esc(t('fx.createBtn'))}</button></div>`;
   body.querySelectorAll('[data-fx-min]').forEach(b => b.onclick = () => { U.mins = Number(b.dataset.fxMin); fxRebuild(); fxPaint(); });
+  body.querySelectorAll('[data-fx-day]').forEach(b => b.onclick = () => { const wd = Number(b.dataset.fxDay); if (U.days.has(wd)) U.days.delete(wd); else U.days.add(wd); fxRebuild(); fxPaint(); });
   const mkdBox = $('fx-mkd'); if (mkdBox && U.mkd) { mkdBox.innerHTML = mkdStepHTML(U.mkd); mkdStepWire(mkdBox, U.mkd, fxPaint); }
   fxWireGrowth(body);
   const cb = $('fx-create'); if (cb) cb.onclick = () => fxCreate();
 }
 function fxRebuild() {
   const U = FX_UI; if (!U) return;
-  U.built = fxBuild(U.inp, { mins: U.mins });
-  if (U.mkd) U.mkd.built = U.built;
+  U.built = fxBuild(U.inp, { days: [...U.days], mins: U.mins });
+  if (U.mkd) { U.mkd.built = U.built; U.mkd.avail = [...U.days]; }
 }
 async function fxCreate() {
   const U = FX_UI; if (!U) return;
   const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  if (!U.days.size) { toast(t('chal.daysNeed1'), true); return; }
   const btn = $('fx-create'); if (btn) { btn.disabled = true; btn.textContent = t('fx.creating'); }
   try {
     if (!plan21SelfManaged()) {
+      /* AUTH-662: días en la propuesta solo si la hoja los
+         recogió (sin declaración previa), como en Lumbar. */
       await setDoc(doc(db, 'nutrition_progress', `${me}_fxstart_${Date.now()}`), {
         kind: 'planProposal', ownerUid: me, uid: me, planId: '', planTitle: t('fx.planTitle'),
         type: 'fxStart', sourceTemplateId: FX_TPL_ID, mins: U.mins,
+        ...(U.declMissing ? { days: [...U.days].sort((a, b) => a - b) } : {}),
         note: '', status: 'pending', createdAt: serverTimestamp() });
       U.state = { state: 'review', plan: null };
       toast(t('fx.sentReview'));
       fxPaint();
       return;
     }
-    let built = fxBuild(U.inp, { mins: U.mins });
-    try { built = mkdAdjust(built, mkdBlockedDates(U.mkd), [0, 1, 2, 3, 4, 5, 6]); } catch {}
+    if (U.declMissing) {
+      /* AUTH-662: la declaración recogida se guarda en su
+         casa permanente, como en Glúteo Fuerte. */
+      const arr = [...U.days].sort((a, b) => a - b);
+      try { await setDoc(doc(db, 'users', me), { availDays: arr }, { merge: true }); if (typeof UDATA !== 'undefined' && UDATA) UDATA.availDays = arr; if (U.inp && U.inp.udata) U.inp.udata.availDays = arr; U.declMissing = false; } catch {}
+    }
+    let built = fxBuild(U.inp, { days: [...U.days], mins: U.mins });
+    try { built = mkdAdjust(built, mkdBlockedDates(U.mkd), [...U.days]); } catch {}
     const res = await fxCreatePlan(me, built, {});
     U.state = { state: res.hold ? 'hold' : 'proposed', plan: { id: res.id, startsAt: built.startsAt, endsAt: built.endsAt } };
     fxPaint();
@@ -55630,14 +55803,120 @@ async function fxDumpToEditor(uid, built) {
 async function fxApplyForStudent(uid) {
   await libEnsure();
   const inp = await plan21FetchInputs(uid);
-  let mins = 15, marked = null;
+  let mins = 15, marked = null, propDays = null;
   try {
     const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
-    snap.forEach(d => { const v = d.data(); if (v && v.type === 'fxStart' && v.status === 'pending') { if (FX_MINS.includes(v.mins)) mins = v.mins; if (v.marked && Array.isArray(v.marked.blocked) && v.marked.blocked.length) marked = v.marked; } });
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'fxStart' && v.status === 'pending') { if (FX_MINS.includes(v.mins)) mins = v.mins; if (Array.isArray(v.days) && v.days.length) propDays = v.days; if (v.marked && Array.isArray(v.marked.blocked) && v.marked.blocked.length) marked = v.marked; } });
   } catch {}
-  let built = fxBuild(inp, { mins });
-  if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), [0, 1, 2, 3, 4, 5, 6]); } catch {} }
+  /* AUTH-662: manda la declaración del alumno; los días de
+     la propuesta solo cubren cuando aún no declaró. */
+  let days = plan21AvailDays(inp); if (!days.length && propDays) days = propDays;
+  let built = fxBuild(inp, { days, mins });
+  if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), days); } catch {} }
   await fxDumpToEditor(uid, built);
+}
+
+/* ════════════════════════════════════════════════════════════
+   AUTH-662 · LA REALINEACIÓN DE LOS PLANES DE RETO YA CREADOS
+   (D4 de Ronald, 2026-12-04): los planes de Glúteo Fuerte,
+   Glúteo en Casa, Lumbar 14 y Flexibilidad creados con la
+   regla vieja (días propios forzados o sesión diaria) se
+   MUEVEN a los días declarados de la persona. Por la vía de
+   la casa de AUTH-578/584: al cargar el plan (loadMyTraining
+   en la sesión del alumno, loadStudentTraining en la del
+   entrenador), si el plan está activo, es de uno de los
+   cuatro retos y aún no lleva el sello daysAlign662, la app
+   reubica SOLO las sesiones por venir: los días pasados y
+   los días con registro cerrado (done/partial) quedan
+   intactos — su historial no se toca — y cada sesión
+   conserva su contenido y su orden (el mismo corrimiento de
+   mkdAdjust, aplicado a planes guardados): la primera
+   sesión pendiente va al primer día declarado alcanzable y
+   las demás la siguen en orden, estirando el calendario lo
+   que haga falta (la fecha de fin nunca se acorta).
+   Escritura con la disciplina §6.4: re-lectura fresca,
+   instantánea previa y escritura fusionada {days, endsAt,
+   genSource, daysAlign662, updatedAt}. Idempotente por el
+   sello. Sin declaración permanente no hay destino al que
+   mover: no se sella y se reintenta en otra carga. Si el
+   patrón guardado no es seguro (una sesión cerrada tras una
+   pendiente), se sella sin tocar días, como AUTH-584. Hoy
+   hay CERO planes vivos de estos cuatro retos: el mecanismo
+   nace probado sobre fixtures fieles y realineará el primer
+   plan viejo que aparezca. ════════════════════════════ */
+const CHAL_ALIGN_KINDS = ['gluteo', 'gluteocasa', 'lumbar14', 'flexibilidad'];
+/* El cálculo puro de la realineación (probable sin Firebase):
+   devuelve {changed:false} si nada se mueve, {changed:true,
+   days, endsAt} con el calendario reubicado, o null si el
+   patrón guardado no es seguro de tocar. */
+function chalAlignCompute(storedDays, startsAt, avail, doneSet, today) {
+  if (!Array.isArray(storedDays) || !startsAt || !Array.isArray(avail) || !avail.length) return null;
+  const start = String(startsAt);
+  const isSess = d => !!(d && !d.freeDay);
+  const isoOf = i => planISOAddDays(start, i);
+  const isLocked = (d, i) => { const iso = isoOf(i); return iso < today || !!(doneSet && doneSet.has(iso + '|' + i)); };
+  let firstPending = -1, lastLockedSess = -1;
+  const pending = [], lockedDates = new Set();
+  storedDays.forEach((d, i) => {
+    if (!isSess(d)) return;
+    if (isLocked(d, i)) { lastLockedSess = i; lockedDates.add(isoOf(i)); return; }
+    if (firstPending < 0) firstPending = i;
+    pending.push({ day: d, iso: isoOf(i) });
+  });
+  if (!pending.length) return { changed: false, days: storedDays, endsAt: null };
+  if (lastLockedSess > firstPending) return null;
+  const placed = new Map();
+  let cursor = pending[0].iso, prev = null, changed = false;
+  for (const s of pending) {
+    let cand = cursor;
+    if (prev && cand <= prev) cand = planISOAddDays(prev, 1);
+    let guard = 0;
+    while ((!avail.includes(plan21Weekday(cand)) || lockedDates.has(cand)) && guard++ < 400) cand = planISOAddDays(cand, 1);
+    if (guard >= 400) return null;
+    placed.set(cand, s.day);
+    if (cand !== s.iso) changed = true;
+    prev = cand;
+    cursor = cand;
+  }
+  if (!changed) return { changed: false, days: storedDays, endsAt: null };
+  const lastIx = Math.round((Date.parse(prev + 'T12:00:00') - Date.parse(start + 'T12:00:00')) / 86400000);
+  const total = Math.max(storedDays.length, lastIx + 1);
+  const days = [];
+  for (let i = 0; i < total; i++) {
+    if (i < firstPending) { days.push(storedDays[i]); continue; }
+    days.push(placed.get(isoOf(i)) || { label: t('plan21.restDay'), exercises: [], freeDay: true });
+  }
+  return { changed: true, days, endsAt: prev };
+}
+async function chalDaysAlignEnsure(plan, logs) {
+  if (!plan || plan.daysAlign662 === true || plan.active !== true) return false;
+  if (!plan.genSource || !CHAL_ALIGN_KINDS.includes(plan.genSource.kind)) return false;
+  if (!plan.id || !plan.clientUid || !plan.startsAt || !Array.isArray(plan.days)) return false;
+  const inp = await plan21FetchInputs(plan.clientUid);
+  const avail = plan21AvailDays(inp);
+  if (!avail.length) return false;
+  const today = todayISO();
+  const myLogs = Array.isArray(logs) ? logs : await fetchLogs(plan.clientUid);
+  const doneSet = new Set((myLogs || []).filter(l => l && l.planId === plan.id
+    && (trainLogStatus(l) === 'done' || trainLogStatus(l) === 'partial'))
+    .map(l => String(l.date || '') + '|' + l.dayIndex));
+  const ref = doc(db, 'training_plans', plan.id);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return false;
+  const prev = snap.data();
+  if (prev.daysAlign662 === true) { plan.daysAlign662 = true; if (Array.isArray(prev.days)) plan.days = prev.days; return false; }
+  const out = chalAlignCompute(prev.days || [], prev.startsAt || plan.startsAt, avail, doneSet, today);
+  if (!out || !out.changed) {
+    await setDoc(ref, { daysAlign662: true, updatedAt: serverTimestamp() }, { merge: true });
+    plan.daysAlign662 = true;
+    return false;
+  }
+  await addDoc(collection(db, 'training_plans'), { ...prev, isSnapshot: true, sourcePlanId: plan.id, snapshotAt: serverTimestamp(), active: false });
+  const gs = { ...(prev.genSource || {}), availDays: avail };
+  const endsAt = (prev.endsAt && prev.endsAt > out.endsAt) ? prev.endsAt : out.endsAt;
+  await setDoc(ref, { days: out.days, endsAt, genSource: gs, daysAlign662: true, updatedAt: serverTimestamp() }, { merge: true });
+  plan.days = out.days; plan.endsAt = endsAt; plan.genSource = gs; plan.daysAlign662 = true;
+  return true;
 }
 
 /* --- La hoja de arranque del alumno (desde su catálogo, D6) --- */
