@@ -28808,12 +28808,9 @@ async function doRenewConsent() {
   if (!confirm(t('priv.renewConfirm', { v: TERMS_VERSION }))) return false;
   const uid = auth.currentUser.uid;
   try {
-    const cur = await freshUserDoc(uid);
-    /* A2: la renovación viaja en un lote con su recibo
-       'general-renewed'. Renovar restaura el consentimiento,
-       nunca la aprobación (que no se toca) ni reactiva
-       declaraciones bloqueadas. */
-    const { batch, seq, rid } = consentBatch(uid, cur,
+    /* Paquete 678: secuencia blindada (consentBatchSafe) también
+       en la renovación general — es la misma trampa de recibo. */
+    const { batch, seq, rid } = await consentBatchSafe(uid,
       { acceptedTerms: true, termsVersion: TERMS_VERSION, termsAcceptedAt: serverTimestamp() },
       'general-renewed', TERMS_VERSION);
     await batch.commit();
@@ -30880,11 +30877,14 @@ async function saveDeclaration() {
       if (!okBox) { showDeclRenewBlock(); return; }
       if (!okBox.checked) { toast(t('health.needSpec'), true); return; }
       if (!(await consentOpsAllowed())) return;
-      const cur = await freshUserDoc(uid);
+      /* Paquete 678: lectura del servidor y secuencia blindada
+         (consentBatchSafe); el parche de la declaración se suma
+         al MISMO lote, como antes. */
+      const cur = await freshUserDocServer(uid);
       const prev = specOf(cur) || {};
       const next = { status: 'accepted', version: SPEC_VERSION, acceptedAt: serverTimestamp() };
       if (prev.withdrawnAt) next.withdrawnAt = prev.withdrawnAt; // el historial de retirada se conserva
-      const { batch, seq, rid } = consentBatch(uid, cur, { healthConsent: next }, 'specific-renewed', SPEC_VERSION);
+      const { batch, seq, rid } = await consentBatchSafe(uid, { healthConsent: next }, 'specific-renewed', SPEC_VERSION);
       const rpatch = { conditions, details, updatedAt: serverTimestamp() };
       if (act.ppSymptoms && !conditions.includes('Posparto')) rpatch.ppSymptoms = deleteField();
       batch.set(doc(declCol(uid), act.id), rpatch, { merge: true });
@@ -57006,8 +57006,8 @@ async function r21Activate() {
     const cur0 = (typeof UDATA !== 'undefined' && UDATA) || {};
     if (!(consentIsActive(cur0) && cur0.termsVersion === TERMS_VERSION)) {
       if (!(await consentOpsAllowed())) { R21.busy = false; r21Paint(); return; }
-      const cur = await freshUserDoc(me);
-      const { batch, seq, rid } = consentBatch(me, cur,
+      /* Paquete 678: secuencia blindada (consentBatchSafe). */
+      const { batch, seq, rid } = await consentBatchSafe(me,
         { acceptedTerms: true, termsVersion: TERMS_VERSION, termsAcceptedAt: serverTimestamp() },
         'general-renewed', TERMS_VERSION);
       await batch.commit();
