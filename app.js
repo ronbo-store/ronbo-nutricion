@@ -59105,6 +59105,7 @@ async function exFavEnsure() {
     EXFAV_SET = s;
     EXFAV_PROMISE = null;
     exFavPaintStars();
+    exFavSyncBtn();
     /* Con la hoja del selector abierta, los resultados se
        repintan para que el orden «favoritos primero» entre sin
        que la persona toque nada más (el repintado de resultados
@@ -59140,6 +59141,10 @@ function favStarBtnHTML(id) {
 }
 /* Repinta EN EL SITIO todas las estrellas visibles (sin tocar
    las listas): glifo, clase y aria-pressed desde el conjunto. */
+function exFavSyncBtn() {
+  const fb = document.querySelector('[data-swap-fav="1"]');
+  if (fb) fb.innerHTML = '★ ' + esc(t('fav.mine')) + (EXFAV_SET && EXFAV_SET.size ? ' <span class="swap-group-n">' + EXFAV_SET.size + '</span>' : '');
+}
 function exFavPaintStars() {
   document.querySelectorAll('[data-fav-star]').forEach(el => {
     const on = exFavHas(el.dataset.favStar);
@@ -59155,6 +59160,7 @@ async function exFavToggle(id) {
   const on = EXFAV_SET.has(id);
   if (on) EXFAV_SET.delete(id); else EXFAV_SET.add(id);
   exFavPaintStars();
+  exFavSyncBtn();
   try {
     const fid = uid + '_' + id;
     if (on) await deleteDoc(doc(db, 'exercise_favorites', fid));
@@ -59162,6 +59168,7 @@ async function exFavToggle(id) {
   } catch {
     if (on) EXFAV_SET.add(id); else EXFAV_SET.delete(id);
     exFavPaintStars();
+    exFavSyncBtn();
     toast(t('common.error'), true);
     return;
   }
