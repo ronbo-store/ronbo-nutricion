@@ -35416,6 +35416,13 @@ let SWAP_NAV_POINT = null;
    cada apertura y lo apaga cualquier gesto de navegación,
    atajo, búsqueda o cierre de la hoja. Solo modo «agregar». */
 let SWAP_SHOW_ALL = false;
+/* PAQUETE «FAVORITOS» (2026-12-04; pedido de Ronald con captura
+   del selector): la vista «Mis favoritos» DENTRO de la hoja —
+   mientras vale true, los resultados de la hoja son los
+   favoritos de la persona agrupados por grupo muscular. Nace
+   apagada en cada apertura y la apaga cualquier gesto de
+   navegación, atajo o búsqueda, como SWAP_SHOW_ALL. */
+let SWAP_FAV_VIEW = false;
 /* AUTH-340: ids de los ejercicios YA presentes en la lista
    efectiva de la sesión vista (plan + cambios + agregados). Lo
    calcula swapSheetResultsHTML en modo «agregar» y lo lee
@@ -35583,7 +35590,12 @@ function swapNameSearchDetailed(q) {
      sube a 60: con 205 fichas, cualquier búsqueda real
      enseña todos sus aciertos y el límite solo acota lo
      patológico. */
-  return out.sort((a, b) => a.rank - b.rank || libNameOf(a.ex).localeCompare(libNameOf(b.ex))).slice(0, 60);
+  out.sort((a, b) => a.rank - b.rank || libNameOf(a.ex).localeCompare(libNameOf(b.ex)));
+  /* FAVORITOS PRIMERO (paquete «Favoritos», 2026-12-04): la
+     partición estable va tras el orden de siempre y antes del
+     corte — el acierto cuenta por su FICHA, también cuando el
+     que casó fue una variante (vi != null). */
+  return exFavFirst(out, h => h.ex.id).slice(0, 60);
 }
 function swapNameSearch(q) { return swapNameSearchDetailed(q).map(h => h.ex); }
 function swapSectionsFor(entry) {
@@ -35648,7 +35660,7 @@ function swapCardHTML(ex, opts) {
   const th = !ex.foto_url ? ytThumbOf(ex.video_youtube_url) : '';
   const card = `<button type="button" class="swap-card${inSession ? ' is-added' : ''}" data-swap-pick="${esc(ex.id)}"${lockHard ? ' disabled aria-disabled="true"' : ''}>
     ${ex.foto_url ? `<img class="swap-card-img" src="${esc(ex.foto_url)}" alt="" loading="lazy">` : (th ? `<img class="swap-card-img" src="${esc(th)}" alt="" loading="lazy" data-yt-fb="swap" onerror="ytThumbErr(this)">` : '<span class="swap-card-img swap-card-noimg" aria-hidden="true"></span>')}
-    <span class="swap-card-main"><span class="swap-card-name">${esc(opts.nameOverride || libNameOf(ex))}</span>${sub ? `<span class="swap-card-sub">${esc(sub)}</span>` : ''}${tag}${hasVarTag}${inSession ? `<span class="swap-card-tag">${esc(t('train.pick.inSession'))}</span>` : ''}</span><span class="swap-card-btn">${esc(btn)}</span></button>`;
+    <span class="swap-card-main"><span class="swap-card-name">${esc(opts.nameOverride || libNameOf(ex))}</span>${sub ? `<span class="swap-card-sub">${esc(sub)}</span>` : ''}${tag}${hasVarTag}${inSession ? `<span class="swap-card-tag">${esc(t('train.pick.inSession'))}</span>` : ''}</span>${favStarHTML(ex.id)}<span class="swap-card-btn">${esc(btn)}</span></button>`;
   /* AUTH-510: en «agregar», las formas elegibles de la ficha se
      pintan EN LA LISTA, tras su tarjeta — antes los nombres de las
      variantes no se veían y la única puerta era tocar la tarjeta
@@ -35720,7 +35732,7 @@ function swapVariantPickCardHTML(entry, v, vi) {
   const tag = v ? `<span class="swap-card-tag">${esc(t('train.swap.variantTag'))}</span>` : `<span class="swap-card-tag">${esc(t('plan.variantStd'))}</span>`;
   return `<button type="button" class="swap-card swap-card-variant${inSession ? ' is-added' : ''}" data-swap-variant-pick="${esc(entry.id)}" data-swap-variant-vi="${vi}"${inSession ? ' disabled aria-disabled="true"' : ''}>
     ${photo ? `<img class="swap-card-img" src="${esc(photo)}" alt="" loading="lazy">` : (th ? `<img class="swap-card-img" src="${esc(th)}" alt="" loading="lazy" data-yt-fb="swap" onerror="ytThumbErr(this)">` : '<span class="swap-card-img swap-card-noimg" aria-hidden="true"></span>')}
-    <span class="swap-card-main"><span class="swap-card-name">${esc(name)}</span>${sub ? `<span class="swap-card-sub">${esc(sub)}</span>` : ''}${tag}${inSession ? `<span class="swap-card-tag">${esc(t('train.pick.inSession'))}</span>` : ''}</span><span class="swap-card-btn">${esc(btn)}</span></button>`;
+    <span class="swap-card-main"><span class="swap-card-name">${esc(name)}</span>${sub ? `<span class="swap-card-sub">${esc(sub)}</span>` : ''}${tag}${inSession ? `<span class="swap-card-tag">${esc(t('train.pick.inSession'))}</span>` : ''}</span>${favStarHTML(entry.id)}<span class="swap-card-btn">${esc(btn)}</span></button>`;
 }
 /* AUTH-424: la VISTA DE FORMAS en modo «agregar» — la forma base y
    cada variante elegible de la ficha, con vuelta a la biblioteca.
@@ -35766,12 +35778,25 @@ function swapSheetResultsHTML(plan, di, iso) {
     if (fEntry) return swapAddFormsHTML(fEntry);
     SWAP_ADD_FORMS_ID = null;
   }
+  /* PAQUETE «FAVORITOS» (2026-12-04): la vista «Mis favoritos»
+     de la hoja — los favoritos de la persona agrupados por
+     grupo muscular (libSections, el orden de la casa), con las
+     tarjetas de siempre (en «agregar», con sus formas bajo cada
+     ficha, como en el resto de la hoja). Sin favoritos todavía,
+     el aviso honesto; mientras la primera lectura está en
+     vuelo, el aviso de carga — nunca una lista muda. */
+  if (TRAIN_PICK && SWAP_FAV_VIEW) {
+    if (!EXFAV_SET) { exFavEnsure(); return `<p class="progress-hint">${esc(t('fav.loading'))}</p>`; }
+    const favs = LIB.filter(ex => exFavHas(ex.id) && (!tEntry || ex.id !== tEntry.id));
+    if (!favs.length) return `<p class="progress-hint">${esc(t('fav.empty'))}</p>`;
+    return libSections(favs).map(sec => `<div class="swap-sec-title">${esc(sec.label)}</div>` + sec.items.map(ex => swapCardHTML(ex)).join('')).join('');
+  }
   const q = SWAP_QUERY.trim();
   if (q.length >= 2) {
     const g = swapGroupOfQuery(q);
     if (g) {
-      const list = LIB.filter(ex => libGroupKey(ex) === g && (!tEntry || ex.id !== tEntry.id))
-        .sort((a, b) => libNameOf(a).localeCompare(libNameOf(b)));
+      const list = exFavFirst(LIB.filter(ex => libGroupKey(ex) === g && (!tEntry || ex.id !== tEntry.id))
+        .sort((a, b) => libNameOf(a).localeCompare(libNameOf(b))), ex => ex.id);
       const label = list.length ? libField(list[0], 'grupo_muscular') : g;
       return `<div class="swap-sec-title">${esc(label)}</div>` +
         (list.length ? list.map(ex => swapCardHTML(ex)).join('') : `<p class="progress-hint">${esc(t('train.swap.noResults'))}</p>`);
@@ -36265,6 +36290,18 @@ function swapPickCountText(plan, iso) {
 function swapSheetWireResults(plan, di, iso) {
   const sheet = document.getElementById('swap-sheet');
   if (!sheet) return;
+  /* PAQUETE «FAVORITOS» (2026-12-04): las estrellas de las
+     tarjetas (marcar no agrega ni cambia) y el botón «Mis
+     favoritos» de la cabecera fija — su cara (activa y conteo)
+     se sincroniza en el propio gesto, porque el repintado de
+     resultados no toca la cabecera. */
+  exFavWireStars(sheet);
+  sheet.querySelectorAll('[data-swap-fav]').forEach(b => b.onclick = () => {
+    SWAP_FAV_VIEW = !SWAP_FAV_VIEW;
+    b.classList.toggle('is-active', SWAP_FAV_VIEW);
+    b.setAttribute('aria-pressed', SWAP_FAV_VIEW ? 'true' : 'false');
+    swapSheetRepaintResults(plan, di, iso);
+  });
   sheet.querySelectorAll('[data-swap-pick]').forEach(pb => pb.onclick = () => {
     const entry = LIB_BY_ID[pb.dataset.swapPick];
     if (!entry || !TRAIN_PICK) return;
@@ -36302,6 +36339,7 @@ function swapSheetWireResults(plan, di, iso) {
     SWAP_NAV_GROUP = null;
     SWAP_NAV_POINT = null;
     SWAP_SHOW_ALL = false;
+    SWAP_FAV_VIEW = false;
     SWAP_ADD_FORMS_ID = null;
     SWAP_QUERY = '';
     const sI = sheet.querySelector('#swap-search'); if (sI) sI.value = '';
@@ -36312,6 +36350,7 @@ function swapSheetWireResults(plan, di, iso) {
     SWAP_NAV_GROUP = null;
     SWAP_NAV_POINT = null;
     SWAP_SHOW_ALL = false;
+    SWAP_FAV_VIEW = false;
     SWAP_ADD_FORMS_ID = null;
     swapSheetRepaintResults(plan, di, iso);
   });
@@ -36329,6 +36368,7 @@ function swapSheetWireResults(plan, di, iso) {
     if (k && SWAP_PRESET_GROUP === k) SWAP_PRESET_GROUP = null;
     else if (k) { SWAP_NAV_GROUP = k; SWAP_NAV_POINT = null; SWAP_PRESET_GROUP = null; }
     SWAP_SHOW_ALL = false;
+    SWAP_FAV_VIEW = false;
     SWAP_ADD_FORMS_ID = null;
     SWAP_QUERY = '';
     const sI = sheet.querySelector('#swap-search'); if (sI) sI.value = '';
@@ -36339,6 +36379,7 @@ function swapSheetWireResults(plan, di, iso) {
     SWAP_NAV_GROUP = null;
     SWAP_NAV_POINT = null;
     SWAP_SHOW_ALL = false;
+    SWAP_FAV_VIEW = false;
     SWAP_ADD_FORMS_ID = null;
     swapSheetRepaintResults(plan, di, iso);
   });
@@ -36348,6 +36389,7 @@ function swapSheetWireResults(plan, di, iso) {
      cierra, como se ve en los manejadores vecinos. */
   sheet.querySelectorAll('[data-swap-group-all]').forEach(b => b.onclick = () => {
     SWAP_SHOW_ALL = true;
+    SWAP_FAV_VIEW = false;
     SWAP_ADD_FORMS_ID = null;
     swapSheetRepaintResults(plan, di, iso);
   });
@@ -36355,18 +36397,21 @@ function swapSheetWireResults(plan, di, iso) {
     SWAP_NAV_GROUP = null;
     SWAP_NAV_POINT = null;
     SWAP_SHOW_ALL = false;
+    SWAP_FAV_VIEW = false;
     SWAP_ADD_FORMS_ID = null;
     swapSheetRepaintResults(plan, di, iso);
   });
   sheet.querySelectorAll('[data-swap-nav-back-point]').forEach(b => b.onclick = () => {
     SWAP_NAV_POINT = null;
     SWAP_SHOW_ALL = false;
+    SWAP_FAV_VIEW = false;
     SWAP_ADD_FORMS_ID = null;
     swapSheetRepaintResults(plan, di, iso);
   });
   sheet.querySelectorAll('[data-swap-point]').forEach(b => b.onclick = () => {
     SWAP_NAV_POINT = b.dataset.swapPoint || null;
     SWAP_SHOW_ALL = false;
+    SWAP_FAV_VIEW = false;
     SWAP_ADD_FORMS_ID = null;
     swapSheetRepaintResults(plan, di, iso);
   });
@@ -36400,11 +36445,15 @@ function swapSheetSync(plan, di, iso) {
     SWAP_NAV_GROUP = null;
     SWAP_NAV_POINT = null;
     SWAP_SHOW_ALL = false;
+    SWAP_FAV_VIEW = false;
     SWAP_ADD_FORMS_ID = null;
+    EXFAV_SHEET_CTX = null;
     if (old) old.remove();
     document.body.classList.remove('swap-sheet-open');
     return;
   }
+  EXFAV_SHEET_CTX = { plan, di, iso };
+  exFavEnsure();
   const eff = trainEffectiveList(plan, di, iso);
   const target = (TRAIN_PICK.kind === 'swap' || TRAIN_PICK.kind === 'replace-add') ? eff[TRAIN_PICK.idx] : null;
   const tEntry = target && target.ex && target.ex.exerciseId ? (LIB_BY_ID[target.ex.exerciseId] || null) : null;
@@ -36445,6 +36494,7 @@ function swapSheetSync(plan, di, iso) {
     <div class="swap-search-row"><input type="text" id="swap-search" placeholder="${esc(t('train.prop.searchPh'))}" autocomplete="off" value="${esc(SWAP_QUERY)}"></div>
     <div id="swap-presets-slot">${swapPresetRowHTML()}</div>
     ${TRAIN_PICK.kind === 'add' ? `<button type="button" class="swap-scan-btn" data-swap-scan="1">${t('train.pick.scan')}</button>` : ''}
+    <button type="button" class="swap-fav-btn${SWAP_FAV_VIEW ? ' is-active' : ''}" data-swap-fav="1" aria-pressed="${SWAP_FAV_VIEW ? 'true' : 'false'}">★ ${esc(t('fav.mine'))}${EXFAV_SET && EXFAV_SET.size ? ` <span class="swap-group-n">${EXFAV_SET.size}</span>` : ''}</button>
     </div>
     <div id="swap-groups-slot">${swapGroupsHTML()}</div>
     <div id="swap-results" class="pick-results">${swapSheetResultsHTML(plan, di, iso)}</div>
@@ -36468,6 +36518,7 @@ function swapSheetSync(plan, di, iso) {
   if (search) search.oninput = () => {
     SWAP_QUERY = search.value;
     SWAP_SHOW_ALL = false;   /* PAQUETE 671: buscar (y borrar la búsqueda) vuelve al nacimiento por grupos */
+    SWAP_FAV_VIEW = false;   /* PAQUETE «FAVORITOS»: buscar también sale de la vista de favoritos */
     SWAP_ADD_FORMS_ID = null;
     /* P5: buscar repinta por la vía reconciliada de la hoja
        (antes sustituía los resultados con innerHTML a cada
@@ -59017,6 +59068,119 @@ function libMatchDetailed(ex, q, withCat) {
   }
   return { rank, vi };
 }
+/* ================= FAVORITOS DE EJERCICIOS (paquete «Favoritos»,
+   2026-12-04; pedido de Ronald con captura del selector) ======
+   Cada persona marca ejercicios con una ESTRELLA — en el selector
+   y en la Biblioteca — y son SOLO suyos: al buscar, sus favoritos
+   salen PRIMERO, y el botón «Mis favoritos» del selector los abre
+   agrupados por grupo muscular. La estrella marca la FICHA: sus
+   variantes heredan el puesto de favorita (el acierto de variante
+   de una ficha favorita también ordena primero).
+   LA VÍA DE GUARDADO es la de la casa, la misma de los favoritos
+   de RECETAS (recipe_favorites): un documento por favorito en la
+   colección exercise_favorites, con id {uid}_{exerciseId} y
+   campos {studentUid, exerciseId, createdAt}; se lee con la
+   consulta acotada por studentUid y se crea/borra al toque. El
+   conjunto vive en memoria (EXFAV_SET) tras una sola lectura por
+   sesión; los pintores lo leen sin coste. El toque actualiza el
+   conjunto y repinta las estrellas visibles EN EL SITIO; si la
+   escritura falla, revierte y avisa — nunca un favorito fantasma. */
+let EXFAV_SET = null;        // Set<exerciseId> del usuario actual; null = aún no leído
+let EXFAV_UID = null;
+let EXFAV_PROMISE = null;
+let EXFAV_SHEET_CTX = null;  // último contexto (plan, di, iso) con el que se pintó la hoja del selector
+async function exFavEnsure() {
+  const uid = (typeof auth !== 'undefined' && auth && auth.currentUser) ? auth.currentUser.uid : null;
+  if (!uid) return;
+  if (EXFAV_SET && EXFAV_UID === uid) return;
+  if (EXFAV_PROMISE && EXFAV_UID === uid) return EXFAV_PROMISE;
+  EXFAV_UID = uid;
+  EXFAV_PROMISE = (async () => {
+    const s = new Set();
+    try {
+      const snap = await getDocs(query(collection(db, 'exercise_favorites'), where('studentUid', '==', uid)));
+      snap.forEach(d => { const eid = d.data() && d.data().exerciseId; if (eid) s.add(eid); });
+    } catch {}
+    if (EXFAV_UID !== uid) return;
+    EXFAV_SET = s;
+    EXFAV_PROMISE = null;
+    exFavPaintStars();
+    /* Con la hoja del selector abierta, los resultados se
+       repintan para que el orden «favoritos primero» entre sin
+       que la persona toque nada más (el repintado de resultados
+       no toca el buscador ni el desplazamiento). */
+    const sheet = document.getElementById('swap-sheet');
+    if (sheet && EXFAV_SHEET_CTX) { try { swapSheetRepaintResults(EXFAV_SHEET_CTX.plan, EXFAV_SHEET_CTX.di, EXFAV_SHEET_CTX.iso); } catch {} }
+    if (typeof MYB_PICK !== 'undefined' && MYB_PICK && document.getElementById('myb-pick-sheet')) { try { mybPickRender(); } catch {} }
+  })();
+  return EXFAV_PROMISE;
+}
+function exFavHas(id) { return !!(EXFAV_SET && id && EXFAV_SET.has(id)); }
+/* Partición estable «favoritos primero»: los favoritos conservan
+   entre sí el orden que la lista ya traía; los demás, también. */
+function exFavFirst(list, idOf) {
+  if (!EXFAV_SET || !EXFAV_SET.size || !list.length) return list;
+  const fav = [], rest = [];
+  for (const it of list) (exFavHas(idOf(it)) ? fav : rest).push(it);
+  return fav.length ? fav.concat(rest) : list;
+}
+/* La estrella DENTRO de una tarjeta que ya es un <button> (la
+   familia .swap-card): un tramo propio de la fila, de 44×44, que
+   no tapa la foto ni el nombre; su toque se cablea aparte y
+   detiene la propagación (marcar no agrega ni cambia nada). */
+function favStarHTML(id) {
+  const on = exFavHas(id);
+  return `<span class="fav-star${on ? ' is-on' : ''}" data-fav-star="${esc(id)}" aria-hidden="true">${on ? '★' : '☆'}</span>`;
+}
+/* La estrella como botón REAL de 44×44, para las tarjetas que no
+   son un <button> (filas de la Biblioteca y rejilla visual). */
+function favStarBtnHTML(id) {
+  const on = exFavHas(id);
+  return `<button type="button" class="fav-star-btn${on ? ' is-on' : ''}" data-fav-star="${esc(id)}" aria-pressed="${on ? 'true' : 'false'}" title="${esc(t('fav.mine'))}">${on ? '★' : '☆'}</button>`;
+}
+/* Repinta EN EL SITIO todas las estrellas visibles (sin tocar
+   las listas): glifo, clase y aria-pressed desde el conjunto. */
+function exFavPaintStars() {
+  document.querySelectorAll('[data-fav-star]').forEach(el => {
+    const on = exFavHas(el.dataset.favStar);
+    el.classList.toggle('is-on', on);
+    el.textContent = on ? '★' : '☆';
+    if (el.tagName === 'BUTTON') el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+async function exFavToggle(id) {
+  const uid = (typeof auth !== 'undefined' && auth && auth.currentUser) ? auth.currentUser.uid : null;
+  if (!uid || !id) return;
+  if (!EXFAV_SET) { EXFAV_SET = new Set(); EXFAV_UID = uid; }
+  const on = EXFAV_SET.has(id);
+  if (on) EXFAV_SET.delete(id); else EXFAV_SET.add(id);
+  exFavPaintStars();
+  try {
+    const fid = uid + '_' + id;
+    if (on) await deleteDoc(doc(db, 'exercise_favorites', fid));
+    else await setDoc(doc(db, 'exercise_favorites', fid), { studentUid: uid, exerciseId: id, createdAt: serverTimestamp() });
+  } catch {
+    if (on) EXFAV_SET.add(id); else EXFAV_SET.delete(id);
+    exFavPaintStars();
+    toast(t('common.error'), true);
+    return;
+  }
+  /* En la vista «Mis favoritos», la ficha desmarcada sale de la
+     lista al momento: se repintan los resultados de la hoja. */
+  if (SWAP_FAV_VIEW && EXFAV_SHEET_CTX && document.getElementById('swap-sheet')) {
+    try { swapSheetRepaintResults(EXFAV_SHEET_CTX.plan, EXFAV_SHEET_CTX.di, EXFAV_SHEET_CTX.iso); } catch {}
+  }
+}
+/* El cableado de las estrellas dentro de un ámbito (la hoja del
+   selector o la del editor): tocar la estrella marca/desmarca y
+   NUNCA dispara el gesto de la tarjeta que la contiene. */
+function exFavWireStars(scope) {
+  if (!scope) return;
+  scope.querySelectorAll('[data-fav-star]').forEach(el => {
+    el.onclick = e => { e.stopPropagation(); e.preventDefault(); exFavToggle(el.dataset.favStar); };
+  });
+}
+
 function libSearchDetailed(q) {
   if (LIB_STATE !== 'ok' || !LIB) return [];
   const scored = [];
@@ -59025,7 +59189,10 @@ function libSearchDetailed(q) {
     if (m) scored.push([m.rank, ex, m.vi]);
   }
   scored.sort((a, b) => a[0] - b[0] || libNameOf(a[1]).localeCompare(libNameOf(b[1])));
-  return scored.slice(0, 8).map(x => ({ ex: x[1], vi: x[2] }));
+  /* FAVORITOS PRIMERO (paquete «Favoritos», 2026-12-04): la
+     partición estable va tras el orden de siempre y antes del
+     corte, para que un favorito no quede fuera por el límite. */
+  return exFavFirst(scored, x => x[1].id).slice(0, 8).map(x => ({ ex: x[1], vi: x[2] }));
 }
 
 /* ================= AGRUPACIÓN POR CATEGORÍAS (2026-10-24) ============
@@ -61536,6 +61703,10 @@ function mybPickOpen(di) {
   if (!MYB || !MYB.days[di]) return;
   MYB_PICK = { di, q: '', grp: null, added: new Set() };
   mybPickRender();
+  /* PAQUETE «FAVORITOS» (2026-12-04): la lectura de favoritos
+     se dispara al abrir (exFavEnsure repinta al completar si
+     la hoja sigue abierta, vía su propio cierre). */
+  exFavEnsure();
 }
 function mybPickClose() {
   const s = document.getElementById('myb-pick-sheet'); if (s) s.remove();
@@ -61548,7 +61719,7 @@ function mybPickCardHTML(ex) {
   const th = !ex.foto_url ? ytThumbOf(ex.video_youtube_url) : '';
   return `<button type="button" class="swap-card${added ? ' is-added' : ''}" data-mybpick-pick="${esc(ex.id)}"${added ? ' disabled' : ''}>
     ${ex.foto_url ? `<img class="swap-card-img" src="${esc(ex.foto_url)}" alt="" loading="lazy">` : (th ? `<img class="swap-card-img" src="${esc(th)}" alt="" loading="lazy" data-yt-fb="swap" onerror="ytThumbErr(this)">` : '<span class="swap-card-img swap-card-noimg" aria-hidden="true"></span>')}
-    <span class="swap-card-main"><span class="swap-card-name">${esc(libNameOf(ex))}</span>${sub ? `<span class="swap-card-sub">${esc(sub)}</span>` : ''}</span><span class="swap-card-btn">${esc(added ? t('train.n09.mybAddedBtn') : t('train.swap.addBtn'))}</span></button>`;
+    <span class="swap-card-main"><span class="swap-card-name">${esc(libNameOf(ex))}</span>${sub ? `<span class="swap-card-sub">${esc(sub)}</span>` : ''}</span>${favStarHTML(ex.id)}<span class="swap-card-btn">${esc(added ? t('train.n09.mybAddedBtn') : t('train.swap.addBtn'))}</span></button>`;
 }
 function mybPickResultsHTML() {
   if (!LIB || !LIB.length) return `<p class="progress-hint">${esc(t('train.lib.unavailable'))}</p>`;
@@ -61621,6 +61792,7 @@ function mybPickRender() {
   };
   wireGroups();
   const wire = () => {
+    exFavWireStars(sheet);
     sheet.querySelectorAll('[data-mybpick-pick]').forEach(b => b.onclick = () => {
       const entry = LIB_BY_ID[b.dataset.mybpickPick];
       if (!entry || !MYB_PICK || MYB_PICK.added.has(entry.id)) return;
@@ -61831,7 +62003,9 @@ function vizFiltered(ignore) {
     if (m) scored.push([m.rank, ex]);
   }
   scored.sort((a, b) => a[0] - b[0] || libNameOf(a[1]).localeCompare(libNameOf(b[1])));
-  return scored.map(x => x[1]);
+  /* FAVORITOS PRIMERO (paquete «Favoritos», 2026-12-04), como
+     en el resto de buscadores de ejercicios de la casa. */
+  return exFavFirst(scored, x => x[1].id).map(x => x[1]);
 }
 function vizFilter() { return vizFiltered(); }
 function vizRenderChips() {
@@ -61869,12 +62043,13 @@ function vizCardHTML(ex) {
       ${ex.foto_url ? `<img class="pl-viz-img" src="${esc(ex.foto_url)}" alt="${esc(libNameOf(ex))}" loading="lazy">` : (th ? `<img class="pl-viz-img" src="${esc(th)}" alt="${esc(libNameOf(ex))}" loading="lazy" data-yt-fb="viz" onerror="ytThumbErr(this)">` : `<div class="pl-viz-img pl-viz-noimg">🏋️</div>`)}
       <div class="pl-viz-name">${esc(libNameOf(ex))}</div>
       <div class="pl-viz-meta">${esc(meta)}</div>
-      <button type="button" class="btn-primary btn-sm pl-viz-add" data-viz-id="${esc(ex.id)}"${vizAdded ? ' disabled' : ''}>${vizAdded ? t('train.n09.mybAddedBtn') : t('train.viz.add')}</button>
+      <button type="button" class="btn-primary btn-sm pl-viz-add" data-viz-id="${esc(ex.id)}"${vizAdded ? ' disabled' : ''}>${vizAdded ? t('train.n09.mybAddedBtn') : t('train.viz.add')}</button>${favStarBtnHTML(ex.id)}
     </div>`;
 }
 function vizRenderGrid() {
   const grid = $('pl-viz-grid'), note = $('pl-viz-note'), empty = $('pl-viz-empty');
   if (!grid) return;
+  exFavEnsure();   /* PAQUETE «FAVORITOS»: lectura perezosa de la casa (sin coste si ya está en memoria) */
   if (LIB_STATE !== 'ok') {
     grid.innerHTML = '';
     if (note) note.textContent = LIB_STATE === 'unavailable' ? t('train.lib.unavailable') : '';
@@ -61885,6 +62060,7 @@ function vizRenderGrid() {
   const list = vizFilter();
   grid.innerHTML = libSections(list).map(sec => `<div class="pl-viz-sec">${esc(sec.label)} <span class="libcat-sec-n">${sec.items.length}</span></div>` + sec.items.map(vizCardHTML).join('')).join('');
   grid.querySelectorAll('.pl-viz-add').forEach(b => b.onclick = () => vizAddToDay(b.dataset.vizId));
+  exFavWireStars(grid);
   if (empty) empty.style.display = list.length ? 'none' : '';
 }
 function vizRefreshDays(keepIdx) {

@@ -30,7 +30,8 @@
  * libFacetCounted, libFacetBtnFace, libFacetBtnWire,
  * libFacetValueLabel, libThumbSrc, ytThumbOf, libCardOpen,
  * libOpenEditor, libMemPut, libMemDrop, libAssignOpen, coverSync,
- * routinesList, routineScreenOpen, isAutonomousUser), enlaces del SDK (auth, db,
+ * routinesList, routineScreenOpen, isAutonomousUser,
+ * exFavHas, exFavEnsure, exFavToggle, exFavFirst, favStarBtnHTML), enlaces del SDK (auth, db,
  * setDoc, deleteDoc, doc, serverTimestamp) y estado/constantes
  * (ROLE, LANG, LIB, LIB_BY_ID, LIB_OWN, LIB_PENDING, LIB_STATE,
  * LIBADM_WRITE_ENABLED, LIB_CAT_ORDER, LIB_LEVEL_ORDER) —. La
@@ -135,6 +136,7 @@ async function renderLibrary() {
      notaba en aparatos justos). */
   if (q && !q.dataset.wired) { q.dataset.wired = '1'; let qt = 0; q.addEventListener('input', () => { if (qt) clearTimeout(qt); qt = setTimeout(() => { qt = 0; libAdminListReset(); }, 150); }); }
   await libEnsure();
+  await exFavEnsure();   /* PAQUETE «FAVORITOS» (2026-12-04): las estrellas del catálogo nacen con el conjunto ya leído */
   LIBADM_SHOWN = LIB_CHUNK;
   libRenderRoutines();
   libRenderTray();
@@ -278,7 +280,11 @@ function libAdminFiltered() {
   const all = [...LIB].sort((a, b) => String(a.id).localeCompare(String(b.id)));
   if (!q) return all;
   const terms = q.split(/\s+/);
-  return all.filter(ex => terms.every(tm => libNorm([ex.nombre_es, ex.nombre_en, ex.grupo_muscular_es, ex.grupo_muscular_en, ex.equipo_es, ex.equipo_en, ex.id].join(' ')).includes(tm)));
+  const hits = all.filter(ex => terms.every(tm => libNorm([ex.nombre_es, ex.nombre_en, ex.grupo_muscular_es, ex.grupo_muscular_en, ex.equipo_es, ex.equipo_en, ex.id].join(' ')).includes(tm)));
+  /* FAVORITOS PRIMERO al buscar (paquete «Favoritos»,
+     2026-12-04): partición estable sobre el orden de siempre;
+     sin texto buscado la lista no se reordena. */
+  return exFavFirst(hits, ex => ex.id);
 }
 /* La búsqueda primero (libAdminFiltered); encima, las facetas. Con
    ignore se obtiene el contexto de conteo de una faceta (los chips
@@ -295,7 +301,7 @@ function libAdminRowHTML(ex) {
     <div class="user-row lib-ex-row lib-card-row" data-lib-card="${esc(ex.id)}">
       ${libCardMediaHTML(ex)}
       <div class="lib-card-main"><div><b>${esc(libNameOf(ex))}</b>${gripPendMarkHTML(ex)} <span class="muted">${esc(ex.id)}</span><br><span class="muted">${esc(libField(ex, 'grupo_muscular'))}${(ex.equipo_es || ex.equipo_en) ? ' · ' + esc(libField(ex, 'equipo')) : ''}</span>${libByLineHTML(ex)}</div>
-      <div class="user-actions"><button type="button" class="btn-ghost btn-sm lib592-actbtn" data-lib592-actions="${esc(ex.id)}">${esc(t('lib592.actions'))}</button></div></div>
+      <div class="user-actions">${favStarBtnHTML(ex.id)}<button type="button" class="btn-ghost btn-sm lib592-actbtn" data-lib592-actions="${esc(ex.id)}">${esc(t('lib592.actions'))}</button></div></div>
     </div>`;
 }
 /* AUTH-592 (pliegues nº 10): la cara del botón ÚNICO «Filtros»
@@ -469,6 +475,10 @@ function libAdminWireRows(scope) {
      sobre [data-lib-assign], que queda sin elementos) — su
      botón «Acciones» abre la hoja de acciones de la fila. */
   scope.querySelectorAll('[data-lib592-actions]').forEach(b => b.onclick = () => libRowActionsOpen(b.dataset.lib592Actions, 'admin'));
+  /* PAQUETE «FAVORITOS» (2026-12-04): la estrella de la fila —
+     es un botón, así que la delegación de apertura de la ficha
+     la ignora, como a «Acciones»; su toque solo marca. */
+  scope.querySelectorAll('[data-fav-star]').forEach(b => b.onclick = e => { e.stopPropagation(); exFavToggle(b.dataset.favStar); });
 }
 function libAdminWireMore(box) {
   box.querySelectorAll('[data-lib-more]').forEach(b => b.onclick = () => libAdminShowMore());
