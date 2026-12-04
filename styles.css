@@ -6835,6 +6835,13 @@ body.train-drag-lock { overflow: hidden; overscroll-behavior: none; }
    entrenando. ═══ */
 .cardio2-label { font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.85); margin: 12px 0 2px; }
 .cardio2-fields { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* CARDIO-CAMPOS (2026-12-04): el pliegue de «Más datos» se blinda —
+   sin esta regla, el display:flex de arriba pisaba el [hidden] del
+   navegador y la caja nacía VISIBLE aunque el atributo dijera lo
+   contrario (medido en el candidato y en la base: display flex con
+   altura real). Es el blindaje de la casa (el de .sf-austage[hidden]
+   y .train-done-rows[hidden]): sin él, «plegado» era solo el atributo. */
+.cardio2-fields[hidden] { display: none; }
 .cardio2-fld { flex: 1 1 150px; background: rgba(255,255,255,.12); border: 1.5px solid rgba(255,255,255,.3); border-radius: 12px; padding: 8px 10px; }
 .cardio2-fld label { display: block; font-size: 10.5px; letter-spacing: 1px; color: #bfe8df; font-weight: 700; }
 .cardio2-step { display: flex; align-items: center; gap: 6px; margin-top: 4px; }

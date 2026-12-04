@@ -47131,28 +47131,38 @@ function trainCardio2StepFieldHTML(T, f, label, val, isSplit) {
 }
 /* EL FORMULARIO DEL REGISTRO — el mismo para el calentamiento
    en Sí (T = 'warm') y para cada punto añadido (T = 'x<i>'):
-   máquinas en chips grandes, comunes siempre visibles, los
-   específicos de la máquina tras «Más datos ›» (nacen
-   plegados, la regla de crecimiento de la casa), la foto del
-   panel siempre visible y el guardar grande. */
+   máquinas en chips grandes; DESPLEGADOS los datos principales
+   de ejecución — los minutos y los específicos de la máquina
+   (inclinación, velocidad, nivel…) — y tras «Más datos ›»,
+   nacidos plegados (la regla de crecimiento de la casa), las
+   calorías, la distancia y el ritmo cardíaco. La foto del
+   panel siempre visible y el guardar grande.
+   CARDIO-CAMPOS (orden de Ronald, 2026-12-04, con la captura
+   de su hoja de calentamiento en caminadora): antes era al
+   revés — calorías, distancia y ritmo se veían y los datos de
+   la máquina dormían en «Más datos». Solo cambia QUÉ se ve
+   desplegado y qué plegado: los campos son los mismos, se
+   guardan igual (el cableado lee por data-cardio2-f en todo
+   el formulario, plegado o no) y ninguno desaparece. El
+   pliegue existe siempre — lleva las calorías y el ritmo aun
+   en la máquina sin datos propios («Otra») — y la distancia
+   entra en él solo si la máquina la tiene, como antes. */
 function trainCardio2FormHTML(T, e, isWarm, assign, noDel) {
   const meta = trainCardio2Meta(e.machine);
   const pills = TRAIN_CARDIO2_MACHINES.map(m => `<button type="button" data-cardio2-t="${T}" data-cardio2-machine="${m.id}" aria-pressed="${e.machine === m.id ? 'true' : 'false'}" class="${e.machine === m.id ? 'is-sel' : ''}">${m.icon ? m.icon + ' ' : ''}${esc(t('train.cardio2.machine.' + m.id))}</button>`).join('');
   const F = [];
   F.push(trainCardio2StepFieldHTML(T, 'minutes', t('train.cardio.minutes'), e.minutes, false));
+  if (meta && meta.spec.length) for (const s of meta.spec) F.push(trainCardio2StepFieldHTML(T, 'spec:' + s, t(trainCardio2SpecLabel(e.machine, s)), (e.spec && e.spec[s] != null) ? e.spec[s] : null, s === 'split'));
+  const MF = [];
   /* CAND-527: el rótulo de las calorías dice la verdad del
      contexto — en ASIGNACIÓN (la vista del día, la edición
      desde la etapa) son un dato opcional, como en el
      calentamiento; el rótulo de obligatorias queda solo
      para el registro de un hecho (la hoja del «sí»). */
-  F.push(trainCardio2StepFieldHTML(T, 'kcal', (isWarm || assign) ? t('train.cardio.kcal') : t('train.cardio2.kcalReq'), e.kcal, false));
-  if (meta && meta.dist) F.push(trainCardio2StepFieldHTML(T, 'dist', t(meta.dist === 'm' ? 'train.cardio.distM' : 'train.cardio.distKm'), e.dist, false));
-  F.push(trainCardio2StepFieldHTML(T, 'hr', t('train.cardio2.hr'), e.hr, false));
-  let specHTML = '';
-  if (meta && meta.spec.length) {
-    const SF = meta.spec.map(s => trainCardio2StepFieldHTML(T, 'spec:' + s, t(trainCardio2SpecLabel(e.machine, s)), (e.spec && e.spec[s] != null) ? e.spec[s] : null, s === 'split')).join('');
-    specHTML = `<button type="button" class="cardio2-more" data-cardio2-more="${T}">${esc(t('train.cardio2.more'))} ›</button><div class="cardio2-fields" data-cardio2-specbox="${T}" hidden>${SF}</div>`;
-  }
+  MF.push(trainCardio2StepFieldHTML(T, 'kcal', (isWarm || assign) ? t('train.cardio.kcal') : t('train.cardio2.kcalReq'), e.kcal, false));
+  if (meta && meta.dist) MF.push(trainCardio2StepFieldHTML(T, 'dist', t(meta.dist === 'm' ? 'train.cardio.distM' : 'train.cardio.distKm'), e.dist, false));
+  MF.push(trainCardio2StepFieldHTML(T, 'hr', t('train.cardio2.hr'), e.hr, false));
+  const specHTML = `<button type="button" class="cardio2-more" data-cardio2-more="${T}">${esc(t('train.cardio2.more'))} ›</button><div class="cardio2-fields" data-cardio2-specbox="${T}" hidden>${MF.join('')}</div>`;
   const dose = isWarm ? `<div class="cardio-hint">${esc(e.machine === 'stairs' ? t('train.cardio.doseStairs') : t('train.cardio.dose'))}</div>`
     + `<div class="cardio-warn" data-cardio2-warn${(e.minutes != null && e.minutes > 10) ? '' : ' hidden'}>${esc(t('train.cardio.warnLong'))}</div>`
     + `<div class="cardio-hint">${esc(t('train.cardio.kcalSub'))}</div>` : '';
