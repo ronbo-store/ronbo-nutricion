@@ -29850,7 +29850,7 @@ async function fetchDeclarations(uid) {
   out.sort((a, b) => (a.version || 0) - (b.version || 0));
   return out;
 }
-async function fetchClientHealth(uid, userData) {
+async function fetchClientHealth(uid, userData, opts) {
   /* Consulta condicionada del entrenador: solo la declaración vigente
      y solo si el consentimiento específico del cliente está activo.
      AUTH-118 (R3, mensajes de salud precisos): el resultado lleva
@@ -29874,8 +29874,11 @@ async function fetchClientHealth(uid, userData) {
     return { available: false, decl: null, cause: 'terms' };
   /* Paquete 678: sin el permiso de compartir (ni el consentimiento
      heredado v1 que sí lo incluía), la declaración existe pero NO
-     es visible para el entrenador. */
-  if (!shareEffectiveFor(userData)) return { available: false, decl: null, cause: 'notshared' };
+     es visible para OTRA persona (el entrenador). La propia
+     persona siempre ve la suya por esta vía, y la puerta de salud
+     de los planes (opts.gate, planGateState) juzga solo que las
+     condiciones existen — activar un plan no es ver respuestas. */
+  if (!(opts && opts.gate) && auth.currentUser && auth.currentUser.uid !== uid && !shareEffectiveFor(userData)) return { available: false, decl: null, cause: 'notshared' };
   try {
     const snap = await getDocs(query(declCol(uid), where('state', '==', 'active')));
     let decl = null;
@@ -52346,7 +52349,7 @@ async function planGateState(clientUid) {
   } catch { return 'missing'; }
   if (!udata || !specIsActive(udata)) return 'missing';
   try {
-    const ch = await fetchClientHealth(clientUid, udata);
+    const ch = await fetchClientHealth(clientUid, udata, { gate: true });
     return ch && ch.available ? 'valid' : 'missing';
   } catch { return 'missing'; }
 }
