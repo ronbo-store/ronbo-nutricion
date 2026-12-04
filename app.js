@@ -35864,7 +35864,7 @@ function swapVariantCardHTML(entry, v, vi) {
   const vTh = !vPhoto ? ytThumbOf((v && v.video_youtube_url) || entry.video_youtube_url) : '';
   const inner = `
     ${vPhoto ? `<img class="swap-card-img" src="${esc(vPhoto)}" alt="" loading="lazy">` : (vTh ? `<img class="swap-card-img" src="${esc(vTh)}" alt="" loading="lazy" data-yt-fb="swap" onerror="ytThumbErr(this)">` : '<span class="swap-card-img swap-card-noimg" aria-hidden="true"></span>')}
-    <span class="swap-card-main"><span class="swap-card-name">${esc(libNameOf(entry))} — ${esc(libField(v, 'nombre'))}</span>${sub ? `<span class="swap-card-sub">${esc(sub)}</span>` : ''}<span class="swap-card-tag">${esc(t('train.swap.variantTag'))}</span></span>`;
+    <span class="swap-card-main"><span class="swap-card-name">${esc(trainVariantSoloName(entry, v) || (libNameOf(entry) + ' — ' + libField(v, 'nombre')))}</span>${sub ? `<span class="swap-card-sub">${esc(sub)}</span>` : ''}<span class="swap-card-tag">${esc(t('train.swap.variantTag'))}</span></span>`;
   /* Elegible (decisión de Ronald 2026-10-30): la tarjeta ES el botón
      y lleva el índice de la variante en data-swap-variant. */
   if (SWAP_VARIANT_PICK && Number.isInteger(vi))
@@ -35889,7 +35889,7 @@ function swapVariantCardHTML(entry, v, vi) {
    de la forma que ya está en el día; las demás formas de la
    misma ficha nacen disponibles, con su «Agregar». */
 function swapVariantPickCardHTML(entry, v, vi) {
-  const name = v ? libNameOf(entry) + ' — ' + libField(v, 'nombre') : libNameOf(entry);
+  const name = v ? (trainVariantSoloName(entry, v) || (libNameOf(entry) + ' — ' + libField(v, 'nombre'))) : libNameOf(entry);
   const sub = v ? [libField(v, 'cambio'), libField(v, 'enfasis')].filter(Boolean).join(' · ')
     : [libField(entry, 'equipo'), libField(entry, 'nivel')].filter(Boolean).join(' · ');
   const photo = (v && v.foto_url) || entry.foto_url || '';
@@ -36784,7 +36784,7 @@ function dictParseText(text) {
 }
 function dictCardHTML(ex, vi, dataAttr) {
   const v = vi != null && Array.isArray(ex.variantes) ? ex.variantes[vi] : null;
-  const name = v ? libNameOf(ex) + ' — ' + libField(v, 'nombre') : libNameOf(ex);
+  const name = v ? (trainVariantSoloName(ex, v) || (libNameOf(ex) + ' — ' + libField(v, 'nombre'))) : libNameOf(ex);
   const sub = [libField(ex, 'equipo'), libField(ex, 'nivel')].filter(Boolean).join(' · ');
   const photo = (v && v.foto_url) || ex.foto_url || '';
   const th = !photo ? ytThumbOf((v && v.video_youtube_url) || ex.video_youtube_url) : '';
@@ -36797,7 +36797,7 @@ function dictConfirmHTML(D) {
   D.rows.forEach((r, i) => {
     if (r.status === 'ok' && r.entry) {
       const v = r.vi != null && Array.isArray(r.entry.variantes) ? r.entry.variantes[r.vi] : null;
-      const name = v ? libNameOf(r.entry) + ' — ' + libField(v, 'nombre') : libNameOf(r.entry);
+      const name = v ? (trainVariantSoloName(r.entry, v) || (libNameOf(r.entry) + ' — ' + libField(v, 'nombre'))) : libNameOf(r.entry);
       const sub = [libField(r.entry, 'equipo'), libField(r.entry, 'nivel')].filter(Boolean).join(' · ');
       const photo = (v && v.foto_url) || r.entry.foto_url || '';
       const th = !photo ? ytThumbOf((v && v.video_youtube_url) || r.entry.video_youtube_url) : '';
@@ -37171,7 +37171,7 @@ function mphRowFromResult(res) {
 
 function mphCardHTML(ex, vi, conf, dataAttr) {
   const v = vi != null && Array.isArray(ex.variantes) ? ex.variantes[vi] : null;
-  const name = v ? libNameOf(ex) + ' — ' + libField(v, 'nombre') : libNameOf(ex);
+  const name = v ? (trainVariantSoloName(ex, v) || (libNameOf(ex) + ' — ' + libField(v, 'nombre'))) : libNameOf(ex);
   const sub = [libField(ex, 'equipo'), libField(ex, 'nivel')].filter(Boolean).join(' · ');
   const photo = (v && v.foto_url) || ex.foto_url || '';
   const th = !photo ? ytThumbOf((v && v.video_youtube_url) || ex.video_youtube_url) : '';
@@ -37196,7 +37196,7 @@ function mphConfirmHTML(D) {
   let h = '';
   if (r.status === 'ok' && r.entry) {
     const v = r.vi != null && Array.isArray(r.entry.variantes) ? r.entry.variantes[r.vi] : null;
-    const name = v ? libNameOf(r.entry) + ' — ' + libField(v, 'nombre') : libNameOf(r.entry);
+    const name = v ? (trainVariantSoloName(r.entry, v) || (libNameOf(r.entry) + ' — ' + libField(v, 'nombre'))) : libNameOf(r.entry);
     const sub = [libField(r.entry, 'equipo'), libField(r.entry, 'nivel')].filter(Boolean).join(' · ');
     const photo = (v && v.foto_url) || r.entry.foto_url || '';
     const th = !photo ? ytThumbOf((v && v.video_youtube_url) || r.entry.video_youtube_url) : '';
@@ -37503,7 +37503,7 @@ async function mphSheetApply() {
       toast(t('train.pick.inSession'));
       return;
     }
-    const mphName = v && !v.es_estandar ? libNameOf(r.entry) + ' — ' + libField(v, 'nombre') : libNameOf(r.entry);
+    const mphName = v && !v.es_estandar ? (trainVariantSoloName(r.entry, v) || (libNameOf(r.entry) + ' — ' + libField(v, 'nombre'))) : libNameOf(r.entry);
     const okPhoto = mphPushAdded(D, {
       exerciseId: r.entry.id,
       name: mphName,
@@ -39755,23 +39755,22 @@ function sessCdPaint(key, si) {
      SESS_CD_PAINT queda como variable inerte: sus reseteos
      en otras funciones no se tocan y ya no alimenta nada. */
 }
-/* AUTH-499 · LA PUERTA DE LA PASTILLA «EDITAR» (decisión de
-   Ronald, 2026-11-18 12:45 CST): la pastilla de la línea de
-   círculos se ve SOLO si el usuario NO tiene entrenador, o
-   si es el dueño (isOwner), que la ve siempre. «Tiene
-   entrenador» es el dato que la app ya usa para esa
-   relación: gmHasTrainer() (MY_REL.trainerUid, la relación
-   cargada o derivada del espejo, o el espejo
-   UDATA.trainerUid) — el mismo predicado de las compuertas
-   del motor de metas. Quien tiene entrenador no la ve: la
-   carga de datos de su plan es de su entrenador. Esta es LA
-   puerta de la familia: el futuro botón de voz de la misma
-   línea seguirá esta misma regla. Si el predicado fallara,
-   degrada a visible (el comportamiento de siempre). */
-function sessEditVisible() {
-  if (typeof IS_OWNER !== 'undefined' && IS_OWNER === true) return true;
-  try { return !gmHasTrainer(); } catch { return true; }
-}
+/* AUTH-676 · FUERA LA PUERTA DE «EDITAR» Y DE LA VOZ
+   (decisión de Ronald, 2026-12-03, en Auditoría): la puerta
+   de AUTH-499 (sessEditVisible: la pastilla «Editar» y el
+   botón de voz de la línea de círculos solo nacían para el
+   dueño o para quien no tiene entrenador, y AUTH-500 hizo
+   seguir a la voz por la misma puerta) SE RETIRA ENTERA.
+   Desde este paquete, «Editar» y el dictado por voz nacen
+   para TODO EL MUNDO, tal cual los ve el dueño, con la
+   misma función de siempre: editar el día PROPIO de quien
+   entrena (su borrador y su espejo en vivo; la prescripción
+   del plan del entrenador jamás se escribe por este camino
+   — verificado en la construcción de la 676). La voz queda
+   para todos en tiempo de prueba (nota de negocio de
+   Ronald: a futuro ese servicio se cobrará; en el código no
+   hay bandera de prueba ni texto de cobro). gmHasTrainer()
+   no se toca: sigue vivo para el motor de metas. */
 /* ═══ AUTH-511 · LA CARA DE UNA SERIE EN LA LÍNEA (diseño de
    Ronald del 2026-11-19 sobre la maqueta aprobada «los
    círculos dicen la carga»): el círculo ya no dice el número
@@ -39877,9 +39876,8 @@ function sessDotsHTML(curChk, ck, flowSt, ex) {
      entrada (o sin flujo en curso/pausa) no hay línea ni
      botón, como manda el pintor. Su cableado vive en
      sessPanelWire ([data-sess-edit] → sessPanelEditGo). */
-  /* AUTH-499: la pastilla solo nace tras su puerta
-     (sessEditVisible); sin ella, la línea queda como antes
-     de AUTH-489. */
+  /* AUTH-499 → AUTH-676: la pastilla nacía tras la puerta
+     sessEditVisible; la 676 la retiró entera — nace siempre. */
   /* AUTH-500 · LA LÍNEA ÚNICA (diseño aprobado por Ronald el
      2026-11-18): el rótulo del contador sube a su propia
      línea y la fila guarda SOLO círculos + «Editar» compacta
@@ -39890,8 +39888,9 @@ function sessDotsHTML(curChk, ck, flowSt, ex) {
      y media muestran ocultando el de la fila — styles.css).
      El botón de voz lleva SOLO el signo de la voz (corrección
      expresa de Ronald: sin la cara de la mascota) y sigue la
-     MISMA puerta que «Editar» (sessEditVisible): sin puerta
-     no hay ni «Editar» ni voz ni pista de dictado. */
+     MISMA puerta que «Editar» (sessEditVisible) hasta que
+     AUTH-676 la retiró entera: desde entonces hay «Editar»
+     y voz para todo el mundo. */
   /* AUTH-505 · LAS MARCAS DE APROXIMACIÓN Y EL TOTAL DE LA
      LÍNEA: las clases de tamaño de la fila dependen desde
      este paquete del TOTAL de elementos (aproximaciones +
@@ -39930,13 +39929,15 @@ function sessDotsHTML(curChk, ck, flowSt, ex) {
      palabra «Editar» vuelve a su botón de la fila en todas
      las bandas (styles.css retira las reglas que lo
      ocultaban en favor de la línea retirada). */
-  const gate = sessEditVisible();
+  /* AUTH-676: fuera la puerta — «Editar» y la voz nacen
+     siempre (el bloque de retiro vive donde estaba
+     sessEditVisible). */
   /* AUTH-528: la escalera de tamaños de la fila cuenta las
      series PINTADAS (las que cuentan), no las del borrador. */
   const nSets = zeroF.reduce((a, z) => a + (z ? 0 : 1), 0);
   const nTot = nSets + wsets.length;
-  const editBtn = gate ? `<button type="button" class="sf-edit" data-sess-edit="${ck}" aria-label="${esc(t('sess.edit'))}"><span class="sf-edit-vis"><span class="sf-edit-word">${esc(t('sess.edit'))}</span><span class="sf-edit-pencil" aria-hidden="true">✎</span></span></button>` : '';
-  const voiceBtn = gate ? `<button type="button" class="sf-voice" data-sess-voice="${ck}" aria-label="${esc(t('sess.voice.btn'))}"><span class="sf-voice-vis" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M4 10v4" stroke="#10312b" stroke-width="3.4" stroke-linecap="round"/><path d="M9 7v10" stroke="#10312b" stroke-width="3.4" stroke-linecap="round"/><path d="M14 4v16" stroke="#10312b" stroke-width="3.4" stroke-linecap="round"/><path d="M19 8v8" stroke="#10312b" stroke-width="3.4" stroke-linecap="round"/></svg></span></button>` : '';
+  const editBtn = `<button type="button" class="sf-edit" data-sess-edit="${ck}" aria-label="${esc(t('sess.edit'))}"><span class="sf-edit-vis"><span class="sf-edit-word">${esc(t('sess.edit'))}</span><span class="sf-edit-pencil" aria-hidden="true">✎</span></span></button>`;
+  const voiceBtn = `<button type="button" class="sf-voice" data-sess-voice="${ck}" aria-label="${esc(t('sess.voice.btn'))}"><span class="sf-voice-vis" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M4 10v4" stroke="#10312b" stroke-width="3.4" stroke-linecap="round"/><path d="M9 7v10" stroke="#10312b" stroke-width="3.4" stroke-linecap="round"/><path d="M14 4v16" stroke="#10312b" stroke-width="3.4" stroke-linecap="round"/><path d="M19 8v8" stroke="#10312b" stroke-width="3.4" stroke-linecap="round"/></svg></span></button>`;
   const rowCls = 'sf-dots' + (nTot >= 5 ? ' sfv-pencil' : '') + (nTot >= 5 ? ' sfv-t' + Math.min(nTot, 12) : '');
   /* AUTH-502 · LA ETIQUETA CON CUENTA VIVA era la del
      mockup (preparación / contando / cumplida) y ocupaba la
@@ -41053,7 +41054,7 @@ function sessFullSync(run) {
     const cdTerm = cdLive ? 'C' + cdLive.si + ':' + (cdLive.cd.f === 1 ? 'z' : (sessCdElapsed(cdLive.cd) < SESS_CD_PREP ? 'p' : 'r')) : '';
     const warmTerm = curChk && curChk.warmup && curChk.warmup.on === true && Array.isArray(curChk.warmup.sets) ? 'W' + curChk.warmup.sets.map(s2 => (s2 && s2.dot === true ? 1 : 0) + ':' + (s2 && s2.loadVal != null ? String(s2.loadVal) : '')).join(',') : 'W-';   /* AUTH-505: la aproximación entra en la firma — encender el bloque, cambiar su lista o tocar una marca «A» repinta la línea una vez · AUTH-511: sus cargas también — lo que la rueda escriba en una fila de aproximación repinta su cara */
     const loadTerm = curChk && Array.isArray(curChk.sets) ? 'L' + curChk.sets.map(s2 => (s2 && s2.loadVal != null ? String(s2.loadVal) : '') + (s2 && s2.clr === true ? 'c' : '')).join(',') : 'L-';   /* AUTH-511: las cargas de las series de trabajo entran en la firma — son la cara de los círculos y la referencia del cálculo de la aproximación: lo que la rueda o la tarjeta escriban repinta la línea en el siguiente latido */
-    sig = ['full', st.di, st.cur, st.nxt, curChk ? 1 : 0, flowSt, doneN, total, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, curChk && Array.isArray(curChk.sets) ? curChk.sets.map(s2 => sessSetDone(s2) ? 1 : 0).join('') : '', sessEditVisible() ? 'E' : 'e', 'V' + SESS_VOICE.st + ':' + SESS_VOICE.seq, trainExPhoto(st.eff[st.cur].ex), cdTerm, warmTerm, loadTerm, 'G' + goalSec, 'AU' + SESS_AUDIO.seq + ':' + SESS_AUDIO.st + ':' + (SESS_AUDIO.key || '-'), 'RG' + (moveGenreSelSaved() ? '1' : '0')].join('|');   /* 675: fuera los términos M/R/L/DD de los pliegues y la puerta retirados */   /* AUTH-540 */   /* AUTH-499: la puerta de «Editar» entra en la firma — si la relación con el entrenador se conoce o cambia, el panel repinta una vez y la pastilla nace o desaparece · AUTH-500: el término V trae el estado de la voz — entrar o salir de la escucha y cada recibo o aviso repintan una vez · AUTH-501: la foto resuelta del ejercicio en curso entra en la firma — si la biblioteca termina de cargar tras el primer pintado, el panel repinta una vez y la imagen de la fila nace · AUTH-516: el término G trae la meta de tiempo del ejercicio en curso — si cambia el ejercicio o su criterio, la línea repinta una vez; el segundo a segundo lo sigue pintando el tick en sitio, sin tocar la meta · AUTH-518: el término AU trae el estado del audio — sonar, pausar, terminar o detenerse repintan una vez; el segundo a segundo del tiempo lo pinta sessAudioRowPaint en sitio, sin repintar */
+    sig = ['full', st.di, st.cur, st.nxt, curChk ? 1 : 0, flowSt, doneN, total, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, curChk && Array.isArray(curChk.sets) ? curChk.sets.map(s2 => sessSetDone(s2) ? 1 : 0).join('') : '', 'V' + SESS_VOICE.st + ':' + SESS_VOICE.seq, trainExPhoto(st.eff[st.cur].ex), cdTerm, warmTerm, loadTerm, 'G' + goalSec, 'AU' + SESS_AUDIO.seq + ':' + SESS_AUDIO.st + ':' + (SESS_AUDIO.key || '-'), 'RG' + (moveGenreSelSaved() ? '1' : '0')].join('|');   /* 675: fuera los términos M/R/L/DD de los pliegues y la puerta retirados */   /* AUTH-540 */   /* AUTH-676: el término E de AUTH-499 sale de la firma — sin puerta, la pastilla y la voz nacen siempre y la relación con el entrenador ya no repinta el panel · AUTH-500: el término V trae el estado de la voz — entrar o salir de la escucha y cada recibo o aviso repintan una vez · AUTH-501: la foto resuelta del ejercicio en curso entra en la firma — si la biblioteca termina de cargar tras el primer pintado, el panel repinta una vez y la imagen de la fila nace · AUTH-516: el término G trae la meta de tiempo del ejercicio en curso — si cambia el ejercicio o su criterio, la línea repinta una vez; el segundo a segundo lo sigue pintando el tick en sitio, sin tocar la meta · AUTH-518: el término AU trae el estado del audio — sonar, pausar, terminar o detenerse repintan una vez; el segundo a segundo del tiempo lo pinta sessAudioRowPaint en sitio, sin repintar */
     html = `<div class="sf-col"><div class="sf-body">${head}${clockBlk}${franja}${msgBlk}${sessReflHTML()}${nowBlk}${nxtBlk}</div>${minBtn}</div>`;
   }
   full.classList.toggle('sf-l8', l8On);   /* L8: la clase marca la composición de cardio pendiente; el CSS (≤740 px) esconde la fila del reloj grande y enseña la hora de la cabecera */
@@ -43554,12 +43555,58 @@ function trainVariantOf(ex) {
   const v = entry.variantes[ex.variantIndex];
   return (v && !v.es_estandar && libField(v, 'nombre')) ? v : null;
 }
+/* AUTH-676 · EL NOMBRE DE LA VARIANTE SIN DUPLICAR EL DE LA
+   FICHA (decisión de Ronald, 2026-12-03, en Auditoría): hay
+   variantes cuyo nombre ya trae el de su ficha («Prensa de
+   piernas en máquina Smith») y el título compuesto lo decía
+   dos veces («Prensa de piernas (Prensa de piernas en
+   máquina Smith)»). Desde este paquete, si el nombre de la
+   variante EMPIEZA POR el de la ficha (comparación
+   normalizada: minúsculas, sin acentos, espacios
+   colapsados), el título es SOLO el nombre completo de la
+   variante, una sola vez — en trainExName y en los
+   componedores con «—» (selector «Cambiar ejercicio»,
+   dictado e historial), que llaman al mismo ayudante.
+   SALVAGUARDA (advertencia expresa de Ronald): la
+   deduplicación solo se aplica si el texto resultante sigue
+   siendo ÚNICO dentro de la ficha — se compara contra el
+   texto visible de la forma estándar y de todas las demás
+   variantes, calculados con la misma regla; si choca, esa
+   variante conserva su forma compuesta. Con la biblioteca
+   viva del 2026-12-03 la salvaguarda no se dispara (0
+   colisiones en ES y en EN, verificado), pero queda escrita
+   para las variantes que nazcan mañana. Los datos de la
+   biblioteca no se tocan y la identidad sigue siendo por
+   código (progIdentKey). */
+function trainNameNorm(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+function trainVariantSoloName(entry, v) {
+  if (!entry || !v || v.es_estandar) return null;
+  const base = libNameOf(entry);
+  const vName = libField(v, 'nombre');
+  if (!base || !vName) return null;
+  const nb = trainNameNorm(base);
+  const nv = trainNameNorm(vName);
+  if (!nb || !nv.startsWith(nb)) return null;
+  const seen = new Map();
+  const add = (txt) => { const k = trainNameNorm(txt); seen.set(k, (seen.get(k) || 0) + 1); };
+  add(base);
+  (Array.isArray(entry.variantes) ? entry.variantes : []).forEach(w => {
+    if (!w || w.es_estandar) return;
+    const wn = libField(w, 'nombre');
+    if (!wn) return;
+    add(trainNameNorm(wn).startsWith(nb) ? wn : base + ' (' + wn + ')');
+  });
+  return (seen.get(nv) || 0) <= 1 ? vName : null;
+}
 function trainExName(ex) {
   const entry = ex && ex.exerciseId ? LIB_BY_ID[ex.exerciseId] : null;
   if (!entry) return (ex && ex.name) || '';
   const base = libNameOf(entry);
   const v = trainVariantOf(ex);
-  return v ? base + ' (' + libField(v, 'nombre') + ')' : base;
+  if (!v) return base;
+  return trainVariantSoloName(entry, v) || (base + ' (' + libField(v, 'nombre') + ')');
 }
 function trainExPhoto(ex) {
   if (!ex) return '';
