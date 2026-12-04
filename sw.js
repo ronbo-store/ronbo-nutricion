@@ -55,7 +55,7 @@
  * app.js). La caché de imágenes NO se borra entre versiones: guarda
  * contenido ya visto, con su tope.
  */
-const SW_VERSION = '20261203-delia';
+const SW_VERSION = '20261204-cardio';
 
 const CACHE_NAME = 'ronbofit-shell-' + SW_VERSION;
 const IMG_CACHE_NAME = 'ronbofit-img-v1';
@@ -63,12 +63,12 @@ const IMG_CACHE_MAX = 300;
 const SHELL_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261203-delia',
-  './app.js?v=20261203-delia',
-  './i18n-en.js?v=20261203-delia',
-  './i18n-es.js?v=20261203-delia',
-  './view-comms.js?v=20261203-delia',
-  './view-library.js?v=20261203-delia',
+  './styles.css?v=20261204-cardio',
+  './app.js?v=20261204-cardio',
+  './i18n-en.js?v=20261204-cardio',
+  './i18n-es.js?v=20261204-cardio',
+  './view-comms.js?v=20261204-cardio',
+  './view-library.js?v=20261204-cardio',
 
   './manifest.json',
   './icons/icon-192.png',
