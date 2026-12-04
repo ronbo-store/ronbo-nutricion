@@ -882,6 +882,9 @@ async function loadRolesX() {
     MY_REL = { trainerUid: UDATA.trainerUid || null, modality: UDATA.modality || null, status: UDATA.assignmentStatus === 'assigned' ? 'activa' : 'en_espera', legacy: true };
   }
   myRelSelfNormalize();
+  /* 670: con la relación ya conocida, la primera comprobación
+     de la burbuja de entrega puede correr (al entrar a la app). */
+  try { smsgBubbleCheck(); } catch {}
   if (ROLE === 'entrenador' && auth.currentUser) {
     /* Su propio dossier alimenta el pendiente de plantilla
        (pendCompute es síncrono: lee este estado, no la red). */
@@ -6756,6 +6759,7 @@ onAuthStateChanged(auth, async user => {
        de nuevo). */
     try { bubbleReset(); } catch {}
     try { stuLiveWatchStopAll(); } catch {}
+    try { smsgBubbleReset(); } catch {}
     stopUserDocWatch();
     /* AUTH-070: sin sesión también se capturan los enlaces de la
        URL y se pinta el aviso de confirmación pendiente, para que
@@ -13219,11 +13223,38 @@ function blaSectionHTML() {
    asignado (users.trainerUid == quien mira), que es quien las
    reglas dejan escribir progress_comments de ese alumno. En la
    rejilla no hay botón por celda: tocar la celda abre el
-   detalle, y ahí vive el botón, como el de su ficha. */
+   detalle, y ahí vive el botón, como el de su ficha.
+   ═══ 670 · PREVIA, PERSONALIZADO Y ENTREGA FLOTANTE ═══
+   (Informe cerrado de Auditoría, 2026-11-30; decisiones D1–D5
+   de Ronald.) NINGÚN mensaje de esta pantalla se escribe — ni
+   inmediato ni programado — sin pasar antes por la hoja de
+   vista previa «Así lo recibirá» (#smsg-prev-float): la ÚLTIMA
+   parada antes de la escritura, que pinta LA BURBUJA MISMA que
+   verá el alumno (el componente smsgBubbleHTML, compartido con
+   la entrega flotante) con el texto exacto en el idioma del
+   alumno. La tarjeta nueva «Mensaje personalizado» abre su
+   editor (#smsg-custom-float): texto libre de 500 caracteres
+   que se guarda y se entrega TAL CUAL, sin traducción (en el
+   programado viaja literal en textEs Y textEn: el despertador
+   elige por idioma y escribe siempre el texto del entrenador;
+   el bloque SM del Worker no cambia). Y al entrar a la app (y
+   al cambiar de pantalla principal), la app del ALUMNO
+   comprueba si hay un comentario de su entrenador NO VISTO y
+   Ronbo lo entrega en la burbuja flotante #smsg-bubble,
+   anclada a su disco: solo el más reciente, con su único botón
+   «Entendido» (sin respuesta: la conversación es la 647), que
+   marca el visto en SU documento smsgSeen de
+   nutrition_progress (smsgseen_<uid>) — el visto acompaña a la
+   cuenta entre aparatos y el mensaje espera sin caducar.
+   Delta de reglas CERO: las tres escrituras nuevas son las de
+   siempre (el comentario, el schedMsg y el documento propio
+   del alumno). */
 const SMSG_ORDER = ['cheer', 'train', 'feel', 'food', 'missing', 'congrats', 'metrics'];
-const SMSG_ICONS = { cheer: '💪', train: '🏋️', feel: '🙂', food: '🍽️', missing: '⚠️', congrats: '🎉', metrics: '📊' };
+const SMSG_ICONS = { cheer: '💪', train: '🏋️', feel: '🙂', food: '🍽️', missing: '⚠️', congrats: '🎉', metrics: '📊', custom: '✍️' };
 let SMSG = null;       // { uid, name, user, lang, dictEs, dictEn, dict, missKey, ready, metricsRec, sched, sending }
-let SMSG_WHEN = null;  // { msgKey, mode, laterTime, otherDate, otherTime, weeklyDay, weeklyTime, saving }
+let SMSG_WHEN = null;  // { msgKey, mode, laterTime, otherDate, otherTime, weeklyDay, weeklyTime, saving, customText }
+let SMSG_PREV = null;  // 670: { mode: 'now'|'sched', msgKey, text, schedNote, data, saving }
+let SMSG_CUSTOM = null; // 670: { text }
 
 function smsgDoorHTML(u) {
   const me = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : null;
@@ -13335,10 +13366,182 @@ async function smsgOpen(uid) {
   smsgPaint();
 }
 function smsgClose() {
+  smsgPrevClose();
+  smsgCustomClose();
   smsgWhenClose();
   SMSG = null;
   const fl = $('smsg-float'); if (fl) fl.style.display = 'none';
   try { coverSync(); } catch {}
+}
+/* ═══ 670 · LA BURBUJA, UN SOLO COMPONENTE ═══
+   La pieza visual de la entrega: la mascota oficial de Ronbo,
+   la burbuja con el texto EXACTO y la línea de atribución. La
+   pintan DOS superficies y es la misma: la vista previa del
+   entrenador (con el texto y la atribución en el idioma del
+   alumno) y la entrega flotante en la app del alumno (en su
+   propio idioma). Lo que el entrenador aprueba en la previa es
+   literalmente lo que el alumno recibe. */
+const SMSG_MASCOT = 'https://ronbo-store.github.io/ronbo-nutri-assets/coach-virtual-avatar-comico.webp';
+function smsgBubbleHTML(text, fromText) {
+  return `<div class="smsg-bubble-box">
+    <img class="smsg-bubble-img" src="${SMSG_MASCOT}" alt="" onerror="this.style.display='none'">
+    <div class="smsg-bubble-main">
+      <p class="smsg-bubble-text">${esc(text || '')}</p>
+      <p class="smsg-bubble-from">${esc(fromText || '')}</p>
+    </div>
+  </div>`;
+}
+/* ═══ 670 · LA HOJA DE VISTA PREVIA «ASÍ LO RECIBIRÁ» ═══
+   La última parada antes de CUALQUIER escritura de esta
+   pantalla (D1): el envío inmediato de un fijo, de «Te falta
+   algo», de «Sus métricas» y del personalizado, y TODO lo
+   programado tras la hoja de cuándo. El texto que muestra es
+   el que se escribe, carácter a carácter; la única previa no
+   literal es la del métricas PROGRAMADO (su texto final lo
+   compone el despertador al entregar, con el análisis más
+   reciente de ese momento) y la hoja misma lo avisa con la
+   nota smsg.prev.schedNote bajo la burbuja. */
+function smsgPrevOpen(cfg) {
+  if (!SMSG) return;
+  SMSG_PREV = { saving: false, ...cfg };
+  const fl = $('smsg-prev-float'); if (!fl) return;
+  const bk = $('smsg-prev-back'); if (bk) bk.onclick = () => smsgPrevClose();
+  const bl = $('smsg-prev-back-lbl'); if (bl) bl.textContent = t('smsg.prev.back');
+  const tt = $('smsg-prev-title'); if (tt) tt.textContent = t('smsg.prev.title');
+  fl.style.display = '';
+  smsgPrevPaint();
+  try { coverSync(); } catch {}
+}
+function smsgPrevClose() {
+  SMSG_PREV = null;
+  const fl = $('smsg-prev-float'); if (fl) fl.style.display = 'none';
+  try { coverSync(); } catch {}
+}
+function smsgPrevPaint() {
+  const body = $('smsg-prev-body'); if (!body || !SMSG_PREV || !SMSG) return;
+  const P = SMSG_PREV;
+  const from = smsgStr(SMSG.dict || {}, 'smsg.bubble.from');
+  body.innerHTML = `
+    <p class="smsg-name">${esc(SMSG.name)}</p>
+    ${smsgBubbleHTML(P.text, from)}
+    ${P.schedNote ? `<p class="smsg-prev-note">${esc(smsgStr(SMSG.dict || {}, 'smsg.prev.schedNote'))}</p>` : ''}
+    <button type="button" class="btn-primary smsg-confirm" id="smsg-prev-confirm">${esc(P.mode === 'sched' ? t('smsg.when.confirm') : t('smsg.prev.send'))}</button>`;
+  const cf = $('smsg-prev-confirm'); if (cf) cf.onclick = () => smsgPrevConfirm();
+}
+/* EL ENVÍO INMEDIATO, RECONDUCIDO POR LA PREVIA: compone el
+   texto EXACTO (para métricas, con el último análisis de ESTE
+   instante) y abre la previa; la escritura ocurre solo al
+   confirmar allí, con ese texto ya compuesto — nada entra
+   entre la previa y la escritura que lo cambie. */
+async function smsgPrevOpenNow(msgKey, customText) {
+  if (!SMSG || SMSG.sending) return;
+  const me = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : null;
+  if (!me) return;
+  let text = '';
+  if (msgKey === 'custom') {
+    text = String(customText || '');
+  } else {
+    let rec = SMSG.metricsRec;
+    if (msgKey === 'metrics') rec = await smsgLatestAnalysis(SMSG.uid);   /* se compone al abrir la previa */
+    const dict = SMSG.dict || (SMSG.lang === 'es' ? SMSG.dictEs : SMSG.dictEn) || {};
+    text = smsgTextFor(dict, SMSG.lang, msgKey, SMSG.missKey, rec);
+  }
+  if (!text) { toast(t('smsg.sendErr'), true); return; }
+  smsgPrevOpen({ mode: 'now', msgKey, text, schedNote: false, data: null });
+}
+async function smsgPrevConfirm() {
+  const P = SMSG_PREV; if (!P || !SMSG || P.saving) return;
+  const me = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : null;
+  if (!me) return;
+  P.saving = true;
+  if (P.mode === 'now') {
+    SMSG.sending = true; smsgPaint();
+    try {
+      await addDoc(collection(db, 'progress_comments'), {
+        clientUid: SMSG.uid, authorUid: me, authorRole: (typeof ROLE !== 'undefined' ? ROLE : 'trainer'),
+        field: 'general', text: P.text, date: todayISO(), createdAt: serverTimestamp()
+      });
+      smsgPrevClose();
+      toast(t('smsg.sent'));
+    } catch { toast(t('smsg.sendErr'), true); }
+    finally { if (SMSG) { SMSG.sending = false; smsgPaint(); } if (SMSG_PREV) SMSG_PREV.saving = false; }
+    return;
+  }
+  try {
+    await setDoc(doc(db, 'nutrition_progress', 'schedmsg_' + me + '_' + SMSG.uid + '_' + Date.now()), P.data);
+    smsgPrevClose();
+    smsgWhenClose();
+    if (SMSG) { SMSG.sched = await smsgLoadSched(SMSG.uid); smsgPaint(); }
+    toast(t('smsg.scheduled'));
+  } catch {
+    toast(t('smsg.schedErr'), true);
+    if (SMSG_PREV) SMSG_PREV.saving = false;
+  }
+}
+/* ═══ 670 · EL EDITOR DEL MENSAJE PERSONALIZADO ═══
+   Texto libre del entrenador, con tope DURO de 500 caracteres
+   en el propio campo y contador vivo. Se guarda y se entrega
+   TAL CUAL se escribió, palabra por palabra, sin traducción ni
+   composición por banco: la previa lo muestra literal y, si se
+   programa, el schedMsg lo lleva idéntico en textEs y textEn
+   (§B.2 del informe) para que el despertador escriba siempre
+   el texto exacto del entrenador. Con el campo vacío no se
+   avanza: se muestra smsg.custom.empty. */
+const SMSG_CUSTOM_MAX = 500;
+function smsgCustomOpen() {
+  if (!SMSG) return;
+  SMSG_CUSTOM = { text: '' };
+  const fl = $('smsg-custom-float'); if (!fl) return;
+  const bk = $('smsg-custom-back'); if (bk) bk.onclick = () => smsgCustomClose();
+  const tt = $('smsg-custom-title'); if (tt) tt.textContent = t('smsg.t.custom');
+  fl.style.display = '';
+  smsgCustomPaint();
+  try { coverSync(); } catch {}
+  const ta = $('smsg-custom-text'); if (ta) { try { ta.focus(); } catch {} }
+}
+function smsgCustomClose() {
+  SMSG_CUSTOM = null;
+  const fl = $('smsg-custom-float'); if (fl) fl.style.display = 'none';
+  try { coverSync(); } catch {}
+}
+function smsgCustomPaint() {
+  const body = $('smsg-custom-body'); if (!body || !SMSG_CUSTOM || !SMSG) return;
+  const C = SMSG_CUSTOM;
+  body.innerHTML = `
+    <p class="smsg-name">${esc(SMSG.name)}</p>
+    <textarea id="smsg-custom-text" class="smsg-custom-ta" rows="5" maxlength="${SMSG_CUSTOM_MAX}" placeholder="${esc(t('smsg.custom.ph', { name: SMSG.name }))}">${esc(C.text)}</textarea>
+    <p class="smsg-custom-count" id="smsg-custom-count">${esc(t('smsg.custom.count', { n: C.text.length }))}</p>
+    <p class="smsg-when-err" id="smsg-custom-err" hidden></p>
+    <button type="button" class="btn-primary smsg-confirm" id="smsg-custom-send">${esc(t('smsg.prev.send'))}</button>
+    <button type="button" class="smsg-chip smsg-custom-when" id="smsg-custom-when">🕐 ${esc(t('smsg.schedBtn'))}</button>`;
+  const ta = $('smsg-custom-text');
+  if (ta) ta.oninput = () => {
+    C.text = ta.value.slice(0, SMSG_CUSTOM_MAX);
+    const ct = $('smsg-custom-count'); if (ct) ct.textContent = t('smsg.custom.count', { n: C.text.length });
+    const er = $('smsg-custom-err'); if (er && C.text.trim()) er.hidden = true;
+  };
+  const sd = $('smsg-custom-send'); if (sd) sd.onclick = () => smsgCustomSend();
+  const wh = $('smsg-custom-when'); if (wh) wh.onclick = () => smsgCustomWhen();
+}
+function smsgCustomTextOrErr() {
+  const C = SMSG_CUSTOM; if (!C) return '';
+  const text = String(C.text || '');
+  if (!text.trim()) {
+    const er = $('smsg-custom-err');
+    if (er) { er.hidden = false; er.textContent = t('smsg.custom.empty'); }
+    return '';
+  }
+  return text;
+}
+function smsgCustomSend() {
+  const text = smsgCustomTextOrErr(); if (!text) return;
+  smsgCustomClose();
+  smsgPrevOpenNow('custom', text);
+}
+function smsgCustomWhen() {
+  const text = smsgCustomTextOrErr(); if (!text) return;
+  smsgCustomClose();
+  smsgWhenOpen('custom', text);
 }
 function smsgCardHTML(key) {
   const dict = SMSG.dict || {};
@@ -13349,6 +13552,19 @@ function smsgCardHTML(key) {
       <span class="smsg-tx"><span class="smsg-tname">${esc(t('smsg.t.' + key))}</span><span class="smsg-ttext">«${esc(text)}»</span></span>
     </button>
     <div class="smsg-foot"><button type="button" class="smsg-chip" data-smsg-when="${key}">🕐 ${esc(t('smsg.schedBtn'))}</button></div>
+  </div>`;
+}
+/* 670 · LA TARJETA DEL MENSAJE PERSONALIZADO: la última de la
+   lista, tras las siete. Su cuerpo NO envía: abre el editor. Su
+   «🕐 Programar» abre primero el editor (hay que escribir el
+   texto) y de ahí la hoja de cuándo y la previa (D3). */
+function smsgCustomCardHTML() {
+  return `<div class="smsg-card${SMSG.sending ? ' sending' : ''}">
+    <button type="button" class="smsg-main" data-smsg-custom="open">
+      <span class="smsg-ic" aria-hidden="true">${SMSG_ICONS.custom}</span>
+      <span class="smsg-tx"><span class="smsg-tname">${esc(t('smsg.t.custom'))}</span><span class="smsg-ttext">${esc(t('smsg.custom.line'))}</span></span>
+    </button>
+    <div class="smsg-foot"><button type="button" class="smsg-chip" data-smsg-custom-when="1">🕐 ${esc(t('smsg.schedBtn'))}</button></div>
   </div>`;
 }
 function smsgTimeFmt(ms) {
@@ -13383,6 +13599,7 @@ function smsgPaint() {
     if (key === 'metrics' && SMSG.ready && !SMSG.metricsRec) continue;
     h += smsgCardHTML(key);
   }
+  h += smsgCustomCardHTML();
   if (SMSG.ready) {
     if (SMSG.sched === null) {
       h += `<p class="progress-hint">${esc(t('smsg.sched.err'))}</p>`;
@@ -13390,7 +13607,7 @@ function smsgPaint() {
       h += `<h3 class="smsg-sched-h">${esc(t('smsg.sched.title'))}</h3>` + SMSG.sched.map(v => `
       <div class="smsg-sched-row">
         <span class="smsg-ic" aria-hidden="true">${SMSG_ICONS[v.msgKey] || '💬'}</span>
-        <span class="smsg-sched-tx"><span class="smsg-tname">${esc(t('smsg.t.' + (v.msgKey || '')))}</span><span class="smsg-ttext">${esc(smsgSchedWhen(v))}</span></span>
+        <span class="smsg-sched-tx"><span class="smsg-tname${v.msgKey === 'custom' ? ' smsg-tname-cut' : ''}">${esc(v.msgKey === 'custom' ? (v.textEs || v.textEn || t('smsg.t.custom')) : t('smsg.t.' + (v.msgKey || '')))}</span><span class="smsg-ttext">${esc(smsgSchedWhen(v))}</span></span>
         <button type="button" class="smsg-cancel" data-smsg-unsched="${esc(v.id)}">${esc(t('smsg.sched.cancel'))}</button>
       </div>`).join('');
     }
@@ -13398,31 +13615,17 @@ function smsgPaint() {
        honesto es la ausencia (declarado en el informe). */
   }
   body.innerHTML = h;
-  body.querySelectorAll('[data-smsg-send]').forEach(b => b.onclick = () => smsgSendNow(b.dataset.smsgSend));
+  body.querySelectorAll('[data-smsg-send]').forEach(b => b.onclick = () => smsgPrevOpenNow(b.dataset.smsgSend));
   body.querySelectorAll('[data-smsg-when]').forEach(b => b.onclick = () => smsgWhenOpen(b.dataset.smsgWhen));
   body.querySelectorAll('[data-smsg-unsched]').forEach(b => b.onclick = () => smsgSchedCancel(b.dataset.smsgUnsched));
+  body.querySelectorAll('[data-smsg-custom]').forEach(b => b.onclick = () => smsgCustomOpen());
+  body.querySelectorAll('[data-smsg-custom-when]').forEach(b => b.onclick = () => smsgCustomOpen());
 }
-/* EL ENVÍO DE AHORA: la misma escritura de los comentarios del
-   entrenador de siempre — el alumno lo ve en su «Mi progreso». */
-async function smsgSendNow(msgKey) {
-  if (!SMSG || SMSG.sending) return;
-  const me = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : null;
-  if (!me) return;
-  SMSG.sending = true; smsgPaint();
-  try {
-    let rec = null;
-    if (msgKey === 'metrics') rec = await smsgLatestAnalysis(SMSG.uid);   /* se compone al momento de enviar */
-    const dict = SMSG.dict || (SMSG.lang === 'es' ? SMSG.dictEs : SMSG.dictEn) || {};
-    const text = smsgTextFor(dict, SMSG.lang, msgKey, SMSG.missKey, rec);
-    if (!text) { toast(t('smsg.sendErr'), true); return; }
-    await addDoc(collection(db, 'progress_comments'), {
-      clientUid: SMSG.uid, authorUid: me, authorRole: (typeof ROLE !== 'undefined' ? ROLE : 'trainer'),
-      field: 'general', text, date: todayISO(), createdAt: serverTimestamp()
-    });
-    toast(t('smsg.sent'));
-  } catch { toast(t('smsg.sendErr'), true); }
-  finally { if (SMSG) { SMSG.sending = false; smsgPaint(); } }
-}
+/* (670: el envío inmediato de aquí — el antiguo smsgSendNow —
+   pasó a vivir tras la vista previa: smsgPrevOpenNow compone y
+   smsgPrevConfirm escribe, con la MISMA forma de documento de
+   siempre: {clientUid, authorUid, authorRole, field 'general',
+   text, date, createdAt} en progress_comments.) */
 async function smsgSchedCancel(id) {
   if (!id) return;
   try {
@@ -13432,7 +13635,7 @@ async function smsgSchedCancel(id) {
   } catch { toast(t('smsg.schedErr'), true); }
 }
 /* ── LA HOJA «¿CUÁNDO LO ENVÍO?» (maqueta 3) ── */
-function smsgWhenOpen(msgKey) {
+function smsgWhenOpen(msgKey, customText) {
   if (!SMSG) return;
   const now = new Date();
   const tomorrow = new Date(now); tomorrow.setDate(tomorrow.getDate() + 1);
@@ -13441,7 +13644,7 @@ function smsgWhenOpen(msgKey) {
     laterTime: '18:00',
     otherDate: smsgISOof(tomorrow.getTime()), otherTime: '09:00',
     weeklyDay: ((tomorrow.getDay() + 6) % 7) + 1, weeklyTime: '06:00',
-    saving: false
+    saving: false, customText: customText || ''
   };
   const fl = $('smsg-when-float'); if (!fl) return;
   const bk = $('smsg-when-back'); if (bk) bk.onclick = () => smsgWhenClose();
@@ -13499,7 +13702,7 @@ function smsgWhenPaint() {
     <button type="button" class="btn-primary smsg-confirm" id="smsg-when-confirm">${esc(t('smsg.when.confirm'))}</button>
     <button type="button" class="smsg-cancelrow" id="smsg-when-cancel">${esc(t('smsg.sched.cancel'))}</button>`;
   const nowBtn = $('smsg-when-now');
-  if (nowBtn) nowBtn.onclick = () => { const k = W.msgKey; smsgWhenClose(); smsgSendNow(k); };
+  if (nowBtn) nowBtn.onclick = () => { const k = W.msgKey, ct = W.customText; smsgWhenClose(); smsgPrevOpenNow(k, ct); };
   body.querySelectorAll('[data-smsg-mode]').forEach(el => {
     el.onclick = e => { if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON')) return; W.mode = el.dataset.smsgMode; smsgWhenPaint(); };
   });
@@ -13534,19 +13737,160 @@ async function smsgWhenConfirm() {
       createdAt: serverTimestamp()
     };
     if (W.msgKey === 'missing') data.missKey = SMSG.missKey || '';
-    if (W.msgKey !== 'metrics') {
+    if (W.msgKey === 'custom') {
+      /* 670 · El personalizado viaja LITERAL en los dos campos:
+         el despertador elige por idioma del alumno y escribe
+         siempre el texto exacto del entrenador (§B.2). */
+      data.textEs = String(W.customText || '');
+      data.textEn = String(W.customText || '');
+      if (!data.textEs) throw new Error('no-text');
+    } else if (W.msgKey !== 'metrics') {
       data.textEs = smsgTextFor(SMSG.dictEs || {}, 'es', W.msgKey, SMSG.missKey, null);
       data.textEn = smsgTextFor(SMSG.dictEn || {}, 'en', W.msgKey, SMSG.missKey, null);
       if (!data.textEs || !data.textEn) throw new Error('no-text');
     }
-    await setDoc(doc(db, 'nutrition_progress', 'schedmsg_' + me + '_' + SMSG.uid + '_' + Date.now()), data);
-    smsgWhenClose();
-    if (SMSG) { SMSG.sched = await smsgLoadSched(SMSG.uid); smsgPaint(); }
-    toast(t('smsg.scheduled'));
+    /* 670 · La escritura ya NO ocurre aquí: se abre la vista
+       previa con el documento preparado y el texto que verá el
+       alumno; «Programar envío» de la previa es quien guarda
+       (smsgPrevConfirm). La hoja de cuándo queda abierta
+       debajo: «Volver» de la previa regresa a ella. */
+    let prevText = '', prevNote = false;
+    if (W.msgKey === 'metrics') {
+      const rec = await smsgLatestAnalysis(SMSG.uid);
+      prevText = smsgTextFor(SMSG.dict || {}, SMSG.lang, 'metrics', SMSG.missKey, rec);
+      prevNote = true;
+      if (!prevText) throw new Error('no-text');
+    } else {
+      prevText = SMSG.lang === 'es' ? data.textEs : data.textEn;
+    }
+    W.saving = false;
+    smsgPrevOpen({ mode: 'sched', msgKey: W.msgKey, text: prevText, schedNote: prevNote, data });
   } catch {
     if (errEl) { errEl.hidden = false; errEl.textContent = t('smsg.schedErr'); }
-  } finally { if (SMSG_WHEN) SMSG_WHEN.saving = false; }
+    if (SMSG_WHEN) SMSG_WHEN.saving = false;
+  }
 }
+/* ═══ 670 · LA ENTREGA FLOTANTE DE RONBO (lado del alumno) ═══
+   Al entrar a la app y al cambiar de pantalla principal, la
+   app del ALUMNO (rol 'usuario', con entrenador vinculado)
+   comprueba si su entrenador le dejó un comentario no visto en
+   progress_comments — la misma colección y la misma consulta
+   que ya hace «Mi progreso» — y si lo hay, Ronbo lo entrega en
+   la burbuja #smsg-bubble, anclada a su disco del Coach: SOLO
+   el más reciente (los anteriores quedan en «Mi progreso»),
+   con su único botón «Entendido» (sin respuesta: la
+   conversación es la 647) y sin cerrarse sola. El «visto» vive
+   en SU documento de nutrition_progress (smsgseen_<uid>, kind
+   'smsgSeen'): avanza hasta el comentario mostrado y acompaña
+   a la cuenta entre aparatos; el mensaje espera sin caducar y
+   NADA de este flujo sale por correo. Sin listener nuevo: la
+   comprobación corre al entrar (asstFabSync la llama en cada
+   cambio de pantalla y loadRolesX al conocerse la relación) y
+   en memoria de la sesión un comentario ya mostrado no vuelve
+   a salir aunque el guardado del visto haya fallado. */
+let SMSG_BUBBLE = null;        // { id, text, createdAt, ms }
+let SMSG_BUBBLE_BUSY = false;
+const SMSG_BUBBLE_SHOWN = new Set();
+function smsgBubbleTs(c) {
+  const v = c && c.createdAt !== undefined ? c.createdAt : (c ? c.lastSeenAt : null);
+  if (!v) return 0;
+  if (typeof v === 'number') return v;
+  if (typeof v.toMillis === 'function') { try { return v.toMillis(); } catch { return 0; } }
+  if (v.seconds) return v.seconds * 1000 + Math.floor((v.nanoseconds || 0) / 1e6);
+  return 0;
+}
+/* La regla del no visto, pura: el comentario más reciente de
+   su entrenador está no visto si su sello es POSTERIOR al
+   lastSeenAt guardado, o si con el mismo sello su id no es el
+   lastSeenId (el desempate por id del informe). */
+function smsgBubbleUnseen(best, seenMs, seenId) {
+  if (!best) return false;
+  return best.ms > seenMs || (best.ms === seenMs && String(best.id) !== String(seenId || ''));
+}
+function smsgBubbleTrainerUid() {
+  return (typeof MY_REL !== 'undefined' && MY_REL && MY_REL.trainerUid) || (typeof UDATA !== 'undefined' && UDATA && UDATA.trainerUid) || null;
+}
+async function smsgBubbleCheck() {
+  try {
+    if (SMSG_BUBBLE || SMSG_BUBBLE_BUSY) return;
+    if (typeof ROLE !== 'undefined' && ROLE !== 'usuario') return;
+    const me = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : null;
+    if (!me) return;
+    const trainerUid = smsgBubbleTrainerUid();
+    if (!trainerUid) return;
+    const fab = $('btn-asst-fab');
+    if (!fab || fab.style.display === 'none') return;
+    SMSG_BUBBLE_BUSY = true;
+    try {
+      let seenMs = 0, seenId = '';
+      try {
+        const s = await getDoc(doc(db, 'nutrition_progress', 'smsgseen_' + me));
+        if (s.exists()) { const d = s.data() || {}; seenMs = smsgBubbleTs({ lastSeenAt: d.lastSeenAt }); seenId = String(d.lastSeenId || ''); }
+      } catch {}
+      const snap = await getDocs(query(collection(db, 'progress_comments'), where('clientUid', '==', me)));
+      let best = null;
+      snap.forEach(d => {
+        const v = { id: d.id, ...(d.data() || {}) };
+        if (String(v.authorUid || '') !== String(trainerUid)) return;
+        const ms = smsgBubbleTs(v);
+        if (!best || ms > best.ms || (ms === best.ms && String(v.id) > String(best.id))) best = { id: v.id, text: String(v.text || ''), createdAt: v.createdAt, ms };
+      });
+      if (!best) return;
+      if (!smsgBubbleUnseen(best, seenMs, seenId)) return;
+      if (SMSG_BUBBLE_SHOWN.has(best.id)) return;
+      SMSG_BUBBLE = best;
+      SMSG_BUBBLE_SHOWN.add(best.id);
+      smsgBubblePaint();
+    } finally { SMSG_BUBBLE_BUSY = false; }
+  } catch {}
+}
+function smsgBubblePaint() {
+  const el = $('smsg-bubble'); if (!el) return;
+  if (!SMSG_BUBBLE) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.setAttribute('aria-label', t('smsg.bubble.from'));
+  el.innerHTML = smsgBubbleHTML(SMSG_BUBBLE.text, t('smsg.bubble.from')) +
+    `<button type="button" class="smsg-bubble-ok" id="smsg-bubble-ok">${esc(t('smsg.bubble.ok'))}</button>`;
+  el.style.display = '';
+  const ok = $('smsg-bubble-ok'); if (ok) ok.onclick = () => smsgBubbleOk();
+  smsgBubbleSync();
+}
+/* El anclaje al disco, espejo de stuLiveStripSync (666): la
+   burbuja sigue al disco y se oculta con él. Se coloca SOBRE el
+   disco, pegada a su borde derecho, sin taparlo. */
+function smsgBubbleSync() {
+  try {
+    const el = $('smsg-bubble'); if (!el || !SMSG_BUBBLE) return;
+    const f = $('btn-asst-fab'); if (!f) return;
+    let hidden = f.style.display === 'none';
+    try { const cs = window.getComputedStyle(f); if (cs.display === 'none' || cs.visibility === 'hidden') hidden = true; } catch {}
+    if (hidden) { el.style.display = 'none'; return; }
+    const r = f.getBoundingClientRect();
+    if (!r || !r.width) { el.style.display = 'none'; return; }
+    el.style.display = '';
+    el.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+    el.style.bottom = Math.max(8, window.innerHeight - r.top + 8) + 'px';
+  } catch {}
+}
+async function smsgBubbleOk() {
+  const b = SMSG_BUBBLE;
+  SMSG_BUBBLE = null;
+  smsgBubblePaint();
+  if (!b) return;
+  const me = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : null;
+  if (!me) return;
+  try {
+    const ts = (b.createdAt && typeof b.createdAt.toMillis === 'function') ? b.createdAt : Timestamp.fromMillis(b.ms || 0);
+    await setDoc(doc(db, 'nutrition_progress', 'smsgseen_' + me), {
+      kind: 'smsgSeen', ownerUid: me, lastSeenId: String(b.id), lastSeenAt: ts, updatedAt: serverTimestamp()
+    });
+  } catch { /* sin conexión: podrá reaparecer en la próxima entrada, nunca dos veces en la misma sesión */ }
+}
+function smsgBubbleReset() {
+  SMSG_BUBBLE = null;
+  SMSG_BUBBLE_SHOWN.clear();
+  const el = $('smsg-bubble'); if (el) { el.style.display = 'none'; el.innerHTML = ''; }
+}
+
 /* ═══ AUTH-586 (punto 10) · EL INFORME DE COMPOSICIÓN CORPORAL ═══
    Junto a «Tomar medidas» (AUTH-571), en la ficha del alumno:
    el entrenador sube el informe de composición corporal — foto
@@ -27577,6 +27921,11 @@ function asstFabSync(tabName) {
   const off = (typeof AI_CTRL !== 'undefined') && AI_CTRL.known && !AI_CTRL.enabled;
   f.style.display = off ? 'none' : '';
   try { stuLiveStripSync(); } catch {}
+  /* 670: la burbuja de entrega sigue al disco, como la franja
+     de la 666, y cada cambio de pantalla principal es también
+     una comprobación de mensajes no vistos del alumno. */
+  try { smsgBubbleSync(); } catch {}
+  try { smsgBubbleCheck(); } catch {}
 }
 /* El plan y los registros del alumno: si Entrenamiento ya cargó,
    manda su memoria viva (MY_PLAN/MY_LOGS); si no, se cargan UNA vez
