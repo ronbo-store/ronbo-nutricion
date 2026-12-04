@@ -53949,7 +53949,7 @@ function prog22DoorHTML() {
   } else {
     inner = `<p class="chal-metric">${esc(t('prog22.ghostNote'))}</p><p><span class="chal-tag">${esc(t('prog22.ghostChip'))}</span></p>`;
   }
-  return `<div class="chal-item chal-p22"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('prog22.name'))} · ${esc(t('prog22.tagline'))}</b></span></div><p class="chal-metric">${esc(t('prog22.subtitle'))}</p>${inner}${achOwnSectionHTML(achCfgOf('prog22'))}</div>`;
+  return `<div class="chal-item chal-p22"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('prog22.name'))} · ${esc(t('prog22.tagline'))}</b></span></div><p class="chal-metric">${esc(t('prog22.subtitle'))}</p>${inner}${cprogBtnHTML('prog22')}${achOwnSectionHTML(achCfgOf('prog22'))}</div>`;
 }
 /* La puerta en la vista de Entrenamiento: vive en su propio
    hueco (#p22-door-slot) y solo se pinta cuando el plan del
@@ -54574,7 +54574,7 @@ function gfDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('gf.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="gfopen">${esc(t('gf.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('gluteo') : '';
-  return `<div class="chal-item chal-gf"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gf.name'))} · ${esc(t('gf.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gf.accessPaid') : t('gf.accessFree'))}</p>${inner}${achOwnSectionHTML(achCfgOf('gluteo'))}${share}</div>`;
+  return `<div class="chal-item chal-gf"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gf.name'))} · ${esc(t('gf.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gf.accessPaid') : t('gf.accessFree'))}</p>${inner}${cprogBtnHTML('gluteo')}${achOwnSectionHTML(achCfgOf('gluteo'))}${share}</div>`;
 }
 /* ── LA PANTALLA DE GLÚTEO FUERTE (#gf-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
@@ -54893,7 +54893,7 @@ function ghDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('gh.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ghopen">${esc(t('gh.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('gluteocasa') : '';
-  return `<div class="chal-item chal-gh"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gh.name'))} · ${esc(t('gh.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gh.accessPaid') : t('gh.accessFree'))}</p>${inner}${achOwnSectionHTML(achCfgOf('gluteocasa'))}${share}</div>`;
+  return `<div class="chal-item chal-gh"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('gh.name'))} · ${esc(t('gh.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gh.accessPaid') : t('gh.accessFree'))}</p>${inner}${cprogBtnHTML('gluteoCasa')}${achOwnSectionHTML(achCfgOf('gluteocasa'))}${share}</div>`;
 }
 /* ── LA PANTALLA DE GLÚTEO EN CASA (#gh-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
@@ -55190,7 +55190,7 @@ function lbDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('lb.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="lbopen">${esc(t('lb.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('lumbar14') : '';
-  return `<div class="chal-item chal-lb"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('lb.name'))} · ${esc(t('lb.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('lb.accessPaid') : t('lb.accessFree'))}</p>${inner}${share}</div>`;
+  return `<div class="chal-item chal-lb"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('lb.name'))} · ${esc(t('lb.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('lb.accessPaid') : t('lb.accessFree'))}</p>${inner}${cprogBtnHTML('lumbar14')}${share}</div>`;
 }
 /* ── LA PANTALLA DEL RETO LUMBAR (#lb-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
@@ -55519,7 +55519,7 @@ function fxDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('fx.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="fxopen">${esc(t('fx.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('flexibilidad') : '';
-  return `<div class="chal-item chal-fx"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('fx.name'))} · ${esc(t('fx.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('fx.accessPaid') : t('fx.accessFree'))}</p>${inner}${share}</div>`;
+  return `<div class="chal-item chal-fx"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('fx.name'))} · ${esc(t('fx.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('fx.accessPaid') : t('fx.accessFree'))}</p>${inner}${cprogBtnHTML('flexibilidad')}${share}</div>`;
 }
 /* ── LA PANTALLA DEL RETO FLEXIBILIDAD (#fx-float): pantalla
    propia con «Volver» fijo, como las demás de la casa. ── */
@@ -56329,6 +56329,181 @@ async function r21ProgramOpen(opts) {
     if (opts.leave && (['active', 'hold', 'sent'].includes(st.state) || R21V.food)) { R21V.mode = 'leave'; r21ViewPaint(); }
   } catch (e) {
     if (R21V) { R21V.loadErr = true; r21ViewPaint(); }
+  }
+}
+/* ═══ AUTH-663 (punto a) · «VER PROGRAMA COMPLETO» PARA TODOS
+   LOS RETOS ═══════════════════════════════════════════════════
+   Orden de Ronald en Auditoría (2026-11-29, aclarada 13:11):
+   TODOS los retos llevan el MISMO botón «Ver programa completo»
+   con el MISMO contenido que el del Reto 21. El punto (b) de la
+   misma orden — cada reto nace plegado en la lista — lo cubre
+   la 679 con su tarjeta chalxDoor, que envuelve la salida de
+   estas mismas puertas: el botón que aquí se añade dentro de
+   cada puerta queda, al aterrizar la 679, DENTRO del despliegue
+   de su tarjeta, sin trabajo extra.
+   La vista es el patrón del Reto 21 (AUTH-586), generalizado:
+   pantalla propia con «Volver» (#cprog-float), la explicación
+   del reto con SUS textos ya vivos (la introducción de cada
+   reto y su nota de progresión; en Progresión 22, su nota de
+   puerta fantasma y la línea de progresión del motor), el
+   resumen CALCULADO del programa real (fechas, sesiones y
+   descansos contados de los días; grupos musculares contados
+   de la biblioteca) y las semanas PLEGADAS: semana → días →
+   detalle, nunca todo desplegado. Los días salen del MISMO
+   generador que crea el plan de cada reto (prog22Build,
+   gfBuild, ghBuild, lbBuild, fxBuild, con la configuración
+   típica del reto) o, si la persona ya tiene su plan guardado
+   en ese reto, de SU plan. Consultar no inscribe, no activa ni
+   cambia ningún plan: la vista es de solo lectura y no lleva
+   botones de acción — entrar sigue siendo la puerta de cada
+   reto. Sin datos nuevos, sin colecciones nuevas y con delta
+   CERO de reglas. */
+const CPROG_DEFS = {
+  prog22: { titleKey: 'prog22.planTitle', whoKey: 'prog22.ghostNote', progKey: 'cprog.prog22Prog', chalKey: 'p22', genKind: 'prog22' },
+  gluteo: { titleKey: 'gf.planTitle', whoKey: 'gf.intro', progKey: 'gf.noteProg', chalKey: 'gf', genKind: 'gluteo' },
+  gluteoCasa: { titleKey: 'gh.planTitle', whoKey: 'gh.intro', progKey: 'gh.noteProg', chalKey: 'gh', genKind: 'gluteoCasa' },
+  lumbar14: { titleKey: 'lb.planTitle', whoKey: 'lb.intro', progKey: 'lb.noteProg', chalKey: 'lb', genKind: 'lumbar14' },
+  flexibilidad: { titleKey: 'fx.planTitle', whoKey: 'fx.intro', progKey: 'fx.noteProg', chalKey: 'fx', genKind: 'flexibilidad' }
+};
+function cprogBtnHTML(kind) {
+  return `<div class="chal-actions"><button type="button" class="btn-ghost" data-chal-act="cp-${kind}">${esc(t('r10.viewProgram'))}</button></div>`;
+}
+let CPROG = null;
+function cprogClose() { const fl = $('cprog-float'); if (fl) fl.style.display = 'none'; CPROG = null; }
+function cprogSummaryHTML(b) {
+  const days = (b && b.days) || [];
+  let sessions = 0, rests = 0;
+  const musc = {};
+  for (const d of days) {
+    if (d.freeDay) { rests++; continue; }
+    sessions++;
+    for (const ex of d.exercises || []) { const g = r21ExGroup(ex); if (g) musc[g] = (musc[g] || 0) + 1; }
+  }
+  const chips = Object.keys(musc).sort((a, c) => musc[c] - musc[a]).map(g => `<span class="r10-muscle-chip">${esc(t('r10.sumMuscleLine', { g, n: musc[g] }))}</span>`).join('');
+  return `<div class="r10-prog-sec"><h4>${esc(t('r10.sumTitle'))}</h4>
+    <p>${esc(t('plan21.sheetStart', { date: plan21DateLabel(b.startsAt), date2: plan21DateLabel(b.endsAt) }))}</p>
+    <p style="margin-top:4px">${esc(t('r10.sumSessions', { n: sessions, r: rests }))}</p>
+    ${chips ? `<p style="margin-top:8px"><b>${esc(t('r10.sumMusclesT'))}</b></p><div class="r10-muscles">${chips}</div>` : ''}
+    <p style="margin-top:6px">${esc(t(b.mine ? 'cprog.mineNote' : 'cprog.genericNote'))}</p></div>`;
+}
+function cprogDayHTML(day, gIx) {
+  /* Como en el visor del Reto 21: la fecha del día es POSICIONAL
+     (startsAt + índice), como la trata toda la app. */
+  const iso = CPROG.built && CPROG.built.startsAt ? planISOAddDays(CPROG.built.startsAt, gIx) : '';
+  const title = r21DayTitle(iso);
+  if (day.freeDay) {
+    return `<div class="r10-day rest"><div class="r10-day-head" style="cursor:default">
+      <div class="r10-day-t"><b>${esc(title)}</b><span>${esc(t('plan21.restDay'))}</span></div></div></div>`;
+  }
+  const key = 'd' + gIx;
+  const open = CPROG.open.has(key);
+  const groups = r21DayGroups(day);
+  const n = (day.exercises || []).length;
+  const sub = [groups.slice(0, 3).join(' · '), t('rlink.sessEx', { n })].filter(Boolean).join(' · ');
+  let bodyHtml = '';
+  if (open) {
+    const rows = (day.exercises || []).map(ex => {
+      const e = (typeof LIB_BY_ID !== 'undefined' && LIB_BY_ID && LIB_BY_ID[ex.exerciseId]) || null;
+      const name = ex.name || (e ? libNameOf(e) : String(ex.exerciseId || ''));
+      const photo = ex.photoUrl || (e && e.foto_url) || '';
+      const scheme = `${ex.sets || 4} × ${ex.reps || ''}`;
+      const loadTxt = ex.dictLoad ? ` · ${ex.dictLoad} kg` : '';
+      const restTxt = ex.rest || '';
+      return `<div class="r10-exrow">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy">` : ''}
+        <div class="r10-ex-n">${esc(name)}${ex.note ? `<span class="r10-ex-r">${esc(ex.note)}</span>` : ''}</div>
+        <div class="r10-ex-s">${esc(scheme)}${esc(loadTxt)}${restTxt ? `<span class="r10-ex-r">${esc(t('r10.restLbl'))} ${esc(restTxt)}</span>` : ''}</div></div>`;
+    }).join('');
+    bodyHtml = `<div class="r10-day-body">
+      ${day.healthShort ? plan21HealthShortHTML(day) : ''}
+      ${rows}
+    </div>`;
+  }
+  return `<div class="r10-day">
+    <button type="button" class="r10-day-head" data-cprog-fold="${key}">
+      <div class="r10-day-t"><b>${esc(title)} · ${esc(day.label || '')}</b><span>${esc(sub)}</span></div>
+      <span class="r10-fold-a">${open ? '▾' : '▸'}</span></button>
+    ${bodyHtml}</div>`;
+}
+function cprogWeekHTML(days, wkIx) {
+  const key = 'w' + wkIx;
+  const open = CPROG.open.has(key);
+  const sess = days.filter(d => !d.freeDay).length;
+  const rests = days.filter(d => d.freeDay).length;
+  return `<div class="r10-week">
+    <button type="button" class="r10-week-head" data-cprog-fold="${key}"><b>${esc(t('cprog.weekOf', { w: wkIx + 1 }))}</b><span class="muted">${esc(t('r10.sumSessions', { n: sess, r: rests }))}</span><span class="r10-fold-a">${open ? '▾' : '▸'}</span></button>
+    ${open ? `<div class="r10-week-body">${days.map((d, j) => cprogDayHTML(d, wkIx * 7 + j)).join('')}</div>` : ''}
+  </div>`;
+}
+function cprogPaint() {
+  const body = $('cprog-body'); if (!body || !CPROG) return;
+  const b = CPROG.built;
+  if (!b) { body.innerHTML = `<p class="muted" style="padding:14px 2px">${esc(t(CPROG.loadErr ? 'plan21.dataError' : 'train.loading'))}</p>`; coverSync(); return; }
+  const def = CPROG_DEFS[CPROG.kind];
+  const weeks = [];
+  for (let i = 0; i < b.days.length; i += 7) weeks.push(b.days.slice(i, i + 7));
+  body.innerHTML = `
+    <div class="r10-prog-sec"><h4>${esc(t('r10.introWhoT'))}</h4><p>${esc(t(def.whoKey))}</p></div>
+    <div class="r10-prog-sec"><h4>${esc(t('r10.introProgT'))}</h4><p>${esc(t(def.progKey))}</p></div>
+    ${cprogSummaryHTML(b)}
+    <div class="r10-prog-sec"><h4>${esc(t('r10.progTitle'))}</h4></div>
+    ${weeks.map((w, i) => cprogWeekHTML(w, i)).join('')}`;
+  cprogWire(body);
+  coverSync();
+}
+function cprogWire(body) {
+  body.querySelectorAll('[data-cprog-fold]').forEach(btn => { btn.onclick = () => {
+    const k = btn.dataset.cprogFold;
+    const fl = $('cprog-float'); const sc = fl ? fl.scrollTop : 0;
+    if (CPROG.open.has(k)) CPROG.open.delete(k); else CPROG.open.add(k);
+    cprogPaint();
+    if (fl) fl.scrollTop = sc;
+  }; });
+}
+async function cprogOpen(kind) {
+  const def = CPROG_DEFS[kind]; if (!def) return;
+  const fl = $('cprog-float'); if (!fl) return;
+  const me = auth.currentUser && auth.currentUser.uid;
+  CPROG = { kind, open: new Set(), built: null, loadErr: false };
+  fl.style.display = '';
+  const x = $('cprog-x'); if (x) x.onclick = () => cprogClose();
+  const bk = $('cprog-back'); if (bk) bk.onclick = () => cprogClose();
+  const ti = $('cprog-title'); if (ti) ti.textContent = t(def.titleKey);
+  cprogPaint();
+  try {
+    await libEnsure();
+    const st = (typeof CHAL !== 'undefined' && CHAL && CHAL[def.chalKey]) || null;
+    const plan = st && st.plan && Array.isArray(st.plan.days) && st.plan.days.length && (kind !== 'prog22' || ((st.plan.genSource || {}).kind === 'prog22')) ? st.plan : null;
+    if (!CPROG) return;
+    if (plan) {
+      CPROG.built = { days: plan.days, startsAt: plan.startsAt, endsAt: plan.endsAt, mine: true };
+      cprogPaint();
+      return;
+    }
+    let built = null;
+    if (kind === 'prog22') {
+      const inp = me ? await prog22FetchInputs(me) : { uid: '', udata: { equipFamilies: WIZ_EQ_FAMS.slice(), availDays: [1, 2, 4, 5], goalObjective: 'bajar' }, assessment: {}, hasWeight: false, lastWeight: null, tests: {}, batteryComplete: false, conditions: [], hp: null, plans: [], originPlan: null, originLogs: [], pains: [], well: null, transitions: [] };
+      const origin = me ? prog22OriginOf(inp, null) : null;
+      inp.originPlan = origin;
+      let logs = [];
+      if (origin && me) { try { logs = (await fetchLogs(me)).filter(l => l.planId === origin.id); } catch {} }
+      const trans = (inp.transitions || []).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0] || null;
+      const freq = (trans && trans.preferences && trans.preferences.freq) || plan21FormOf(inp) || 4;
+      const route = trans && trans.route && trans.route !== 'professional_review' ? trans.route : 'conservative';
+      built = prog22Build(inp, { route, freq, logs });
+    } else {
+      const inp = me ? await plan21FetchInputs(me) : { uid: '', udata: { equipFamilies: WIZ_EQ_FAMS.slice(), availDays: [1, 2, 4, 5], goalObjective: 'bajar' }, assessment: {}, hasWeight: false, lastWeight: null, tests: {}, batteryComplete: false, conditions: [], hp: null };
+      const avail = plan21AvailDays(inp);
+      const days4 = avail.length === 4 ? avail : [1, 2, 4, 5];
+      if (kind === 'gluteo') built = gfBuild(inp, { days: days4, mins: 60 });
+      else if (kind === 'gluteoCasa') built = ghBuild(inp, { days: days4, mins: 30 });
+      else if (kind === 'lumbar14') built = lbBuild(inp, { mins: 15 });
+      else if (kind === 'flexibilidad') built = fxBuild(inp, { mins: 15 });
+    }
+    if (!CPROG) return;
+    if (built) { built.generic = true; CPROG.built = built; }
+    cprogPaint();
+  } catch (e) {
+    if (CPROG) { CPROG.loadErr = true; cprogPaint(); }
   }
 }
 let R21 = null;
@@ -79590,6 +79765,13 @@ function chalActDispatch(el) {
   else if (act === 'ghopen') { ghOpen(); }
   else if (act === 'lbopen') { lbOpen(); }
   else if (act === 'fxopen') { fxOpen(); }
+  /* AUTH-663 (punto a): «Ver programa completo» de los demás
+     retos — el mismo visor de solo lectura para los cinco. */
+  else if (act === 'cp-prog22') { cprogOpen('prog22'); }
+  else if (act === 'cp-gluteo') { cprogOpen('gluteo'); }
+  else if (act === 'cp-gluteoCasa') { cprogOpen('gluteoCasa'); }
+  else if (act === 'cp-lumbar14') { cprogOpen('lumbar14'); }
+  else if (act === 'cp-flexibilidad') { cprogOpen('flexibilidad'); }
   else if (act === 'fxview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'lbview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'ghview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }

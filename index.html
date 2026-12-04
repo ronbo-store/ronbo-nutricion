@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261203-delia">
+<link rel="stylesheet" href="styles.css?v=20261204-programa">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -3406,6 +3406,16 @@ cuando no hay declaración legible (decisión 5). -->
   </div>
   <div id="reto21-body"></div>
 </div>
+<!-- AUTH-663: el programa completo de los demás retos — su pantalla
+     propia de solo lectura, con «Volver» fijo como las demás. -->
+<div class="pend-float pend-consult r10-screen" id="cprog-float" style="display:none" role="dialog">
+  <div class="pend-head">
+    <button type="button" class="pend-back" id="cprog-back">‹ <span data-i18n="r10.backLbl">Volver</span></button>
+    <h2><span id="cprog-title"></span></h2>
+    <button type="button" class="pend-close" id="cprog-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+  </div>
+  <div id="cprog-body"></div>
+</div>
 <div class="pend-float pend-consult r10-screen" id="plan21-float" style="display:none" role="dialog">
   <div class="pend-head">
     <button type="button" class="pend-back" id="plan21-back">‹ <span data-i18n="r10.backLbl">Volver</span></button>
@@ -3764,7 +3774,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261203-delia"></script>
+<script type="module" src="app.js?v=20261204-programa"></script>
 
 </body>
 </html>
