@@ -30669,6 +30669,102 @@ function asstListenTap() {
   asstUnlockSpeech();
   asstSpeak(txt);
 }
+/* ═══ LA MASCOTA DICE SUS BOCADILLOS (orden de Ronald,
+   2026-12-04 12:51 CST, con su captura del aviso de los
+   30 s del cardio final: «quiero que cada uno de los
+   mensajes, como el mensaje de que quedan treinta
+   segundos que coloco allí de ejemplo, también tenga voz
+   propia cuando salga: que con voz masculina la mascota
+   hable y diga exactamente lo que está allí») ═══
+   Los mensajes en bocadillo de la mascota que NO tenían
+   voz (inventario verificado contra el código vivo; los
+   demás ya hablan por asstSpeak o son audio grabado):
+   · el aviso de los últimos 30 s del cardio final
+     (sessCelebWarnHTML → sess.celebWarn30);
+   · la celebración del día completado (sessCelebHTML →
+     sess.dayDone);
+   · la celebración de logros de la 642 (achCelebHTML →
+     ach.celebrate + los nombres de los hitos).
+   LA VOZ es la de la casa: las locuciones nacen de la
+   MISMA fábrica del perfil AUTH-483 (vozUtterance: voz
+   de hombre primero en el idioma activo, ritmo pausado
+   de Inmagis; vozSplitPhrases frase a frase) — el texto
+   hablado es EXACTAMENTE el que el bocadillo pinta (la
+   misma clave i18n, sin reescribir ni resumir), así que
+   este paquete no añade ni una clave nueva.
+   POR QUÉ NO ES asstSpeak: asstSpeak CANCELA lo que
+   esté sonando, sobrescribe ASST.lastSay (la respuesta
+   guardada del botón «Escuchar su respuesta») y pinta
+   la fila «Hablando…» de la hoja del Coach — tres cosas
+   ajenas a un bocadillo de la sesión. Este altavoz es
+   un canal fino al lado: no cancela NADA, no toca el
+   estado del Coach y no pinta nada.
+   REGLAS DE CONVIVENCIA (decididas y probadas):
+   · Si la voz de la casa está ocupada (una escucha de
+     texto largo o una respuesta del Coach sonando o en
+     vuelo: ASST.speaking / ASST.speakAwait) o suena el
+     audio grabado de la sesión (MOVE_AUDIO en playing),
+     el bocadillo SE PINTA IGUAL pero NO se dice — y no
+     se reintenta después: es un mensaje del momento y
+     dicho tarde mentiría (los 30 s ya no serían 30 s).
+     La instancia queda consumida en ese mismo acto.
+   · Si el propio altavoz está diciendo un bocadillo,
+     el nuevo tampoco se dice (misma regla del momento).
+   · El silencio del Coach (ASST.muted, «Silenciar su
+     voz») también silencia los bocadillos: la voz de la
+     app es una sola, con un solo silencio.
+   · Sin motor de voz en el aparato, o sin voz del
+     idioma (vozPickVoice devuelve null y la locución va
+     sin voz fijada, con la del sistema), el bocadillo
+     sale en pantalla igual: la voz nunca bloquea el
+     mensaje visual.
+   · Cada instancia se dice COMO MUCHO una vez: la
+     clave de instancia (mensaje + plan + día [+ etapa o
+     hitos]) queda marcada aunque el repintado la vuelva
+     a componer — el mismo mensaje repintado no se
+     repite. La marca vive en memoria: una entrada nueva
+     a la app con el estado aún presente (el día
+     completado se sigue celebrando en pantalla) lo dice
+     una vez, como al pintarse de nuevo. */
+const MASCOT_SAY = { said: {}, busy: false, watch: null };
+function mascotSayHouseBusy() {
+  try { if (typeof ASST !== 'undefined' && ASST && (ASST.speaking || ASST.speakAwait)) return true; } catch {}
+  try { if (typeof MOVE_AUDIO !== 'undefined' && MOVE_AUDIO && MOVE_AUDIO.st === 'playing') return true; } catch {}
+  return false;
+}
+function mascotSay(key, text) {
+  try {
+    const txt = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    if (!key || !txt) return;
+    if (MASCOT_SAY.said[key]) return;
+    MASCOT_SAY.said[key] = 1;   /* la instancia se consume al salir, se diga o se calle: ver la regla del momento */
+    if (typeof ASST !== 'undefined' && ASST && ASST.muted) return;
+    if (!('speechSynthesis' in window)) return;
+    if (MASCOT_SAY.busy) return;
+    if (mascotSayHouseBusy()) return;
+    const want = (typeof LANG !== 'undefined' && LANG === 'es') ? 'es' : 'en';
+    const frases = vozSplitPhrases(txt);
+    if (!frases.length) return;
+    const syn = window.speechSynthesis;
+    MASCOT_SAY.busy = true;
+    let pending = frases.length;
+    const fin = () => {
+      if (--pending > 0) return;
+      MASCOT_SAY.busy = false;
+      if (MASCOT_SAY.watch) { clearTimeout(MASCOT_SAY.watch); MASCOT_SAY.watch = null; }
+    };
+    const us = frases.map(f => { const u = vozUtterance(f, want); u.onend = fin; u.onerror = fin; return u; });
+    try { syn.resume(); } catch {}
+    us.forEach(u => { try { syn.speak(u); } catch { fin(); } });
+    /* El vigilante propio: si el motor traga una locución
+       (ni onend ni onerror, el fallo conocido de iOS), la
+       bandera de ocupado se libera sola con la misma
+       estimación de la casa — un bocadillo atascado no
+       puede silenciar los siguientes para siempre. */
+    const est = Math.min(60000, Math.max(4000, Math.round(txt.length * 95 / VOZ_PROFILE.rate) + 4000));
+    MASCOT_SAY.watch = setTimeout(() => { MASCOT_SAY.watch = null; MASCOT_SAY.busy = false; }, est);
+  } catch { MASCOT_SAY.busy = false; }
+}
 /* ── Grabación propia de la hoja (espejo del dictado de comidas) ── */
 const ASST_REC = { rec: null, stream: null, chunks: [], startedAt: 0, timer: null, tick: null, discard: false };
 function asstRecStopTracks() { if (ASST_REC.stream) { ASST_REC.stream.getTracks().forEach(tr => { try { tr.stop(); } catch {} }); ASST_REC.stream = null; } }
@@ -44842,6 +44938,15 @@ function sessFullSync(run) {
        la celebración de siempre. Línea de composición
        declarada en el informe del paquete teleprompter. */
     const celebBlk = endPending ? (endWarn ? sessCelebWarnHTML() : sessTpHTML(dc)) : sessCelebHTML();
+    /* LA VOZ DEL BOCADILLO (paquete «voz de la mascota»,
+       2026-12-04): al entrar el aviso de los 30 s o la
+       celebración en la composición, la mascota dice el
+       texto exacto del bocadillo, una vez por instancia
+       (mascotSay lleva la marca y las reglas de
+       convivencia); el teleprompter no es un bocadillo y
+       no gana voz aquí. */
+    if (endPending && endWarn) { try { mascotSay('warn30|' + dc.plan.id + '|' + todayISO() + '|' + eT, t('sess.celebWarn30')); } catch {} }
+    else if (!endPending) { try { mascotSay('daydone|' + dc.plan.id + '|' + todayISO(), t('sess.dayDone')); } catch {} }
     /* VISTA EN UNA PANTALLA · L3: título y resumen del cierre
        en UNA línea («🎉 Día completado · 2 de 2 · 00:00:11»);
        el resumen conserva su clase y su reloj (la copia de
@@ -88829,6 +88934,16 @@ function achOwnSectionHTML(cfg) {
   const logs = (typeof MY_LOGS_ALL !== 'undefined' && Array.isArray(MY_LOGS_ALL)) ? MY_LOGS_ALL : [];
   return achSectionHTML(cfg, plan, logs);
 }
+/* LA VOZ DE LA CELEBRACIÓN (paquete «voz de la mascota»,
+   2026-12-04): lo que la mascota dice es el texto del
+   bloque tal como se pinta — la línea del bocadillo y los
+   nombres de los hitos, con sus mismas claves; el único
+   elemento no hablado es el pictograma 🏆 que acompaña a
+   cada nombre en pantalla, que no es texto. */
+function achCelebSpoken(ids) {
+  const names = (ids || []).map(id => t(ACH_ID_KEYS[id] || 'ach.title'));
+  return [t('ach.celebrate')].concat(names).join(' ');
+}
 /* D2: la celebración en pantalla, con la superficie de AUTH-521
    (mascota de la rotación por fecha + confeti determinista). */
 function achCelebHTML(cfg, ids) {
@@ -88856,7 +88971,7 @@ async function achCelebRunOwn() {
       if (fresh.length) {
         achMarkWon(me, cfg, plan, res);
         const host = document.querySelector(`[data-ach-celeb="${cfg.kind}"]`);
-        if (host) host.innerHTML = achCelebHTML(cfg, fresh);
+        if (host) { host.innerHTML = achCelebHTML(cfg, fresh); try { mascotSay('ach|' + cfg.kind + '|' + plan.id + '|' + fresh.join(','), achCelebSpoken(fresh)); } catch {} }
       }
     }
   } catch {}
@@ -88876,7 +88991,7 @@ async function achCelebAfterClose(plan, closedISO) {
     achMarkWon(me, cfg, plan, resAfter);
     if (fresh.length) {
       const host = $('p21-slot');
-      if (host) { const div = document.createElement('div'); div.innerHTML = achCelebHTML(cfg, fresh); host.prepend(div); }
+      if (host) { const div = document.createElement('div'); div.innerHTML = achCelebHTML(cfg, fresh); host.prepend(div); try { mascotSay('ach|' + cfg.kind + '|' + plan.id + '|' + fresh.join(','), achCelebSpoken(fresh)); } catch {} }
     }
   } catch {}
 }
