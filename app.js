@@ -2875,6 +2875,25 @@ async function renderProfileView() {
     if (modality) rows += `<p class="myprof-row"><span class="myprof-k">${esc(t('esc.modality'))}</span><span class="myprof-v">${esc(escModLabel(modality))}</span></p>`;
     const tUid = rel.trainerUid || u.trainerUid || null;
     rows += `<p class="myprof-row"><span class="myprof-k">${esc(t('esc.currentTrainer'))}</span><span class="myprof-v" id="myprof-trainer-name">${tUid ? esc(ADMIN_NAME_CACHE[tUid] || '…') : esc(t(selfT ? 'myprof.selfTrainer' : 'myprof.noTrainer'))}</span></p>`;
+    /* 650 (G6 · quién me lleva qué): la fila del COACH, gemela de la
+       del entrenador, y UNA línea explicativa bajo ambas que dice qué
+       lleva cada figura. La relación del coach ya vive en memoria
+       (NUTRI.myRel, leída por nutriBoot al arrancar): CERO lecturas
+       nuevas de relación. Ambas filas se muestran SIEMPRE (D2): con
+       coach activo va su nombre (resuelto en el bloque asíncrono de
+       abajo, cadena «perfil profesional primero», jamás el uid); en
+       espera, su estado; sin relación, el «todavía no» de la casa.
+       Resto honesto declarado: el autónomo CON coach cae en el caso
+       coachOnly (la línea no distingue su elección; 0 casos vivos). */
+    const cRel = (typeof NUTRI !== 'undefined' && NUTRI.myRel) || null;
+    const cUid = (cRel && cRel.status === 'activa' && cRel.nutritionistUid) || null;
+    const cWaiting = !!(cRel && !cUid && cRel.status === 'en_espera');
+    const cCached = cUid ? ((typeof NUTRI !== 'undefined' && NUTRI.names && NUTRI.names[cUid]) || ADMIN_NAME_CACHE[cUid] || '') : '';
+    rows += `<p class="myprof-row"><span class="myprof-k">${esc(t('nutri.myNutri'))}</span><span class="myprof-v" id="myprof-coach-name">${cUid ? esc(cCached || '…') : esc(t(cWaiting ? 'rol.coachWaiting' : 'nutri.none'))}</span></p>`;
+    const hasTrainer = !!tUid && rel.status !== 'en_espera' && u.assignmentStatus !== 'waiting';
+    const hasCoach = !!cUid;
+    const whoKey = hasTrainer && hasCoach ? 'myprof.who.both' : hasTrainer ? 'myprof.who.trainerOnly' : hasCoach ? 'myprof.who.coachOnly' : selfT ? 'myprof.who.self' : 'myprof.who.none';
+    rows += `<p class="progress-hint" id="myprof-who-line">${esc(t(whoKey, { trainer: hasTrainer ? (ADMIN_NAME_CACHE[tUid] || t('esc.currentTrainer')) : '', coach: hasCoach ? (cCached || t('nutri.myNutri')) : '' }))}</p>`;
   }
   box.innerHTML = `
   <div class="panel myprof-card">
@@ -3139,6 +3158,7 @@ async function renderProfileView() {
   if (ROLE === 'usuario') {
     const tUid = (MY_REL && MY_REL.trainerUid) || u.trainerUid || null;
     const cell = $('myprof-trainer-name');
+    let tNameAsync = '';
     if (tUid && cell) {
       try {
         let nm = '';
@@ -3148,10 +3168,45 @@ async function renderProfileView() {
         nm = String(nm || '').trim();
         if (!nm || nm === tUid || nm.includes('@')) nm = '';
         if (nm) ADMIN_NAME_CACHE[tUid] = nm;
+        tNameAsync = nm;
         const c2 = $('myprof-trainer-name');
         if (c2) c2.textContent = nm || t('esc.currentTrainer');
       } catch { const c2 = $('myprof-trainer-name'); if (c2) c2.textContent = t('esc.currentTrainer'); }
     }
+    /* 650 (G6): relleno gemelo del coach y refresco de la línea
+       «quién me lleva qué» con los nombres ya resueltos. Cadena del
+       nombre del coach (D3): caché NUTRI.names/ADMIN_NAME_CACHE →
+       displayName de nutritionist_profiles/{coachUid} (ÚNICA lectura
+       nueva posible del paquete, 0–1) → genérico nutri.myNutri;
+       jamás el uid (no se reutiliza nutriNameOf: su respaldo final
+       devuelve el uid). nutriBoot puede ir aún en vuelo cuando el
+       perfil se pinta (R2): se espera SIN lecturas a que NUTRI.myRel
+       aterrice en memoria, con tope corto; la relación no se re-lee. */
+    try {
+      for (let i = 0; i < 5 && typeof NUTRI !== 'undefined' && NUTRI.booted && !NUTRI.myRel; i++) await new Promise(r => setTimeout(r, 500));
+      const cRelA = (typeof NUTRI !== 'undefined' && NUTRI.myRel) || null;
+      const cUidA = (cRelA && cRelA.status === 'activa' && cRelA.nutritionistUid) || null;
+      let cNameAsync = '';
+      const cCell = $('myprof-coach-name');
+      if (cUidA) {
+        let nm = (NUTRI.names && NUTRI.names[cUidA]) || ADMIN_NAME_CACHE[cUidA] || '';
+        if (!nm) { try { const p = await getDoc(doc(db, 'nutritionist_profiles', cUidA)); if (p.exists()) nm = p.data().displayName || ''; } catch {} }
+        nm = String(nm || '').trim();
+        if (!nm || nm === cUidA || nm.includes('@')) nm = '';
+        if (nm) { ADMIN_NAME_CACHE[cUidA] = nm; if (NUTRI.names) NUTRI.names[cUidA] = nm; }
+        cNameAsync = nm;
+        if (cCell) cCell.textContent = nm || t('nutri.myNutri');
+      } else if (cCell) {
+        cCell.textContent = t(cRelA && cRelA.status === 'en_espera' ? 'rol.coachWaiting' : 'nutri.none');
+      }
+      const whoEl = $('myprof-who-line');
+      if (whoEl) {
+        const hasTA = !!tUid && !(MY_REL && MY_REL.status === 'en_espera') && u.assignmentStatus !== 'waiting';
+        const hasCA = !!cUidA;
+        const keyA = hasTA && hasCA ? 'myprof.who.both' : hasTA ? 'myprof.who.trainerOnly' : hasCA ? 'myprof.who.coachOnly' : selfTrainedOf(u) ? 'myprof.who.self' : 'myprof.who.none';
+        whoEl.textContent = t(keyA, { trainer: hasTA ? (tNameAsync || ADMIN_NAME_CACHE[tUid] || t('esc.currentTrainer')) : '', coach: hasCA ? (cNameAsync || t('nutri.myNutri')) : '' });
+      }
+    } catch {}
   }
   /* (b) el editor del dossier, solo entrenador/administrador: su
      propia puerta (ROLE entrenador o dueño) decide la visibilidad;
