@@ -7352,6 +7352,24 @@ body.sess-on .train-ex-card, body.sess-on .train-ex-last { scroll-margin-bottom:
 .sf-art-title { font-size: 22px; font-weight: 800; line-height: 1.3; margin: 4px 0 10px; }
 .sf-art-text { font-size: 17px; line-height: 1.55; white-space: pre-line; }
 .sf-art-listen { width: 100%; min-height: 52px; margin-top: 16px; border: none; border-radius: 14px; background: #0d9488; color: #fff; font-size: 16px; font-weight: 800; cursor: pointer; font-family: inherit; }
+/* Controles ARRIBA de las hojas del día (orden de Ronald, 2026-12-04):
+   la cabecera .sf-art-top queda FIJA (sticky) al rodar el texto —
+   compensa el padding del flotante (14px arriba, 16px a los lados) —
+   y lleva el rótulo, el minimizar ⌄ y la ✕ en una fila y, si el texto
+   es largo, el botón de escuchar debajo de ellos: ya no al final. */
+.sf-art-top { position: sticky; top: -14px; z-index: 3; background: #fff; margin: -14px -16px 12px; padding: 14px 16px 10px; border-bottom: 1px solid rgba(15,23,42,.07); }
+.sf-art-top .sf-art-head { margin-bottom: 0; }
+.sf-art-top .sf-art-listen { margin-top: 10px; }
+.sf-art-btns { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
+.sf-art-min { width: 44px; height: 44px; flex: none; border-radius: 12px; border: 1px solid rgba(15,23,42,.16); background: #fff; font-size: 16px; cursor: pointer; color: #33475b; font-family: inherit; }
+/* La hoja MINIMIZADA: el mismo flotante se recoge a una barra fina
+   arriba de la pantalla (ya no es tapa: el fondo queda libre). */
+.act-float.sf-sheetmin { top: calc(env(safe-area-inset-top, 0px) + 10px); bottom: auto; max-height: none; overflow: visible; padding: 8px; border-radius: 16px; }
+.sf-minbar { display: flex; align-items: center; gap: 8px; }
+.sf-minbar-main { flex: 1 1 auto; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; border: none; background: transparent; font: inherit; cursor: pointer; text-align: left; padding: 0 6px; color: #134e4a; }
+.sf-minbar-lab { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 800; letter-spacing: .12em; color: #0d9488; }
+.sf-minbar-main .sb-chev { flex: none; color: #33475b; }
+.sf-minbar-ear { width: 44px; height: 44px; flex: none; border-radius: 12px; border: 1px solid rgba(15,23,42,.16); background: #fff; font-size: 16px; cursor: pointer; }
 /* Resguardos con el anexo ABIERTO en la píldora (+257) */
 body.sess-on.move-open .foot { padding-bottom: 615px; }
 body.sess-on.move-open #train-content.nav-page-on, body.sess-on.move-open #progress-content.nav-page-on { padding-bottom: 611px; }

@@ -38774,14 +38774,41 @@ function sessReflHTML() {
    la hoja sirve también a la frase corta — la línea de
    la Reflexión la abre igual — pero la frase corta NO
    pinta botón de escucha: esa voz no es cercana ni
-   reflexiva (palabra de Ronald, 2026-11-14). ── */
+   reflexiva (palabra de Ronald, 2026-11-14).
+   CONTROLES ARRIBA Y MINIMIZAR (orden de Ronald,
+   2026-12-04: «El texto debería tener arriba al lado
+   de la X el botón de minimizar y ahí arriba el botón
+   de escuchar también, no abajo. Para que la gente
+   pueda minimizarlo»): la escucha vive en la cabecera
+   (.sf-art-top, fija al rodar el texto) junto a la ✕ y
+   al botón de minimizar ⌄; el botón grande de escuchar
+   de ABAJO desaparece. MINIMIZAR recoge la hoja a una
+   barra fina (.sf-sheetmin) arriba de la pantalla SIN
+   perder el texto ni la escucha: al minimizar, el
+   flotante deja de ser tapa (pierde role="dialog") y
+   coverSync libera el fondo — la persona sigue
+   entrenando mientras escucha —; la barra conserva el
+   mando de la escucha y su ✕ cierra de verdad (y
+   detiene la escucha, como el cerrar de siempre). ── */
 let SESS_ART = null;
 function sessArticleOpen() {
   const r = sessReflOfDay(); if (!r) return;
-  SESS_ART = { id: r.e.id, listening: false };
+  SESS_ART = { id: r.e.id, listening: false, min: false };
+  const fl = $('sess-article-float');
+  if (fl) { fl.setAttribute('role', 'dialog'); fl.setAttribute('aria-modal', 'true'); }
   sessArticlePaint();
-  const fl = $('sess-article-float'); if (fl) fl.style.display = 'block';
+  if (fl) fl.style.display = 'block';
   try { coverSync(); } catch {}
+}
+function sessArticleTopHTML(long) {
+  return `<div class="sf-art-top"><div class="sf-art-head"><span class="sf-art-lab">📖 ${esc(t('sess.reflToday'))}</span><span class="sf-art-btns"><button type="button" class="sf-art-min" data-sess-art="min" aria-label="${esc(t('sess.minimize'))}" title="${esc(t('sess.minimize'))}">⌄</button><button type="button" class="sf-art-x" data-sess-art="close" aria-label="${esc(t('move.close'))}">✕</button></span></div>`
+    + (long ? `<button type="button" class="sf-art-listen" data-sess-art="listen">${SESS_ART.listening ? '🔇 ' + esc(t('move.stopListen')) : '🔊 ' + esc(t('move.listen'))}</button>` : '')   /* la escucha se pinta SOLO si el texto es largo (regla de la 675, intacta) — ahora ARRIBA, en la cabecera */
+    + `</div>`;
+}
+function sessArticleBarHTML(long) {
+  return `<div class="sf-minbar"><button type="button" class="sf-minbar-main" data-sess-art="unmin" aria-label="${esc(t('sess.barExpand'))}" title="${esc(t('sess.barExpand'))}"><span class="sf-minbar-lab">📖 ${esc(t('sess.reflToday'))}</span><span class="sb-chev" aria-hidden="true">⌃</span></button>`
+    + (long ? `<button type="button" class="sf-minbar-ear" data-sess-art="listen" aria-label="${esc(t(SESS_ART.listening ? 'move.stopListen' : 'move.listen'))}">${SESS_ART.listening ? '🔇' : '🔊'}</button>` : '')
+    + `<button type="button" class="sf-art-x" data-sess-art="close" aria-label="${esc(t('move.close'))}">✕</button></div>`;
 }
 function sessArticlePaint() {
   const fl = $('sess-article-float'); if (!fl || !SESS_ART) return;
@@ -38792,40 +38819,85 @@ function sessArticlePaint() {
   const tt = title[LANG] || title.en || title.es || '';
   const tx = body[LANG] || body.en || body.es || '';
   const famKey = { motiv: 'move.famMotiv', cap: 'move.famCap', tip: 'move.famTip', clave: 'move.famClave' }[e.fam] || '';
-  fl.innerHTML = `<div class="sf-art-head"><span class="sf-art-lab">📖 ${esc(t('sess.reflToday'))}</span><button type="button" class="sf-art-x" data-sess-art="close" aria-label="${esc(t('move.close'))}">✕</button></div>`
+  const long = tx.length > SESS_REFL_LONG;
+  if (SESS_ART.min) { fl.classList.add('sf-sheetmin'); fl.innerHTML = sessArticleBarHTML(long); return; }
+  fl.classList.remove('sf-sheetmin');
+  fl.innerHTML = sessArticleTopHTML(long)
     + (famKey ? `<div class="sf-refl-fam">${esc(t(famKey))}</div>` : '')
     + (tt ? `<div class="sf-art-title">${esc(tt)}</div>` : '')
     + `<div class="sf-art-text">${esc(tx)}</div>`
-    + (e.src ? `<div class="sf-refl-src">${esc(e.src)}</div>` : '')
-    + (tx.length > SESS_REFL_LONG ? `<button type="button" class="sf-art-listen" data-sess-art="listen">${SESS_ART.listening ? '🔇 ' + esc(t('move.stopListen')) : '🔊 ' + esc(t('move.listen'))}</button>` : '');   /* 675: la escucha se pinta SOLO si el texto es largo — la frase corta abre esta misma hoja y nunca la gana */
+    + (e.src ? `<div class="sf-refl-src">${esc(e.src)}</div>` : '');
+}
+function sessArticleMin() {
+  if (!SESS_ART || SESS_ART.min) return;
+  SESS_ART.min = true;
+  sessArticlePaint();
+  const fl = $('sess-article-float');
+  if (fl) { fl.removeAttribute('role'); fl.removeAttribute('aria-modal'); }
+  try { coverSync(); } catch {}
+}
+function sessArticleUnmin() {
+  if (!SESS_ART || !SESS_ART.min) return;
+  SESS_ART.min = false;
+  const fl = $('sess-article-float');
+  if (fl) { fl.setAttribute('role', 'dialog'); fl.setAttribute('aria-modal', 'true'); }
+  sessArticlePaint();
+  try { coverSync(); } catch {}
 }
 function sessArticleClose() {
   if (SESS_ART && SESS_ART.listening) { try { moveAudioStop(); } catch {} }
   SESS_ART = null;
-  const fl = $('sess-article-float'); if (fl) { fl.style.display = 'none'; fl.innerHTML = ''; }
+  const fl = $('sess-article-float'); if (fl) { fl.style.display = 'none'; fl.innerHTML = ''; fl.classList.remove('sf-sheetmin'); fl.setAttribute('role', 'dialog'); fl.setAttribute('aria-modal', 'true'); }
   try { coverSync(); } catch {}
 }
 /* ── LA HOJA DEL MENSAJE (675): el texto completo del
    mensaje del día tras su línea plegada, con el molde
    de la hoja del artículo. El mensaje se deriva al
    abrir (shareMsgRevealedFor de hoy), como en la
-   línea; sin mensaje revelado no se abre. ── */
+   línea; sin mensaje revelado no se abre. Comparte
+   con la del artículo la cabecera de arriba y el
+   minimizar a barra (orden de Ronald, 2026-12-04);
+   el mensaje no tiene escucha en ninguna parte. ── */
 let SESS_MSG = null;
 function sessMsgOpen() {
   const msg = shareMsgRevealedFor(todayISO()); if (!msg) return;
-  SESS_MSG = { icon: msg.icon || '🌟', text: msg.text };
+  SESS_MSG = { icon: msg.icon || '🌟', text: msg.text, min: false };
+  const fl = $('sess-msg-float');
+  if (fl) { fl.setAttribute('role', 'dialog'); fl.setAttribute('aria-modal', 'true'); }
   sessMsgPaint();
-  const fl = $('sess-msg-float'); if (fl) fl.style.display = 'block';
+  if (fl) fl.style.display = 'block';
   try { coverSync(); } catch {}
 }
 function sessMsgPaint() {
   const fl = $('sess-msg-float'); if (!fl || !SESS_MSG) return;
-  fl.innerHTML = `<div class="sf-art-head"><span class="sf-art-lab">${esc(t('sess.dayMsg'))}</span><button type="button" class="sf-art-x" data-sess-msg="close" aria-label="${esc(t('move.close'))}">✕</button></div>`
+  if (SESS_MSG.min) {
+    fl.classList.add('sf-sheetmin');
+    fl.innerHTML = `<div class="sf-minbar"><button type="button" class="sf-minbar-main" data-sess-msg="unmin" aria-label="${esc(t('sess.barExpand'))}" title="${esc(t('sess.barExpand'))}"><span class="sf-minbar-lab">${esc(SESS_MSG.icon)} ${esc(t('sess.dayMsg'))}</span><span class="sb-chev" aria-hidden="true">⌃</span></button><button type="button" class="sf-art-x" data-sess-msg="close" aria-label="${esc(t('move.close'))}">✕</button></div>`;
+    return;
+  }
+  fl.classList.remove('sf-sheetmin');
+  fl.innerHTML = `<div class="sf-art-top"><div class="sf-art-head"><span class="sf-art-lab">${esc(t('sess.dayMsg'))}</span><span class="sf-art-btns"><button type="button" class="sf-art-min" data-sess-msg="min" aria-label="${esc(t('sess.minimize'))}" title="${esc(t('sess.minimize'))}">⌄</button><button type="button" class="sf-art-x" data-sess-msg="close" aria-label="${esc(t('move.close'))}">✕</button></span></div></div>`
     + `<div class="sf-msg"><span class="sf-msg-ic" aria-hidden="true">${esc(SESS_MSG.icon)}</span><span class="sf-msg-text">${esc(SESS_MSG.text)}</span></div>`;
+}
+function sessMsgMin() {
+  if (!SESS_MSG || SESS_MSG.min) return;
+  SESS_MSG.min = true;
+  sessMsgPaint();
+  const fl = $('sess-msg-float');
+  if (fl) { fl.removeAttribute('role'); fl.removeAttribute('aria-modal'); }
+  try { coverSync(); } catch {}
+}
+function sessMsgUnmin() {
+  if (!SESS_MSG || !SESS_MSG.min) return;
+  SESS_MSG.min = false;
+  const fl = $('sess-msg-float');
+  if (fl) { fl.setAttribute('role', 'dialog'); fl.setAttribute('aria-modal', 'true'); }
+  sessMsgPaint();
+  try { coverSync(); } catch {}
 }
 function sessMsgClose() {
   SESS_MSG = null;
-  const fl = $('sess-msg-float'); if (fl) { fl.style.display = 'none'; fl.innerHTML = ''; }
+  const fl = $('sess-msg-float'); if (fl) { fl.style.display = 'none'; fl.innerHTML = ''; fl.classList.remove('sf-sheetmin'); fl.setAttribute('role', 'dialog'); fl.setAttribute('aria-modal', 'true'); }
   try { coverSync(); } catch {}
 }
 /* ═══ AUTH-531 · LAS REFLEXIONES Y LAS LECTURAS, GRABADAS
@@ -41578,6 +41650,8 @@ document.addEventListener('click', ev => {
   const act = b.dataset.sessArt;
   if (act === 'open') { try { sessArticleOpen(); } catch {} }
   else if (act === 'close') { try { sessArticleClose(); } catch {} }
+  else if (act === 'min') { try { sessArticleMin(); } catch {} }
+  else if (act === 'unmin') { try { sessArticleUnmin(); } catch {} }
   else if (act === 'listen' && SESS_ART) {
     let e = null;
     try { e = moveActive().find(x => x.id === SESS_ART.id) || null; } catch {}
@@ -41602,6 +41676,8 @@ document.addEventListener('click', ev => {
   const act = b.dataset.sessMsg;
   if (act === 'open') { try { sessMsgOpen(); } catch {} }
   else if (act === 'close') { try { sessMsgClose(); } catch {} }
+  else if (act === 'min') { try { sessMsgMin(); } catch {} }
+  else if (act === 'unmin') { try { sessMsgUnmin(); } catch {} }
 });
 /* ═══ AUTH-425 · LA BARRA FINA DEL ENTRENO, RETIRADA
    (orden de Ronald, 2026-11-12 11:00 CST: «Quita la barra de
