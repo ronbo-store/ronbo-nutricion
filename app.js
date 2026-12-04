@@ -46103,6 +46103,41 @@ function sessTpLines(dc) {
   const burned = sessTpBurned(dc.plan && dc.plan.id);
   if (burned != null) out.push(`🔥 ${esc(t('sess.tp.kcal', { n: fmt(Math.round(burned)) }))}`);
   out.push(esc(t('sess.tp.cheer')));
+  /* TELED · LA REFLEXIÓN DEL DÍA RUEDA EN EL TELEPROMPTER
+     (orden de Ronald, 2026-12-04 12:51 CST: «quiero incluir
+     dentro de la información que va rodando como un
+     teleprompter allí abajo, allí en el medio, la reflexión
+     del día»): la rotación gana UNA pieza más — la Reflexión
+     de hoy — colocada en la posición CENTRAL de la
+     secuencia (índice floor(n/2) de la lista base, acotado
+     para no ser nunca la primera ni la última línea). Es
+     LA MISMA reflexión que pinta la línea «Reflexión de
+     hoy» de la sesión: sale de sessReflOfDay(), la misma
+     fuente y la misma selección del día; si ese día no hay
+     reflexión (banco vacío), la rotación queda byte a byte
+     como siempre — estado honesto, sin texto inventado.
+     La pieza lleva su rótulo de siempre y, si la tarjeta
+     tiene título, el título antes del texto; el texto va
+     ENTERO en la línea y es la caja — de altura fija, como
+     con cualquier línea — la que lo recorta al pintar: la
+     rotación ni se detiene ni se alarga por ella (el ritmo
+     sigue siendo SESS_TP_MS por línea; el ciclo solo dura
+     una línea más). El Mensaje del día NO entra: la orden
+     nombra solo la reflexión. Caso degenerado declarado:
+     con una sola línea base no existe el medio — la pieza
+     se añade al final (en el estado en que vive esta caja,
+     día completado, la base siempre trae ≥2 líneas: al
+     menos un ejercicio y el ánimo). */
+  try {
+    const r = sessReflOfDay();
+    if (r && r.text) {
+      const piece = `📖 <b>${esc(t('sess.reflToday'))}</b>: ` + (r.title ? `${esc(r.title)} — ` : '') + esc(r.text);
+      if (out.length >= 2) {
+        const mid = Math.min(Math.max(1, Math.floor(out.length / 2)), out.length - 1);
+        out.splice(mid, 0, piece);
+      } else out.push(piece);
+    }
+  } catch {}
   return out;
 }
 function sessTpSlotsHTML(lines, idx) {
