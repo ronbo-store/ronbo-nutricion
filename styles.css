@@ -9182,3 +9182,26 @@ body.swap-sheet-open #students-live-strip{display:none !important}
 .reorg-tile-pv { max-width: 100%; font-size: 13px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .reorg-tile-chat.unread .reorg-tile-pv { opacity: 1; font-weight: 600; }
 .ficha-doors .reorg-tile-chat .chat-badge { flex: none; }
+
+/* ═══ 655 · Glosario «Conoce tu equipo» ═══
+   La hoja del glosario es de la familia .act-float/.act-sheet
+   (index.html) con su velo propio, al z-index de la familia de
+   velos de hoja (46, como #libact-backdrop). La puerta de la
+   pestaña reutiliza la línea de la casa (.prog569-line); aquí
+   solo va lo propio: el velo, la fila de herramientas (Volver +
+   buscador gemelo), las líneas de grupo, la tarjeta y la lista
+   de ejercicios que despliega la pastilla. Todo objetivo
+   táctil ≥44 px. */
+#equip-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 46; }
+.equip-tools { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.equip-tools .search-box { width: 100%; box-sizing: border-box; min-height: 44px; }
+.equip-tools .search-box input { min-height: 44px; box-sizing: border-box; }
+#equip-back { align-self: flex-start; min-height: 44px; }
+.equip-doorline { margin-top: 10px; }
+.equip-foldline { margin-top: 10px; }
+.equip-card .equip-thumb { flex: none; }
+.equip-use { line-height: 1.35; }
+.equip-pill { min-height: 44px; }
+.equip-exlist { display: flex; flex-direction: column; margin-top: 8px; }
+.equip-exrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 6px 2px; background: none; border: 0; border-top: 1px solid #e7efed; font: inherit; font-size: 14.5px; text-align: left; color: #134e4a; cursor: pointer; width: 100%; box-sizing: border-box; }
+.equip-exrow:active { background: #f0fdfa; }
