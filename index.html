@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261204-quien">
+<link rel="stylesheet" href="styles.css?v=20261204-grupos">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2218,6 +2218,22 @@
     <p class="gnext-sheet-sub" id="gnext-sub"></p>
     <div id="gnext-body"></div>
   </div>
+  <!-- 653 · Pantalla de confirmación de grupo (diseño aprobado
+       en la 665 §4.3): nombra el grupo por su conteo, lo explica
+       en una línea, encadena los ejercicios marcados con
+       insignias 1–N y pregunta solo el descanso al final
+       (precargado a 90 s). Hermana de #gnext-float en la familia
+       .act-float/.act-sheet, con su velo propio. La pinta
+       grpCreateOpen (app.js); abrirla no escribe nada. -->
+  <div id="grp-backdrop" style="display:none"></div>
+  <div class="act-float act-sheet" id="grp-float" style="display:none" role="dialog" aria-modal="true" aria-label="Create group">
+    <div class="act-sheet-head"><h2 class="act-sheet-title" id="grp-title"></h2><button type="button" class="act-sheet-x" id="grp-x" aria-label="Close" data-i18n-aria="client.close">✕</button></div>
+    <p class="grp-head" id="grp-head"></p>
+    <p class="grp-explain" id="grp-explain"></p>
+    <div id="grp-chain"></div>
+    <label class="grp-rest-row"><span id="grp-rest-lab"></span><input type="number" id="grp-rest-inp" min="5" max="3600" step="5" inputmode="numeric"></label>
+    <div class="grp-foot"><button type="button" class="btn-ghost" id="grp-cancel"></button><button type="button" class="btn-primary" id="grp-confirm"></button></div>
+  </div>
   <!-- «Comparte tus logros» (Ronald, 2026-10-25): hoja flotante con
        las DOS tarjetas (meta del día / logros de la semana). La imagen
        se genera en el propio teléfono con Canvas desde los datos ya
@@ -3801,7 +3817,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261204-quien"></script>
+<script type="module" src="app.js?v=20261204-grupos"></script>
 
 </body>
 </html>
