@@ -8940,3 +8940,17 @@ body.swap-sheet-open #students-live-strip{display:none !important}
 .chat-row-pv{opacity:.7;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .chat-row.unread .chat-row-pv{opacity:1;font-weight:600}.chat-row-side{text-align:right;flex:none}
 .chat-row-time{font-size:12.5px;opacity:.65;display:block}.chat-guide ul{line-height:1.55}.chat-guide-close{min-height:52px;width:100%}
+
+/* ═══ MAPA DE LA BIBLIOTECA (paquete 654) ═══
+   La puerta (#libmap-door-box) reutiliza la línea plegada de la
+   casa (.prog569-line, 48 px); aquí solo van el marco del mapa
+   dentro de su pantalla y el sello de fechas (D4: datos en
+   grande, regeneración en pequeño). */
+#libmap-door-box .progress-hint { margin: 6px 2px 0; }
+.libmap-frame { width: 100%; height: calc(100dvh - 235px); min-height: 320px; border: 1px solid var(--line, #d8e2de); border-radius: 12px; background: #f4f6f5; display: block; box-sizing: border-box; }
+#libmap-sheet-stamp { font-size: 15px; }
+#libmap-sheet-stamp .libmap-stamp-big { font-size: 19px; font-weight: 800; color: var(--ink, #12211a); }
+.libmap-cfg-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line, #d8e2de); }
+.libmap-cfg-row .lc-name { flex: 1; min-width: 0; }
+.libmap-cfg-row select { min-height: 44px; max-width: 46%; }
+.libmap-cfg-row input[type="checkbox"] { width: 26px; height: 26px; flex: none; }

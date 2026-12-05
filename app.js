@@ -1798,8 +1798,11 @@ function paintFlagsBox() {
     const nf = { ...((FEATURE_FLAGS && FEATURE_FLAGS.flags) || {}) };
     ESC_FLAG_KEYS.forEach(k => { if (!(k in nf)) nf[k] = true; });
     nf[cb.dataset.flag] = cb.checked;
-    FEATURE_FLAGS = { flags: nf };
-    await setDoc(doc(db, 'app_settings', 'feature_flags'), { flags: nf, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid });
+    /* 654: el guardado CONSERVA los campos hermanos del documento
+       (libraryMapAccess vive en este mismo documento): sin el
+       merge, esta escritura sin merge lo borraría entero. */
+    FEATURE_FLAGS = { ...(FEATURE_FLAGS || {}), flags: nf };
+    await setDoc(doc(db, 'app_settings', 'feature_flags'), { flags: nf, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid }, { merge: true });
     await auditLog('flags', 'flags.updated', null, cb.dataset.flag + '=' + cb.checked);
     toast(t('esc.flagsSaved'));
     applyFeatureGates();
@@ -3320,6 +3323,7 @@ const ADMIN_SECTIONS = [
   { id: 'aiusage', sub: 'tech', titleKey: 'admuse.aiTitle', mount: admSecMountAiUsage, refresh: admUsageRefresh },
   { id: 'foodlib', sub: 'tech', titleKey: 'foodlib.adminTitle', mount: admSecMountFoodlib, refresh: admSecRefreshFoodlib },
   { id: 'flags', sub: 'tech', titleKey: 'esc.flagsTitle', mount: admSecMountFlags },
+  { id: 'libmap', sub: 'tech', titleKey: 'libmap.title', mount: admSecMountLibmap },
   { id: 'accesslog', sub: 'system', titleKey: 'nd2.title', mount: admSecMountAccessLog, refresh: admSecRefreshAccessLog },
   { id: 'limits', sub: 'system', titleKey: 'limreg.title', mount: admSecMountLimits, refresh: admSecRefreshLimits },
   { id: 'quotas', sub: 'system', titleKey: 'admq.title', mount: admSecMountQuotas, refresh: admQuotaRefresh },
@@ -3856,6 +3860,240 @@ document.addEventListener('click', e => {
 });
 { const x = document.getElementById('met-sheet-x'); if (x) x.onclick = () => metSheetClose(); }
 { const bk = document.getElementById('met-sheet-back'); if (bk) bk.onclick = () => metSheetClose(); }
+
+/* ════════════════════════════════════════════════════════════
+   MAPA DE LA BIBLIOTECA (paquete 654 — decisiones de Ronald,
+   2026-12-05, por voz). El mapa NO vive en la app (D1): lo sirve
+   el Worker (GET /admin/library-map) desde KV y aquí se monta en
+   un <iframe srcdoc> dentro de su pantalla propia
+   (#libmap-float), con el sello de D4 (fecha de los DATOS en
+   grande, fecha de regeneración en pequeño) y en el idioma de la
+   persona (D5: ?lang=). Se regenera solo a diario (D6; el
+   generador vive en la VM, fuera de la app).
+
+   ACCESO (D2 — los DOS mecanismos, configurables por Ronald
+   desde Administración, sección «Mapa de la biblioteca»):
+   (a) interruptores por GRUPO guardados como campo hermano
+       `libraryMapAccess.groups` del documento EXISTENTE
+       app_settings/feature_flags (ese docId ya está en las dos
+       listas de reglas → delta de reglas CERO; feature_flags lo
+       carga loadRolesX para TODA sesión, así que componer el
+       aviso no cuesta lecturas nuevas);
+   (b) interruptor INDIVIDUAL `libraryMapAccess` (true/false) en
+       el propio documento users/{uid} — la rama del propietario
+       de las reglas ya lo permite (no es campo de consentimiento)
+       → delta CERO — y MANDA sobre el grupo.
+   Grupos: admin (propietario o rol administrador), trainer
+   (rol entrenador), withTrainer (alumno con entrenador),
+   autonomous (alumno sin entrenador, selfTrainedOf) y plan
+   (nivel de plan de pago). HOY la app no tiene planes de pago
+   (los cobros empiezan en enero de 2027): libmapPlanOf no
+   encuentra campo de plan en ningún documento (verificado el
+   2026-12-05 sobre los 22 usuarios), así que el grupo «plan»
+   no empareja a nadie todavía; el interruptor queda listo y el
+   paquete de pagos futuro solo tiene que escribir `planLevel`
+   en el documento del usuario (o ampliar libmapPlanOf y su
+   gemelo del Worker a la vez).
+   Valores por defecto si la configuración no existe: admin y
+   trainer ENCENDIDOS (el acceso base de D1); el resto apagados.
+   La puerta de verdad es el Worker: evalúa lo mismo con la
+   cuenta de servicio y no entrega el HTML a quien no pase; el
+   reflejo de aquí solo compone la puerta y el aviso (D3) sin
+   gastar la llamada, como aierrLoad/metLoad.
+
+   PUERTA (D3): vive en la pestaña Biblioteca, FUERA de
+   #library-section (esa sección conserva sus puertas de rol),
+   y la pastilla se muestra a todos los roles (applyRoleTabs).
+   Quien no tiene acceso abre la pantalla y lee el aviso
+   compuesto desde la configuración VIVA (los grupos que Ronald
+   tenga encendidos), nunca texto fijo. ════════════════════ */
+const LIBMAP_GROUPS = ['admin', 'trainer', 'withTrainer', 'autonomous', 'plan'];
+function libmapCfg() {
+  const raw = (typeof FEATURE_FLAGS !== 'undefined' && FEATURE_FLAGS && FEATURE_FLAGS.libraryMapAccess) || null;
+  const g = (raw && raw.groups) || {};
+  return { groups: {
+    admin: g.admin !== false,
+    trainer: g.trainer !== false,
+    withTrainer: g.withTrainer === true,
+    autonomous: g.autonomous === true,
+    plan: g.plan === true } };
+}
+/* Nivel de plan de pago de una cuenta. HOY ningún documento trae
+   campo de plan (verificado 2026-12-05): devuelve siempre null y
+   el grupo «plan» no empareja a nadie. El paquete de pagos
+   escribirá `planLevel` cuando existan planes. */
+function libmapPlanOf(u) { return (u && u.planLevel) || null; }
+function libmapGroupOf(u, role, rel) {
+  if (!u) return null;
+  if (u.isOwner === true || role === 'administrador') return 'admin';
+  if (role === 'entrenador') return 'trainer';
+  if (role === 'usuario') {
+    if (libmapPlanOf(u)) return 'plan';
+    if (selfTrainedOf(u)) return 'autonomous';
+    const tuid = (rel && rel.trainerUid) || u.trainerUid || null;
+    if (tuid) return 'withTrainer';
+  }
+  return null;
+}
+/* Núcleo puro de la decisión (gemelo en el Worker: libmapDecide):
+   el ajuste individual manda; si no hay, manda el grupo. */
+function libmapDecide(u, role, rel, cfg) {
+  if (u && typeof u.libraryMapAccess === 'boolean') return { ok: u.libraryMapAccess, via: 'individual' };
+  const grp = libmapGroupOf(u, role, rel);
+  if (!grp) return { ok: false, via: null };
+  return { ok: !!(cfg && cfg.groups && cfg.groups[grp]), via: grp };
+}
+function libmapAccess() {
+  return libmapDecide(UDATA, ROLE, (typeof MY_REL !== 'undefined' ? MY_REL : null), libmapCfg());
+}
+function libmapDateLong(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  if (!m) return '';
+  const mon = (LANG === 'es' ? MESES_ES : MESES_EN)[Number(m[2]) - 1] || '';
+  if (LANG === 'es') return Number(m[3]) + ' de ' + mon + ' de ' + m[1];
+  return mon + ' ' + Number(m[3]) + ', ' + m[1];
+}
+/* Aviso de D3 compuesto desde la configuración viva (o desde la
+   lista que devuelva el Worker en su 403, si llega). */
+function libmapNeedHTML(needGroups) {
+  let on = Array.isArray(needGroups) ? needGroups.filter(g => LIBMAP_GROUPS.includes(g)) : null;
+  if (!on) { const cfg = libmapCfg(); on = LIBMAP_GROUPS.filter(g => cfg.groups[g]); }
+  if (!on.length) return `<div class="wempty">${esc(t('libmap.needNone'))}</div>`;
+  const list = on.map(g => esc(t('libmap.g.' + g))).join(' · ');
+  return `<div class="wempty">${esc(t('libmap.need'))}</div><p class="progress-hint" style="text-align:center">${list}</p>`;
+}
+function libmapDoorPaint() {
+  const box = $('libmap-door-box');
+  if (!box) return;
+  const acc = libmapAccess();
+  box.innerHTML = `<button type="button" class="prog569-line" data-libmap-open aria-expanded="false"><span class="p569-tx">🗺️ ${esc(t('libmap.title'))}</span><span class="p569-chev" aria-hidden="true">›</span></button>`
+    + `<p class="progress-hint">${esc(t(acc.ok ? 'libmap.doorHintAccess' : 'libmap.doorHintLocked'))}</p>`;
+}
+let LIBMAP_SEQ = 0;
+async function libmapCall() {
+  const ep = aiEndpoint();
+  if (!ep) throw new Error('libmap-net');
+  const tok = await auth.currentUser.getIdToken();
+  const r = await fetch(ep + '/admin/library-map?lang=' + (LANG === 'en' ? 'en' : 'es'), { headers: { Authorization: 'Bearer ' + tok } });
+  if (!r.ok) {
+    let need = null;
+    try { const j = await r.json(); if (j && Array.isArray(j.need)) need = j.need; } catch {}
+    const e = new Error('libmap-' + r.status);
+    e.need = need;
+    throw e;
+  }
+  return r.json();
+}
+async function libmapLoad() {
+  const body = $('libmap-sheet-body');
+  if (!body) return;
+  const stamp = $('libmap-sheet-stamp');
+  if (stamp) stamp.innerHTML = '';
+  /* Reflejo antes de llamar (molde de la casa): sin acceso, el
+     aviso se compone en el aparato y no se gasta la llamada; la
+     puerta de verdad sigue siendo el Worker. */
+  if (!libmapAccess().ok) { body.innerHTML = libmapNeedHTML(null); return; }
+  const seq = ++LIBMAP_SEQ;
+  body.innerHTML = `<div class="wempty">${esc(t('libmap.loading'))}</div>`;
+  try {
+    const data = await libmapCall();
+    if (seq !== LIBMAP_SEQ) return;
+    if (!data || !data.html) { body.innerHTML = `<div class="wempty">${esc(t('libmap.empty'))}</div>`; return; }
+    if (stamp && data.meta) {
+      stamp.innerHTML = `<span class="libmap-stamp-big">${esc(t('libmap.stampData').replace('{d}', libmapDateLong(data.meta.dataDate)))}</span>`
+        + `<br>${esc(t('libmap.stampRegen').replace('{d}', libmapDateLong(data.meta.generatedAt)))}`;
+    }
+    body.innerHTML = '';
+    const fr = document.createElement('iframe');
+    fr.className = 'libmap-frame';
+    fr.setAttribute('title', t('libmap.title'));
+    fr.srcdoc = data.html;
+    body.appendChild(fr);
+  } catch (e) {
+    if (seq !== LIBMAP_SEQ) return;
+    const msg = String((e && e.message) || '');
+    if (msg === 'libmap-403') { body.innerHTML = libmapNeedHTML(e.need); return; }
+    body.innerHTML = `<div class="wempty">${esc(t(msg === 'libmap-401' ? 'libmap.unauth' : 'libmap.error'))}</div>`;
+  }
+}
+function libmapSheetOpen() {
+  const f = $('libmap-float');
+  if (!f) return;
+  const tt = $('libmap-sheet-title');
+  if (tt) tt.textContent = t('libmap.title');
+  f.style.display = '';
+  document.querySelectorAll('[data-libmap-open]').forEach(b => b.setAttribute('aria-expanded', 'true'));
+  libmapLoad();
+}
+function libmapSheetClose() {
+  const f = $('libmap-float');
+  if (f) f.style.display = 'none';
+  document.querySelectorAll('[data-libmap-open]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  LIBMAP_SEQ++;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-libmap-open]')) libmapSheetOpen(); });
+{ const x = document.getElementById('libmap-sheet-x'); if (x) x.onclick = () => libmapSheetClose(); }
+{ const bk = document.getElementById('libmap-sheet-back'); if (bk) bk.onclick = () => libmapSheetClose(); }
+
+/* ---------- Configuración del mapa (Administración) ----------
+   Sección «Mapa de la biblioteca» (grupo Tech): los dos
+   mecanismos de D2. Los grupos se guardan en
+   app_settings/feature_flags.libraryMapAccess.groups con merge
+   (el documento y sus reglas ya existen: delta CERO); el ajuste
+   por persona escribe users/{uid}.libraryMapAccess con merge
+   (rama del propietario: delta CERO). La lista de personas sale
+   de ADMIN_USERS (loadAdmin ya la carga para el propietario). */
+function admSecMountLibmap(body) {
+  body.innerHTML = `<p class="progress-hint">${esc(t('libmap.cfgHint'))}</p><div id="libmap-cfg-box"></div>`;
+  libmapCfgPaint();
+}
+function libmapCfgPaint() {
+  const box = $('libmap-cfg-box');
+  if (!box) return;
+  const cfg = libmapCfg();
+  const grow = g => `<div class="libmap-cfg-row"><div class="lc-name"><b>${esc(t('libmap.g.' + g))}</b>${g === 'plan' ? `<br><span class="muted">${esc(t('libmap.cfgPlanNote'))}</span>` : ''}</div><label class="muted"><input type="checkbox" data-libmap-group="${g}" ${cfg.groups[g] ? 'checked' : ''}> ${esc(t('libmap.cfgOn'))}</label></div>`;
+  const users = (typeof ADMIN_USERS !== 'undefined' && Array.isArray(ADMIN_USERS)) ? ADMIN_USERS : [];
+  const prow = u => {
+    const grp = libmapGroupOf(u, u.role || 'usuario', null);
+    const cur = typeof u.libraryMapAccess === 'boolean' ? (u.libraryMapAccess ? 'yes' : 'no') : 'group';
+    return `<div class="libmap-cfg-row" data-libmap-prow="${esc(u.id)}"><div class="lc-name"><b>${esc(u.name || u.email || u.id)}</b><br><span class="muted">${esc(grp ? t('libmap.g.' + grp) : '—')}</span></div>`
+      + `<select data-libmap-user="${esc(u.id)}"><option value="group" ${cur === 'group' ? 'selected' : ''}>${esc(t('libmap.cfgModeGroup'))}</option><option value="yes" ${cur === 'yes' ? 'selected' : ''}>${esc(t('libmap.cfgModeYes'))}</option><option value="no" ${cur === 'no' ? 'selected' : ''}>${esc(t('libmap.cfgModeNo'))}</option></select></div>`;
+  };
+  box.innerHTML = `<h3 class="history-title">${esc(t('libmap.cfgGroups'))}</h3>`
+    + LIBMAP_GROUPS.map(grow).join('')
+    + `<h3 class="history-title">${esc(t('libmap.cfgPeople'))}</h3>`
+    + `<input type="search" id="libmap-cfg-search" placeholder="${esc(t('libmap.cfgSearch'))}" autocomplete="off">`
+    + `<div id="libmap-cfg-people">${users.map(prow).join('')}</div>`;
+  box.querySelectorAll('[data-libmap-group]').forEach(cb => cb.onchange = async () => {
+    const ng = { ...libmapCfg().groups };
+    ng[cb.dataset.libmapGroup] = cb.checked;
+    const val = { groups: ng, updatedAt: new Date().toISOString(), updatedBy: auth.currentUser ? auth.currentUser.uid : '' };
+    FEATURE_FLAGS = { ...(FEATURE_FLAGS || {}), libraryMapAccess: val };
+    await setDoc(doc(db, 'app_settings', 'feature_flags'), { libraryMapAccess: val }, { merge: true });
+    await auditLog('libmap', 'libmap.group', null, cb.dataset.libmapGroup + '=' + cb.checked);
+    toast(t('libmap.cfgSaved'));
+    try { libmapDoorPaint(); } catch {}
+  });
+  const search = $('libmap-cfg-search');
+  if (search) search.oninput = () => {
+    const q = search.value.trim().toLowerCase();
+    box.querySelectorAll('[data-libmap-prow]').forEach(row => {
+      const u = users.find(x => x.id === row.dataset.libmapProw);
+      const hay = ((u && (u.name || '')) + ' ' + ((u && u.email) || '')).toLowerCase();
+      row.style.display = (!q || hay.includes(q)) ? '' : 'none';
+    });
+  };
+  box.querySelectorAll('[data-libmap-user]').forEach(sel => sel.onchange = async () => {
+    const uid = sel.dataset.libmapUser;
+    const patch = sel.value === 'group' ? { libraryMapAccess: deleteField() }
+      : { libraryMapAccess: sel.value === 'yes' };
+    await setDoc(doc(db, 'users', uid), patch, { merge: true });
+    const u = users.find(x => x.id === uid);
+    if (u) { if (sel.value === 'group') delete u.libraryMapAccess; else u.libraryMapAccess = sel.value === 'yes'; }
+    await auditLog('libmap', 'libmap.user', uid, sel.value);
+    toast(t('libmap.cfgSaved'));
+  });
+}
 /* ════════════════════════════════════════════════════════════════════
    INFORME DE ATENCIÓN DE ENTRENADORES (punto 93 de la cola) — AUTH-193.
    Decisiones de Ronald (propuesta del 2026-11-02, decisiones cerradas
@@ -6745,7 +6983,11 @@ function applyRoleTabs() {
      (AUTH-2026-11-08-299): su puerta vive en Administración →
      Personas, solo del administrador, como la pastilla de antes. */
   const libTabBtn = document.querySelector('.main-tab[data-tab="library"]');
-  if (libTabBtn) libTabBtn.style.display = (ROLE === 'administrador' || ROLE === 'entrenador' || isAutonomousUser()) ? '' : 'none';
+  /* 654 (D3 de Ronald): la pastilla Biblioteca se ve para TODO el
+     mundo — dentro vive la puerta del mapa, visible para todos;
+     la sección de la biblioteca conserva sus puertas de rol de
+     siempre dentro de renderLibrary (no se toca). */
+  if (libTabBtn) libTabBtn.style.display = '';
   /* «Mi perfil» (AUTH-2026-11-06-286, orden de Ronald en el chat
      RONBO.NUTRI 2026-11-06 13:08 CST: «Todos los usuarios tienen
      que tener el botón de perfil»): la pastilla es de TODOS los
@@ -64177,6 +64419,10 @@ function switchTab(name) {
   if (ROLE !== 'usuario' && name === 'clients') loadClients();
   if ((ROLE === 'administrador' || ROLE === 'entrenador') && name === 'students') loadStudents();
   if ((ROLE === 'administrador' || ROLE === 'entrenador' || isAutonomousUser()) && name === 'library') renderLibrary();
+  /* 654: la puerta del mapa se pinta para TODOS los roles al
+     abrir la pestaña (también para el alumno corriente, a quien
+     renderLibrary no se le llama). */
+  if (name === 'library') { try { libmapDoorPaint(); } catch {} }
   if (name === 'profile') renderProfileView();
   /* «Administración» (AUTH-2026-10-28-069): la zona se pinta al
      ABRIR su vista — perezosa, como cuando vivía en «Mi perfil»:
