@@ -34159,11 +34159,104 @@ function execWeekEdit() {
    agregados al final. Cada item: { ex, kind:'plan'|'swap'|'add',
    slot (índice en el plan; -1 si agregado), from (el original,
    solo en 'swap') }. Sin cambios devuelve el plan tal cual. */
+/* ═══ 653 · SUPER SERIES Y GRUPOS DE TRABAJO (decisiones de
+   Ronald D1–D8, 2026-12-04): el grupo vive como CAMPO DEL DÍA
+   — training_plans.days[i].groups = [{ id, slots: [posiciones
+   en exercises[] de ESE día], descansoFinalSeg }] — y NUNCA
+   como bloque dentro de la lista de ejercicios (la forma
+   literal de la 665 §9.3 rompería los pintores vivos: corrección
+   C1 de la verificación). La membresía se ancla al PUESTO
+   (slot), no al exerciseId (hay ejercicios sin él, C5): el
+   cambio de ejercicio conserva puesto y membresía, el quitado
+   de hoy sale del grupo y un grupo de 1 se disuelve (D3). La
+   clase (biserie/triserie/circuito) se DERIVA del conteo al
+   pintar, como manda la 665 §4.3; no se guarda. La resolución
+   ocurre aquí, en el embudo único: cada ítem efectivo gana su
+   anotación `grp` (o ninguna) y ningún consumidor posicional
+   cambia de forma — marcas, registro, espejo y kcal no saben
+   qué es un grupo (D7). ═══ */
+function trainGrpNameKey(n) { return n === 2 ? 'grp.name2' : n === 3 ? 'grp.name3' : 'grp.nameN'; }
+function trainGrpName(n) { return t(trainGrpNameKey(n)); }
+/* 653 (D8): contexto de pintado de la marca de grupo — lo
+   arma la tarjeta del día en edición (y el foco del guiado)
+   JUSTO antes de pintar sus tarjetas compactas y lo apaga al
+   terminar; fuera de ese instante vale null y ninguna otra
+   superficie (ficha, historial, espejo) pinta marca alguna. */
+let GRP_PAINT = null;
+function trainGrpPaintInfo(it, di) {
+  if (!it || !it.grp) return null;
+  const r = trainGrpRoundOf(it.grp, di);
+  return { name: trainGrpName(it.grp.n), pos: it.grp.pos, n: it.grp.n, restSeg: it.grp.restSeg,
+    state: r ? (r.doneAll ? t('grp.done') : t('grp.round', { k: r.round })) : '' };
+}
+/* Anota los ítems efectivos con su grupo: resuelve los slots
+   del día contra la lista YA efectiva (swaps aplicados,
+   quitados filtrados, orden de hoy aplicado — la anotación es
+   por slot, así que el orden de pintado no la mueve). Un slot
+   reclamado por dos grupos lo gana el primero. Devuelve la
+   misma lista. */
+function trainGrpAnnotate(day, list) {
+  const groups = (day && Array.isArray(day.groups)) ? day.groups : [];
+  if (!groups.length || !Array.isArray(list) || !list.length) return list;
+  const bySlot = new Map();
+  list.forEach((it, ei) => { if (it && Number.isInteger(it.slot) && it.slot >= 0 && !bySlot.has(it.slot)) bySlot.set(it.slot, ei); });
+  const used = new Set();
+  groups.forEach(g => {
+    if (!g || !Array.isArray(g.slots)) return;
+    const members = [];
+    g.slots.forEach(s => {
+      if (!Number.isInteger(s) || used.has(s) || !bySlot.has(s)) return;
+      members.push(bySlot.get(s));
+    });
+    if (members.length < 2) return;   /* D3: el grupo de 1 se disuelve — y NO reclama sus slots: un grupo posterior válido puede usarlos */
+    members.forEach(ei => used.add(list[ei].slot));
+    members.sort((a, b) => (list[a].slot - list[b].slot));
+    const restSeg = (typeof g.descansoFinalSeg === 'number' && isFinite(g.descansoFinalSeg) && g.descansoFinalSeg > 0) ? Math.round(g.descansoFinalSeg) : 90;
+    members.forEach((ei, pos) => { list[ei].grp = { id: g.id || '', pos, n: members.length, restSeg, members: members.slice() }; });
+  });
+  return list;
+}
+/* La vuelta en curso de un grupo y si acaba de cerrarse una:
+   la vuelta k de un miembro es su serie k (D1 — cada ejercicio
+   conserva SUS series y sale del giro al terminarlas); la
+   frontera de series hechas es sessSetsFrontier. Devuelve
+   { round, closed, doneAll } sobre los miembros efectivos. */
+function trainGrpRoundOf(grp, di) {
+  if (!grp || !Array.isArray(grp.members) || !grp.members.length) return null;
+  const chkOf = ei => (typeof TRAIN_CHECKS !== 'undefined') ? TRAIN_CHECKS[di + ':' + ei] : null;
+  const fronts = grp.members.map(ei => { const c = chkOf(ei); return c ? sessSetsFrontier(c) : 0; });
+  const min = Math.min.apply(null, fronts);
+  const doneAll = grp.members.every(ei => { const c = chkOf(ei); return !!(c && c.done === true); });
+  /* Vuelta cerrada: todos los miembros llevan las MISMAS series
+     hechas y al menos una — el descanso del grupo toca ahora. */
+  const closed = min > 0 && fronts.every(f => f === min);
+  return { round: min + 1, closed, doneAll, fronts };
+}
+/* 653 (D1/D8): el siguiente miembro del grupo que toca tras
+   el ejercicio en foco — el siguiente por puesto con series
+   pendientes de ESTA vuelta (su frontera no va por delante
+   de la del foco); quien terminó sus series salió del giro.
+   null si no hay tal miembro (la vuelta se cerró o el foco
+   no está en grupo). Lo comparten la guía del foco y la hoja
+   de «los que siguen». */
+function trainGrpNextMember(eff, di, focusEi) {
+  const it = eff && eff[focusEi];
+  if (!it || !it.grp) return null;
+  const chkOf = ei => (typeof TRAIN_CHECKS !== 'undefined') ? TRAIN_CHECKS[di + ':' + ei] : null;
+  const doneOf = ei => { const c = chkOf(ei); return !!(c && c.done === true); };
+  const fFront = sessSetsFrontier(chkOf(focusEi));
+  for (let p = it.grp.pos + 1; p < it.grp.members.length; p++) {
+    const mei = it.grp.members[p];
+    if (doneOf(mei)) continue;
+    if (sessSetsFrontier(chkOf(mei)) <= fFront) return mei;
+  }
+  return null;
+}
 function trainEffectiveList(plan, di, iso) {
   const day = (plan && plan.days || [])[di] || {};
   const base = (day.exercises || []).map((ex, ei) => ({ ex, kind: 'plan', slot: ei }));
   const ed = plan ? trainEditsRead(plan.id, iso) : null;
-  if (!ed) return base;
+  if (!ed) return trainGrpAnnotate(day, base);
   const remSet = new Set(Array.isArray(ed.removed) ? ed.removed : []);
   const out = base.map(item => {
     const sw = ed.swaps[String(item.slot)];
@@ -34194,9 +34287,9 @@ function trainEffectiveList(plan, di, iso) {
     const byKey = new Map(out.map((it, i) => [keys[i], it]));
     const seq = ed.order.filter(k => byKey.has(k));
     keys.forEach(k => { if (!seq.includes(k)) seq.push(k); });
-    if (seq.length === out.length && seq.some((k, i) => k !== keys[i])) return seq.map(k => byKey.get(k));
+    if (seq.length === out.length && seq.some((k, i) => k !== keys[i])) return trainGrpAnnotate(day, seq.map(k => byKey.get(k)));
   }
-  return out;
+  return trainGrpAnnotate(day, out);
 }
 /* ¿Puede ESTA persona reordenar los ejercicios de su día desde su
    pantalla? La frase de Ronald (chat, 2026-11-03 12:41 CST):
@@ -38072,7 +38165,24 @@ function trainGuidedHTML(plan, day, di) {
   const chrono = trainChronoRead(plan.id);
   const elapsed = chrono ? Math.max(0, Math.round((Date.now() - chrono.start) / 60000)) : null;
   const goal = (typeof trainGoalMin === 'function') ? trainGoalMin() : null;
-  const sumEst = eff.reduce((s, it, ei) => s + guideEstMin(it.ex, chkOf(ei)), 0);
+  /* 653 (R4): la estimación del día con grupos — dentro del
+     grupo no corre descanso entre miembros (solo trabajo);
+     corre el descanso del grupo una vez por vuelta (las
+     vueltas del grupo = las series del miembro con más). */
+  const sumEst = (() => {
+    let s = 0; const seenGrp = new Set();
+    eff.forEach((it, ei) => {
+      if (!it.grp) { s += guideEstMin(it.ex, chkOf(ei)); return; }
+      s += Math.max(1, Math.round(guideSetsCount(it.ex, chkOf(ei)) * 40 / 60));
+      const gk = it.grp.members.join(',');
+      if (!seenGrp.has(gk)) {
+        seenGrp.add(gk);
+        const maxSets = Math.max.apply(null, it.grp.members.map(m => guideSetsCount(eff[m].ex, chkOf(m))));
+        s += Math.round(maxSets * it.grp.restSeg / 60);
+      }
+    });
+    return s;
+  })();
   const started = doneCount > 0 || eff.some((_, ei) => !!chkOf(ei)) || !!chrono;
   let metaLine;
   if (!started) metaLine = goal != null ? t('train.guide.estGoal', { min: sumEst, goal }) : t('train.guide.estTotal', { min: sumEst });
@@ -38117,7 +38227,7 @@ function trainGuidedHTML(plan, day, di) {
       const thumb = !photo ? ytThumbOf(trainExVideo(it.ex)) : '';
       const spec = [it.ex.sets, it.ex.reps].filter(Boolean).join(' × ');
       const isNow = ei2 === focus;
-      return `<div class="guide-stop${isNow ? ' is-now' : ''}"><span class="guide-stop-n">${ei2 + 1 + c2Off}</span>${photo ? `<img class="guide-stop-photo" src="${esc(photo)}" alt="" loading="lazy">` : (thumb ? `<img class="guide-stop-photo" src="${esc(thumb)}" alt="" loading="lazy">` : '')}<span class="guide-stop-mid"><span class="guide-stop-name">${esc(trainExName(it.ex))}</span>${spec ? `<span class="guide-stop-spec">${esc(spec)}</span>` : ''}${isNow ? `<span class="guide-stop-tag">${t('train.flow.nowFirst')}</span>` : ''}</span>${canDrag ? `<button type="button" class="guide-stop-grip" data-guide-grip="${di}:${ei2}" aria-label="${esc(t('train.custom.move'))}">⠿</button>` : ''}</div>`;
+      return `<div class="guide-stop${isNow ? ' is-now' : ''}${it.grp ? ' is-grp' : ''}"><span class="guide-stop-n">${ei2 + 1 + c2Off}</span>${photo ? `<img class="guide-stop-photo" src="${esc(photo)}" alt="" loading="lazy">` : (thumb ? `<img class="guide-stop-photo" src="${esc(thumb)}" alt="" loading="lazy">` : '')}<span class="guide-stop-mid"><span class="guide-stop-name">${esc(trainExName(it.ex))}</span>${spec ? `<span class="guide-stop-spec">${esc(spec)}</span>` : ''}${it.grp ? `<span class="guide-stop-grp">⛓ ${esc(trainGrpName(it.grp.n))} · ${esc(t('grp.ofN', { pos: it.grp.pos + 1, n: it.grp.n }))}</span>` : ''}${isNow ? `<span class="guide-stop-tag">${t('train.flow.nowFirst')}</span>` : ''}</span>${canDrag ? `<button type="button" class="guide-stop-grip" data-guide-grip="${di}:${ei2}" aria-label="${esc(t('train.custom.move'))}">⠿</button>` : ''}</div>`;
     }).join('');
     return `<h4>${esc(label)}</h4>`
       + trainCardio2WarmHTML(plan, di, undefined, { label: true })
@@ -38149,23 +38259,48 @@ function trainGuidedHTML(plan, day, di) {
        avance del foco no crea ni marca nada por sí solo. */
     if (chk && chk.done !== true && !TRAIN_FLOW[di + ':' + focus])
       TRAIN_FLOW[di + ':' + focus] = { st: 'open', face: Number.isInteger(chk.face) ? chk.face : null };
+    /* 653 (D8): la tarjeta en foco también lleva su marca de
+       grupo — el contexto de pintado vive solo para esta tarjeta. */
+    { const gi = trainGrpPaintInfo(eff[focus], di); GRP_PAINT = gi ? { di, map: { [focus]: gi } } : null; }
     let card = trainExCompactHTML(ex, di, focus, 'edit', null, null);
+    GRP_PAINT = null;
     card = card.replace('<div class="train-ex-card', `<div data-train-row="${di}:${focus}:edit" style="--stripe:#0fb5a3" class="train-ex-card`);
     const fi = G.order.indexOf(focus);
     let nextEi = null;
     for (let k = 1; k <= M; k++) { const cand = G.order[(fi + k) % M]; if (cand !== focus && !doneOf(cand)) { nextEi = cand; break; } }
+    /* 653 (D1/D8): si el foco está en un grupo, el siguiente
+       que la guía propone es el siguiente MIEMBRO del grupo
+       con series pendientes de ESTA vuelta — la alternancia
+       manda sobre el orden general; quien ya terminó sus
+       series salió del giro y no se propone (D1). */
+    let nextInGrp = false;
+    const focusGrp = eff[focus].grp || null;
+    if (focusGrp) {
+      const mei = trainGrpNextMember(eff, di, focus);
+      if (mei != null) { nextEi = mei; nextInGrp = true; }
+    }
     let restBanner = '';
     if (G.restFor === focus && doneCount > 0) {
-      const prevDone = [...G.order.slice(0, fi)].reverse().find(ei => doneOf(ei));
-      const restEx = prevDone != null ? eff[prevDone].ex : ex;
-      restBanner = `<div class="guide-rest"><span class="restbox"><span class="restbox-lab">${t('train.view.rest')}</span><span class="restbox-v">${guideRestSec(restEx)}</span><span class="restbox-u">${t('train.guide.restUnitLine')}</span></span><span class="guide-rest-next">${t('train.guide.restNext')}</span><button type="button" class="guide-rest-skip" data-guided-rest-skip="1">${t('train.guide.transSkip')}</button></div>`;
+      /* 653 (D5): si el foco abre una vuelta nueva de su grupo
+         (la anterior se cerró: todos los miembros con las
+         mismas series hechas), el cartel es el descanso DEL
+         GRUPO — su dato propio, informativo y saltable con el
+         mismo botón de siempre; sin cronómetro nuevo. */
+      const grpRound = focusGrp ? trainGrpRoundOf(focusGrp, di) : null;
+      if (focusGrp && grpRound && grpRound.closed && !grpRound.doneAll) {
+        restBanner = `<div class="guide-rest grp-rest"><span class="restbox"><span class="restbox-lab">${t('grp.restGroup')}</span><span class="restbox-v">${focusGrp.restSeg}</span><span class="restbox-u">${t('train.guide.restUnitLine')}</span></span><span class="guide-rest-next">${t('train.guide.restNext')}</span><button type="button" class="guide-rest-skip" data-guided-rest-skip="1">${t('train.guide.transSkip')}</button></div>`;
+      } else {
+        const prevDone = [...G.order.slice(0, fi)].reverse().find(ei => doneOf(ei));
+        const restEx = prevDone != null ? eff[prevDone].ex : ex;
+        restBanner = `<div class="guide-rest"><span class="restbox"><span class="restbox-lab">${t('train.view.rest')}</span><span class="restbox-v">${guideRestSec(restEx)}</span><span class="restbox-u">${t('train.guide.restUnitLine')}</span></span><span class="guide-rest-next">${t('train.guide.restNext')}</span><button type="button" class="guide-rest-skip" data-guided-rest-skip="1">${t('train.guide.transSkip')}</button></div>`;
+      }
     }
     focusHTML = `${restBanner}<div class="guide-focus"><span class="guide-tag">${t('train.guide.now')}</span>`
       + guideTimesHTML(ex, chk, di, focus)
       + card
       + (chk && chk.done === true ? '' : `<button type="button" class="guide-skip-btn" data-guided-skip="${di}:${focus}">${t('train.guide.skip')}</button>`)
       + (nextEi != null
-        ? `<button type="button" class="guide-next guide-next-btn" data-guide-next-open="${di}">${esc(t('train.guide.next', { name: trainExName(eff[nextEi].ex) }))} <span class="guide-next-chev" aria-hidden="true">›</span></button></div>`
+        ? `<button type="button" class="guide-next guide-next-btn" data-guide-next-open="${di}">${esc(nextInGrp ? t('grp.nextInGroup', { name: trainExName(eff[nextEi].ex) }) : t('train.guide.next', { name: trainExName(eff[nextEi].ex) }))} <span class="guide-next-chev" aria-hidden="true">›</span></button></div>`
         : `<div class="guide-next">${esc(t('train.guide.endNext'))}</div></div>`);
   }
   const c2OffS = trainCardio2ViewOf(trainCardio2Read(plan.id).warm) ? 1 : 0;   /* AUTH-481: desplazamiento del punto del calentamiento, como en la ruta sin empezar */
@@ -38248,7 +38383,12 @@ function guideNextList(plan, di) {
       && G.order.every(x => Number.isInteger(x) && x >= 0 && x < eff.length)) { order = G.order; pin = G.pin; }
   const focus = (pin != null && pin >= 0 && pin < eff.length) ? pin : order.find(ei => !doneOf(ei));
   if (focus == null) return [];
-  return order.filter(ei => ei !== focus && !doneOf(ei)).map(ei => ({ ei, it: eff[ei] }));
+  const list = order.filter(ei => ei !== focus && !doneOf(ei));
+  /* 653 (D8): con el foco en un grupo, el siguiente miembro
+     del grupo encabeza la hoja — es el que la guía propone. */
+  const nx = trainGrpNextMember(eff, di, focus);
+  if (nx != null) { const i = list.indexOf(nx); if (i > 0) { list.splice(i, 1); list.unshift(nx); } }
+  return list.map(ei => ({ ei, it: eff[ei] }));
 }
 function guideNextPaint() {
   const S = GNEXT; if (!S) return;
@@ -45046,6 +45186,11 @@ function trainFlowWire(box, plan) {
 function trainExCompactHTML(ex, di, ei, mode, de, mv) {
   const key = di + ':' + ei;
   const chk = mode === 'edit' ? TRAIN_CHECKS[key] : null;
+  /* 653 (D8): la marca del grupo en la lista — nombre por
+     conteo, puesto dentro del grupo y la vuelta en curso (o
+     «Grupo completado»); solo nace con el contexto de pintado
+     de la tarjeta en edición, nunca en ficha ni historial. */
+  const grpP = (mode === 'edit' && GRP_PAINT && GRP_PAINT.di === di) ? (GRP_PAINT.map[ei] || null) : null;
   const spec = [ex.sets, ex.reps].filter(Boolean).join(' × ');
   const photo = trainExPhoto(ex);
   const thumb = !photo ? ytThumbOf(trainExVideo(ex)) : '';
@@ -45079,9 +45224,10 @@ function trainExCompactHTML(ex, di, ei, mode, de, mv) {
         ? (de ? `<span class="ok-badge">✓ ${t('train.view.exDone')}${de.rpe ? ` · ${t('train.view.rpe')} ${esc(String(de.rpe))}` : ''}</span>` : '<span class="muted">—</span>')
         : ''}</div>
   </div>`;
-  return `<div class="train-ex-card train-ex-compact${(chk && chk.done === true) || de ? ' is-done' : (chk ? ' is-progress' : '')}"><div class="train-ex-top">${photo ? `<img class="train-ex-photo" src="${esc(photo)}" alt="" loading="lazy" data-train-photo="${esc(photo)}">` : (thumb ? `<img class="train-ex-photo" src="${esc(thumb)}" alt="" loading="lazy" data-yt-fb="gone" onerror="ytThumbErr(this)">` : '')}
+  return `<div class="train-ex-card train-ex-compact${(chk && chk.done === true) || de ? ' is-done' : (chk ? ' is-progress' : '')}${grpP ? ' is-grp' : ''}"><div class="train-ex-top">${photo ? `<img class="train-ex-photo" src="${esc(photo)}" alt="" loading="lazy" data-train-photo="${esc(photo)}">` : (thumb ? `<img class="train-ex-photo" src="${esc(thumb)}" alt="" loading="lazy" data-yt-fb="gone" onerror="ytThumbErr(this)">` : '')}
     <div class="train-ex-info">
       <div class="train-ex-name">${esc(trainExName(ex))}</div>
+      ${grpP ? `<div class="grp-line"><span class="grp-chip">⛓ ${esc(grpP.name)} · ${esc(t('grp.ofN', { pos: grpP.pos + 1, n: grpP.n }))}</span>${grpP.state ? `<span class="grp-state">${esc(grpP.state)}</span>` : ''}</div>` : ''}
       ${spec || ex.note ? `<div class="train-ex-spec">${esc(spec)}${ex.note ? `${spec ? ' · ' : ''}${esc(ex.note)}` : ''}</div>` : ''}
       ${mode === 'edit' ? trainPainMarkHTML(ex) : ''}
     </div>
@@ -50673,6 +50819,10 @@ async function trainViewPaint(light) {
     let exHtml;
     let nEx = (day.exercises || []).length;   /* AUTH-481: los ejercicios pintados mandan en la numeración de los puntos de cardio */
     if (mode === 'edit') { const effL = trainEffectiveList(plan, di); const canMv = trainReorderAllowed(); nEx = effL.length;
+      /* 653 (D8): la marca de grupo de la lista — el contexto
+         de pintado vive solo durante este pintado de tarjetas. */
+      const grpMapL = {}; effL.forEach((it, ei) => { const gi = trainGrpPaintInfo(it, di); if (gi) grpMapL[ei] = gi; });
+      GRP_PAINT = { di, map: grpMapL };
       /* AUTH-462 (D-B): con la ruta de la sesión viva, la lista
          se pinta en EL ORDEN DE LA RUTA — el saltado se ve al
          final, en el orden en que de verdad se va a hacer. Cada
@@ -50688,7 +50838,8 @@ async function trainViewPaint(light) {
       const ordL = guideListOrder(plan, di);
       if (ordL) exHtml = ordL.map((ei, pos) => trainExCompactHTML(effL[ei].ex, di, ei, 'edit', null, canMv && effL.length > 1 ? { first: pos === 0, last: pos === effL.length - 1, pos } : null)
         .replace('<div class="train-ex-card', `<div data-train-row="${di}:${ei}:edit" style="--stripe:${SHARE_W_PALETTE[ei % SHARE_W_PALETTE.length]}" class="train-ex-card`)).join('');
-      else exHtml = effL.map((it, ei) => trainExCompactHTML(it.ex, di, ei, 'edit', null, canMv && effL.length > 1 ? { first: ei === 0, last: ei === effL.length - 1, pos: ei } : null)).join(''); }
+      else exHtml = effL.map((it, ei) => trainExCompactHTML(it.ex, di, ei, 'edit', null, canMv && effL.length > 1 ? { first: ei === 0, last: ei === effL.length - 1, pos: ei } : null)).join('');
+      GRP_PAINT = null; }
     else if (mode === 'ficha') exHtml = (day.exercises || []).map((ex, ei) => trainExCompactHTML(ex, di, ei, 'ficha', null)).join('');
     else exHtml = trainDayCompactHistHTML(day, log, di);
     let tail = tailHTML;
@@ -61138,11 +61289,25 @@ async function tplApply(id) {
     });
     const tplDedup = planDedupList([], tplMapped);
     tplOmitted += tplDedup.omitted.length;
+    /* 653 (R2): TRANSPORTE de los grupos de la plantilla al
+       plan — los idx de la plantilla se traducen a las
+       posiciones que SOBREVIVEN a la deduplicación AUTH-348
+       (planDedupList conserva las referencias: el índice en
+       tplMapped se recupera por identidad); un grupo que
+       queda con menos de 2 miembros no viaja (D3). */
+    const keptIdx = tplDedup.kept.map(m => tplMapped.indexOf(m));
+    const tplGroups = (Array.isArray(d.groups) ? d.groups : []).map(g => {
+      if (!g || !Array.isArray(g.idx)) return null;
+      const slots = g.idx.map(i => keptIdx.indexOf(i)).filter(s => s >= 0);
+      if (slots.length < 2) return null;
+      return { id: '', slots, descansoFinalSeg: (typeof g.descansoFinalSeg === 'number' && isFinite(g.descansoFinalSeg) && g.descansoFinalSeg > 0) ? Math.round(g.descansoFinalSeg) : 90 };
+    }).filter(Boolean);
     daysBox.appendChild(planDayRow({
       label: LANG === 'es' ? (d.dia_nombre_es || d.dia_nombre_en || '') : (d.dia_nombre_en || d.dia_nombre_es || ''),
       freeDay: d.libre === true,
       sessionBlocks: blocksByDay[Number(d.dia_num)] || [],
       exercises: tplDedup.kept,
+      groups: tplGroups,
     }));
   });
   $('pl-title').value = tplField(tpl, 'nombre');
@@ -61486,6 +61651,21 @@ async function routineAssignDo(tplId, plan, di) {
       return e;
     });
     const dd = planDedupList(days[di].exercises, incoming);
+    /* 653 (R2): el grupo de la plantilla viaja también en esta
+       vía (asignar rutina a un día existente): los idx se
+       traducen a las posiciones anexadas que sobreviven a la
+       deduplicación, desplazadas por lo que el día ya tenía;
+       un grupo que queda con menos de 2 miembros no viaja. */
+    { const off = days[di].exercises.length;
+      const keptIdxR = dd.kept.map(m => incoming.indexOf(m));
+      const addGroups = (Array.isArray(day0.groups) ? day0.groups : []).map(g => {
+        if (!g || !Array.isArray(g.idx)) return null;
+        const slots = g.idx.map(i => keptIdxR.indexOf(i)).filter(s => s >= 0).map(s => off + s);
+        if (slots.length < 2) return null;
+        return { id: '', slots, descansoFinalSeg: (typeof g.descansoFinalSeg === 'number' && isFinite(g.descansoFinalSeg) && g.descansoFinalSeg > 0) ? Math.round(g.descansoFinalSeg) : 90 };
+      }).filter(Boolean);
+      if (addGroups.length) days[di].groups = [...(Array.isArray(days[di].groups) ? days[di].groups : []), ...addGroups];
+    }
     days[di].exercises = [...days[di].exercises, ...dd.kept];
     await addDoc(collection(db, 'training_plans'), { ...prev, isSnapshot: true, sourcePlanId: plan.id, snapshotAt: serverTimestamp(), active: false });
     await setDoc(ref, { days, updatedAt: serverTimestamp() }, { merge: true });
@@ -61495,6 +61675,17 @@ async function routineAssignDo(tplId, plan, di) {
   } catch (e) { failToast(e); }
 }
 
+/* 653 (R2): los grupos del día del editor en la forma de la
+   PLANTILLA — índices sobre los ejercicios tal como los
+   recogen tplCollectDraft/edexTplCollectDay (filas con nombre,
+   en orden): la plantilla guarda `groups: [{ idx, descansoFinalSeg }]`
+   y tplApply los traduce a slots del plan al volcar. */
+function planGrpTplDayGroups(dEl) {
+  if (!dEl || !dEl._grpState) return [];
+  planGrpSync(dEl);
+  const groups = (dEl._dayExtra && Array.isArray(dEl._dayExtra.groups)) ? dEl._dayExtra.groups : [];
+  return groups.map(g => ({ idx: g.slots.slice(), descansoFinalSeg: g.descansoFinalSeg }));
+}
 function tplCollectDraft() {
   const title = (($('pl-title') || {}).value || '').trim();
   const days = [], session = [];
@@ -61524,6 +61715,8 @@ function tplCollectDraft() {
     const num = di + 1;
     const tplDay = { dia_num: num, dia_nombre_es: LANG === 'es' ? label : '', dia_nombre_en: LANG === 'en' ? label : '', exercises: dEl._freeDay === true ? [] : exercises };
     if (dEl._freeDay === true) tplDay.libre = true;
+    /* 653 (R2): los grupos del día viajan a la plantilla. */
+    const ggC = planGrpTplDayGroups(dEl); if (ggC.length) tplDay.groups = ggC;
     days.push(tplDay);
     const blocks = dEl._sessionBlocks || [];
     if (blocks.length) {
@@ -61620,6 +61813,8 @@ function edexTplCollectDay(dEl) {
   });
   const tplDay = { dia_num: 1, dia_nombre_es: label, dia_nombre_en: label, exercises: dEl._freeDay === true ? [] : exercises };
   if (dEl._freeDay === true) tplDay.libre = true;
+  /* 653 (R2): los grupos del día viajan a la plantilla de un día. */
+  const ggD = planGrpTplDayGroups(dEl); if (ggD.length) tplDay.groups = ggD;
   const session = [];
   const blocks = dEl._sessionBlocks || [];
   if (blocks.length) {
@@ -62385,6 +62580,7 @@ function planExRow(ex) {
      defecto. Nada cambia en el guardado: lee los mismos campos. */
   return `<div class="pl-ex-row"${linked}${rw}>
     <div class="pl-ex-line">
+      <button type="button" class="pl-ex-grpmark" title="${t('grp.mark')}" aria-label="${t('grp.mark')}" aria-pressed="false">✓</button>
       <button type="button" class="pl-ex-drag" title="${t('train.f.drag')}" aria-label="${t('train.f.drag')}">⠿</button>
       <button type="button" class="pl-ex-media-btn${thumb ? ' has-photo' : ''}" title="${t('train.lib.media')}"><img class="pl-ex-thumb" alt=""${thumb ? ` src="${esc(thumb)}"` : ' style="display:none"'}><span class="pl-ex-media-ico" aria-hidden="true">🖼</span></button>
       <div class="pl-ex-main">
@@ -62394,6 +62590,7 @@ function planExRow(ex) {
       <input type="text" class="pl-ex-sets" placeholder="${t('train.f.sePh')}" title="${t('train.f.setsPh')}" value="${esc(ex.sets || '')}">
       <input type="text" class="pl-ex-reps" placeholder="${t('train.f.repPh')}" title="${t('train.f.repsPh')}" value="${esc(ex.reps || '')}">
       <input type="text" class="pl-ex-note" placeholder="${t('train.f.notePh')}" value="${esc(ex.note || '')}">
+      <span class="pl-ex-grpchip" hidden></span>
       <button type="button" class="btn-ghost btn-sm pl-ex-more" title="${t('train.f.more')}">⋯</button>
       <button type="button" class="btn-ghost btn-sm pl-ex-del" title="${t('train.f.remove')}">×</button>
     </div>
@@ -62484,6 +62681,148 @@ function planDayToggle(wrap) {
   if (wrap.classList.contains('is-folded')) planDayOpenOnly(wrap);
   else planDaySetFold(wrap, true);
 }
+/* ═══ 653 · GRUPOS EN EL EDITOR DE PLANES (D4): la creación
+   vive en el editor del día — modo «marcar ejercicios» sobre
+   las filas ya presentes y la pantalla de confirmación
+   aprobada en la 665 §4.3 (nombre por conteo, explicación en
+   una línea, ejercicios encadenados con insignias 1–N y el
+   descanso al final precargado a 90 s). El estado del editor
+   es por ELEMENTO de fila (wrap._grpState: [{ rows, restSeg }]):
+   arrastrar o reordenar filas no mueve la membresía, y la
+   sincronización a slots (planGrpSync) usa la MISMA extracción
+   del guardado (filas con nombre, en orden del DOM), así que
+   lo que viaja en _dayExtra — y por tanto en el guardado y en
+   Repetir — es siempre la foto exacta de lo que se guarda. Un
+   grupo que queda con menos de 2 miembros se disuelve (D3). ═══ */
+function planGrpNamedRows(wrap) {
+  return [...wrap.querySelectorAll('.pl-ex-row')].filter(r => { const i = r.querySelector('.pl-ex-name'); return i && i.value.trim(); });
+}
+function planGrpSync(wrap) {
+  if (!wrap) return;
+  const named = planGrpNamedRows(wrap);
+  const posOf = new Map(named.map((r, i) => [r, i]));
+  const out = [];
+  (wrap._grpState || []).forEach(g => {
+    const rows = (g.rows || []).filter(r => posOf.has(r)).sort((a, b) => posOf.get(a) - posOf.get(b));
+    if (rows.length < 2) return;
+    g.rows = rows;
+    out.push({ id: 'g' + (out.length + 1), slots: rows.map(r => posOf.get(r)), descansoFinalSeg: g.restSeg || 90 });
+  });
+  wrap._grpState = (wrap._grpState || []).filter(g => (g.rows || []).length >= 2);
+  if (out.length) { wrap._dayExtra = wrap._dayExtra || {}; wrap._dayExtra.groups = out; }
+  else if (wrap._dayExtra) delete wrap._dayExtra.groups;
+}
+function planGrpPaint(wrap) {
+  if (!wrap) return;
+  const box = wrap.querySelector('.pl-grp-box');
+  wrap.querySelectorAll('.pl-ex-row').forEach(r => {
+    r.classList.remove('is-grp');
+    const chip = r.querySelector('.pl-ex-grpchip');
+    if (chip) { chip.hidden = true; chip.textContent = ''; }
+    const mk = r.querySelector('.pl-ex-grpmark');
+    if (mk) { const on = !!(wrap._grpPick && wrap._grpPick.has(r)); mk.classList.toggle('is-on', on); mk.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  });
+  const named = planGrpNamedRows(wrap);
+  const domRows = [...wrap.querySelectorAll('.pl-ex-row')];
+  const blocks = (wrap._grpState || []).map((g, gi) => {
+    const rows = (g.rows || []).filter(r => domRows.includes(r)).sort((a, b) => domRows.indexOf(a) - domRows.indexOf(b));
+    if (rows.length < 2) return '';
+    const name = trainGrpName(rows.length);
+    rows.forEach((r, pos) => {
+      r.classList.add('is-grp');
+      const chip = r.querySelector('.pl-ex-grpchip');
+      if (chip) { chip.hidden = false; chip.textContent = '⛓ ' + name + ' ' + (pos + 1) + '/' + rows.length; }
+    });
+    const chain = rows.map((r, pos) => {
+      const nm = (r.querySelector('.pl-ex-name') || {}).value || '';
+      const st = (r.querySelector('.pl-ex-sets') || {}).value || '';
+      const rp = (r.querySelector('.pl-ex-reps') || {}).value || '';
+      const spec = [st, rp].filter(x => x && x.trim()).join(' × ');
+      return `<div class="pl-grp-item"><span class="pl-grp-badge">${pos + 1}</span><span class="pl-grp-name">${esc(nm)}</span>${spec ? `<span class="pl-grp-spec">${esc(spec)}</span>` : ''}</div>`;
+    }).join('');
+    return `<div class="pl-grp-block"><div class="pl-grp-head"><span class="grp-chip">⛓ ${esc(name)}</span><span class="pl-grp-rest">${esc(t('grp.restLine', { s: g.restSeg || 90 }))}</span><button type="button" class="btn-ghost btn-sm pl-grp-unmake" data-grp-unmake="${gi}">${esc(t('grp.unmake'))}</button></div><div class="pl-grp-chain">${chain}</div></div>`;
+  }).join('');
+  if (box) box.innerHTML = blocks;
+  void named;
+}
+function planGrpSig(wrap) {
+  if (!wrap || !(wrap._grpState || []).length) return '';
+  const named = planGrpNamedRows(wrap);
+  const posOf = new Map(named.map((r, i) => [r, i]));
+  return (wrap._grpState || []).map(g => (g.rows || []).filter(r => posOf.has(r)).map(r => posOf.get(r)).join(',') + '@' + (g.restSeg || 90)).join('/');
+}
+/* La pantalla de confirmación (665 §4.3): nombra y explica lo
+   que se va a crear y pregunta SOLO el descanso al final —
+   las vueltas no se preguntan: D1 las deriva de las series
+   de cada ejercicio. */
+let GRP_FLOAT = null;   // { wrap, rows }
+function grpNameArt(n, upper) {
+  const nm = trainGrpName(n);
+  if (upper) return (LANG === 'es' ? (n >= 4 ? 'un ' : 'una ') : 'a ') + nm.toUpperCase();
+  return (LANG === 'es' ? (n >= 4 ? 'el ' : 'la ') : 'the ') + nm.toLowerCase();
+}
+function grpCreateOpen(wrap, rows) {
+  GRP_FLOAT = { wrap, rows };
+  const n = rows.length;
+  const title = $('grp-title'); if (title) title.textContent = t('grp.create');
+  const head = $('grp-head'); if (head) head.textContent = t('grp.withN', { n, name: grpNameArt(n, true) });
+  const ex = $('grp-explain'); if (ex) ex.textContent = t('grp.explain');
+  const chain = $('grp-chain');
+  if (chain) chain.innerHTML = rows.map((r, pos) => {
+    const nm = (r.querySelector('.pl-ex-name') || {}).value || '';
+    const st = (r.querySelector('.pl-ex-sets') || {}).value || '';
+    const rp = (r.querySelector('.pl-ex-reps') || {}).value || '';
+    const spec = [st, rp].filter(x => x && x.trim()).join(' × ');
+    return `<div class="pl-grp-item"><span class="pl-grp-badge">${pos + 1}</span><span class="pl-grp-name">${esc(nm)}</span>${spec ? `<span class="pl-grp-spec">${esc(spec)}</span>` : ''}</div>`;
+  }).join('');
+  const lab = $('grp-rest-lab'); if (lab) lab.textContent = t('grp.restEnd');
+  const inp = $('grp-rest-inp'); if (inp) inp.value = 90;
+  const cf = $('grp-confirm'); if (cf) cf.textContent = t('grp.createWith', { name: grpNameArt(n, false), n });
+  const cc = $('grp-cancel'); if (cc) cc.textContent = t('grp.cancel');
+  const bd = $('grp-backdrop'); if (bd) bd.style.display = '';
+  const fl = $('grp-float'); if (fl) fl.style.display = '';
+}
+function grpCreateClose() {
+  GRP_FLOAT = null;
+  const bd = $('grp-backdrop'); if (bd) bd.style.display = 'none';
+  const fl = $('grp-float'); if (fl) fl.style.display = 'none';
+}
+function grpCreateConfirm() {
+  const S = GRP_FLOAT; if (!S) return;
+  const inp = $('grp-rest-inp');
+  let restSeg = inp ? parseInt(inp.value, 10) : 90;
+  if (!isFinite(restSeg) || restSeg < 5) restSeg = 90;
+  if (restSeg > 3600) restSeg = 3600;
+  S.wrap._grpState = S.wrap._grpState || [];
+  S.wrap._grpState.push({ rows: S.rows.slice(), restSeg });
+  planGrpPickExit(S.wrap);
+  planGrpSync(S.wrap);
+  planGrpPaint(S.wrap);
+  planTouched = true;
+  grpCreateClose();
+}
+function planGrpPickEnter(wrap) {
+  wrap._grpPick = new Set();
+  wrap.classList.add('grp-picking');
+  const hint = wrap.querySelector('.pl-grp-pickhint'); if (hint) hint.hidden = false;
+  const cf = wrap.querySelector('.pl-grp-confirm'); if (cf) cf.hidden = false;
+  const cx = wrap.querySelector('.pl-grp-pickx'); if (cx) cx.hidden = false;
+  const cr = wrap.querySelector('.pl-grp-create'); if (cr) cr.hidden = true;
+  planGrpPaint(wrap);
+}
+function planGrpPickExit(wrap) {
+  wrap._grpPick = null;
+  wrap.classList.remove('grp-picking');
+  const hint = wrap.querySelector('.pl-grp-pickhint'); if (hint) hint.hidden = true;
+  const cf = wrap.querySelector('.pl-grp-confirm'); if (cf) cf.hidden = true;
+  const cx = wrap.querySelector('.pl-grp-pickx'); if (cx) cx.hidden = true;
+  const cr = wrap.querySelector('.pl-grp-create'); if (cr) cr.hidden = false;
+  planGrpPaint(wrap);
+}
+{ const gx = $('grp-x'); if (gx) gx.onclick = () => grpCreateClose();
+  const gc = $('grp-cancel'); if (gc) gc.onclick = () => grpCreateClose();
+  const gf = $('grp-confirm'); if (gf) gf.onclick = () => grpCreateConfirm();
+  const gb = $('grp-backdrop'); if (gb) gb.onclick = () => grpCreateClose(); }
 function planDayRow(day) {
   day = day || { label: '', exercises: [{}] };
   const wrap = document.createElement('div');
@@ -62498,6 +62837,8 @@ function planDayRow(day) {
     <p class="progress-hint pl-day-free-note" style="display:none">${t('train.f.dayFreeNote')}</p>
     <div class="pl-day-blocks"></div>
     <div class="pl-exs">${(day.exercises && day.exercises.length ? day.exercises : [{}]).map(planExRow).join('')}</div>
+    <div class="pl-grp-bar"><button type="button" class="btn-ghost btn-sm pl-grp-create">⛓ ${t('grp.create')}</button><span class="pl-grp-pickhint" hidden>${t('grp.pickTitle')} · ${t('grp.pickHint')}</span><button type="button" class="btn-ghost btn-sm pl-grp-confirm" hidden>⛓ ${t('grp.create')}</button><button type="button" class="btn-ghost btn-sm pl-grp-pickx" hidden>✕</button></div>
+    <div class="pl-grp-box"></div>
     <button type="button" class="btn-ghost btn-sm pl-ex-add">${t('train.f.addEx')}</button>
     <button type="button" class="btn-ghost pl-day-tpl">${t('edex.saveDayTpl')}</button>
     </div>`;
@@ -62530,6 +62871,41 @@ function planDayRow(day) {
     srcExs.forEach((ex, ei) => { const rowEl = rowEls[ei]; if (!rowEl || !ex) return;
       const x = {}; Object.keys(ex).forEach(k => { if (!PLAN_EX_KNOWN.includes(k)) x[k] = ex[k]; });
       if (Object.keys(x).length) rowEl._extra = x; }); }
+  /* 653: el estado de grupos del editor nace del campo del día
+     (slots → elementos de fila, en el orden del día) y se pinta;
+     viaja de vuelta por _dayExtra vía planGrpSync. */
+  wrap._grpState = [];
+  if (Array.isArray(day.groups)) {
+    const rowElsG = [...wrap.querySelectorAll('.pl-ex-row')];
+    day.groups.forEach(g => {
+      if (!g || !Array.isArray(g.slots)) return;
+      const rows = g.slots.map(s => rowElsG[s]).filter(Boolean);
+      if (rows.length >= 2) wrap._grpState.push({ rows, restSeg: (typeof g.descansoFinalSeg === 'number' && isFinite(g.descansoFinalSeg) && g.descansoFinalSeg > 0) ? Math.round(g.descansoFinalSeg) : 90 });
+    });
+  }
+  planGrpPaint(wrap);
+  { const crB = wrap.querySelector('.pl-grp-create'); if (crB) crB.onclick = () => planGrpPickEnter(wrap);
+    const cfB = wrap.querySelector('.pl-grp-confirm'); if (cfB) cfB.onclick = () => {
+      const rows = [...wrap.querySelectorAll('.pl-ex-row')].filter(r => wrap._grpPick && wrap._grpPick.has(r));
+      if (rows.length < 2) { toast(t('grp.pickHint'), true); return; }
+      grpCreateOpen(wrap, rows);
+    };
+    const cxB = wrap.querySelector('.pl-grp-pickx'); if (cxB) cxB.onclick = () => planGrpPickExit(wrap);
+    wrap.addEventListener('click', e => {
+      const mk = e.target.closest ? e.target.closest('.pl-ex-grpmark') : null;
+      if (mk && wrap._grpPick) {
+        const row = mk.closest('.pl-ex-row');
+        if (row) { if (wrap._grpPick.has(row)) wrap._grpPick.delete(row); else wrap._grpPick.add(row); planGrpPaint(wrap); }
+        return;
+      }
+      const un = e.target.closest ? e.target.closest('[data-grp-unmake]') : null;
+      if (un) {
+        const gi = Number(un.dataset.grpUnmake);
+        if (Array.isArray(wrap._grpState) && wrap._grpState[gi]) { wrap._grpState.splice(gi, 1); planGrpSync(wrap); planGrpPaint(wrap); planTouched = true; }
+        return;
+      }
+      if (e.target.closest && e.target.closest('.pl-ex-del')) { setTimeout(() => { planGrpSync(wrap); planGrpPaint(wrap); }, 0); }
+    }); }
   wrap.querySelector('.pl-day-repeat').onclick = () => repeatDayInEditor(wrap);
   wrap.querySelector('.pl-day-tpl').onclick = () => edexTplOpen(wrap);
   renderDayBlocks(wrap);
@@ -62826,7 +63202,9 @@ function planSignature() {
       exs.push([q('.pl-ex-name'), q('.pl-ex-sets'), q('.pl-ex-reps'), q('.pl-ex-note'), q('.pl-ex-rest'), q('.pl-ex-warmup'), r.dataset.exid || '', r.dataset.rest || '', r.dataset.restEn || '', r.dataset.warmup || '', r.dataset.warmupEn || ''].join('|'));
     });
     const dl = dEl.querySelector('.pl-day-label');
-    days.push([(dl ? dl.value : ''), (dEl._sessionBlocks || []).length].join('#') + ':' + exs.join(';'));
+    /* 653: los grupos del día también firman — crear, deshacer
+       o cambiar un descanso cuenta como cambio sin guardar. */
+    days.push([(dl ? dl.value : ''), (dEl._sessionBlocks || []).length, planGrpSig(dEl)].join('#') + ':' + exs.join(';'));
   });
   return JSON.stringify([v('pl-title'), v('pl-notes'), v('pl-active'), v('pl-autoact'), v('pl-start'), v('pl-end'), v('pl-preset'), planCtx && planCtx.tplSource ? planCtx.tplSource.id : '', days.join('~')]);
 }
@@ -62926,6 +63304,10 @@ $('form-plan').addEventListener('submit', async e => {
   planSaveBtnBusy(true);
   const saveDone = () => { planSaveBusy = false; planSaveBtnBusy(false); };
   const days = [];
+  /* 653: sincronizar los grupos de cada día a sus slots ANTES
+     de extraer las filas — viajan por _dayExtra como cualquier
+     otro campo desconocido del día (custodia intacta). */
+  document.querySelectorAll('#pl-days .pl-day').forEach(dEl => { if (dEl._grpState) planGrpSync(dEl); });
   document.querySelectorAll('#pl-days .pl-day').forEach(dEl => {
     const label = dEl.querySelector('.pl-day-label').value.trim();
     const exercises = [];
@@ -64059,6 +64441,9 @@ async function repeatDayFromLogOpen(clientUid, log, plans) {
    DOM con la MISMA extracción del guardado (así la copia incluye
    lo que el entrenador ve, con sus campos genéricos pegados) --- */
 function repeatDayFromRow(dEl) {
+  /* 653: sincronizar los grupos del día a sus slots ANTES de
+     copiar — Repetir lleva el grupo entero por _dayExtra. */
+  if (dEl && dEl._grpState) planGrpSync(dEl);
   const label = dEl.querySelector('.pl-day-label').value.trim();
   const exercises = [];
   dEl.querySelectorAll('.pl-ex-row').forEach(r => {
