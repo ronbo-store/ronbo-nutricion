@@ -23791,6 +23791,7 @@ const VIEW_HOST_GETTERS = {
      núcleo su lista ya resuelta por idioma y abre la pantalla
      propia de la rutina; la autonomía decide la rama de la vista. */
   routinesList: () => routinesList, routineScreenOpen: () => routineScreenOpen,
+  equipOpen: () => equipOpen,
   isAutonomousUser: () => isAutonomousUser,
 };
 for (const _vk of Object.keys(VIEW_HOST_GETTERS)) {
@@ -23805,7 +23806,7 @@ for (const _vk of Object.keys(VIEW_HOST_GETTERS)) {
    precarga en segundo plano la hace el service worker (la URL va
    en su lista de cáscara con el sello), así que pedirla aquí suele
    ser leerla de la caché de la cáscara, sin red. */
-const VIEW_MODULE_URLS = { comms: './view-comms.js?v=20261123-detalle-alumno-estable', library: './view-library.js?v=20261123-repintado-p6' };
+const VIEW_MODULE_URLS = { comms: './view-comms.js?v=20261123-detalle-alumno-estable', library: './view-library.js?v=20261123-repintado-p6', equip: './view-equip.js?v=20261205-equipo' };
 const _viewMods = {};
 function viewLoad(name) {
   if (_viewMods[name]) return _viewMods[name];
@@ -59723,6 +59724,11 @@ const LIBADM_WRITE_ENABLED = true;
    nada — ninguna de las dos rutas fuerza la carga fuera de la
    apertura de la vista. */
 async function renderLibrary() { const m = await viewLoad('library'); return m.renderLibrary(); }
+/* 655 «Conoce tu equipo»: la puerta del glosario vive dentro de
+   la pestaña Biblioteca (D3) y la pinta la vista Biblioteca; su
+   toque llega aquí y carga la vista partida del glosario la
+   primera vez, como las demás puertas de vista. */
+async function equipOpen() { const m = await viewLoad('equip'); return m.equipOpen(); }
 function libViewRepaint() {
   if (!_viewMods.library) return;
   viewLoad('library').then(m => { try { m.libViewRepaint(); } catch {} }).catch(() => {});
