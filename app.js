@@ -12734,8 +12734,8 @@ function stuTrainSetsLine(de, pair) {
     const load = s ? trainLastTimeLoadText(s) : '';
     /* AUTH-417: la serie por tiempo enseña su tiempo hecho,
        no un «— reps». */
-    if (trainSetHistVal(s) != null) return `${t('train.d.set')} ${si + 1}: ${esc(trainSetHistVal(s))}${load ? ` · ${esc(load)}` : ''}`;
-    return `${t('train.d.set')} ${si + 1}: ${s && s.repsDone != null && s.repsDone !== '' ? esc(String(s.repsDone)) : '—'}${s && s.repsPlanned ? `/${esc(String(s.repsPlanned))}` : ''} ${t('train.d.repsPh')}${load ? ` · ${esc(load)}` : ''}`;
+    if (trainSetHistVal(s) != null) return `${t('train.d.set')} ${si + 1}: ${esc(trainSetHistVal(s))}${load ? ` · ${esc(load)}` : ''}${s && s.mk ? ` (${esc(trainMethodTagText(s))})` : ''}`;
+    return `${t('train.d.set')} ${si + 1}: ${s && s.repsDone != null && s.repsDone !== '' ? esc(String(s.repsDone)) : '—'}${s && s.repsPlanned ? `/${esc(String(s.repsPlanned))}` : ''} ${t('train.d.repsPh')}${load ? ` · ${esc(load)}` : ''}${s && s.mk ? ` (${esc(trainMethodTagText(s))})` : ''}`;
   });
   return `<div class="train-set-hist">${t('train.d.setsLabel')}: ${parts.join(' · ')}${pair && !de.sets.some(s => s && s.loadDetail) ? ` · ${esc(t('train.d.loadPerDb'))}` : ''}</div>`;
 }
@@ -31297,7 +31297,17 @@ function trainChecksRead(planId) {
             e: (typeof s.cd.e === 'number' && isFinite(s.cd.e) && s.cd.e > 0) ? Math.floor(s.cd.e * 1000) / 1000 : 0,
             ...(typeof s.cd.t0 === 'number' && isFinite(s.cd.t0) && s.cd.t0 > 0 ? { t0: Math.floor(s.cd.t0) } : {}),
             ...(s.cd.a30 === 1 ? { a30: 1 } : {}), ...(s.cd.a10 === 1 ? { a10: 1 } : {}),
-            ...(s.cd.f === 1 ? { f: 1 } : {}) } } : {}), ...tfDetailSpread(s) })) : [] };
+            ...(s.cd.f === 1 ? { f: 1 } : {}) } } : {}),
+          /* 652 · LA MARCA DEL MÉTODO (mk, con su % de bajada y
+             su descanso en segundos) sobrevive a la restauración
+             del borrador como pend/dot: sin ella, una recarga a
+             mitad de sesión perdería qué series son bajadas o
+             mini-bloques y la expansión se leería como series
+             normales sueltas. Saneada contra la lista cerrada
+             de marcas que trainMethodExpand emite. */
+          ...(typeof s.mk === 'string' && /^(act|(drop|rp|myo|clu)\d{1,2})$/.test(s.mk) ? { mk: s.mk } : {}),
+          ...(typeof s.mpct === 'number' && isFinite(s.mpct) && s.mpct > 0 && s.mpct <= 90 ? { mpct: Math.round(s.mpct) } : {}),
+          ...(typeof s.mrest === 'number' && isFinite(s.mrest) && s.mrest > 0 && s.mrest <= 600 ? { mrest: Math.floor(s.mrest) } : {}), ...tfDetailSpread(s) })) : [] };
       /* APROXIMACIÓN (paquete Iniciar ejercicio, 2026-10-30): el
          bloque de aproximación en curso viaja en el MISMO borrador
          local, saneado con la misma disciplina; sin la clave, la
@@ -34173,6 +34183,10 @@ function trainEffectiveList(plan, di, iso) {
        objeto producido es idéntico al de siempre. */
     const ex = { exerciseId: sw.exerciseId || null, name: sw.name || '', sets: item.ex.sets, reps: item.ex.reps };
     if (Number.isInteger(sw.variantIndex)) ex.variantIndex = sw.variantIndex;
+    /* 652 (F10): el método pasa al sustituto, como la variante;
+       sin método en el original, el objeto es el de siempre. */
+    const mthSw = planMethodOf(item.ex);
+    if (mthSw) ex.method = mthSw;
     return { ex, kind: 'swap', slot: item.slot, from: item.ex };
   }).filter(item => !remSet.has(item.slot));   /* QUITADOS DE HOY: el slot retirado no entra en la lista efectiva (su swap, si lo hay, queda guardado en la edición y vuelve al restaurar) */
   ed.added.forEach(a => {
@@ -35219,6 +35233,11 @@ async function trainManageReopen(plan, di, log) {
       /* AUTH-417: los segundos de una serie por tiempo
          vuelven al borrador al reabrir su día, como su hora. */
       ...(typeof s.secDone === 'number' && isFinite(s.secDone) && s.secDone > 0 ? { secDone: Math.floor(s.secDone) } : {}),
+      /* 652 (F10): la marca del método vuelve al borrador al
+         reabrir el día, como su hora y su tiempo. */
+      ...(typeof s.mk === 'string' && /^(act|(drop|rp|myo|clu)\d{1,2})$/.test(s.mk) ? { mk: s.mk } : {}),
+      ...(typeof s.mpct === 'number' && isFinite(s.mpct) && s.mpct > 0 ? { mpct: Math.round(s.mpct) } : {}),
+      ...(typeof s.mrest === 'number' && isFinite(s.mrest) && s.mrest > 0 ? { mrest: Math.floor(s.mrest) } : {}),
       ...tfDetailSpread(s)
     })) : trainDefaultSets(row.ex);
     const chk = { rpe: (typeof de.rpe === 'number' && isFinite(de.rpe)) ? de.rpe : null, sets, done: true };
@@ -42905,6 +42924,12 @@ async function trainCloseConfirm(plan, di) {
        sin variante elegida, la entrada es idéntica a la de siempre.
        Las reglas vivas no validan el interior de exercisesDone. */
     if (Number.isInteger(ex.variantIndex)) e.variantIndex = ex.variantIndex;
+    /* 652 (F10): el método ejecutado queda nombrado en la
+       entrada del registro; sin método, la entrada es byte a
+       byte la de siempre. El interior de exercisesDone no lo
+       validan las reglas vivas: sin delta de reglas. */
+    const mthDone = planMethodOf(ex);
+    if (mthDone) e.method = mthDone.k;
     if (c.rpe) e.rpe = c.rpe;
     /* AUTH-406: la cara por ejercicio viaja al registro
        con el resto de la entrada (el interior de exercisesDone
@@ -42952,6 +42977,16 @@ async function trainCloseConfirm(plan, di) {
            validan las reglas vivas (la misma lectura que
            markedAt): sin delta de reglas. */
         if (typeof s.secDone === 'number' && isFinite(s.secDone) && s.secDone > 0) out.secDone = Math.floor(s.secDone);
+        /* 652 (F10): la marca del método viaja al registro con
+           su % de bajada y su descanso en segundos; el Historial
+           la enseña junto a la serie. El interior de
+           exercisesDone no lo validan las reglas vivas (la misma
+           lectura que markedAt y secDone): sin delta de reglas. */
+        if (typeof s.mk === 'string' && /^(act|(drop|rp|myo|clu)\d{1,2})$/.test(s.mk)) {
+          out.mk = s.mk;
+          if (typeof s.mpct === 'number' && isFinite(s.mpct) && s.mpct > 0 && s.mpct <= 90) out.mpct = Math.round(s.mpct);
+          if (typeof s.mrest === 'number' && isFinite(s.mrest) && s.mrest > 0 && s.mrest <= 600) out.mrest = Math.floor(s.mrest);
+        }
         /* AUTH-2026-11-10-376 · CARGA CON DISCOS: el desglose viaja SOLO
            si su total coincide con la carga guardada — si el
            número cambió por otro camino, manda el número y el
@@ -43606,7 +43641,69 @@ function trainDefaultSets(ex) {
     const kg = ex.dictLoadUnit === 'lb' ? ex.dictLoad * UNIT_LB_KG : ex.dictLoad;
     lv = String(uRound1(massToDisplay(kg)));
   }
-  return Array.from({ length: trainPlannedSets(ex) }, () => ({ repsPlanned: String((ex && ex.reps) || ''), repsDone: '', loadVal: lv }));
+  const base = Array.from({ length: trainPlannedSets(ex) }, () => ({ repsPlanned: String((ex && ex.reps) || ''), repsDone: '', loadVal: lv }));
+  return trainMethodExpand(ex, base, lv);
+}
+/* ═══ 652 · LA EJECUCIÓN DEL MÉTODO (F3/F5/F6/F7): la siembra
+   entrega las series YA EXPANDIDAS, cada una con su marca `mk`
+   (bajada/mini-bloque/bloque/activación) que los pintores
+   enseñan como rótulo y el cierre copia al registro (F10).
+   TOPE VIVO DE 12 SERIES: la expansión NUNCA pasa de 12 filas
+   en total — Drop/Rest-Pause añaden hasta llenar; Myo-Reps
+   reestructura (1 activación + hasta 11 mini-series); Cluster
+   parte serie a serie en orden y se detiene al llegar a 12
+   (resolución declarada del borde R3 de la verificación). Sin
+   método o ejercicio no apto (F9), la siembra es la de siempre,
+   byte a byte. ═══ */
+function trainMethodExpand(ex, base, lv) {
+  const m = planMethodOf(ex);
+  if (!m || !planMethodOk(ex) || !base.length) return base;
+  const n = base.length;
+  const room = 12 - n;
+  if (m.k === 'pyramid') {
+    /* F6: pirámide de REPETICIONES (el editor no receta carga):
+       el techo sale del número mayor de las reps del plan. */
+    const nums = String((ex && ex.reps) || '').match(/\d+/g);
+    if (!nums) return base;
+    const top = Math.max.apply(null, nums.map(Number));
+    return base.map((s, i) => ({ ...s, repsPlanned: String(Math.max(1, m.dir === 'asc' ? top - m.step * (n - 1 - i) : top - m.step * i)) }));
+  }
+  if (m.k === 'drop') {
+    const cnt = Math.min(m.drops, room);
+    const lvN = parseFloat(lv);
+    for (let i = 1; i <= cnt; i++) {
+      const dl = isFinite(lvN) && lvN > 0 ? String(uRound1(lvN * Math.pow(1 - m.pct / 100, i))) : lv;
+      base.push({ repsPlanned: String((ex && ex.reps) || ''), repsDone: '', loadVal: dl, mk: 'drop' + i, mpct: m.pct });
+    }
+    return base;
+  }
+  if (m.k === 'restpause') {
+    /* F7: solo tras la última serie. */
+    const cnt = Math.min(m.blocks, room);
+    for (let i = 1; i <= cnt; i++) base.push({ repsPlanned: '', repsDone: '', loadVal: lv, mk: 'rp' + i, mrest: m.restSec });
+    return base;
+  }
+  if (m.k === 'myo') {
+    /* F7 + F12: activación (las reps del plan) + mini-series
+       con la receta precargada; reestructura el ejercicio. */
+    const cnt = Math.min(m.blocks, 11);
+    const out = [{ ...base[0], mk: 'act' }];
+    for (let i = 1; i <= cnt; i++) out.push({ repsPlanned: String(m.miniReps), repsDone: '', loadVal: lv, mk: 'myo' + i, mrest: m.restSec });
+    return out;
+  }
+  if (m.k === 'cluster') {
+    const repsNum = parseInt((String((ex && ex.reps) || '').match(/\d+/) || [])[0], 10);
+    if (!Number.isInteger(repsNum) || repsNum < 2) return base;
+    const expandOne = s => {
+      const blocks = Math.ceil(repsNum / m.blockReps);
+      return Array.from({ length: blocks }, (_, bi) => ({ ...s, repsPlanned: String(Math.min(m.blockReps, repsNum - m.blockReps * bi)), mk: 'clu' + (bi + 1), ...(bi > 0 ? { mrest: m.restSec } : {}) }));
+    };
+    if (m.scope === 'last') return base.slice(0, n - 1).concat(expandOne(base[n - 1])).slice(0, 12);
+    let out = [];
+    for (const s of base) { out = out.concat(expandOne(s)); if (out.length >= 12) break; }
+    return out.slice(0, 12);
+  }
+  return base;
 }
 let TRAIN_LIB_CTX = '';        // ctx ya re-pintado tras cargar la biblioteca
 let TRAIN_ALIGN_DISMISSED = false;  // el aviso no insiste en la misma sesión
@@ -43803,6 +43900,26 @@ function restDispOf(ex) {
   if (/^[\d\s.,–-]+$/.test(raw)) return raw + ' s';
   return raw;
 }
+/* 652: la línea de prescripción del método (nombre + sus
+   números), la misma en la tarjeta de la sesión y en el
+   Historial, que pintan trainExInfoHTML. */
+function trainMethodLine(ex, m) {
+  const name = t('train.m.' + m.k);
+  if (m.k === 'drop') return `${name} · ${t('train.m.lineDrop', { drops: m.drops, pct: m.pct })}`;
+  if (m.k === 'restpause') return `${name} · ${t('train.m.lineRestPause', { blocks: m.blocks, rest: m.restSec })}`;
+  if (m.k === 'myo') return `${name} · ${t('train.m.lineMyo', { blocks: m.blocks, reps: m.miniReps, rest: m.restSec })}`;
+  if (m.k === 'cluster') return `${name} · ${t('train.m.lineCluster', { reps: m.blockReps, rest: m.restSec })}`;
+  if (m.k === 'pyramid') {
+    const nums = String((ex && ex.reps) || '').match(/\d+/g);
+    if (nums) {
+      const top = Math.max.apply(null, nums.map(Number));
+      const n = trainPlannedSets(ex);
+      const seq = Array.from({ length: n }, (_, i) => Math.max(1, m.dir === 'asc' ? top - m.step * (n - 1 - i) : top - m.step * i));
+      return `${name} · ${seq.join('-')}`;
+    }
+  }
+  return name;
+}
 function trainExInfoHTML(ex) {
   const photo = trainExPhoto(ex), video = trainExVideo(ex);
   const thumb = !photo ? ytThumbOf(video) : '';
@@ -43810,6 +43927,8 @@ function trainExInfoHTML(ex) {
   const rest = restDispOf(ex);
   const warm = LANG === 'es' ? (ex.warmup || ex.warmup_en || '') : (ex.warmup_en || ex.warmup || '');
   const det = [];
+  const mth652 = planMethodOf(ex);
+  if (mth652 && planMethodOk(ex)) det.push(`${t('train.m.label')}: ${trainMethodLine(ex, mth652)}`);
   if (warm) det.push(`${t('train.view.warmup')}: ${warm}`);
   if (rest) det.push(`${t('train.view.rest')}: ${rest}`);
   return `${photo ? `<img class="train-ex-photo" src="${esc(photo)}" alt="" loading="lazy" data-train-photo="${esc(photo)}">` : (thumb ? `<img class="train-ex-photo" src="${esc(thumb)}" alt="" loading="lazy" data-yt-fb="gone" onerror="ytThumbErr(this)">` : '')}
@@ -43819,6 +43938,48 @@ function trainExInfoHTML(ex) {
       ${det.length ? `<div class="train-ex-sub">${esc(det.join(' · '))}</div>` : ''}
       ${video ? `<button type="button" class="btn-ghost btn-sm train-ex-video" data-train-video="${esc(video)}">▶ ${t('train.lib.video')}</button>` : ''}
     </div>`;
+}
+/* 652: el rótulo de una serie expandida por el método, desde
+   su marca `mk` (vale igual para el borrador, la tarjeta, el
+   flujo y el registro: la marca viaja con la serie). */
+function trainMethodTagText(s) {
+  if (!s || typeof s.mk !== 'string') return '';
+  const mk = s.mk;
+  const num = (mk.match(/\d+/) || [])[0];
+  let base = '';
+  if (mk === 'act') base = t('train.m.tagAct');
+  else if (mk.indexOf('drop') === 0) base = t('train.m.tagDrop') + (num ? ' ' + num : '');
+  else if (mk.indexOf('rp') === 0 || mk.indexOf('myo') === 0) base = t('train.m.tagMini') + (num ? ' ' + num : '');
+  else if (mk.indexOf('clu') === 0) base = t('train.m.tagBlock') + (num ? ' ' + num : '');
+  if (!base) return '';
+  if (typeof s.mpct === 'number' && s.mpct > 0) base += ' · −' + s.mpct + ' %';
+  if (typeof s.mrest === 'number' && s.mrest > 0) base += ' · ' + t('train.m.restWord') + ' ' + s.mrest + ' s';
+  return base;
+}
+/* F5: la bajada enseña siempre su meta «−25 %» (en el rótulo)
+   y, cuando la serie anterior ya trae carga anotada, también
+   la cifra exacta que toca (la cadena de bajadas aplica el %
+   sobre la carga anterior real o calculada). Sin carga en
+   ninguna serie anterior, no hay cifra que enseñar. */
+function trainMethodDropTarget(sets, si) {
+  const s = sets && sets[si];
+  if (!s || typeof s.mk !== 'string' || s.mk.indexOf('drop') !== 0) return '';
+  const own = parseFloat(s.loadVal);
+  if (isFinite(own) && own > 0) return '';
+  const pct = typeof s.mpct === 'number' && s.mpct > 0 ? s.mpct : 25;
+  let cur = null;
+  for (let i = 0; i < si; i++) {
+    const lv = parseFloat(sets[i] && sets[i].loadVal);
+    if (isFinite(lv) && lv > 0) cur = lv;
+    else if (cur != null && sets[i] && typeof sets[i].mk === 'string' && sets[i].mk.indexOf('drop') === 0) cur = cur * (1 - pct / 100);
+  }
+  if (cur == null) return '';
+  return ' → ' + String(uRound1(cur * (1 - pct / 100))) + ' ' + UNIT_PREFS.mass;
+}
+function trainMethodTagHTML(s, sets, si) {
+  const tx = trainMethodTagText(s);
+  if (!tx) return '';
+  return ` <span class="tf-mtag">${esc(tx + (sets ? trainMethodDropTarget(sets, si) : ''))}</span>`;
 }
 function trainExCardHTML(ex, di, ei) {
   const key = di + ':' + ei;
@@ -43836,7 +43997,7 @@ function trainExCardHTML(ex, di, ei) {
   const setsHtml = sets ? `${(!crit0C || trainTimedHasLoad(ex)) ? `<div class="train-sets-unit"><span class="train-sets-unit-lab">${esc(t('units.mass'))}${esc(loadKindHeadSuffix(ex))}</span>${trainUnitSelHTML()}</div>` : ''}<div class="train-sets">${sets.map((s, si) => {
       const crit = trainTimedOf(ex, s);
       return `
-      <div class="train-set-row${s.pend === true ? ' is-sug' : ''}"><span class="train-set-n">${t('train.d.set')} ${si + 1}${s.repsPlanned ? ` · ${esc(s.repsPlanned)}` : ''}${s.pend === true ? ` <span class="tf-sug-tag">${esc(t('train.sets.suggested'))}</span>` : ''}</span>
+      <div class="train-set-row${s.pend === true ? ' is-sug' : ''}"><span class="train-set-n">${t('train.d.set')} ${si + 1}${s.repsPlanned ? ` · ${esc(s.repsPlanned)}` : ''}${s.pend === true ? ` <span class="tf-sug-tag">${esc(t('train.sets.suggested'))}</span>` : ''}${trainMethodTagHTML(s, sets, si)}</span>
         ${crit ? trainTimerChipHTML(ex, s, key, si, false) : `<input type="number" inputmode="decimal" min="0" class="train-set-in" data-train-set-reps="${key}:${si}" placeholder="${t('train.d.repsPh')}" value="${esc(s.repsDone)}" aria-label="${t('train.d.repsPh')}">`}
         ${!crit || trainTimedHasLoad(ex) ? `<input type="number" inputmode="decimal" min="0" step="any" class="train-set-in" data-train-set-load="${key}:${si}" placeholder="${t('train.d.loadPh')}" value="${esc(s.loadVal)}" aria-label="${t('train.d.loadPh')}">
         <span class="train-set-unit">${esc(UNIT_PREFS.mass)}</span>` : ''}</div>`; }).join('')}
@@ -43860,8 +44021,8 @@ function trainDayHistHTML(day, log) {
        visor desde el canónico kg (módulo H). v1 no trae series. */
     const setsLine = de && Array.isArray(de.sets) && de.sets.length
       ? `<div class="train-set-hist">${t('train.d.setsLabel')}: ${de.sets.map((s, si) => trainSetHistVal(s) != null
-        ? `${t('train.d.set')} ${si + 1}: ${esc(trainSetHistVal(s))}${typeof s.loadKg === 'number' ? ` · ${esc(fmtMass(s.loadKg))}` : ''}`
-        : `${t('train.d.set')} ${si + 1}: ${s.repsDone != null && s.repsDone !== '' ? esc(String(s.repsDone)) : '—'}${s.repsPlanned ? `/${esc(String(s.repsPlanned))}` : ''} ${t('train.d.repsPh')}${typeof s.loadKg === 'number' ? ` · ${esc(fmtMass(s.loadKg))}` : ''}`).join(' · ')}</div>` : '';
+        ? `${t('train.d.set')} ${si + 1}: ${esc(trainSetHistVal(s))}${typeof s.loadKg === 'number' ? ` · ${esc(fmtMass(s.loadKg))}` : ''}${s.mk ? ` (${esc(trainMethodTagText(s))})` : ''}`
+        : `${t('train.d.set')} ${si + 1}: ${s.repsDone != null && s.repsDone !== '' ? esc(String(s.repsDone)) : '—'}${s.repsPlanned ? `/${esc(String(s.repsPlanned))}` : ''} ${t('train.d.repsPh')}${typeof s.loadKg === 'number' ? ` · ${esc(fmtMass(s.loadKg))}` : ''}${s.mk ? ` (${esc(trainMethodTagText(s))})` : ''}`).join(' · ')}</div>` : '';
     return trainRowWithMark(`<div class="train-ex-card is-hist">${trainExInfoHTML(ex)}
     <div class="train-ex-side">${de
       ? `<span class="ok-badge">✓ ${t('train.view.exDone')}${de.rpe ? ` · ${t('train.view.rpe')} ${esc(String(de.rpe))}` : ''}</span>`
@@ -44419,7 +44580,7 @@ function trainFlowSetsHTML(ex, key, chk) {
   /* AUTH-495: el botón de plegado cierra el área, tras «+ Añadir serie». */
   const doneF = sets.length ? flowAreaDoneBtnHTML('sets', key) : '';
   return `${head}<div class="train-sets">${sets.map((s, si) => `
-      <div class="train-set-row${s.pend === true ? ' is-sug' : ''}"><span class="train-set-n">${t('train.d.set')} ${si + 1}${s.repsPlanned ? ` · ${esc(s.repsPlanned)}` : ''}${s.pend === true ? ` <span class="tf-sug-tag">${esc(t('train.sets.suggested'))}</span>` : ''}</span>
+      <div class="train-set-row${s.pend === true ? ' is-sug' : ''}"><span class="train-set-n">${t('train.d.set')} ${si + 1}${s.repsPlanned ? ` · ${esc(s.repsPlanned)}` : ''}${s.pend === true ? ` <span class="tf-sug-tag">${esc(t('train.sets.suggested'))}</span>` : ''}${trainMethodTagHTML(s, sets, si)}</span>
         <span class="tf-chips" data-tf-chips="card:${key}:${si}">${tfChipsHTML('card:' + key, si, s, ex)}</span>${sets.length > 1 ? `<button type="button" class="tf-set-del flow-set-del" data-flow-set-del="${key}:${si}" aria-label="${t('train.sets.remove')}">✕</button>` : ''}</div>`).join('')}
     </div>${addRowF}${doneF}`;
 }
@@ -49481,6 +49642,9 @@ function progSyntheticEntry(ex, c) {
     if (s.repsDone !== '' && s.repsDone != null && !isNaN(rd)) out.repsDone = rd;
     const lv = parseFloat(s.loadVal);
     if (s.loadVal !== '' && s.loadVal != null && isFinite(lv) && lv >= 0) { out.loadKg = massToCanonical(lv); out.loadOriginal = lv; out.loadUnitOriginal = UNIT_PREFS.mass; }
+    /* 652 (F10): la proyección sintética copia la marca del
+       método como el escritor del registro. */
+    if (typeof s.mk === 'string' && /^(act|(drop|rp|myo|clu)\d{1,2})$/.test(s.mk)) out.mk = s.mk;
     return out;
   });
   const e = { done: true };
@@ -51609,6 +51773,11 @@ function trainTodayWire(box, W) {
           /* AUTH-2026-11-10-376: el desglose vuelve con la serie (saneado);
              sin él, la serie restaurada es la de un solo número
              de siempre. */
+          /* 652 (F10): la marca del método vuelve también al
+             deshacer el cierre. */
+          ...(typeof s.mk === 'string' && /^(act|(drop|rp|myo|clu)\d{1,2})$/.test(s.mk) ? { mk: s.mk } : {}),
+          ...(typeof s.mpct === 'number' && isFinite(s.mpct) && s.mpct > 0 ? { mpct: Math.round(s.mpct) } : {}),
+          ...(typeof s.mrest === 'number' && isFinite(s.mrest) && s.mrest > 0 ? { mrest: Math.floor(s.mrest) } : {}),
           ...tfDetailSpread(s)
         })) : trainDefaultSets(row.ex);
         TRAIN_CHECKS[diU + ':' + ei] = { rpe: (typeof de.rpe === 'number' && isFinite(de.rpe)) ? de.rpe : null, sets, done: true };
@@ -60745,6 +60914,7 @@ function wirePlanExDrag(scope) {
 }
 function wirePlanExRows(scope) {
   wirePlanVariantGlobal();
+  wirePlanMethodGlobal();
   wirePlanExDel(scope);
   wirePlanExDrag(scope);
   wirePlanExMedia(scope);
@@ -62313,7 +62483,7 @@ let planCtx = null;
    fallo) NO se pierde: planDayRow lo pega a su fila DOM (_extra /
    _dayExtra) y el guardado lo restituye — la copia que viaja por
    el editor es GENÉRICA (objeto entero), no una lista blanca. */
-const PLAN_EX_KNOWN = ['name', 'sets', 'reps', 'note', 'exerciseId', 'photoUrl', 'videoUrl', 'rest', 'rest_en', 'warmup', 'warmup_en'];
+const PLAN_EX_KNOWN = ['name', 'sets', 'reps', 'note', 'exerciseId', 'photoUrl', 'videoUrl', 'rest', 'rest_en', 'warmup', 'warmup_en', 'method'];
 const PLAN_DAY_KNOWN = ['label', 'exercises', 'sessionBlocks', 'freeDay'];
 function wirePlanExDel(scope) { scope.querySelectorAll('.pl-ex-del').forEach(b => b.onclick = () => b.closest('.pl-ex-row').remove()); }
 /* FUNCIÓN DE VARIANTES · RECETA EN EL PLAN (V-4, 2026-10-30): la
@@ -62350,6 +62520,110 @@ function wirePlanVariantGlobal() {
     row._extra = row._extra || {};
     if (sel.value === '') delete row._extra.variantIndex;
     else row._extra.variantIndex = parseInt(sel.value, 10);
+  });
+}
+/* ═══ 652 · MÉTODOS DE ENTRENAMIENTO (decisiones F1–F12 de
+   Ronald, 2026-12-04): un campo «Método» por ejercicio DEL PLAN
+   (F1: vive en el ejercicio del plan, no en la ficha; F2: uno
+   solo por ejercicio, «Sin método» por defecto). El método se
+   guarda como objeto plano en ex.method y SE EJECUTA en la
+   sesión: trainDefaultSets siembra las series ya expandidas
+   con su rótulo (F3). Los descansos del método van como número
+   escrito (F4: sin cronómetro nuevo). Solo en el editor de
+   planes (F8: las plantillas de rutinas NO lo cosechan — sus
+   dos colectores no leen estos controles y tplItemPour no lo
+   vierte). training_plans no valida la forma interior de los
+   ejercicios: delta de reglas CERO. ═══ */
+const PLAN_MTH_KINDS = ['drop', 'restpause', 'myo', 'pyramid', 'cluster'];
+function planMethodSan(raw) {
+  if (!raw || typeof raw !== 'object' || !PLAN_MTH_KINDS.includes(raw.k)) return null;
+  const num = (v, def, min, max) => { const n = Math.round(Number(v)); return isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
+  if (raw.k === 'drop') return { k: 'drop', drops: num(raw.drops, 2, 1, 5), pct: num(raw.pct, 25, 5, 50) };
+  if (raw.k === 'restpause') return { k: 'restpause', restSec: num(raw.restSec, 20, 5, 120), blocks: num(raw.blocks, 3, 1, 6) };
+  if (raw.k === 'myo') return { k: 'myo', miniReps: num(raw.miniReps, 4, 1, 10), restSec: num(raw.restSec, 25, 5, 120), blocks: num(raw.blocks, 4, 1, 11) };
+  if (raw.k === 'pyramid') return { k: 'pyramid', dir: raw.dir === 'asc' ? 'asc' : 'desc', step: num(raw.step, 2, 1, 5) };
+  return { k: 'cluster', blockReps: num(raw.blockReps, 2, 1, 10), restSec: num(raw.restSec, 20, 5, 120), scope: raw.scope === 'last' ? 'last' : 'all' };
+}
+function planMethodOf(ex) { return planMethodSan(ex && ex.method); }
+/* F9: sin método en ejercicios por tiempo, por rondas o sin
+   series — la misma detección de tiempo de la casa (repsKind
+   'time' o texto con seg/min) y «rondas» en el texto de series. */
+function planMethodOk(ex) {
+  if (!ex) return false;
+  const sets = String(ex.sets || '');
+  if (/ronda/i.test(sets)) return false;
+  const n = parseInt((sets.match(/\d+/) || [])[0], 10);
+  if (!Number.isInteger(n) || n < 1) return false;
+  const reps = String(ex.reps || '');
+  if (!/\d/.test(reps)) return false;
+  if (ex.repsKind === 'time') return false;
+  if (/\d+\s*(seg|sec|min)\b/i.test(reps)) return false;
+  return true;
+}
+function planMethodParamsHTML(m) {
+  const inp = (mp, lab, v, min, max) => `<label class="pl-mth-plab">${esc(t(lab))} <input type="number" class="pl-mth-p" data-mp="${mp}" min="${min}" max="${max}" value="${v}"></label>`;
+  if (m.k === 'drop') return inp('drops', 'train.m.drops', m.drops, 1, 5) + inp('pct', 'train.m.pct', m.pct, 5, 50);
+  if (m.k === 'restpause') return inp('blocks', 'train.m.blocks', m.blocks, 1, 6) + inp('restSec', 'train.m.restSec', m.restSec, 5, 120);
+  if (m.k === 'myo') return `<span class="pl-mth-act">${esc(t('train.m.actNote'))}</span>` + inp('blocks', 'train.m.blocks', m.blocks, 1, 11) + inp('miniReps', 'train.m.miniReps', m.miniReps, 1, 10) + inp('restSec', 'train.m.restSec', m.restSec, 5, 120);
+  if (m.k === 'pyramid') return `<label class="pl-mth-plab">${esc(t('train.m.dir'))} <select class="pl-mth-p" data-mp="dir"><option value="desc"${m.dir === 'desc' ? ' selected' : ''}>${esc(t('train.m.dirDesc'))}</option><option value="asc"${m.dir === 'asc' ? ' selected' : ''}>${esc(t('train.m.dirAsc'))}</option></select></label>` + inp('step', 'train.m.step', m.step, 1, 5);
+  return inp('blockReps', 'train.m.blockReps', m.blockReps, 1, 10) + inp('restSec', 'train.m.restSec', m.restSec, 5, 120)
+    + `<label class="pl-mth-plab">${esc(t('train.m.scope'))} <select class="pl-mth-p" data-mp="scope"><option value="all"${m.scope === 'all' ? ' selected' : ''}>${esc(t('train.m.scopeAll'))}</option><option value="last"${m.scope === 'last' ? ' selected' : ''}>${esc(t('train.m.scopeLast'))}</option></select></label>`;
+}
+function planMethodRowHTML(ex) {
+  ex = ex || {};
+  /* F9 en el editor: el selector NI APARECE en ejercicios por
+     tiempo, por rondas o aún sin series/repeticiones — en su
+     sitio va la nota honesta de cada caso. */
+  if (!String(ex.sets || '').trim() && !String(ex.reps || '').trim())
+    return `<div class="pl-ex-mth"><span class="pl-mth-note">${esc(t('train.m.needSets'))}</span></div>`;
+  if (!planMethodOk(ex))
+    return `<div class="pl-ex-mth"><span class="pl-mth-note">${esc(t('train.m.notApplicable'))}</span></div>`;
+  const m = planMethodOf(ex);
+  const k = m ? m.k : '';
+  const opt = (v, lab) => `<option value="${v}"${v === k ? ' selected' : ''}>${esc(lab)}</option>`;
+  return `<div class="pl-ex-mth"><label class="pl-mth-lab">${esc(t('train.m.label'))} <select class="pl-mth-sel">${opt('', t('train.m.none'))}${opt('drop', t('train.m.drop'))}${opt('restpause', t('train.m.restpause'))}${opt('myo', t('train.m.myo'))}${opt('pyramid', t('train.m.pyramid'))}${opt('cluster', t('train.m.cluster'))}</select></label>${m ? ` <span class="pl-mth-params">${planMethodParamsHTML(m)}</span>` : ''}${m ? `<div class="pl-mth-help">${esc(t('train.m.help'))}</div>` : ''}</div>`;
+}
+function planMethodCaptureRow(row) {
+  const sel = row && row.querySelector('.pl-mth-sel');
+  if (!sel || !sel.value) return null;
+  const raw = { k: sel.value };
+  row.querySelectorAll('.pl-mth-p').forEach(i => { raw[i.dataset.mp] = i.value; });
+  return raw;
+}
+/* La cosecha del método desde la fila: sin selector, sin
+   elección o ejercicio no apto (F9, leído de los inputs vivos
+   de series/reps) → null y el campo no nace en el guardado. */
+function planMethodReadRow(row) {
+  const raw = planMethodCaptureRow(row);
+  if (!raw) return null;
+  const sets = (row.querySelector('.pl-ex-sets') || {}).value || '';
+  const reps = (row.querySelector('.pl-ex-reps') || {}).value || '';
+  if (!planMethodOk({ sets, reps })) return null;
+  return planMethodSan(raw);
+}
+function planMethodSyncRow(row, fresh) {
+  const slot = row && row.querySelector('.pl-mth-slot');
+  if (!slot) return;
+  const sets = (row.querySelector('.pl-ex-sets') || {}).value || '';
+  const reps = (row.querySelector('.pl-ex-reps') || {}).value || '';
+  let method = null;
+  if (fresh) { const sel = row.querySelector('.pl-mth-sel'); method = sel && sel.value ? { k: sel.value } : null; }
+  else method = planMethodCaptureRow(row);
+  slot.innerHTML = planMethodRowHTML({ sets, reps, method });
+}
+let PLAN_MTH_WIRED = false;
+function wirePlanMethodGlobal() {
+  if (PLAN_MTH_WIRED) return; PLAN_MTH_WIRED = true;
+  document.addEventListener('change', e => {
+    const el = e.target;
+    if (!el || !el.closest) return;
+    if (el.closest('.pl-mth-sel')) { const row = el.closest('.pl-ex-row'); if (row) { planMethodSyncRow(row, true); planTouched = true; } return; }
+    if (el.closest('.pl-mth-p')) planTouched = true;
+  });
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (!el || !el.closest) return;
+    if (el.closest('.pl-ex-sets') || el.closest('.pl-ex-reps')) { const row = el.closest('.pl-ex-row'); if (row) planMethodSyncRow(row, false); }
   });
 }
 function planExRow(ex) {
@@ -62407,6 +62681,7 @@ function planExRow(ex) {
         <button type="button" class="btn-ghost btn-sm pl-ex-btr">🧍 ${t('train.btr.btn')}</button>
         <span class="pl-ex-variant-slot">${planVariantSelectHTML(ex)}</span>
       </div>
+      <div class="pl-mth-slot">${planMethodRowHTML(ex)}</div>
     </div>
     <div class="pl-ex-subst-box"></div>
     <div class="pl-ex-btr-box"></div>
@@ -62952,6 +63227,12 @@ $('form-plan').addEventListener('submit', async e => {
       if (restEn) ex.rest_en = restEn;
       if (warm) ex.warmup = warm;
       if (warmEn) ex.warmup_en = warmEn;
+      /* 652 · MÉTODOS: la elección de la fila se cosecha como
+         campo del ejercicio (PLAN_EX_KNOWN); sin elección o
+         ejercicio no apto (F9), el campo no nace. Las plantillas
+         de rutinas NO pasan por aquí (F8). */
+      const mth652 = planMethodReadRow(r);
+      if (mth652) ex.method = mth652;
       /* REPETIR: restitución de los campos no conocidos que viajan
          pegados a la fila (copia genérica, ver planDayRow). */
       if (r._extra) Object.keys(r._extra).forEach(k => { if (!(k in ex)) ex[k] = JSON.parse(JSON.stringify(r._extra[k])); });
@@ -64078,6 +64359,10 @@ function repeatDayFromRow(dEl) {
     if (restEn) ex.rest_en = restEn;
     if (warm) ex.warmup = warm;
     if (warmEn) ex.warmup_en = warmEn;
+    /* 652 · MÉTODOS: Repetir cosecha el método como el guardado
+       del plan (misma lectura de la fila). */
+    const mth652r = planMethodReadRow(r);
+    if (mth652r) ex.method = mth652r;
     if (r._extra) Object.keys(r._extra).forEach(k => { if (!(k in ex)) ex[k] = repeatClone(r._extra[k]); });
     exercises.push(ex);
   });
