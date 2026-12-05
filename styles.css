@@ -481,6 +481,19 @@ table.whist { min-width: 640px; }
 }
 .pl-ex-sub { display: flex; gap: 6px; }
 .pl-ex-sub input { flex: 1; min-width: 0; font-size: 12.5px; }
+/* 652 · MÉTODOS: la fila del método dentro de la franja «⋯» del
+   editor de planes — selector y parámetros en línea, nota
+   honesta cuando el ejercicio no admite método (F9). */
+.pl-ex-mth { margin-top: 8px; font-size: 12.5px; color: #475569; }
+.pl-mth-lab { font-weight: 600; }
+.pl-mth-sel { min-height: 44px; font-size: 13px; margin-left: 4px; }
+.pl-mth-params { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.pl-mth-plab { display: inline-flex; align-items: center; gap: 4px; }
+.pl-mth-p { min-height: 44px; font-size: 13px; }
+input.pl-mth-p { width: 64px; }
+.pl-mth-act { font-style: italic; }
+.pl-mth-note { font-style: italic; }
+.pl-mth-help { margin-top: 4px; font-size: 11.5px; color: #64748b; }
 
 /* ===== constructor visual (§5.1): explorador en rejilla dentro del
    editor, miniatura de fila y resaltado de la fila recién añadida ===== */
@@ -2216,6 +2229,9 @@ body { padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inse
 .tf-set-del { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 1px solid #f3c2c2; background: #fff; color: #b3261e; font-size: 13px; line-height: 1; cursor: pointer; font-family: inherit; }
 .flow-set-del { width: 44px; height: 44px; font-size: 16px; }   /* AUTH-528: en la tarjeta de edición el ✕ de quitar serie va al tamaño grande de la casa (44 px de toque) */
 .tf-sug-tag { display: inline-block; padding: 1px 7px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 10.5px; font-weight: 700; letter-spacing: .02em; vertical-align: middle; }
+/* 652: el rótulo de la serie de método (bajada, mini-bloque,
+   bloque, activación), pastilla hermana de la de «sugerida». */
+.tf-mtag { display: inline-block; padding: 1px 7px; border-radius: 999px; background: #e0e7ff; color: #3730a3; font-size: 10.5px; font-weight: 700; letter-spacing: .02em; vertical-align: middle; }
 .train-set-row.is-sug .tf-chip { opacity: .55; }
 .train-set-row.is-sug .train-set-in { opacity: .6; }
 #tf-sets-add { margin-top: 6px; }
