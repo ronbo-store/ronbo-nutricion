@@ -29359,6 +29359,15 @@ function asstBubble(who, text, isErr, faceUrl) {
   log.appendChild(row);
   const body = $('asst-body'); if (body) body.scrollTop = body.scrollHeight;
 }
+/* 657 (D5): pintar y DECIR el mismo texto — las confirmaciones
+   deterministas del Coach (organizar el día y los pisos de ajustes/
+   registro de la 636) se oyen tal como se ven, con la misma fuente
+   i18n. Los errores NO se dicen (isErr). El silencio de la hoja
+   (ASST.muted) manda, porque asstSpeak ya lo respeta. */
+function asstBubbleSay(text, isErr) {
+  asstBubble('bot', text, isErr);
+  if (!isErr && text) { try { asstSpeak(String(text)); } catch {} }
+}
 /* La fila pasajera de «pensando»: la burbuja del estado con la cara
    expectante ANIMADA junto al texto, visible solo mientras la
    respuesta viaja; se retira antes de pintar la respuesta o el
@@ -35539,7 +35548,7 @@ async function orgaApply() {
   orgaHarvestLoads();
   orgaWriteSession();
   ORGA = null; orgaHostSync();
-  asstBubble('bot', t('orga.applied'));
+  asstBubbleSay(t('orga.applied'));
   try { await loadMyTraining(); } catch (e) {}
 }
 async function orgaEdit() {
@@ -35641,7 +35650,7 @@ function orgaHandlePhrase(text) {
      80 kilos al primero» también casaba con el patrón de agregar
      y no es un agregado: es la fila que ya está, con otro peso. */
   const adj = execOrgaAdjustPhrase(norm, rows);
-  if (adj) { if (adj.ok) orgaHostSync(); asstBubble('bot', t(adj.key, adj.vars)); return true; }
+  if (adj) { if (adj.ok) orgaHostSync(); asstBubbleSay(t(adj.key, adj.vars), !adj.ok); return true; }
   let changed = false;
   const swapM = norm.match(/(?:cambia\w*|reemplaza\w*|sustituye\w*|swap|change|replace)\s+(.+?)\s+(?:por|for)\s+(.+)$/);
   const remM = !swapM && norm.match(/(?:quita\w*|saca\w*|elimina\w*|borra\w*|remove|drop)\s+(.+)$/);
@@ -35675,7 +35684,7 @@ function orgaHandlePhrase(text) {
       if (entry && !rows.some(r => r.entry.id === entry.id)) { rows.push(orgaRowForEntry(entry, ORGA.histIdx, ORGA.bwKg)); changed = true; }
     }
   }
-  if (changed) { orgaHostSync(); asstBubble('bot', t('orga.changed')); }
+  if (changed) { orgaHostSync(); asstBubbleSay(t('orga.changed')); }
   else asstBubble('bot', t('orga.notUnderstood'));
   return true;
 }
@@ -35691,7 +35700,7 @@ function asstOrgHandleText(text) {
   const intent = asstOrgResolve(text, false);
   if (!intent) return false;
   asstBubble('me', text);
-  asstBubble('bot', t('orga.understood'));
+  asstBubbleSay(t('orga.understood'));
   asstOrgOpen(intent);
   return true;
 }
@@ -35711,7 +35720,7 @@ function asstOrgMicRoute(dataUrl) {
       if (!txt) { asstBubble('bot', t('asst.restrMicEmpty')); ASST.busy = false; return; }
       asstBubble('me', txt);
       if (ORGA && (ORGA.phase === 'proposal' || ORGA.phase === 'pick') && orgaHandlePhrase(txt)) { ASST.busy = false; return; }
-      if (!ORGA) { const intent = asstOrgResolve(txt, false); if (intent) { asstBubble('bot', t('orga.understood')); ASST.busy = false; asstOrgOpen(intent); return; } }
+      if (!ORGA) { const intent = asstOrgResolve(txt, false); if (intent) { asstBubbleSay(t('orga.understood')); ASST.busy = false; asstOrgOpen(intent); return; } }
       if (asstRestrHandleText(txt)) { ASST.busy = false; return; }
       /* AUTH-636 (pisos 3–4): la misma puerta de registrar y
          reorganizar, también por voz, antes del modelo. */
@@ -35893,7 +35902,7 @@ function asstExecHandleText(text) {
   const p = execParseLog(text);
   if (!p) return false;
   asstBubble('me', text);
-  if (p.kind === 'ask') { asstBubble('bot', t(p.key)); return true; }
+  if (p.kind === 'ask') { asstBubbleSay(t(p.key)); return true; }
   if (p.kind === 'water') { execLogWaterRun(p.ml); return true; }
   if (p.kind === 'weight') { execLogWeightRun(p); return true; }
   if (p.kind === 'food') { asstBubble('bot', t('exec.working')); execLogFoodRun(p.foodText, p.meal); return true; }
@@ -35905,8 +35914,8 @@ async function execLogWaterRun(ml) {
   /* null = la escritura falló y waterAddToday ya conservó los
      ml en la cola de pendientes del dispositivo: se dice tal
      cual, nunca se finge un guardado en servidor. */
-  if (total == null) asstBubble('bot', t('exec.waterKept', { ml }));
-  else asstBubble('bot', t('exec.waterSaved', { ml, total }));
+  if (total == null) asstBubbleSay(t('exec.waterKept', { ml }));
+  else asstBubbleSay(t('exec.waterSaved', { ml, total }));
 }
 function execWeightLabel(data) {
   try { const w = weightDisplayOf(data); if (w) return w; } catch {}
@@ -35936,7 +35945,7 @@ async function execLogWeightRun(p) {
     await setDoc(doc(db, 'nutrition_weight', docId), data);
   } catch (e) {
     try { const d2 = { ...data }; delete d2.updatedAt; pendWeightConserve(docId, d2, date); } catch {}
-    asstBubble('bot', t('exec.weightKept', { w: execWeightLabel(data) }));
+    asstBubbleSay(t('exec.weightKept', { w: execWeightLabel(data) }));
     return;
   }
   try { pendRemove('weight_' + docId); } catch {}
@@ -35947,7 +35956,7 @@ async function execLogWeightRun(p) {
       if (ix >= 0) WEIGHTS[ix] = rec; else { WEIGHTS.push(rec); WEIGHTS.sort((a, b) => a.date < b.date ? -1 : 1); }
     }
   } catch {}
-  asstBubble('bot', t('exec.weightSaved', { w: execWeightLabel(data) }));
+  asstBubbleSay(t('exec.weightSaved', { w: execWeightLabel(data) }));
 }
 /* La comida por la tubería de la casa SIN interfaz: el mismo
    recorrido de pendFlushAi (identificar → preguntas con la
@@ -35970,7 +35979,7 @@ async function execLogFoodRun(foodText, meal) {
      abierta, el registro se conserva y sube solo después. */
   if (aiState && (aiState.step === 'loading' || (typeof foodIsOpen === 'function' && foodIsOpen('food-ai')))) {
     const kept = conserve();
-    asstBubble('bot', kept ? t('exec.mealKept', { food: foodText }) : t('exec.mealError'), !kept);
+    asstBubbleSay(kept ? t('exec.mealKept', { food: foodText }) : t('exec.mealError'), !kept);
     return;
   }
   let raw;
@@ -36020,12 +36029,12 @@ async function execLogFoodRun(foodText, meal) {
     const d2 = { ...data }; delete d2.createdAt;
     let kept = false;
     try { kept = pendMealConserve([{ id: saveId, data: d2 }], meal, data.food); } catch {}
-    asstBubble('bot', kept ? t('exec.mealKept', { food: data.food }) : t('exec.mealError'), !kept);
+    asstBubbleSay(kept ? t('exec.mealKept', { food: data.food }) : t('exec.mealError'), !kept);
     return;
   }
   try { foodlibAutoCandidate(data); } catch {}
   try { await loadAllKeepDate(todayISO()); } catch {}
-  asstBubble('bot', t('exec.mealSaved', { meal: mealName(meal), food: data.food, kcal: data.kcal, prot: fmt(data.prot) }));
+  asstBubbleSay(t('exec.mealSaved', { meal: mealName(meal), food: data.food, kcal: data.kcal, prot: fmt(data.prot) }));
 }
 
 /* ── PISO 4 · reorganizar la semana hablando ──
@@ -36156,8 +36165,8 @@ async function execWeekOpen(text) {
   const plan = pl.plan;
   if (!plan || !Array.isArray(plan.days) || !plan.days.length) { asstBubble('bot', t('asst.restrNoPlan'), true); return; }
   const res = execWeekResolve(text, plan);
-  if (!res) { asstBubble('bot', t('exec.weekAsk')); return; }
-  if (res.rest) { asstBubble('bot', t('exec.weekRest')); return; }
+  if (!res) { asstBubbleSay(t('exec.weekAsk')); return; }
+  if (res.rest) { asstBubbleSay(t('exec.weekRest')); return; }
   WEEK = { plan, newDays: res.newDays, rows: res.rows };
   execWeekHostSync();
 }
@@ -36203,7 +36212,7 @@ async function execWeekApply() {
   try { if (typeof MY_PLAN !== 'undefined' && MY_PLAN && MY_PLAN.id === plan.id) MY_PLAN.days = newDays; } catch {}
   try { if (typeof ASST_DATA !== 'undefined' && ASST_DATA.plan && ASST_DATA.plan.id === plan.id) ASST_DATA.plan.days = newDays; } catch {}
   WEEK = null; execWeekHostSync();
-  asstBubble('bot', t('exec.weekApplied'));
+  asstBubbleSay(t('exec.weekApplied'));
   try { await loadMyTraining(); } catch {}
 }
 function execWeekEdit() {
@@ -42555,7 +42564,13 @@ function sessVoiceApply(txt) {
   sessDotTap(plan, ck, si, true);   /* AUTH-502: la marca del dictado no es un toque en el círculo — nunca arranca la cuenta de un ejercicio por tiempo */
   const sNow = chk.sets[si];
   sessVoiceSetNote({ kind: 'ok', ck, si, flags: sessVoiceFlags(ck), reps: p.reps, bw: !!p.bw, loadTxt: p.bw ? '' : String(sNow.loadVal == null ? '' : sNow.loadVal), unit: UNIT_PREFS.mass });
-  try { asstSpeak(sessVoiceSpoken(si, p, sNow)); } catch {}
+  /* 657: contexto de gimnasio del recibo (nombre + equipo + consigna) */
+  let gymCtx = null;
+  try {
+    const gx = gymExCtx(plan, ck);
+    if (gx) { gx.cue = gymCueForSet(ck, si, chk.sets.length); gymCtx = gx; }
+  } catch {}
+  try { asstSpeak(sessVoiceSpoken(si, p, sNow, gymCtx)); } catch {}
   sessPanelRepaint(plan);
   try { sessPillTick(); } catch {}
 }
@@ -42656,10 +42671,94 @@ function sessVoiceWords(n) {
   }
   return out;
 }
+
+/* ═══ 657 · RONBO USA LENGUAJE DE GIMNASIO (decisiones de Ronald,
+   2026-12-05, por voz) ═══
+   D1: el vocabulario sale del glosario de la 655 — GYM_EQUIP se genera
+   desde la MISMA fuente de datos de la 655 (datos-655.json, lista final
+   aprobada de 119 tarjetas: id + nombre EN + nombre ES + términos de
+   reconocimiento); lo que Ronbo dice y lo que el glosario enseña
+   es la misma lista. D3: si un equipo no está en el glosario, se usa el
+   texto tal como está escrito en la ficha (equipo de la ficha, sin
+   inventar). D4: todo suena en el idioma de la app (LANG). D5: lo
+   hablado y lo escrito comparten la misma fuente de texto (las
+   confirmaciones del Coach se pintan y se dicen con el MISMO texto,
+   asstBubbleSay). D6 (enmienda de Ronald): la voz sigue humana y
+   variada — las consignas rotan y nunca se repiten dentro del mismo
+   día (memoria de sesión), una por ejercicio como mucho, y los textos
+   viejos solo se corrigen donde haga falta (lista en el informe). */
+const GYM_CUES_START = ['cue.plantFeet', 'cue.backStraight', 'cue.braceCore', 'cue.gripBar', 'cue.unrackBar', 'cue.loadBarbell', 'cue.adjustWeight'];
+const GYM_CUES_DURING = ['cue.liftWeights', 'cue.lowerWeights', 'cue.raiseArms', 'cue.bendKnees', 'cue.rotateTorso', 'cue.engageHips', 'cue.controlMovement', 'cue.relaxMuscles', 'cue.inhale', 'cue.exhale', 'cue.holdPosition', 'cue.balanceOneLeg', 'cue.performRep', 'cue.spotLifter', 'cue.braceCore', 'cue.backStraight'];
+const GYM_CUES_CLOSE = ['cue.releaseBar', 'cue.returnWeights', 'cue.restSets', 'cue.trackProgress'];
+const GYM_ACTS = ['gym.a.warmUp', 'gym.a.stretch', 'gym.a.jog', 'gym.a.sprint', 'gym.a.cycling', 'gym.a.climb', 'gym.a.flex', 'gym.a.coolDown', 'gym.a.train', 'gym.a.swim', 'gym.a.runTreadmill', 'gym.a.useElliptical', 'gym.a.climbStairs', 'gym.a.hike', 'gym.a.kickbox', 'gym.a.shadowbox', 'gym.a.dance', 'gym.a.agilityLadder', 'gym.a.coneDrill'];
+const GYM_EQUIP = [["bodyweight","Bodyweight","Peso corporal",[["bodyweight"],["body weight"]]],["squat-rack","Squat rack","Rack de sentadillas",[["rack"]]],["power-rack","Power rack","Jaula de potencia",[["rack"]]],["smith-machine","Smith machine","Máquina Smith",[["smith machine"]]],["leg-press","Leg press machine","Prensa de piernas",[["leg press"]]],["hack-squat","Hack squat machine","Máquina hack squat",[["hack squat"]]],["lat-pulldown","Lat pulldown machine","Máquina de jalón al pecho",[["lat bar"]]],["cable-crossover","Cable crossover machine","Estación de poleas",[["cable machine"],["cable pulley"],["high pulley"],["low pulley"]]],["chest-press","Chest press machine","Máquina de press de pecho",[["chest press machine"]]],["shoulder-press-machine","Shoulder press machine","Máquina de press de hombros",[["shoulder press machine"]]],["leg-extension","Leg extension machine","Máquina de extensión de piernas",[["leg extension machine"]]],["seated-leg-curl","Seated leg curl machine","Máquina de curl femoral sentado",[["seated leg curl"]]],["lying-leg-curl","Lying leg curl machine","Máquina de curl femoral tumbado",[["lying leg curl"]]],["pec-deck","Pec deck machine","Máquina pec deck (mariposa)",[["pec deck"]]],["seated-row","Seated row machine","Máquina de remo sentado",[["seated row machine"]]],["hip-abductor","Hip abductor machine","Máquina de abducción de cadera",[["hip abduction"]]],["hip-adductor","Hip adductor machine","Máquina de aducción de cadera",[["hip adduction"]]],["calf-raise-machine","Calf raise machine","Máquina de pantorrillas",[["calf raise machine"]]],["glute-kickback","Glute kickback machine","Máquina de patada de glúteo",[["glute kickback"]]],["hip-thrust-machine","Hip thrust machine","Máquina de hip thrust",[["hip thrust machine"]]],["elliptical","Elliptical trainer","Elíptica",[]],["stair-climber","Stair climber","Escaladora",[]],["air-bike","Air bike","Bicicleta de aire",[]],["preacher-bench","Preacher curl bench","Banco predicador",[["preacher"]]],["back-extension-bench","Back extension bench","Banco de extensión de espalda",[["back extension machine"]]],["dip-station","Dip station","Estación de fondos",[["parallel bars"]]],["dumbbells","Dumbbells","Mancuernas",[["dumbbell"]]],["kettlebell","Kettlebell","Kettlebell (pesa rusa)",[["kettlebell"]]],["barbell","Barbell","Barra",[["barbell"]]],["weight-plate","Weight plate","Disco de peso",[["weight plate"]]],["jump-rope","Jump rope","Cuerda de saltar",[["jump rope"]]],["resistance-band","Resistance band","Banda elástica",[["band"]]],["yoga-mat","Yoga mat","Colchoneta",[["mat;"]]],["bench","Exercise bench","Banco de ejercicios",[["bench"]]],["medicine-ball","Medicine ball","Balón medicinal",[["medicine ball"]]],["foam-roller","Foam roller","Rodillo de espuma",[["foam roller"]]],["ab-wheel","Ab wheel","Rueda abdominal",[["ab wheel"]]],["step-platform","Step platform","Escalón (step)",[["step"]]],["lifting-belt","Lifting belt","Cinturón de levantamiento",[["belt"]]],["lifting-gloves","Lifting gloves","Guantes de gimnasio",[]],["wrist-wraps","Wrist wraps","Muñequeras",[]],["ankle-weights","Ankle weights","Tobilleras con peso",[["ankle weight"]]],["gym-towel","Gym towel","Toalla de gimnasio",[]],["shaker-bottle","Shaker bottle","Vaso mezclador",[]],["heart-rate-monitor","Heart rate monitor","Monitor de ritmo cardíaco",[]],["pull-up-bar","Pull-up bar","Barra de dominadas",[["pull-up bar"]]],["treadmill","Treadmill","Caminadora",[]],["stationary-bike","Stationary bike","Bicicleta estática",[]],["rowing-machine","Rowing machine","Máquina de remo",[["rowing machine"]]],["battle-ropes","Battle ropes","Cuerdas de batalla",[["battle ropes"]]],["agility-ladder","Agility ladder","Escalera de agilidad",[]],["stability-ball","Stability ball","Pelota suiza (de estabilidad)",[["exercise ball"]]],["balance-trainer","Balance trainer","Plataforma de equilibrio (tipo BOSU)",[]],["slam-ball","Slam ball","Balón de golpeo (slam ball)",[]],["wall-ball","Wall ball","Balón de pared (wall ball)",[]],["suspension-trainer","Suspension trainer","Entrenador en suspensión (tipo TRX)",[]],["plyo-box","Plyometric box","Cajón pliométrico",[["box"]]],["training-cone","Training cone","Cono de entrenamiento",[["cones"]]],["agility-hurdle","Agility hurdle","Valla de agilidad",[]],["training-sled","Training sled","Trineo de entrenamiento",[["sled"]]],["running-parachute","Running parachute","Paracaídas de resistencia",[]],["exercise-sliders","Exercise sliders","Discos deslizantes",[]],["balance-board","Balance board","Tabla de equilibrio",[]],["push-up-bars","Push-up bars","Barras para flexiones",[]],["gymnastics-rings","Gymnastics rings","Anillas de gimnasia",[["rings"]]],["climbing-rope","Climbing rope","Cuerda de trepar",[]],["training-sandbag","Training sandbag","Saco de arena",[]],["bulgarian-bag","Bulgarian bag","Saco búlgaro",[]],["hand-gripper","Hand gripper","Fortalecedor de agarre",[]],["finger-exerciser","Finger exerciser","Ejercitador de dedos",[]],["pilates-ring","Pilates ring","Aro de Pilates",[]],["pilates-reformer","Pilates reformer","Reformer de Pilates",[]],["massage-gun","Massage gun","Pistola de masaje",[]],["massage-ball","Massage ball","Pelota de masaje",[]],["water-bottle","Water bottle","Botella de agua",[]],["gym-bag","Gym bag","Bolsa de gimnasio",[]],["ez-bar","EZ curl bar","Barra Z",[["ez bar"]]],["trap-bar","Trap bar","Barra hexagonal (trap bar)",[["trap bar"]]],["safety-squat-bar","Safety squat bar","Barra de sentadilla de seguridad",[]],["multi-grip-bar","Multi-grip bar","Barra multiagarre",[]],["barbell-collars","Barbell collars","Topes de barra",[]],["lifting-straps","Lifting straps","Correas de levantamiento",[]],["knee-sleeves","Knee sleeves","Rodilleras de compresión",[]],["elbow-sleeves","Elbow sleeves","Coderas de compresión",[]],["knee-wraps","Knee wraps","Vendas de rodilla",[]],["weightlifting-shoes","Weightlifting shoes","Zapatos de halterofilia",[]],["training-shoes","Training shoes","Zapatos de entrenamiento",[]],["weighted-vest","Weighted vest","Chaleco con peso",[]],["wrist-weights","Wrist weights","Pesas de muñeca",[]],["gym-chalk","Gym chalk","Magnesio en polvo",[]],["liquid-chalk","Liquid chalk","Magnesio líquido",[]],["barbell-pad","Barbell pad","Almohadilla para barra",[]],["ankle-strap","Ankle strap","Tobillera de polea",[["ankle cuff"]]],["triceps-rope","Triceps rope","Cuerda de tríceps",[["with rope"]]],["straight-bar-attachment","Straight bar attachment","Barra recta de polea",[["straight bar"]]],["v-bar","V-bar attachment","Maneral en V",[["v-handle"]]],["d-handle","D-handle attachment","Maneral individual (agarre D)",[["single handle"],["two handles"],["pulley with handle"]]],["landmine","Landmine attachment","Base landmine (barra en esquina)",[["landmine"]]],["weightlifting-platform","Weightlifting platform","Plataforma de halterofilia",[]],["dumbbell-rack","Dumbbell rack","Rack de mancuernas",[]],["weight-plate-rack","Weight plate rack","Rack de discos",[]],["assisted-pull-up-machine","Assisted pull-up machine","Máquina de dominadas asistidas",[["assisted pull-up"]]],["assisted-dip-machine","Assisted dip machine","Máquina de fondos asistidos",[["assisted dip"]]],["dip-machine","Dip machine","Máquina de fondos",[["dip machine"]]],["incline-press-machine","Incline press machine","Máquina de press inclinado",[["incline press machine"]]],["leverage-row-machine","Leverage row machine","Máquina de remo de palanca",[["leverage row"]]],["pullover-machine","Pullover machine","Máquina de pullover",[["pullover machine"]]],["lateral-raise-machine","Lateral raise machine","Máquina de elevaciones laterales",[["lateral raise machine"]]],["bicep-curl-machine","Bicep curl machine","Máquina de curl de bíceps",[["bicep curl machine"]]],["ab-crunch-machine","Ab crunch machine","Máquina de abdominales",[["ab crunch machine"]]],["triceps-extension-machine","Triceps extension machine","Máquina de extensión de tríceps",[["triceps extension machine"]]],["standing-leg-curl-machine","Standing leg curl machine","Máquina de curl femoral de pie",[["standing leg curl"]]],["roman-chair","Roman chair","Banco romano",[["roman chair"]]],["captains-chair","Captain's chair","Silla romana (captain's chair)",[["captain's chair"]]],["ghd","Glute-ham developer (GHD)","Máquina GHD",[["glute-ham developer"]]],["reverse-hyperextension-machine","Reverse hyperextension machine","Máquina de hiperextensión inversa",[["reverse hyperextension"]]],["wrist-roller","Wrist roller","Rodillo de muñeca",[["wrist roller"]]],["plate-loaded-leverage-machine","Plate-loaded leverage machine (Hammer Strength type)","Máquina de palanca con discos (tipo Hammer Strength)",[["plate-loaded leverage machine"]]],["heavy-tire","Heavy tire","Llanta pesada",[["heavy tire"]]]];
+let GYM_CUE_MEM = { day: '', used: {} };   /* memoria SOLO de sesión (no se guarda nada: reglas delta CERO) */
+function gymNorm657(x) { return String(x == null ? '' : x).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+/* El nombre de glosario del equipo de una ficha: reconoce el texto de
+   equipo de la ficha contra los términos de la lista de la 655 (OR
+   entre grupos, AND dentro del grupo, como define la propia 655);
+   devuelve '' si el glosario no lo cubre (manda D3: el texto de la
+   ficha tal cual). */
+function gymEquipName(equipoEn, equipoEs) {
+  const text = gymNorm657(equipoEn || equipoEs || '');
+  if (!text) return '';
+  for (const row of GYM_EQUIP) {
+    const groups = row[3] || [];
+    for (const g of groups) {
+      if (g.length && g.every(term => text.includes(gymNorm657(term)))) return LANG === 'es' ? row[2] : row[1];
+    }
+  }
+  return '';
+}
+/* Nombre y equipo del ejercicio en curso (ck = «di:ei» de la lista
+   efectiva): el nombre sale de la ficha en el idioma de la app; si la
+   ficha no está, el nombre tal como quedó escrito en el plan (D3). */
+function gymExCtx(plan, ck) {
+  try {
+    const [di, ei] = String(ck).split(':').map(Number);
+    const list = trainEffectiveList(plan, di);
+    const item = list && list[ei];
+    const e = item && item.ex;
+    if (!e) return null;
+    const lib = (typeof LIB_BY_ID !== 'undefined' && LIB_BY_ID && e.exerciseId) ? LIB_BY_ID[e.exerciseId] : null;
+    let name = '';
+    if (lib) name = (LANG === 'es' ? lib.nombre_es : lib.nombre_en) || lib.nombre_es || lib.nombre_en || '';
+    if (!name) name = e.name || '';
+    let equip = lib ? gymEquipName(lib.equipo_en, lib.equipo_es) : '';
+    if (equip && name && gymNorm657(name).includes(gymNorm657(equip))) equip = '';
+    return { name: String(name || ''), equip: String(equip || '') };
+  } catch { return null; }
+}
+/* Una consigna por ejercicio, rotando por el día y el ejercicio, sin
+   repetir dentro del día: variedad con actitud de entrenador (D6),
+   nunca la misma frase en bucle. Determinista (sin azar): el índice
+   sale del día y de la clave del ejercicio. */
+function gymCuePick(bucket, salt) {
+  const pool = bucket === 'start' ? GYM_CUES_START : bucket === 'close' ? GYM_CUES_CLOSE : GYM_CUES_DURING;
+  const day = todayISO();
+  if (GYM_CUE_MEM.day !== day) GYM_CUE_MEM = { day, used: {} };
+  let h = 0; const seed = day + '|' + salt + '|' + bucket;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  for (let k = 0; k < pool.length; k++) {
+    const key = pool[(h + k) % pool.length];
+    if (!GYM_CUE_MEM.used[key]) { GYM_CUE_MEM.used[key] = 1; return t(key); }
+  }
+  return '';
+}
+/* La consigna que toca a ESTE ejercicio: al abrir su primera serie,
+   una de arranque; al cerrar su última serie, una de cierre; en las
+   demás, una de durante. Solo en la primera y en la última serie del
+   ejercicio (no en cada serie: D6, nada de máquina repetitiva). */
+function gymCueForSet(ck, si, totalSets) {
+  if (!(totalSets > 0)) return '';
+  if (si === 0) return gymCuePick('start', ck);
+  if (si === totalSets - 1) return gymCuePick('close', ck);
+  return '';
+}
 /* El recibo HABLADO lee LO ESCRITO (la carga ya en la unidad
    del usuario), como manda la nota: «Serie dos: doce
    repeticiones, sesenta y cinco libras». */
-function sessVoiceSpoken(si, p, sNow) {
+function sessVoiceSpoken(si, p, sNow, gym) {
   const parts = [];
   if (p.reps != null) parts.push(p.reps === 1 ? t('sess.voice.speakRep1') : t('sess.voice.speakReps', { w: sessVoiceWords(p.reps) }));
   if (p.bw) parts.push(t('sess.voice.bodyweight'));
@@ -42667,7 +42766,17 @@ function sessVoiceSpoken(si, p, sNow) {
     const lv = parseFloat(String(sNow.loadVal == null ? '' : sNow.loadVal).replace(',', '.'));
     parts.push((isFinite(lv) ? sessVoiceWords(lv) : String(sNow.loadVal)) + ' ' + (UNIT_PREFS.mass === 'kg' ? t('sess.voice.unitKgW') : t('sess.voice.unitLbW')));
   }
-  return t('sess.voice.speakSet', { set: sessVoiceWords(si + 1), parts: parts.join(', ') });
+  let out = t('sess.voice.speakSet', { set: sessVoiceWords(si + 1), parts: parts.join(', ') });
+  /* 657: el recibo nombra el ejercicio (nombre de la ficha en el idioma
+     de la app) y su equipo con el nombre del glosario de la 655; y en
+     la primera/última serie del ejercicio añade UNA consigna de
+     entrenador. Sin contexto (ctx nulo), el recibo es el de siempre. */
+  if (gym && gym.name) {
+    out += '. ' + gym.name;
+    if (gym.equip) out += ', ' + t('gym.withEq', { equip: gym.equip.toLowerCase() });
+  }
+  if (gym && gym.cue) out += '. ' + gym.cue;
+  return out;
 }
 /* EL RECIBO VISIBLE Y LOS AVISOS: viven bajo la línea (su
    ranura está en el bloque AHORA de sessFullSync, tras la
