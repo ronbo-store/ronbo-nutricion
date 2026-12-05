@@ -41251,14 +41251,20 @@ function sessFullPaint(full, html) {
    está vinculado (su ficha en solo lectura), o por la
    ficha de la sesión si no lo está. La clase tf-over la
    pinta sobre el panel SOLO en esta ruta; trainFloatClose
-   la retira siempre al cerrar. ── */
+   la retira siempre al cerrar.
+   677: la hoja abre YA EN LA VARIANTE EN CURSO — la puerta
+   pasa el variantIndex del ejercicio en curso a libCardOpen
+   (el mecanismo existe desde la 664 y Rutinas ya lo usaba);
+   antes la hoja abría siempre la forma base aunque la
+   sesión ejecutara una variante. Sin variante elegida (o
+   con un índice no entero), la apertura es la de siempre. ── */
 function sessFullFichaOpen() {
   let st = null; try { st = trainBarState(); } catch {}
   if (!st) return;
   const fl = $('train-ex-float'); if (!fl) return;
   fl.classList.add('tf-over');
   const exNow = (st.eff[st.cur] && st.eff[st.cur].ex) || {};
-  if (exNow.exerciseId) { try { libCardOpen(exNow.exerciseId); } catch {} return; }
+  if (exNow.exerciseId) { try { libCardOpen(exNow.exerciseId, Number.isInteger(exNow.variantIndex) ? exNow.variantIndex : undefined); } catch {} return; }
   let logs = [];
   try { logs = (typeof MY_LOGS_ALL !== 'undefined' && Array.isArray(MY_LOGS_ALL)) ? MY_LOGS_ALL : []; } catch {}
   try { trainFloatOpen(st.plan, logs, st.di, st.cur, 'edit', todayISO()); } catch {}
