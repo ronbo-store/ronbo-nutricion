@@ -1044,7 +1044,7 @@ async function renderMyTrainerBox() {
     else {
       const others = ESC_MODALITIES.filter(m => m !== rel.modality);
       modHtml = `<h3 class="history-title">${esc(t('esc.modChangeTitle'))}</h3>
-    <p class="progress-hint">${esc(t('esc.modChangeHint'))}</p>
+    <p class="progress-hint">${esc(tNT('esc.modChangeHint'))}</p>
     ${mreq && mreq.status === 'rechazada' ? `<p class="progress-hint">⚠️ ${esc(t('esc.modRejected'))}</p>` : ''}
     ${mreq && mreq.status === 'cancelada' ? `<p class="progress-hint">⚠️ ${esc(t('esc.modCancelled'))}</p>` : ''}
     <label class="muted">${esc(t('esc.modToLabel'))}
@@ -1059,9 +1059,9 @@ async function renderMyTrainerBox() {
   else if (req && req.status === 'pendiente_entrenador') mealsHtml = escMealDelayed(req)
     ? `<p class="progress-hint">🔎 ${esc(t('esc.mealsInReview'))}</p>`
     : `<p class="progress-hint">⏳ ${esc(t('esc.mealsPendingTrainer'))}</p>`;
-  else if (req && req.status === 'pendiente_administrador') mealsHtml = `<p class="progress-hint">⏳ ${esc(t('esc.mealsPendingAdmin'))}</p>`;
+  else if (req && req.status === 'pendiente_administrador') mealsHtml = `<p class="progress-hint">⏳ ${esc(t(req.trainerUid ? 'esc.mealsPendingAdmin' : 'esc.mealsPendingAdminDirect'))}</p>`;
   else mealsHtml = `<h3 class="history-title">${esc(t('esc.mealsOffTitle'))}</h3>
-    <p class="progress-hint">${esc(t('esc.mealsOffHint'))}</p>
+    <p class="progress-hint">${esc(tNT('esc.mealsOffHint'))}</p>
     ${req && req.status === 'rechazada' ? `<p class="progress-hint">⚠️ ${esc(t('esc.mealsRejected'))}</p>` : ''}
     <div class="eval-actions"><button type="button" class="btn-primary btn-sm" id="btn-meal-request">${esc(t('esc.mealsRequest'))}</button></div>`;
   /* Línea recogida + cuerpo (TARJETA RECOGIDA): la línea es el
@@ -1962,7 +1962,7 @@ function rolePendItems() {
       const mealsOn2 = (typeof featuresOf === 'function') ? featuresOf(UDATA).meals === true : true;
       const reqLive = !!((typeof MY_MEAL_REQ !== 'undefined' && MY_MEAL_REQ) && (MY_MEAL_REQ.status === 'pendiente_entrenador' || MY_MEAL_REQ.status === 'pendiente_administrador'));
       if (!mealsOn2 && !reqLive)
-        push('alumno|meals', 'mytrainer', t('pend.role.mealsTitle'), t('pend.role.mealsDetail'), t('pend.role.mealsGo'));
+        push('alumno|meals', 'mytrainer', t('pend.role.mealsTitle'), tNT('pend.role.mealsDetail'), t('pend.role.mealsGo'));
       /* AUTH-2026-11-02-163 (punto 65 de la cola; regla de Ronald
          2026-11-02 00:35 CST: todo directo): el permiso de análisis
          de tipo corporal TAMBIÉN es pendiente de la PROPIA persona
@@ -2086,7 +2086,7 @@ function pendRouteSteps() {
     { n: 3, key: 'base', title: t('route.s3t'), desc: t('route.s3d'), state: baseDone ? 'done' : 'todo', route: 'base-flow', btn: t('route.baseGo'), base: true },
     { n: 4, key: 'consent', title: t('route.s4t'), desc: t('route.s4d'), state: done(2) ? 'done' : 'todo', route: 'perms-spec', btn: t('route.approve') },
     { n: 5, key: 'parq', title: t('route.s5t'), desc: t('route.s5d'), state: done(3) ? 'done' : 'todo', route: 'perms', btn: t('route.edit') },
-    { n: 6, key: 'meals', title: t('route.s7t'), desc: t('route.s7d'), state: mealsOn ? 'done' : (reqStatus ? (reqStatus === 'pendiente_entrenador' ? 'wait-trainer' : 'wait-admin') : 'todo'), route: 'mytrainer', btn: t('route.request') },
+    { n: 6, key: 'meals', title: t('route.s7t'), desc: tNT('route.s7d'), state: mealsOn ? 'done' : (reqStatus ? (reqStatus === 'pendiente_entrenador' ? 'wait-trainer' : 'wait-admin') : 'todo'), route: 'mytrainer', btn: t('route.request') },
   ];
   if (steps[5].state === 'wait-trainer') steps[5].desc = t('route.s7waitT');
   if (steps[5].state === 'wait-admin') steps[5].desc = t('route.s7waitA');
@@ -2405,8 +2405,8 @@ function dosRenderHTML(d, ctx) {
     : `<span class="muted" style="color:#D8EDE8">${esc(t('esc.dos.noRatings'))}</span>`;
   const isEmpty = !d.headline && !d.about && !d.certifications.length && !d.topSkills.length && !d.specialties.length && !d.years;
   let rateHtml = '';
-  if (ctx.canRate) {
-    const el = ctx.elig || { eligible: false, daysLeft: 14 };
+  if (ctx.canRate && ctx.elig) {
+    const el = ctx.elig;
     rateHtml = `<div class="dos-card" id="dos-rate-card">
       <h3 class="dos-sec">${esc(t('esc.dos.rateTitle'))}</h3>
       ${el.eligible ? `<div class="dos-rate-row">${[1, 2, 3, 4, 5].map(i => `<button type="button" class="dos-star-btn${d.myStars >= i ? ' on' : ''}" data-dos-star="${i}" aria-label="${i}★">★</button>`).join('')}</div>
@@ -5125,6 +5125,31 @@ function t(k, vars) {
   if (vars) for (const key in vars) s = s.split('{' + key + '}').join(vars[key]);
   return s;
 }
+/* PAQUETE 681 — SINCERAMIENTO DEL AUTÓNOMO (§2.1 del informe): la
+   ÚNICA lectura de «tiene entrenador» para los textos y las puertas
+   de este paquete. Verdadero solo si hay un trainerUid no vacío Y
+   la relación está asignada — el mismo criterio que el código ya
+   usa donde bifurca bien (esc.dos.yourCurrent, chkMyTrainerUid con
+   su estado). El propietario (trainerUid null, «waiting») es
+   autónomo a efectos de sus textos como alumno. */
+function stuHasTrainer() {
+  return !!((typeof UDATA !== 'undefined' && UDATA) && UDATA.assignmentStatus === 'assigned'
+    && typeof UDATA.trainerUid === 'string' && UDATA.trainerUid !== '');
+}
+/* tNT: gemela de t() — con entrenador devuelve t(clave); sin
+   entrenador devuelve la variante sincera de la clave hermana
+   (clave + 'NoTrainer'; si no existe, clave + 'Admin' o
+   clave + 'Direct', las formas por decisor del §2.5) cuando esa
+   clave existe, y t(clave) cuando no. */
+function tNT(k, vars) {
+  if (!stuHasTrainer()) {
+    for (const suf of ['NoTrainer', 'Admin', 'Direct']) {
+      const alt = k + suf;
+      if ((STR[LANG] && STR[LANG][alt] !== undefined) || (STR.en && STR.en[alt] !== undefined)) return t(alt, vars);
+    }
+  }
+  return t(k, vars);
+}
 /* Values stored in Spanish (keeps existing data compatible); translated only for display. */
 function mealName(v) { const s = t('meal.' + v); return s === 'meal.' + v ? v : s; }
 function genderName(v) { const s = t('gender.' + v); return s === 'gender.' + v ? v : s; }
@@ -5142,6 +5167,7 @@ function applyI18n() {
   document.querySelectorAll('.lang-toggle button').forEach(b => b.classList.toggle('active', b.getAttribute('data-lang') === LANG));
   document.documentElement.lang = LANG;
   document.title = t('app.title');
+  try { if (typeof applyPhotoShareUI === 'function') applyPhotoShareUI(); } catch {}
   const mm = document.getElementById('m-meal');
   if (mm) mm.querySelectorAll('option').forEach(o => { o.textContent = mealName(o.value); });
   ['reg-gender','p-gender'].forEach(id => {
@@ -5252,7 +5278,7 @@ function errCauseKey(e) {
   if (code.includes('unavailable') || code.includes('deadline-exceeded') || code.includes('network')) return 'err.noConnection';
   return 'err.genericFail';
 }
-function failToast(e) { toast(t(errCauseKey(e)), true); }
+function failToast(e) { toast(tNT(errCauseKey(e)), true); }
 function showAuthError(msg) {
   const el = $('auth-error');
   el.textContent = msg;
@@ -16578,7 +16604,7 @@ function renderEnergyPanel() {
     ${d
       ? `<label class="fa-opt2"><input type="checkbox" id="fa-athlete" ${d.athleteDeclared === true ? 'checked' : ''}> <span>${t('fa.athleteCheck')}</span></label>
     <div class="fa-btnrow"><button type="button" class="btn-primary btn-sm" id="fa-athlete-save">${t('fa.save')}</button></div>`
-      : `<div class="fa-stale-note">${t('fa.athleteNoDoc')}</div>`}`;
+      : `<div class="fa-stale-note">${tNT('fa.athleteNoDoc')}</div>`}`;
   const athleteBlock = `<div class="fa-athlete">${evalFoldHead('athlete', athDone ? (d.athleteDeclared === true ? '✓ ' : '') + esc(t(d.athleteDeclared === true ? 'fa.foldAthleteYes' : 'fa.foldAthleteNo')) : esc(t('fa.athleteTitle')), athOpen)}<div id="efold-body-athlete"${athOpen ? '' : ' style="display:none"'}>${athEditor}</div></div>`;
   box.innerHTML = `<div class="fa-privcard">
     ${sexBlock}
@@ -17027,7 +17053,7 @@ function baseListoHTML() {
     const res = typeof a.tdeeKcal === 'number' ? `<div class="base-okcard"><b>${esc(t('fa.myResult', { rmr: fmt(faRound10(a.rmrKcal)), tdee: fmt(faRound10(a.tdeeKcal)), u: t('fa.kcalDay'), eq: faEqName(a.equationUsed) }))}</b></div>` : '';
     return `${baseStepperHTML('calc')}<h3 class="base-h">${esc(t('base.heldTitle'))}</h3>
     ${res}
-    <p class="base-body">${esc(t(BASE_FLOW.pendingFocus ? 'base.pendBody' : 'base.heldBody'))}</p>
+    <p class="base-body">${esc(tNT(BASE_FLOW.pendingFocus ? 'base.pendBody' : 'base.heldBody'))}</p>
     <div class="pend-actions"><button type="button" class="btn-primary" id="base-close2">${esc(t('base.close'))}</button></div>`;
   }
   const g = (typeof GOALS !== 'undefined' && GOALS) || {};
@@ -19273,6 +19299,12 @@ function goalsCoreCompute(inp) {
   const heldDetails = hm.details.slice();
   const addHeld = (param, cond) => { held.add(param); if (!heldDetails.some(d => d.param === param)) heldDetails.push({ param, cond }); };
   const condOf = p => { const d = heldDetails.find(x => x.param === p); return d ? d.cond : ''; };
+  /* PAQUETE 681 (§3.3): los parámetros liberados por el propio
+     usuario con su acuerdo informado (huella vigente) NO se
+     retienen en esta corrida. */
+  if (Array.isArray(inp.releasedParams)) for (const p of inp.releasedParams) {
+    if (held.delete(p)) { const ix = heldDetails.findIndex(d => d.param === p); if (ix >= 0) heldDetails.splice(ix, 1); }
+  }
   const pf = GOALS_PROTEIN_FACTOR[obj] || 1.6;
   const fatPct = Math.max(GOALS_FAT_PCT[obj] != null ? GOALS_FAT_PCT[obj] : 0.25, GOALS_FAT_FLOOR_PCT);
   let paceState = 'none', paceKcal = null, kcal = null;
@@ -19799,6 +19831,36 @@ function goalsDayTypeGate(detected, chosen, carbHeld) {
 try { window.__goalsCore = { compute: goalsCoreCompute, healthMap: goalsHealthMap, dayAdjust: goalsDayAdjust, dayLevelForDate: goalsDayLevelForDate, dayIsDemanding: goalsDayIsDemanding, dayGoalsFor: goalsDayGoalsFor, setView: goalsSetView, goalOfDay, bandFor: goalsBandFor, gateDecision: goalsGateDecision, dayTypeGate: goalsDayTypeGate, agreementActive: goalsAgreementActive, agreementVersion: GOALS_AGREEMENT_VERSION, studentSetGoal: gmStudentSetGoal, studentSetDayType: gmStudentSetDayType, acceptAgreement: gmAcceptAgreement, trainerCardLoad: goalsTrainerCardLoad, trainerDecideProposal: goalsTrainerDecideProposal, focusOf: gmFocusOf, focusEffective: gmFocusEffective, focusEdBlocked: gmFocusEdBlocked, version: GOALS_ENGINE_VERSION, termsVersion: GOALS_TERMS_VERSION }; } catch {}
 const gmPick5 = g => { const o = {}; for (const k of ['kcal', 'prot', 'carb', 'azuc', 'gras']) if (g && g[k] != null) o[k] = g[k]; return o; };
 const gmHasTrainer = () => !!(((typeof MY_REL !== 'undefined' && MY_REL) && MY_REL.trainerUid) || (typeof UDATA !== 'undefined' && UDATA && UDATA.trainerUid));
+/* ═══ PAQUETE 681 (§3.3) · LIBERACIÓN DE METAS RETENIDAS POR EL
+   PROPIO USUARIO SIN ENTRENADOR: la huella de la declaración es la
+   lista ordenada de condiciones + la lista ordenada de parámetros
+   que el mapa de salud retiene con ellas; si la declaración cambia,
+   la huella cambia y la liberación caduca sola. ═══ */
+function gmHeldFingerprint(conds, heldArr) {
+  return [...(conds || [])].sort().join(',') + '|' + [...(heldArr || [])].sort().join(',');
+}
+/* Parámetros con liberación VIGENTE: por parámetro manda el registro
+   MÁS RECIENTE (liberación o deshacer); la liberación solo vale si su
+   huella coincide con la de la declaración actual. */
+function gmReleasedParams(fp) {
+  const recs = (((typeof UDATA !== 'undefined' && UDATA) ? UDATA.goalsAgreement : null) || {}).records || [];
+  const latest = {};
+  for (const r of recs) { if (r && (r.kind === 'heldRelease' || r.kind === 'heldReleaseUndo')) latest[r.param] = r; }
+  return Object.keys(latest).filter(p => latest[p].kind === 'heldRelease' && latest[p].heldFingerprint === fp);
+}
+function gmActiveRelease() {
+  try {
+    const conds = (typeof activeDecl === 'function' && declLoadState === 'ok') ? ((activeDecl() || {}).conditions || []) : [];
+    const fp = gmHeldFingerprint(conds, goalsHealthMap(conds).held);
+    const ps = gmReleasedParams(fp);
+    if (!ps.length) return null;
+    const recs = (UDATA.goalsAgreement || {}).records || [];
+    let at = '';
+    for (const r of recs) { if (r && r.kind === 'heldRelease' && ps.includes(r.param) && r.heldFingerprint === fp && String(r.acceptedAt || '') > at) at = String(r.acceptedAt || ''); }
+    return { params: ps, fingerprint: fp, dateIso: at.slice(0, 10) };
+  } catch { return null; }
+}
+let GM_HELD_PENDING = null;   /* hoja de liberación abierta: { items, foundedList, fingerprint } — solo memoria */
 async function goalsEngineRun(reason) {
   if (!auth.currentUser) return;
   if (typeof declLoadState !== 'undefined' && declLoadState === 'error') { renderGoalsEngine(); return; }
@@ -19817,7 +19879,11 @@ async function goalsEngineRun(reason) {
      déficit se apaga por la misma vía y manda el objetivo del alumno. */
   const paceIn = (fx.source === 'competition-phase' || fx.guardNoTrainer) ? null : (UDATA.paceSuggestion || null);
   const termsIn = (fx.source === 'competition-phase' || fx.guardNoTrainer) ? null : (UDATA.goalsTerms || null);
-  const res = goalsCoreCompute({ objective, tdeeKcal: a.tdeeKcal, weightKg: num(last.weight), hasTrainer: gmHasTrainer(), paceSuggestion: paceIn, goalsTerms: termsIn, conditions: conds });
+  /* PAQUETE 681 (§3.3): sin entrenador, las liberaciones firmadas por
+     el propio usuario con huella vigente entran al cómputo; con
+     entrenador nada cambia (decide el entrenador). */
+  const releasedParams = stuHasTrainer() ? [] : gmReleasedParams(gmHeldFingerprint(conds, goalsHealthMap(conds).held));
+  const res = goalsCoreCompute({ objective, tdeeKcal: a.tdeeKcal, weightKg: num(last.weight), hasTrainer: gmHasTrainer(), paceSuggestion: paceIn, goalsTerms: termsIn, conditions: conds, releasedParams });
   /* §K: la procedencia registra también el % de grasa base y el nivel
      del día DEL CÓMPUTO (el de hoy, resuelto del plan real si ya está
      cargado; la variación de cada día visualizado se resuelve al
@@ -21132,7 +21198,20 @@ function renderGoalsEngine() {
       const det = {}; (prov.heldDetails || []).forEach(d => { det[d.param] = d.cond; });
       calcProse += `<div class="health-alert" id="gm-held"><b>${esc(t('gm.heldTitle'))}</b><br>` + prov.heldParams.map(p => esc(t('gm.heldItem', { param: t('gm.param.' + p), cond: condName(det[p] || '') }))).join('<br>') + `<br>${esc(t(gmHasTrainer() ? 'gm.heldTrainer' : 'gm.heldNoTrainer'))}</div>`;
     }
-    if (Array.isArray(prov.infoAlerts) && prov.infoAlerts.length) calcProse += `<p class="progress-hint">${esc(t('gm.infoTrainer'))}</p>`;
+    /* PAQUETE 681 (§3.3): sin entrenador, el usuario puede liberar
+       sus metas retenidas con su acuerdo informado; la nota y el
+       deshacer se pintan mientras la liberación está vigente. */
+    if (!stuHasTrainer()) {
+      const rel = gmActiveRelease();
+      if (rel) calcProse += `<p class="progress-hint" id="gm-held-active">${esc(t('gm.heldRelease.activeNote', { date: rel.dateIso ? dateName(rel.dateIso) : '' }))}</p><div class="eval-actions" style="justify-content:flex-start"><button type="button" class="btn-ghost btn-sm" id="gm-held-undo">${esc(t('gm.heldRelease.undo'))}</button></div>`;
+      if (Array.isArray(prov.heldParams) && prov.heldParams.length) calcProse += `<div class="eval-actions" style="justify-content:flex-start;margin-top:6px"><button type="button" class="btn-primary btn-sm" id="gm-held-release">${esc(t('gm.heldRelease.btn'))}</button></div>`;
+      if (GM_HELD_PENDING) {
+        calcProse += `<div id="gm-held-sheet"><p class="pend-cfg-h">${esc(t('gm.heldRelease.title'))}</p><p class="progress-hint">${esc(GM_HELD_PENDING.foundedList)}</p><p class="progress-hint" id="gm-held-agree-text">${esc(t('gm.heldAgreementText', { foundedList: GM_HELD_PENDING.foundedList }))}</p>`;
+        if (!goalsAgreementActive()) calcProse += `<div class="health-alert">⚠ ${esc(t('gm.agreementDraftNotice'))}</div>`;
+        calcProse += `<label class="consent-check"><input type="checkbox" id="gm-held-ok"> <span>${esc(t('gm.agreeAccept'))}</span></label><div class="eval-actions" style="justify-content:flex-start;gap:8px"><button type="button" class="btn-primary btn-sm" id="gm-held-accept">${esc(t('gm.agreeAccept'))}</button><button type="button" class="btn-ghost btn-sm" id="gm-held-cancel">${esc(t('gm.agreeCancel'))}</button></div></div>`;
+      }
+    }
+    if (Array.isArray(prov.infoAlerts) && prov.infoAlerts.length && gmHasTrainer()) calcProse += `<p class="progress-hint">${esc(t('gm.infoTrainer'))}</p>`;
     /* Frente 1 (N-1, 2026-10-30): la lactancia ya NO retiene — sus
        metas calculan normal — y el rango fundado del IOM se muestra
        como RECOMENDACIÓN VISIBLE en esta misma tarjeta, leyendo la
@@ -21155,8 +21234,8 @@ function renderGoalsEngine() {
     if (ps && (ps.status === 'approved' || ps.status === 'replaced')) {
       html += `<p class="progress-hint">${esc(t('gm.paceApproved', { n: ps.decidedPaceKcal, s: ps.paceKcal || '—' }))}</p>`;
     } else if (gmHasTrainer()) {
-      if (ps && ps.status === 'pending') html += `<p class="progress-hint">${esc(t('gm.paceReviewMine', { n: ps.paceKcal }))}</p>`;
-      else if (prov) html += `<p class="progress-hint">${esc(t('gm.paceReview', { tdee: fmt(prov.tdeeKcal) }))}</p>`;
+      if (ps && ps.status === 'pending') html += `<p class="progress-hint">${esc(tNT('gm.paceReviewMine', { n: ps.paceKcal }))}</p>`;
+      else if (prov) html += `<p class="progress-hint">${esc(tNT('gm.paceReview', { tdee: fmt(prov.tdeeKcal) }))}</p>`;
       html += `<label class="pend-sel"><span>${esc(t('gm.paceSuggest'))}</span><select id="gm-pace-sel"><option value="500"${fx.focus === 'recomposicion' ? ' selected' : ''}>−500</option><option value="750">−750</option><option value="1000">−1000</option></select></label> <button type="button" class="btn-primary btn-sm" id="gm-pace-send">${esc(t('gm.paceSuggestBtn'))}</button>`;
     } else if (gt && gt.version === GOALS_TERMS_VERSION) {
       html += `<p class="progress-hint">${esc(t('gm.paceSelfAccepted', { v: esc(gt.version), date: String(gt.acceptedAt || '').slice(0, 10) }))}</p>`;
@@ -21200,6 +21279,10 @@ function renderGoalsEngine() {
     const send = $('gm-pace-send'); if (send) send.onclick = gmSuggestPace;
     const acc = $('gm-terms-accept'); if (acc) acc.onclick = gmAcceptTerms;
     try { gmWireEditor(); } catch {}
+    const hr = $('gm-held-release'); if (hr) hr.onclick = gmHeldReleaseOpen;
+    const hu = $('gm-held-undo'); if (hu) hu.onclick = gmHeldReleaseUndo;
+    const ha = $('gm-held-accept'); if (ha) ha.onclick = gmHeldReleaseAccept;
+    const hc = $('gm-held-cancel'); if (hc) hc.onclick = () => { GM_HELD_PENDING = null; renderGoalsEngine(); };
     try { fichaFoldWire('calc'); } catch {}
   }
 }
@@ -21613,6 +21696,55 @@ async function gmAcceptAgreement() {
   } catch (e) { failToast(e); }
   const ds = $('dateSel'); if (ds) render(ds.value);
   renderGoalsEngine();
+}
+/* ═══ PAQUETE 681 (§3.3) · LA HOJA DE LIBERACIÓN: compone los valores
+   FUNDADOS con una corrida del motor SIN condiciones (el qué-pasaría
+   fundado) y la huella vigente de la declaración. ═══ */
+function gmHeldReleaseOpen() {
+  try {
+    const prov = UDATA.goalsProvenance || null;
+    if (!prov || !Array.isArray(prov.heldParams) || !prov.heldParams.length || stuHasTrainer()) return;
+    const a = (typeof MY_ASMT !== 'undefined' && MY_ASMT) ? MY_ASMT.doc : null;
+    const last = (typeof WEIGHTS !== 'undefined' && WEIGHTS && WEIGHTS.length) ? WEIGHTS[WEIGHTS.length - 1] : null;
+    if (!a || !last) return;
+    const fx = gmFocusEffective(UDATA);
+    const paceIn = (fx.source === 'competition-phase' || fx.guardNoTrainer) ? null : (UDATA.paceSuggestion || null);
+    const termsIn = (fx.source === 'competition-phase' || fx.guardNoTrainer) ? null : (UDATA.goalsTerms || null);
+    const whatif = goalsCoreCompute({ objective: fx.objective, tdeeKcal: a.tdeeKcal, weightKg: num(last.weight), hasTrainer: gmHasTrainer(), paceSuggestion: paceIn, goalsTerms: termsIn, conditions: [] });
+    const foundedOf = p => { const v = whatif.goals[p]; if (v != null) return v; if (p === 'deficit') return whatif.paceKcal; return null; };
+    const items = prov.heldParams.map(p => ({ param: p, foundedValue: foundedOf(p) }));
+    const foundedList = items.map(it => `${t('gm.param.' + it.param)}: ${it.foundedValue != null ? fmt(it.foundedValue) : '—'}`).join(' · ');
+    const conds = (typeof activeDecl === 'function' && declLoadState === 'ok') ? ((activeDecl() || {}).conditions || []) : [];
+    GM_HELD_PENDING = { items, foundedList, fingerprint: gmHeldFingerprint(conds, goalsHealthMap(conds).held) };
+    renderGoalsEngine();
+  } catch {}
+}
+async function gmHeldReleaseAccept() {
+  if (!GM_HELD_PENDING) return;
+  const ok = $('gm-held-ok');
+  if (!ok || !ok.checked) { toast(t('gm.agreementText'), true); return; }
+  if (!goalsAgreementActive()) { toast(t('gm.agreementDraftNotice'), true); return; }
+  const pend = GM_HELD_PENDING;
+  try {
+    const records = pend.items.map(it => ({ kind: 'heldRelease', param: it.param, date: null, foundedValue: it.foundedValue, chosenValue: it.foundedValue, warningKey: 'gm.warn.held', heldFingerprint: pend.fingerprint, agreementVersion: 'v1-2026-12-04', acceptedAt: new Date().toISOString() }));
+    const prev = (UDATA && UDATA.goalsAgreement) || {};
+    await setDoc(doc(db, 'users', auth.currentUser.uid), { goalsAgreement: { version: GOALS_AGREEMENT_VERSION, records: [...((prev.records) || []), ...records], updatedAt: serverTimestamp() } }, { merge: true });
+    UDATA.goalsAgreement = { version: GOALS_AGREEMENT_VERSION, records: [...((prev.records) || []), ...records] };
+    GM_HELD_PENDING = null;
+    toast(t('gm.agreementApplied'));
+    await goalsEngineRun('held-release');
+  } catch (e) { failToast(e); renderGoalsEngine(); }
+}
+async function gmHeldReleaseUndo() {
+  const rel = gmActiveRelease();
+  if (!rel) return;
+  try {
+    const records = rel.params.map(p => ({ kind: 'heldReleaseUndo', param: p, acceptedAt: new Date().toISOString() }));
+    const prev = (UDATA && UDATA.goalsAgreement) || {};
+    await setDoc(doc(db, 'users', auth.currentUser.uid), { goalsAgreement: { version: GOALS_AGREEMENT_VERSION, records: [...((prev.records) || []), ...records], updatedAt: serverTimestamp() } }, { merge: true });
+    UDATA.goalsAgreement = { version: GOALS_AGREEMENT_VERSION, records: [...((prev.records) || []), ...records] };
+    await goalsEngineRun('held-undo');
+  } catch (e) { failToast(e); renderGoalsEngine(); }
 }
 /* ---------- Decisión del entrenador sobre la propuesta general (§L) ---------- */
 async function goalsTrainerDecideProposal(uid, approve) {
@@ -23148,7 +23280,7 @@ function chkAnswersHTML(d) {
 function chkStateChip(d) {
   return d.reviewedAt
     ? `<span class="chk-chip chk-chip-ok">${esc(t('chk.fichaReviewed'))}</span>`
-    : `<span class="chk-chip chk-chip-wait">${esc(t('chk.fichaWaiting'))}</span>`;
+    : `<span class="chk-chip chk-chip-wait">${esc(tNT('chk.fichaWaiting'))}</span>`;
 }
 function chkHistHTML() {
   if (!CHK.hist.length) return '';
@@ -23165,14 +23297,14 @@ function chkFormHTML() {
   let h = `<p class="chk-week">${esc(t('chk.weekLine', { from: dateName(days[0]), to: dateName(days[6]) }))}</p>`;
   h += `<p class="chk-privacy">${esc(t(trainerUid ? 'chk.privacyTrainer' : 'chk.privacyNoTrainer'))}</p>`;
   if (cur && cur.reviewedAt) {
-    h += `<p class="chk-state-line">${esc(t('chk.stateReviewed'))}</p>${chkAnswersHTML(cur)}<p class="chk-lock">${esc(t('chk.reviewedLock'))}</p>`;
+    h += `<p class="chk-state-line">${esc(tNT('chk.stateReviewed'))}</p>${chkAnswersHTML(cur)}<p class="chk-lock">${esc(tNT('chk.reviewedLock'))}</p>`;
   } else {
     const v = cur || { feel: 0, energy: 0, sleep: 0, hunger: 0, trainPlan: '', mealPlan: '', note: '' };
     h += CHK_SCALES.map(([f, qk, lk, hk]) => `<div class="chk-q"><label class="chk-q-lab">${esc(t(qk))}</label>${chkSegHTML(f, Number(v[f]) || 0, lk, hk)}</div>`).join('');
     h += `<div class="chk-q"><label class="chk-q-lab">${esc(t('chk.qTrain'))}</label>${chkTriHTML('trainPlan', v.trainPlan || '')}</div>`;
     h += `<div class="chk-q"><label class="chk-q-lab">${esc(t('chk.qMeals'))}</label>${chkTriHTML('mealPlan', v.mealPlan || '')}</div>`;
-    h += `<div class="chk-q"><label class="chk-q-lab" for="chk-note">${esc(t('chk.qNote'))}</label><div class="chk-note-wrap"><textarea id="chk-note" rows="3" maxlength="500" placeholder="${esc(t('chk.notePh'))}">${esc(v.note || '')}</textarea><span class="chk-count" id="chk-note-count">${(v.note || '').length} / 500</span></div></div>`;
-    if (cur) h += `<p class="chk-state-line">${esc(t('chk.stateWaiting'))}</p>`;
+    h += `<div class="chk-q"><label class="chk-q-lab" for="chk-note">${esc(tNT('chk.qNote'))}</label><div class="chk-note-wrap"><textarea id="chk-note" rows="3" maxlength="500" placeholder="${esc(t('chk.notePh'))}">${esc(v.note || '')}</textarea><span class="chk-count" id="chk-note-count">${(v.note || '').length} / 500</span></div></div>`;
+    if (cur) h += `<p class="chk-state-line">${esc(tNT('chk.stateWaiting'))}</p>`;
     h += `<p class="chk-err" id="chk-err" style="display:none"></p>`;
     h += `<button type="button" class="btn-primary chk-send" id="chk-send">${esc(t(cur ? 'chk.saveChanges' : 'chk.send'))}</button>`;
   }
@@ -23590,9 +23722,9 @@ function chkCardSyncPaint() {
   slot.style.display = '';
   const cur = CHK.cur;
   const line = !CHK.loaded ? t('train.loading')
-    : cur && cur.reviewedAt ? t('chk.cardReviewed')
-    : cur ? t('chk.cardSent')
-    : t('chk.cardNone');
+    : cur && cur.reviewedAt ? tNT('chk.cardReviewed')
+    : cur ? tNT('chk.cardSent')
+    : tNT('chk.cardNone');
   homeLinePaint('chk-slot', 'checkin', t('chk.title'), line, () => switchTab('checkin'));
 }
 function chkCardSync() {
@@ -29783,7 +29915,7 @@ $('btn-my-data') && $('btn-my-data').addEventListener('click', async () => {
 });
 $('btn-withdraw') && $('btn-withdraw').addEventListener('click', async () => {
   if (!auth.currentUser) return;
-  if (!confirm(t('priv.withdrawConfirm'))) return;
+  if (!confirm(tNT('priv.withdrawConfirm'))) return;
   if (!(await consentOpsAllowed())) return;
   const uid = auth.currentUser.uid;
   try {
@@ -30114,7 +30246,7 @@ function healthManageListHTML(infoHTML, itemsHTML, extraHTML = '') {
 function specLegalHTML(grantBtnId, grantLabel) {
   return `<div id="spec-legal" style="display:none">
       <h3 class="history-title">${t('health.specFullTitle')}</h3>
-      <label class="consent-check"><input type="checkbox" id="spec-ok"> <span>${t('health.specText')}<small class="consent-help" data-help-key="health.specHelp">${t('health.specHelp')}</small></span></label>
+      <label class="consent-check"><input type="checkbox" id="spec-ok"> <span>${tNT('health.specText')}<small class="consent-help" data-help-key="health.specHelp">${t('health.specHelp')}</small></span></label>
       <button type="button" class="btn-primary btn-sm" id="${grantBtnId}">${grantLabel}</button>
     </div>`;
 }
@@ -30648,6 +30780,15 @@ const actShareActive = (u, tipo) => { const s = actShareOf(u, tipo); return !!s 
 function renderActSharePanel() {
   const box = $('actshare-panel-body');
   if (!box || !auth.currentUser) return;
+  /* PAQUETE 681 (§2.4): sin entrenador la sección NO se monta — el
+     consentimiento de compartir actividad no se puede firmar sin
+     relación viva; la cáscara plegada también se oculta. */
+  if (!stuHasTrainer()) {
+    box.innerHTML = '';
+    const sec = $('actshare-section'); if (sec) sec.style.display = 'none';
+    return;
+  }
+  { const sec = $('actshare-section'); if (sec) sec.style.display = ''; }
   /* Barrido idempotente: si el sueño está retirado pero quedara
      algún documento suyo (una tanda de borrado interrumpida), el
      borrado se completa aquí — la retirada manda desde el acto y
@@ -30691,6 +30832,9 @@ function actShareStateParts(tipo) {
   return { cls: 'off', txt: t('actshare.statusOff') };
 }
 async function grantActShare(tipo) {
+  /* PAQUETE 681 (§2.4): defensa en la función — sin relación viva
+     no se firma ningún consentimiento de actividad. */
+  if (!stuHasTrainer()) return;
   if (!auth.currentUser || !ACT_SHARE_TYPES.includes(tipo)) return;
   /* La aceptación vive en la hoja (AUTH-275): primero el texto
      completo abierto, después la casilla — la misma exigencia de
@@ -30915,7 +31059,7 @@ function showDeclRenewBlock() {
   div.innerHTML = `<h4 class="health-stages-h">${t('health.renewOnChangeTitle')}</h4>
     <p class="health-hint">${t('health.renewOnChangeBody')}</p>
     <h4 class="history-title">${t('health.specFullTitle')}</h4>
-    <label class="consent-check"><input type="checkbox" id="decl-renew-ok"> <span>${t('health.specText')}<small class="consent-help" data-help-key="health.specHelp">${t('health.specHelp')}</small></span></label>
+    <label class="consent-check"><input type="checkbox" id="decl-renew-ok"> <span>${tNT('health.specText')}<small class="consent-help" data-help-key="health.specHelp">${t('health.specHelp')}</small></span></label>
     <div class="decl-renew-btns">
       <button type="button" class="btn-primary btn-sm" id="btn-decl-renew-save">${t('health.renewOnChangeBtn')}</button>
       <button type="button" class="btn-ghost btn-sm" id="btn-decl-renew-later">${t('health.renewOnChangeLater')}</button>
@@ -31993,6 +32137,10 @@ function trainBaseRead(planId, iso) {
        ('free') se leen igual y valen lo mismo — nadie pierde la
        sesión que traía armada por el cambio de nombre. */
     if (v.kind === 'extra' || v.kind === 'free') return { kind: 'extra' };
+    /* PAQUETE 681 (§1.3): la base COPIADA — nace de «Copiar un día»
+       sobre un día ya entrenado; en el resolvedor manda como día
+       extra (índice -1) y su rótulo es el del día de origen. */
+    if (v.kind === 'copied') return { kind: 'copied', label: String(v.label || ''), srcLogId: String(v.srcLogId || ''), srcDate: String(v.srcDate || '') };
   } catch {}
   return null;
 }
@@ -32007,6 +32155,10 @@ function trainBaseWrite(planId, v, iso) {
    mapa si lo hay; si no, el de la base de sesión (traído o libre);
    si tampoco, null (descanso de verdad). */
 function trainTodayDiEffective(plan, mappedDi) {
+  /* PAQUETE 681 (§1.5): una base copiada sobre esta fecha ES la
+     sesión de la fecha — manda también sobre el día del mapa (la
+     copia «reemplaza» ese día sin tocar el plan). */
+  { const b0 = trainBaseRead(plan.id); if (b0 && b0.kind === 'copied') return -1; }
   if (mappedDi != null) {
     /* DÍA LIBRE ASIGNADO (2026-11-08): un día del plan marcado
        como descanso asignado NO es sesión: sin base de sesión,
@@ -32071,8 +32223,17 @@ function trainTrainedLabel(exs) {
   } catch { return base; }
 }
 function trainTrainedLabelFor(plan, di, iso) {
-  try { return trainTrainedLabel(trainEffectiveList(plan, di, iso).map(it => it.ex)); }
+  try {
+    /* PAQUETE 681 (§1.3): si la fecha nace de una copia, su título
+       es el rótulo del día copiado, no la zona calculada. */
+    if (di === -1 && plan) { const b = trainBaseRead(plan.id, iso); if (b && b.kind === 'copied' && b.label) return b.label; }
+    return trainTrainedLabel(trainEffectiveList(plan, di, iso).map(it => it.ex));
+  }
   catch { return t('train.trained.label'); }
+}
+/* El rótulo de la copia vigente en (plan, fecha), o '' si no hay. */
+function trainCopiedLabel(plan, iso) {
+  try { const b = plan ? trainBaseRead(plan.id, iso) : null; return (b && b.kind === 'copied' && b.label) ? b.label : ''; } catch { return ''; }
 }
 /* PUERTA DE «ENTRENAR HOY» (2026-11-06; orden de Ronald en el chat
    RONBO.NUTRI 12:14 CST, sobre el diagnóstico entregado minutos
@@ -32134,9 +32295,10 @@ function bringDayMeta(diForDate, logs, di, today) {
 let TRAIN_BRING = null;   // { plan, diForDate, logs, today, targetIso } — solo memoria
 function trainBringOpen(plan, diForDate, logs, today, targetIso) {
   TRAIN_BRING = { plan, diForDate, logs, today, targetIso: targetIso || today };
+  TRAIN_COPY_Q = null; TRAIN_COPY_NOTE = false;
   trainBringSync();
 }
-function trainBringClose() { TRAIN_BRING = null; trainBringSync(); }
+function trainBringClose() { TRAIN_BRING = null; TRAIN_COPY_Q = null; TRAIN_COPY_NOTE = false; trainBringSync(); }
 function trainBringTitle(plan, di) {
   const day = (plan.days || [])[di] || {};
   const num = (LANG === 'es' ? 'Día ' : 'Day ') + (di + 1);
@@ -32144,6 +32306,86 @@ function trainBringTitle(plan, di) {
   if (!lab || lab === num) return num;
   if (/^(día|day)\s*\d+/i.test(lab)) return lab;
   return num + ' · ' + lab;
+}
+/* ═══ PAQUETE 681 · COPIAR UN DÍA (§1): el rótulo de la copia es el
+   del día de origen sin el prefijo genérico; el día copiado nace de
+   repeatDayFromLog (las filas de siempre) y cada ejercicio conserva
+   sus series del día de origen en copySets. ═══ */
+let TRAIN_COPY_Q = null;      /* pregunta D3 pendiente: { log, label } — solo memoria */
+let TRAIN_COPY_NOTE = false;  /* aviso de día cerrado dentro del selector — solo memoria */
+function copyDayLabel(log) {
+  let lab = String((log && log.dayLabel) || '');
+  lab = lab.replace(/^Día entrenado\s*·\s*/i, '').replace(/^Trained day\s*·\s*/i, '');
+  return lab || (log ? dateName(log.date) : '');
+}
+function copyDayFromLog(log) {
+  const day = repeatDayFromLog(log);
+  const src = (Array.isArray(log.exercisesDone) ? log.exercisesDone : []).filter(e => e && e.done !== false);
+  day.exercises.forEach((ex, i) => {
+    const se = src[i];
+    if (!se) return;
+    const sets = Array.isArray(se.sets) ? se.sets : [];
+    ex.copySets = sets.map(s2 => {
+      const o = { reps: (s2.repsPlanned != null ? s2.repsPlanned : (s2.repsDone != null ? s2.repsDone : '')) };
+      if (typeof s2.loadKg === 'number') o.loadKg = s2.loadKg;
+      if (typeof s2.loadOriginal === 'number') o.loadOriginal = s2.loadOriginal;
+      if (s2.loadUnitOriginal) o.loadUnitOriginal = s2.loadUnitOriginal;
+      if (s2.warmup === true) o.warmup = true;
+      return o;
+    });
+  });
+  day.label = copyDayLabel(log);
+  return day;
+}
+function trainCopyTargetState(B, targetIso) {
+  const closed = (B.logs || []).some(l => l && l.date === targetIso && (trainLogStatus(l) === 'done' || trainLogStatus(l) === 'partial'));
+  if (closed) return 'closed';
+  const mapped = B.diForDate ? B.diForDate(targetIso) : null;
+  const base = trainBaseRead(B.plan.id, targetIso);
+  const ed = trainEditsRead(B.plan.id, targetIso);
+  if (mapped != null || base || ed) return 'busy';
+  return 'empty';
+}
+function trainCopyPick(B, log) {
+  const tgt = B.targetIso || B.today;
+  const st = trainCopyTargetState(B, tgt);
+  if (st === 'closed') { TRAIN_COPY_NOTE = true; trainBringSync(); return; }
+  if (st === 'busy') { TRAIN_COPY_Q = { log, label: copyDayLabel(log) }; trainBringSync(); return; }
+  trainCopyApply(B, log, 'direct');
+}
+/* La siembra (§1.3/§1.5): escribe SOLO la base y la edición de la
+   fecha destino — el plan y el registro de origen no se tocan. */
+function trainCopyApply(B, log, mode) {
+  const plan = B.plan, tgt = B.targetIso || B.today;
+  const day = copyDayFromLog(log);
+  const rows = day.exercises.map(ex => {
+    const r = { exerciseId: ex.exerciseId || null, name: ex.name || '', sets: ex.sets || '', reps: ex.reps || '' };
+    if (Number.isInteger(ex.variantIndex)) r.variantIndex = ex.variantIndex;
+    if (Array.isArray(ex.copySets) && ex.copySets.length) r.copySets = ex.copySets;
+    return r;
+  });
+  if (mode === 'add') {
+    const prev = trainEditsRead(plan.id, tgt) || { swaps: {}, added: [], removed: [] };
+    prev.added = [...(prev.added || []), ...rows];
+    trainEditsWrite(plan.id, prev, tgt);
+  } else {
+    if (mode === 'replace') { trainBaseWrite(plan.id, null, tgt); trainEditsClear(plan.id, tgt); }
+    trainBaseWrite(plan.id, { kind: 'copied', srcLogId: log.id || '', srcDate: log.date || '', label: day.label }, tgt);
+    const ed = { swaps: {}, added: rows, removed: [] };
+    /* Con día del mapa en el destino, la siembra retira su plantilla
+       en bloque (materialización AUTH-440): la sesión es la copiada. */
+    const mapped = B.diForDate ? B.diForDate(tgt) : null;
+    if (mapped != null) {
+      const slots = ((plan.days || [])[mapped] || {}).exercises || [];
+      ed.removed = slots.map((_, i) => i);
+      ed.restructuredAt = new Date().toISOString();
+    }
+    trainEditsWrite(plan.id, ed, tgt);
+  }
+  trainBringClose();
+  if (TRAIN_VIEW.sel !== tgt) TRAIN_VIEW.sel = tgt;
+  loadMyTraining();
+  toast(t('train.copy.done', { date: dateName(tgt) }));
 }
 function trainBringSync() {
   let sheet = document.getElementById('bring-sheet');
@@ -32160,6 +32402,24 @@ function trainBringSync() {
     document.body.appendChild(sheet);
   }
   document.body.classList.add('swap-sheet-open');
+  const head681 = `<div class="swap-sheet-head"><span class="swap-sheet-title">${esc(t(TRAIN_COPY_Q ? 'train.copy.qTitle' : 'train.copy.pickTitle'))}</span><button type="button" class="swap-sheet-x" data-bring-close="1" aria-label="✕">✕</button></div>`;
+  if (TRAIN_COPY_NOTE) {
+    sheet.innerHTML = head681 + `<div class="bring-list"><p class="progress-hint">${esc(t('train.copy.closedNote'))}</p></div>`;
+    const cx0 = sheet.querySelector('[data-bring-close]'); if (cx0) cx0.onclick = () => trainBringClose();
+    return;
+  }
+  if (TRAIN_COPY_Q) {
+    const q = TRAIN_COPY_Q;
+    sheet.innerHTML = head681 + `<div class="bring-list"><p class="progress-hint">${esc(t('train.copy.qBody', { label: q.label, date: dateName(B.targetIso || B.today) }))}</p>
+      <button type="button" class="btn-primary train-door-btn" data-copy-replace="1">${esc(t('train.copy.qReplace'))}</button>
+      <button type="button" class="btn-ghost train-door-btn" data-copy-add="1">${esc(t('train.copy.qAdd'))}</button>
+      <button type="button" class="btn-ghost train-door-btn" data-copy-cancel="1">${esc(t('form.cancel'))}</button></div>`;
+    const cx1 = sheet.querySelector('[data-bring-close]'); if (cx1) cx1.onclick = () => trainBringClose();
+    sheet.querySelector('[data-copy-cancel]').onclick = () => { TRAIN_COPY_Q = null; trainBringSync(); };
+    sheet.querySelector('[data-copy-replace]').onclick = () => { const lg = q.log; TRAIN_COPY_Q = null; trainCopyApply(B, lg, 'replace'); };
+    sheet.querySelector('[data-copy-add]').onclick = () => { const lg = q.log; TRAIN_COPY_Q = null; trainCopyApply(B, lg, 'add'); };
+    return;
+  }
   const rows = (B.plan.days || []).map((day, di) => {
     const meta = bringDayMeta(B.diForDate, B.logs, di, B.today);
     const sub = meta.nextIso ? t('train.bring.nextDate', { date: dateName(meta.nextIso) }) : t('train.bring.noDate');
@@ -32170,9 +32430,35 @@ function trainBringSync() {
       <span class="swap-card-btn">${esc(t('train.bring.pickBtn'))}</span>
     </button>`;
   }).join('');
-  sheet.innerHTML = `<div class="swap-sheet-head"><span class="swap-sheet-title">${esc(t('train.bring.pickTitle'))}</span><button type="button" class="swap-sheet-x" data-bring-close="1" aria-label="✕">✕</button></div><div class="bring-list">${rows}</div>`;
+  /* PAQUETE 681 (§1.2): segunda sección — los días ya entrenados,
+     por fecha descendente, sin duplicar el mismo registro. */
+  const seen681 = new Set();
+  const trained681 = (B.logs || []).filter(l => {
+    if (!l || (trainLogStatus(l) !== 'done' && trainLogStatus(l) !== 'partial')) return false;
+    const k = l.id || (l.date + '|' + l.dayIndex);
+    if (seen681.has(k)) return false;
+    seen681.add(k);
+    return true;
+  }).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 60);
+  const trainedRows681 = trained681.map((l, i) => {
+    const n = (Array.isArray(l.exercisesDone) ? l.exercisesDone : []).filter(e => e && e.done !== false).length;
+    return `<button type="button" class="swap-card" data-copy-pick="${i}">
+      <span class="swap-card-main"><span class="swap-card-name">${esc(dateName(l.date))} · ${esc(copyDayLabel(l))}</span>
+      <span class="swap-card-sub">${esc(t('train.copy.rowExercises', { n }))}</span></span>
+      <span class="swap-card-btn">${esc(t('train.copy.pickBtn'))}</span>
+    </button>`;
+  }).join('');
+  let html681 = head681 + '<div class="bring-list">';
+  if ((B.plan.days || []).length) html681 += `<div class="bring-sec">${esc(t('train.copy.sectionPlan'))}</div>` + rows;
+  html681 += `<div class="bring-sec">${esc(t('train.copy.sectionTrained'))}</div>` + (trained681.length ? trainedRows681 : `<p class="progress-hint">${esc(t('train.copy.noneTrained'))}</p>`);
+  html681 += '</div>';
+  sheet.innerHTML = html681;
   const cx = sheet.querySelector('[data-bring-close]');
   if (cx) cx.onclick = () => trainBringClose();
+  sheet.querySelectorAll('[data-copy-pick]').forEach(b => b.onclick = () => {
+    const l = trained681[Number(b.dataset.copyPick)];
+    if (l) trainCopyPick(B, l);
+  });
   sheet.querySelectorAll('[data-bring-pick]').forEach(b => b.onclick = () => {
     const di = Number(b.dataset.bringPick);
     const meta = bringDayMeta(B.diForDate, B.logs, di, B.today);
@@ -34195,6 +34481,9 @@ function trainEffectiveList(plan, di, iso) {
     /* Peso del dictado (2026-11-06): pasa al ejercicio efectivo como
        dictLoad para que trainDefaultSets precargue las series. */
     if (typeof a.load === 'number' && a.load > 0) { ex.dictLoad = a.load; ex.dictLoadUnit = a.loadUnit === 'lb' ? 'lb' : 'kg'; }
+    /* PAQUETE 681 (§1.3): las series del día de origen viajan en la
+       fila agregada y trainDefaultSets las precarga tal cual. */
+    if (Array.isArray(a.copySets) && a.copySets.length) ex.copySets = a.copySets;
     out.push({ ex, kind: 'add', slot: -1 });
   });
   /* ORDEN DEL DÍA: si la edición de la fecha trae orden, la lista
@@ -43114,7 +43403,7 @@ async function trainCloseConfirm(plan, di) {
       removedEntries.push(entry);
     });
   }
-  const data = { clientUid: uid, planId: plan.id, date: today, dayIndex: di, dayLabel: di === -1 ? trainTrainedLabel(trainEffectiveList(plan, di).map(it => it.ex)) : (day.label || ''),
+  const data = { clientUid: uid, planId: plan.id, date: today, dayIndex: di, dayLabel: di === -1 ? (trainCopiedLabel(plan, today) || trainTrainedLabel(trainEffectiveList(plan, di).map(it => it.ex))) : (day.label || ''),
     done: status === 'done', schemaVersion: 2, status, exercisesDone: doneList, updatedAt: serverTimestamp(),
     durationMin: durMin,
     warmupMin: durMin == null ? null : warmMin,
@@ -43637,6 +43926,23 @@ function trainPlannedSets(ex) {
   return Math.min(12, Math.max(1, isNaN(n) ? 1 : n));
 }
 function trainDefaultSets(ex) {
+  /* PAQUETE 681 (§1.3): si el ejercicio entró por una copia de un
+     día entrenado, sus series PLANEADAS son las del día de origen —
+     cada una con sus reps y su carga (la carga viaja en kg o en su
+     unidad original y se presenta en la unidad del visor, como el
+     peso dictado). Sin copySets, exactamente lo de siempre. */
+  if (ex && Array.isArray(ex.copySets) && ex.copySets.length) {
+    return ex.copySets.map(cs => {
+      let lv = '';
+      if (cs) {
+        let kg = null;
+        if (typeof cs.loadKg === 'number' && cs.loadKg > 0) kg = cs.loadKg;
+        else if (typeof cs.loadOriginal === 'number' && cs.loadOriginal > 0) kg = cs.loadUnitOriginal === 'lb' ? cs.loadOriginal * UNIT_LB_KG : cs.loadOriginal;
+        if (kg != null) lv = String(uRound1(massToDisplay(kg)));
+      }
+      return { repsPlanned: String((cs && cs.reps != null) ? cs.reps : ''), repsDone: '', loadVal: lv };
+    });
+  }
   /* PESO DICTADO (2026-11-06): si el ejercicio entró por el dictado
      con un peso confirmado, sus series nacen con esa carga ya puesta
      (convertida a la unidad del visor; el cierre la pasa a kg como
@@ -50615,7 +50921,7 @@ async function trainSkipDayApply(plan, di, uid, today, logs) {
   const day = (plan.days || [])[di] || {};
   /* MÓDULO D (D-3): saltar es EXPLÍCITO — queda quién y cuándo;
      done:false con status 'skipped' (invariante intacta). */
-  const data = { clientUid: uid, planId: plan.id, date: today, dayIndex: di, dayLabel: di === -1 ? t('train.trained.label') : (day.label || ''),
+  const data = { clientUid: uid, planId: plan.id, date: today, dayIndex: di, dayLabel: di === -1 ? (trainCopiedLabel(plan, today) || t('train.trained.label')) : (day.label || ''),
     done: false, schemaVersion: 2, status: 'skipped',
     skippedExplicit: { value: true, at: serverTimestamp(), by: uid }, updatedAt: serverTimestamp() };
   try {
@@ -50989,6 +51295,7 @@ async function trainViewPaint(light) {
   const effDiForDate = iso => {
     const m = diForDate(iso);
     const b = (tmap.pairs || isCal) ? trainBaseRead(plan.id, iso) : null;
+    if (b && b.kind === 'copied') return -1;   /* PAQUETE 681 (§1.5): la copia manda sobre el mapa */
     if (m != null) {
       const md = (plan.days || [])[m];
       if (md && md.freeDay === true && b) return b.kind === 'brought' ? b.di : -1;
@@ -51063,9 +51370,13 @@ async function trainViewPaint(light) {
      antiguo botón de sesión libre ya no lo pinta nadie. */
   const blankDoorHTML = isoDoor => {
     const doorBtns = [];
-    if ((plan.days || []).length) doorBtns.push(`<button type="button" class="btn-primary train-door-btn" data-train-bring-open="1" data-door-date="${isoDoor}">${t('train.bring.anyBtn')}</button>`);
+    /* PAQUETE 681 (§1.2/§1.4): el botón es «Traer o copiar un día» y
+       se pinta también sin días de plan si hay días entrenados que
+       copiar; la ayuda nombra solo las salidas pintadas. */
+    const hasTrainedDoor = (logs || []).some(l => { const st = trainLogStatus(l); return st === 'done' || st === 'partial'; });
+    if ((plan.days || []).length || hasTrainedDoor) doorBtns.push(`<button type="button" class="btn-primary train-door-btn" data-train-bring-open="1" data-door-date="${isoDoor}">${t('train.copy.anyBtn')}</button>`);
     doorBtns.push(`<button type="button" class="btn-ghost train-door-btn" data-train-free="1" data-door-date="${isoDoor}">${t('train.free.armBtn')}</button>`);
-    const hint = (plan.days || []).length ? t('train.blank.hintDoor') : t('train.blank.hintDoorNoDays');
+    const hint = (plan.days || []).length ? t('train.copy.hintDoor') : t('train.copy.hintDoorNoDays');
     return `<div class="train-blank-door"><h4>${isoDoor === today ? t('train.today.wantTitle') : t('train.today.wantTitleDay')}</h4><div class="train-door-btns">${doorBtns.join('')}</div><p class="progress-hint">${hint}</p></div>`;
   };
   TRAIN_GUIDE_DOOR = false;   /* AUTH-370: se rearma si la tarjeta de hoy nace interactiva (dressedTodayCard) */
@@ -51089,7 +51400,7 @@ async function trainViewPaint(light) {
         const freeCard = `<div class="train-day train-rest"><img class="train-rest-face" src="${PLAN_FACE_REST}" alt="" onerror="this.remove()"><h4>${esc(day.label || t('train.free.label'))}</h4><p class="progress-hint">${t('train.freeDay.assignedNote')}</p></div>`;
         selCard = freeCard + (sel < today ? othersFD : blankDoorHTML(sel) + othersFD);
       }
-      else if (sel === today) selCard = dressedTodayCard(day, selDi) + (!SESS_EDIT_FOCUS && broughtActive && selDi === baseOv.di ? `<p class="progress-hint">${esc(t('train.bring.note', { date: dateName(baseOv.from || today) }))}</p>` : '') + (SESS_EDIT_FOCUS ? '' : trainShareRowHTML(selDi, sel));   /* EDITAR ENFOCADO: bajo el editor no va ni la nota ni la fila de compartir */
+      else if (sel === today) selCard = dressedTodayCard(day, selDi) + (!SESS_EDIT_FOCUS && broughtActive && selDi === baseOv.di ? `<p class="progress-hint">${esc(t('train.bring.note', { date: dateName(baseOv.from || today) }))}</p>` : '') + (!SESS_EDIT_FOCUS && baseOv && baseOv.kind === 'copied' && selDi === -1 ? `<p class="progress-hint">${esc(t('train.copy.note', { date: dateName(baseOv.srcDate || today) }))}</p>` : '') + (SESS_EDIT_FOCUS ? '' : trainShareRowHTML(selDi, sel));   /* EDITAR ENFOCADO: bajo el editor no va ni la nota ni la fila de compartir */
       else if (sel < today) {
         const logSD = logs.find(l => l.date === sel && l.dayIndex === selDi) || null;
         const other = logs.filter(l => l.date === sel && l.dayIndex !== selDi);
@@ -51099,8 +51410,9 @@ async function trainViewPaint(light) {
         const innerP = `<h4>${esc(dayLabelOf(selDi))}</h4>` + dressExRows(trainDayCompactHistHTML(day, logSD, selDi), selDi, 'read') + trainSessionHTML(day) + `<div style="margin-top:8px">${stLine}${logSD ? trainLogMetaHTML(logSD) : ''}</div>`;
         selCard = trainDressedCardHTML(plan, logs, selDi, sel, innerP, 'is-readonly') + trainShareRowHTML(selDi, sel);
       } else {
-        const innerF = restructureInject(`<h4>${esc(dayLabelOf(selDi))}</h4>` + dressExRows((day.exercises || []).map((ex, ei) => trainExCompactHTML(ex, selDi, ei, 'ficha', null)).join(''), selDi, 'ficha') + trainSessionHTML(day) + `<div style="margin-top:8px"><span class="train-status st-skipped">● ${t('train.today.scheduled')}</span></div>`, plan, selDi, sel, false);
-        selCard = trainDressedCardHTML(plan, logs, selDi, sel, innerF, 'is-readonly') + trainShareRowHTML(selDi, sel);
+        const copyNoteF = (() => { const bf2 = trainBaseRead(plan.id, sel); return (bf2 && bf2.kind === 'copied') ? `<p class="progress-hint">${esc(t('train.copy.note', { date: dateName(bf2.srcDate || sel) }))}</p>` : ''; })();
+        const innerF = restructureInject(`<h4>${esc(selDi === -1 ? (day.label || dayLabelOf(selDi)) : dayLabelOf(selDi))}</h4>` + dressExRows((day.exercises || []).map((ex, ei) => trainExCompactHTML(ex, selDi, ei, 'ficha', null)).join(''), selDi, 'ficha') + trainSessionHTML(day) + `<div style="margin-top:8px"><span class="train-status st-skipped">● ${t('train.today.scheduled')}</span></div>`, plan, selDi, sel, false);
+        selCard = trainDressedCardHTML(plan, logs, selDi, sel, innerF, 'is-readonly') + trainShareRowHTML(selDi, sel) + copyNoteF;
       }
     } else {
       const logsSel = logs.filter(l => l.date === sel).sort((a, b) => a.dayIndex - b.dayIndex);
@@ -51129,10 +51441,11 @@ async function trainViewPaint(light) {
            la línea informativa «Mañana: … / El {fecha}: …». */
         const endInfo = planEndInfo(plan, plans, today);
         const doorBtns = [];
-        if ((plan.days || []).length) doorBtns.push(`<button type="button" class="btn-primary train-door-btn" data-train-bring-open="1" data-door-date="${today}">${t('train.bring.anyBtn')}</button>`);
+        /* PAQUETE 681 (§1.2/§1.4): mismo botón de copiar en la puerta de hoy. */
+        if ((plan.days || []).length || (logs || []).some(l => { const st = trainLogStatus(l); return st === 'done' || st === 'partial'; })) doorBtns.push(`<button type="button" class="btn-primary train-door-btn" data-train-bring-open="1" data-door-date="${today}">${t('train.copy.anyBtn')}</button>`);
         doorBtns.push(`<button type="button" class="btn-ghost train-door-btn" data-train-free="1" data-door-date="${today}">${t('train.free.armBtn')}</button>`);
-        const endLine = endInfo ? `<p class="train-end-note">${esc(endInfo.state === 'ending' ? t('train.plan.endsSoon', { date: planEndDateText(endInfo.endsAt) }) : t('train.plan.ended', { date: planEndDateText(endInfo.endsAt) }))}</p>` : '';
-        const blankActions = `<div class="train-blank-door"><h4>${t('train.today.wantTitle')}</h4>${endLine}<div class="train-door-btns">${doorBtns.join('')}</div><p class="progress-hint">${(plan.days || []).length ? t('train.blank.hintDoor') : t('train.blank.hintDoorNoDays')}</p></div>`;
+        const endLine = endInfo ? `<p class="train-end-note">${esc(endInfo.state === 'ending' ? tNT('train.plan.endsSoon', { date: planEndDateText(endInfo.endsAt) }) : tNT('train.plan.ended', { date: planEndDateText(endInfo.endsAt) }))}</p>` : '';
+        const blankActions = `<div class="train-blank-door"><h4>${t('train.today.wantTitle')}</h4>${endLine}<div class="train-door-btns">${doorBtns.join('')}</div><p class="progress-hint">${(plan.days || []).length ? t('train.copy.hintDoor') : t('train.copy.hintDoorNoDays')}</p></div>`;
         selCard = `<div class="train-day train-rest"><img class="train-rest-face" src="${PLAN_FACE_REST}" alt="" onerror="this.remove()"><h4>${t('train.today.restToday')}</h4>${nextLine ? `<p class="progress-hint">${esc(nextLine)}</p>` : ''}</div>` + blankActions + extra;
       } else if (sel > today) {
         /* PREPARAR UN DÍA FUTURO (2026-11-08, D4): el día en
@@ -51383,7 +51696,7 @@ async function trainViewPaint(light) {
   }
   trainSheetReset();   /* AUTH-566: las hojas de la vista se vacían con la pintura anterior (el patrón de AUTH-565) */
   box.innerHTML = `
-    ${isLoose ? `<div class="wempty compact" id="train-none-msg">${t('train.none')}</div><div id="plan-ai-door"></div>` : `${trainPlanLineHTML}
+    ${isLoose ? `<div class="wempty compact" id="train-none-msg">${tNT('train.none')}</div><div id="plan-ai-door"></div>` : `${trainPlanLineHTML}
     ${trainRetoLineHTML}
     <!-- AUTH-566 · EL ALMACÉN DE LA VISTA: la cabecera del plan
          (título, periodo, frecuencia y el botón de imprimir —
@@ -52057,6 +52370,9 @@ function propTplCardHTML(tpl) {
 
 /* --- Formulario de propuesta (cliente) --- */
 function propOpenForm(init) {
+  /* PAQUETE 681 (§3.2): el formulario de propuesta no se abre sin
+     entrenador; la vía del autónomo es el editor de «Mis planes». */
+  if (!stuHasTrainer()) return;
   if (!MY_PLAN) return;
   PROP_FORM = { exerciseId: (init && init.exerciseId) || '', fromTemplateId: (init && init.fromTemplateId) || null, type: 'add' };
   renderPropForm();
@@ -52122,6 +52438,10 @@ function renderPropForm() {
 }
 async function propSend() {
   if (!PROP_FORM || !MY_PLAN || !auth.currentUser) return;
+  /* PAQUETE 681 (§3.2): sin entrenador la propuesta no nace — un
+     planProposal sin destinatario quedaría «pending» para siempre.
+     El autónomo aplica el cambio directo en el editor de su plan. */
+  if (!stuHasTrainer()) { propCloseForm(); return; }
   if (!PROP_FORM.exerciseId) { toast(t('train.prop.needEx')); return; }
   const uid = auth.currentUser.uid;
   const plan = MY_PLAN;
@@ -52171,7 +52491,7 @@ async function renderMyProposals() {
   box.innerHTML = `<h3 class="history-title">${t('train.prop.myTitle')}</h3>
     <p class="progress-hint">${t('train.prop.statusHint')}</p>
     <div id="prop-form-slot"></div>
-    ${MY_PLAN ? `<div style="margin-bottom:10px"><button type="button" class="btn-primary btn-sm" id="prop-new">${t('train.prop.formTitle')}</button></div>` : ''}
+    ${MY_PLAN && stuHasTrainer() ? `<div style="margin-bottom:10px"><button type="button" class="btn-primary btn-sm" id="prop-new">${t('train.prop.formTitle')}</button></div>` : ''}
     ${mine.length ? mine.map(p => `<div class="user-row prop-row"><div><b>${esc(propDetailLine(p))}</b> ${propClientStatusBadge(p)}<br><span class="muted">${t('train.prop.sentOn', { date: propDate(propTime(p)) })}${p.status === 'pending' && propTs(p, 'seenAt') ? ` · ${t('train.prop.seenOn', { date: propDate(propTs(p, 'seenAt')) })}` : ''}${p.status !== 'pending' && propDecidedTime(p) ? ` · ${t('train.prop.decidedOn', { date: propDate(propDecidedTime(p)) })}` : ''}</span>${p.note ? `<div class="prop-note">“${esc(p.note)}”</div>` : ''}</div></div>`).join('')
       : `<div class="wempty compact">${t('train.prop.myEmpty')}</div>`}`;
   const nb = $('prop-new'); if (nb) nb.onclick = () => propOpenForm({});
@@ -56917,7 +57237,7 @@ async function r21Open(source, opts) {
         toast(t('plan21.sentTrainer'));
       } catch { toast(t('train.saveError'), true); }
     } else {
-      toast(t('lvl.r21Need'), true);
+      toast(tNT('lvl.r21Need'), true);
     }
     return;
   }
@@ -64333,7 +64653,7 @@ async function repeatDayAppendOpen(clientUid, targetPlan, dayData, opts = {}) {
   const draftDays = repeatClone(targetPlan.days || []);
   const appended = { ...cleanDay, label: uniqueRepeatLabel(dayData.label || '', draftDays.map(d => d.label || '')) };
   draftDays.push(appended);
-  if (!repeatModeGuardOk(targetPlan, draftDays, cfg)) { toast(t('train.repeat.modeGuard'), true); return; }
+  if (!repeatModeGuardOk(targetPlan, draftDays, cfg)) { toast((typeof planCtx !== 'undefined' && planCtx && planCtx.clientUid && auth.currentUser && planCtx.clientUid !== auth.currentUser.uid) ? t('train.repeat.modeGuard') : tNT('train.repeat.modeGuard'), true); return; }
   openPlanEditor(clientUid, { ...targetPlan, days: draftDays });
   if (targetPlan.sessionsPerWeek == null) planCtx.repeatCadence = planCalWeeklySessions(targetPlan);
   planTouched = true;
@@ -64438,7 +64758,7 @@ async function repeatDayInEditor(wrap) {
   if (base && base.id) {
     const cfg = await repeatCfgFor(planCtx.clientUid);
     const draftDays = [...(base.days || []), newDay];
-    if (!repeatModeGuardOk(base, draftDays, cfg)) { toast(t('train.repeat.modeGuard'), true); return; }
+    if (!repeatModeGuardOk(base, draftDays, cfg)) { toast((typeof planCtx !== 'undefined' && planCtx && planCtx.clientUid && auth.currentUser && planCtx.clientUid !== auth.currentUser.uid) ? t('train.repeat.modeGuard') : tNT('train.repeat.modeGuard'), true); return; }
   }
   const rd = planDayRow(newDay); $('pl-days').appendChild(rd); planDayOpenOnly(rd);
   try { vizRefreshDays(document.querySelectorAll('#pl-days .pl-day').length - 1); } catch {}
@@ -64460,6 +64780,9 @@ async function repeatDayInEditor(wrap) {
    real, como en P7). Sin duplicar una propuesta pendiente igual. --- */
 async function repeatProposalSend(type, extra) {
   if (!auth.currentUser || !MY_PLAN) return;
+  /* PAQUETE 681 (§3.2): misma defensa — sin entrenador, repetir un
+     día va por el editor (repeatDayAppendOpen), nunca por propuesta. */
+  if (!stuHasTrainer()) return;
   const uid = auth.currentUser.uid;
   const payload = { dayIndex: null, dayLabel: '', sourceLogId: null, sourceLogDate: null, ...(extra || {}) };
   try {
@@ -65587,7 +65910,7 @@ function renderActEntry(type) {
         <label class="act-lab">${t('act.rpe')}
           <select id="actf-rpe"><option value="">${t('act.rpeNone')}</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}">${n}</option>`).join('')}</select></label>
       </div>
-      <p class="act-note">${t('act.rpeNote')}</p>
+      <p class="act-note">${tNT('act.rpeNote')}</p>
       <label class="act-lab">${t('act.notes')}
         <input type="text" id="actf-notes" maxlength="140" placeholder="${esc(t('act.notesPh'))}"></label>
       <button type="submit" class="btn-primary btn-sm" id="actf-add">${t('act.addBtn')}</button>
@@ -66313,13 +66636,24 @@ let EVAL_CFG = { requiredMeasures: [], units: 'metric' };
    candidato de reglas del paquete (no publicado). */
 let COMP_ACCESS = { mode: 'trainer', history: [], exists: false };
 function compAccessRef(uid) { return doc(db, 'nutrition_progress', `${uid}_compaccess`); }
-function compClientCanEdit() { return IS_OWNER || COMP_ACCESS.mode === 'client'; }
+function compClientCanEdit() { return IS_OWNER || COMP_ACCESS.mode === 'client' || !stuHasTrainer(); }
+/* PAQUETE 681 (§3.1): el modo EFECTIVO de composición — si la
+   persona no tiene entrenador (relación terminada o nunca
+   asignada), su composición es propia aunque el documento guardado
+   diga 'trainer': la lectura decide por la relación viva, sin
+   reescribir documentos ajenos. */
+function compEffectiveMode() { return (COMP_ACCESS.mode === 'client' || !stuHasTrainer()) ? 'client' : 'trainer'; }
 async function ensureCompAccess() {
   if (!auth.currentUser || IS_OWNER || COMP_ACCESS.exists) return;
   try {
+    /* PAQUETE 681 (§3.1): el documento NACE en modo propio cuando
+       la persona no tiene entrenador, y en modo entrenador cuando
+       sí — antes nacía siempre en 'trainer' y el autónomo quedaba
+       bloqueado para registrar su propia composición. */
+    const birthMode = stuHasTrainer() ? 'trainer' : 'client';
     await setDoc(compAccessRef(auth.currentUser.uid),
-      { kind: 'compAccess', uid: auth.currentUser.uid, ownerUid: auth.currentUser.uid, mode: 'trainer', history: [], updatedAt: serverTimestamp() });
-    COMP_ACCESS = { mode: 'trainer', history: [], exists: true };
+      { kind: 'compAccess', uid: auth.currentUser.uid, ownerUid: auth.currentUser.uid, mode: birthMode, history: [], updatedAt: serverTimestamp() });
+    COMP_ACCESS = { mode: birthMode, history: [], exists: true };
   } catch {}
 }
 function applyCompAccessUI() {
@@ -66330,7 +66664,7 @@ function applyCompAccessUI() {
   const btn = $('btn-add-weight');
   if (btn) btn.style.display = '';
   const nb = $('compacc-notice');
-  if (nb) { nb.style.display = blocked ? '' : 'none'; nb.textContent = t('compacc.pctNote'); }
+  if (nb) { nb.style.display = blocked ? '' : 'none'; nb.textContent = compEffectiveMode() === 'client' ? t('compacc.pctNoteOwn') : t('compacc.pctNote'); }
 }
 
 /* ============ FOTOS DE PROGRESO: LA ELECCIÓN DEL ALUMNO (AUTH-380) ====
@@ -66357,6 +66691,20 @@ async function photoShareOf(uid) {
 }
 function applyPhotoShareUI() {
   const box = $('photoshare-box'); if (!box) return;
+  /* PAQUETE 681 (§2.4/§2.2): sin entrenador la unidad del
+     interruptor no se pinta (no hay a quién darle o quitarle el
+     permiso) y las dos líneas de la sección pintan su variante
+     sincera; con entrenador, todo como siempre. */
+  const privLineEl = document.querySelector('#progress-priv [data-i18n="progress.privLine"]');
+  const privHintEl = document.querySelector('#progress-priv [data-i18n="progress.hint"]');
+  if (!stuHasTrainer()) {
+    box.innerHTML = '';
+    if (privLineEl) privLineEl.textContent = tNT('progress.privLine');
+    if (privHintEl) privHintEl.textContent = tNT('progress.hint');
+    return;
+  }
+  if (privLineEl) privLineEl.textContent = t('progress.privLine');
+  if (privHintEl) privHintEl.textContent = t('progress.hint');
   const on = PHOTO_SHARE.on;
   box.innerHTML = `<div class="ds-panel${on ? ' is-on' : ' is-off'}">
     <button type="button" class="ds-row" id="photoshare-toggle" aria-pressed="${on ? 'true' : 'false'}">
@@ -66845,7 +67193,7 @@ function wkRecoHTML(m) {
   if (!ps) return '';
   return `<div class="wkcard-reco"><div class="wkcard-reco-t"><span aria-hidden="true">🏅</span> ${esc(t('reco.bandTitle'))}</div>${ps}</div>`;
 }
-function weekCardHTML(m, links) {
+function weekCardHTML(m, links, ownView) {
   if (!m) return '';
   const S = [];
   const first = String(m.name || '').trim().split(/\s+/)[0] || '';
@@ -66860,7 +67208,7 @@ function weekCardHTML(m, links) {
   if (m.effortAvg != null && m.satAvg != null) S.push(t('wk.effort', { r: m.effortAvg }) + ' ' + t('wk.and') + ' ' + t('wk.sat', { s: satTxt }) + satTail + '.');
   else if (m.effortAvg != null) S.push(t('wk.effort', { r: m.effortAvg }) + '.');
   else if (m.satAvg != null) { const s0 = t('wk.sat', { s: satTxt }); S.push(s0.charAt(0).toUpperCase() + s0.slice(1) + satTail + '.'); }
-  if (m.injuries > 0) S.push(t(m.injuries === 1 ? 'wk.injury1' : 'wk.injuryN', { n: m.injuries }) + '.');
+  if (m.injuries > 0) S.push((ownView === false ? t : tNT)(m.injuries === 1 ? 'wk.injury1' : 'wk.injuryN', { n: m.injuries }) + '.');
   if (m.cmp) {
     if (m.cmp.kind === 'kg') S.push(t(m.cmp.pct > 0 ? 'wk.cmpKgUp' : 'wk.cmpKgDown', { p: Math.abs(m.cmp.pct) }) + '.');
     else if (m.cmp.diff === 1) S.push(t('wk.cmpSesUp1') + '.');
@@ -66976,7 +67324,7 @@ async function loadWeekCard() {
     const model = weekCardCompute(wkPrepareLogs(logs), wkPreparePlans(plans), todayISO(),
       { name: (typeof UDATA !== 'undefined' && UDATA && UDATA.name) || '', requests: reqs, mealsByDate: (typeof MEALS !== 'undefined' ? MEALS : null), actByDate: (typeof ACT_LOGS !== 'undefined' ? ACT_LOGS : null) });
     WK_MODEL_OWN = model;
-    box.innerHTML = weekCardHTML(model, true);
+    box.innerHTML = weekCardHTML(model, true, true);
     /* Cada línea de ejercicio con ficha abre la ficha del
        ejercicio con su historia (la superficie de siempre). */
     box.querySelectorAll('[data-wkex-id]').forEach(b => { b.onclick = () => { libCardOpen(b.dataset.wkexId); }; });
@@ -67029,7 +67377,7 @@ function paintClientWeekCard(uid, plans, logs) {
         }
       } catch {}
       const model = weekCardCompute(wkPrepareLogs(logs), wkPreparePlans(plans), todayISO(), { name: nm, requests: reqs, actByDate });
-      if ($('client-weekcard') === host) { host.innerHTML = weekCardHTML(model, false); wkCardWire(host); }
+      if ($('client-weekcard') === host) { host.innerHTML = weekCardHTML(model, false, false); wkCardWire(host); }
       /* Los hitos guardados del alumno, de solo lectura, bajo
          su tarjeta semanal (Nivel 2): se leen de su documento
          de hitos; el entrenador jamás escribe ahí. */
@@ -67280,7 +67628,7 @@ function milestonesCardHTML(items, opts) {
   return `<div class="rcard${folded ? ' ms-fold' : ''}">
     <div class="rcard-head"><div class="rcard-ico" aria-hidden="true">🏅</div><div><div class="rcard-t1">${esc(t('reco.msTitle'))}</div><div class="rcard-t2">${esc(t('reco.msSub'))}</div></div></div>
     <div class="rcard-body">${rows}${prox}</div>
-    <div class="rcard-foot">${esc(t(mine ? 'reco.msFoot' : 'reco.msFootFicha'))}</div>
+    <div class="rcard-foot">${esc((mine ? tNT('reco.msFoot') : t('reco.msFootFicha')))}</div>
   </div>`;
 }
 /* ---------- NIVEL 3: la tarjeta «Tu mes» ---------- */
@@ -68055,7 +68403,7 @@ function evalCompHTML(S) {
     + `<div class="table-scroll"><table class="eval-table"><thead><tr><th>${esc(t('eval.colMeasure'))}</th><th class="num">${esc(t('eval.colPrev'))}</th><th class="num">${esc(t('eval.colNow'))}</th><th class="num">${esc(t('eval.colDiff'))}</th></tr></thead><tbody>${fat.html}${mus.html}</tbody></table></div>`
     + notes.map(n => `<p class="eval-detail eval-comp-note">⚠️ ${esc(n)}</p>`).join('')
     + `<p class="eval-detail">${esc(t('eval.compMuscleNote'))}</p>`
-    + (compClientCanEdit() ? '' : `<p class="eval-detail">🔒 ${esc(t('compacc.notice'))}</p>`)
+    + (compClientCanEdit() ? (compEffectiveMode() === 'client' && !IS_OWNER ? `<p class="eval-detail">${esc(t('compacc.noticeOwn'))}</p>` : '') : `<p class="eval-detail">🔒 ${esc(t('compacc.notice'))}</p>`)
     + (compClientCanEdit() ? `<button type="button" class="btn-primary eval-comp-open-btn" id="eval-comp-open-btn" aria-expanded="${EVAL_COMP_OPEN ? 'true' : 'false'}">${esc(t('eval.compNewBtn'))}</button>`
     + (EVAL_COMP_OK ? `<p class="eval-ok eval-comp-ok">${esc(t('eval.savedOk'))}</p>` : '')
     + (EVAL_COMP_OPEN ? `<div class="eval-comp-form">`
@@ -68137,7 +68485,7 @@ function renderEval() {
      igual: solo cambia su posición en el DOM. */
   const measuresBlock = `<div class="eval-block"><p class="eval-ficha-title">${esc(t('eval.measuresTitle'))} · ${esc(dateName(S))}</p>`
     + `<div class="eval-form">${formRows}</div>`
-    + (compBlocked ? `<p class="eval-detail">${esc(t('compacc.pctNote'))}</p>` : '')
+    + (compBlocked ? `<p class="eval-detail">${esc(compEffectiveMode() === 'client' ? t('compacc.pctNoteOwn') : t('compacc.pctNote'))}</p>` : '')
     + `<div class="eval-actions"><button type="button" class="btn-primary btn-sm" id="eval-save-measures">${esc(t('eval.saveMeasures'))}</button>${EVAL_OK_MSG ? `<span class="eval-ok">${esc(EVAL_OK_MSG)}</span>` : ''}</div></div>`;
   const configBlock = `<div class="eval-block eval-config"><p class="eval-ficha-title">${esc(t('eval.cfgTitle'))}</p>`
     + `<p class="eval-cfg-group">${esc(t('eval.cfgRequired'))}</p>${reqChecks}`
@@ -68228,7 +68576,7 @@ async function evalSaveMeasures() {
   } catch { toast(t('msg.uploadFail'), true); }
 }
 async function evalRegisterComp(kind) {
-  if (!compClientCanEdit()) { toast(t('compacc.blocked'), true); return; }
+  if (!compClientCanEdit()) { toast(compEffectiveMode() === 'client' ? t('compacc.blockedOwn') : t('compacc.blocked'), true); return; }
   const S = evalTargetDate();
   const vEl = $('eval-comp-' + kind + '-value'); if (!vEl) return;
   const value = num(vEl.value);
@@ -71068,7 +71416,7 @@ function pendItemGroupOf(it) {
 }
 function pendWaitRowHTML(kind) {
   const tt = kind === 'admin' ? 'pend.wait.adminT' : kind === 'account' ? 'pend.wait.accountT' : 'pend.wait.trainerT';
-  const dd = kind === 'admin' ? 'pend.wait.adminD' : kind === 'account' ? 'pend.wait.accountD' : 'pend.wait.trainerD';
+  const dd = kind === 'admin' ? (stuHasTrainer() ? 'pend.wait.adminD' : 'pend.wait.adminDNoTrainer') : kind === 'account' ? 'pend.wait.accountD' : 'pend.wait.trainerD';
   /* AUTH-2026-11-02-150: la fila de espera vive en el grupo
      Indispensables y CUENTA en su encabezado: lleva el mismo chip
      de categoría que las tarjetas, para que el conteo de chips del
@@ -72682,7 +73030,7 @@ function wkNarrativePlain(m) {
   if (m.effortAvg != null && m.satAvg != null) S.push(t('wk.effort', { r: m.effortAvg }) + ' ' + t('wk.and') + ' ' + t('wk.sat', { s: satTxt }) + satTail + '.');
   else if (m.effortAvg != null) S.push(t('wk.effort', { r: m.effortAvg }) + '.');
   else if (m.satAvg != null) { const s0 = t('wk.sat', { s: satTxt }); S.push(s0.charAt(0).toUpperCase() + s0.slice(1) + satTail + '.'); }
-  if (m.injuries > 0) S.push(t(m.injuries === 1 ? 'wk.injury1' : 'wk.injuryN', { n: m.injuries }) + '.');
+  if (m.injuries > 0) S.push(tNT(m.injuries === 1 ? 'wk.injury1' : 'wk.injuryN', { n: m.injuries }) + '.');
   if (m.cmp) {
     if (m.cmp.kind === 'kg') S.push(t(m.cmp.pct > 0 ? 'wk.cmpKgUp' : 'wk.cmpKgDown', { p: Math.abs(m.cmp.pct) }) + '.');
     else if (m.cmp.diff === 1) S.push(t('wk.cmpSesUp1') + '.');
@@ -75637,8 +75985,8 @@ const FAQ_SEED = [
    "es": "¿Cómo elijo o cambio a mi entrenador?"
   },
   "a": {
-   "en": "On your main screen, the **“My trainer”** card starts folded into one line: tap it to open it. There you can review the trainer profiles and choose yours, or stay in waiting and let the administrator assign one. Your trainer relationship can be in person, virtual or hybrid.",
-   "es": "En tu pantalla principal, la tarjeta **«Mi entrenador»** nace recogida en una línea: tócala para desplegarla. Ahí puedes revisar los perfiles de los entrenadores y elegir el tuyo, o quedarte en espera y que el administrador te asigne uno. La relación con tu entrenador puede ser presencial, virtual o híbrida."
+   "en": "On your main screen, the **“My trainer”** card starts folded into one line: tap it to open it. There you can review the trainer profiles and choose yours, or stay in waiting and let the administrator assign one. Having a trainer is optional: you can also use the app on your own, building your plans yourself. Your trainer relationship, if you have one, can be in person, virtual or hybrid.",
+   "es": "En tu pantalla principal, la tarjeta **«Mi entrenador»** nace recogida en una línea: tócala para desplegarla. Ahí puedes revisar los perfiles de los entrenadores y elegir el tuyo, o quedarte en espera y que el administrador te asigne uno. Tener entrenador es opcional: también puedes usar la app por tu cuenta, armando tus planes tú mismo. La relación con tu entrenador, si lo tienes, puede ser presencial, virtual o híbrida."
   }
  },
  {
@@ -75650,8 +75998,8 @@ const FAQ_SEED = [
    "es": "¿Quién puede ver y aprobar cuentas?"
   },
   "a": {
-   "en": "There are three roles: **student, trainer and administrator.** Only the administrator assigns roles. Trainers can approve new student accounts up to their approval quota, and each trainer only ever sees their own assigned students.",
-   "es": "Hay tres roles: **alumno, entrenador y administrador.** Solo el administrador asigna roles. Los entrenadores pueden aprobar cuentas nuevas de alumnos hasta su cupo de aprobaciones, y cada entrenador ve únicamente a sus alumnos asignados."
+   "en": "There are three roles: **student, trainer and administrator.** Only the administrator assigns roles. The administrator approves accounts; a trainer can also approve new student accounts — up to their approval quota — and each trainer only ever sees their own assigned students.",
+   "es": "Hay tres roles: **alumno, entrenador y administrador.** Solo el administrador asigna roles. El administrador aprueba las cuentas; un entrenador también puede aprobar cuentas nuevas de alumnos — hasta su cupo de aprobaciones — y cada entrenador ve únicamente a sus alumnos asignados."
   }
  },
  {
@@ -75767,8 +76115,8 @@ const FAQ_SEED = [
    "es": "¿Por qué aún no veo la sección de comidas? ¿Cómo se activa el registro de comidas?"
   },
   "a": {
-   "en": "Meal logging is activated on request: ask for it from **“My trainer”** in the app, your trainer approves it, and the administrator confirms it. Once both steps are done, the food button appears in your app.",
-   "es": "El registro de comidas se activa a petición: pídelo desde **«Mi entrenador»** en la app, tu entrenador lo aprueba y el administrador lo confirma. Cuando ambos pasos están, el botón de comida aparece en tu app."
+   "en": "Meal logging is activated on request: ask for it from **“My trainer”** in the app. If you have a trainer, they approve it first and the administrator confirms it; if you don't, the administrator confirms it directly. Once the steps are done, the food button appears in your app.",
+   "es": "El registro de comidas se activa a petición: pídelo desde **«Mi entrenador»** en la app. Si tienes entrenador, él lo aprueba primero y el administrador lo confirma; si no tienes, lo confirma directamente el administrador. Cuando los pasos están, el botón de comida aparece en tu app."
   }
  },
  {
@@ -75858,8 +76206,8 @@ const FAQ_SEED = [
    "es": "¿Puedo cambiar la sesión de hoy sin cambiar mi plan?"
   },
   "a": {
-   "en": "Yes. Changes you make inside today's session apply **only to that session**: your plan itself is never rewritten. Your trainer's plan stays intact for the next dates.",
-   "es": "Sí. Los cambios que haces dentro de la sesión de hoy aplican **solo a esa sesión**: tu plan nunca se reescribe. El plan de tu entrenador queda intacto para las próximas fechas."
+   "en": "Yes. Changes you make inside today's session apply **only to that session**: your plan itself is never rewritten, and it stays intact for the next dates.",
+   "es": "Sí. Los cambios que haces dentro de la sesión de hoy aplican **solo a esa sesión**: tu plan nunca se reescribe y queda intacto para las próximas fechas."
   }
  },
  {
@@ -75910,8 +76258,8 @@ const FAQ_SEED = [
    "es": "¿Qué son General, Recomposición y Competencia?"
   },
   "a": {
-   "en": "They are your declared **focus**, a layer on top of the objective. **General** is the standard track; **Recomposition** pairs a moderate deficit with lose-level protein; **Competition** is stricter and can only be activated and moved forward by your assigned trainer.",
-   "es": "Son tu **enfoque** declarado, una capa encima del objetivo. **General** es la vía estándar; **Recomposición** combina un déficit moderado con la proteína del nivel de bajar; **Competencia** es más estricta y solo puede activarla y moverla tu entrenador asignado."
+   "en": "They are your declared **focus**, a layer on top of the objective. **General** is the standard track; **Recomposition** pairs a moderate deficit with lose-level protein; **Competition** is stricter: it can only be activated and moved forward by an assigned trainer, so without a trainer it stays unavailable.",
+   "es": "Son tu **enfoque** declarado, una capa encima del objetivo. **General** es la vía estándar; **Recomposición** combina un déficit moderado con la proteína del nivel de bajar; **Competencia** es más estricta: solo puede activarla y moverla un entrenador asignado, así que sin entrenador queda no disponible."
   }
  },
  {
@@ -75962,8 +76310,8 @@ const FAQ_SEED = [
    "es": "¿Por qué una de mis metas está vacía o sin fijar?"
   },
   "a": {
-   "en": "If your health declaration includes a condition that affects a value (for example, kidney disease and protein, or diabetes and sugars), that value is **held** instead of applied silently: your trainer reviews it, and without a trainer it stays unset with an honest notice. The app never diagnoses — it just refuses to guess with your health.",
-   "es": "Si tu declaración de salud incluye una condición que afecta a un valor (por ejemplo, enfermedad renal y la proteína, o diabetes y los azúcares), ese valor **se retiene** en vez de aplicarse en silencio: tu entrenador lo revisa, y sin entrenador queda sin fijar con un aviso honesto. La app nunca diagnostica — simplemente se niega a adivinar con tu salud."
+   "en": "If your health declaration includes a condition that affects a value (for example, kidney disease and protein, or diabetes and sugars), that value is **held** instead of applied silently. If you have a trainer, they review it; without a trainer, you can review the founded values and release them yourself by signing an informed agreement. The app never diagnoses — it just refuses to guess with your health.",
+   "es": "Si tu declaración de salud incluye una condición que afecta a un valor (por ejemplo, enfermedad renal y la proteína, o diabetes y los azúcares), ese valor **se retiene** en vez de aplicarse en silencio. Si tienes entrenador, él lo revisa; sin entrenador, puedes revisar los valores fundados y liberarlos tú mismo firmando un acuerdo informado. La app nunca diagnostica — simplemente se niega a adivinar con tu salud."
   }
  },
  {
@@ -76001,8 +76349,8 @@ const FAQ_SEED = [
    "es": "¿Qué puede ver mi entrenador?"
   },
   "a": {
-   "en": "Your trainer sees only you if you are their assigned student: your training, your logs and your progress. Your **health declaration** reaches your trainer only when you give the specific health consent — the checkbox that exists exactly for that.",
-   "es": "Tu entrenador solo te ve a ti si eres su alumno asignado: tu entrenamiento, tus registros y tu progreso. Tu **declaración de salud** llega a tu entrenador únicamente cuando das el consentimiento específico de salud — la casilla que existe exactamente para eso."
+   "en": "If you have a trainer, they see only you if you are their assigned student: your training, your logs and your progress. Your **health declaration** reaches your trainer only when you give the specific health consent — the checkbox that exists exactly for that. Without a trainer, nobody sees your training but you and the administrator.",
+   "es": "Si tienes entrenador, solo te ve a ti si eres su alumno asignado: tu entrenamiento, tus registros y tu progreso. Tu **declaración de salud** llega a tu entrenador únicamente cuando das el consentimiento específico de salud — la casilla que existe exactamente para eso. Sin entrenador, tu entrenamiento solo lo ves tú y el administrador."
   }
  },
  {
@@ -76014,8 +76362,8 @@ const FAQ_SEED = [
    "es": "¿Qué NO puede ver mi entrenador?"
   },
   "a": {
-   "en": "Your password, other trainers' students, and one private datum from your initial evaluation — a voluntary activity variable used only for your energy calculation — which is **never shown to any trainer**. If you never gave the specific consent, your health declaration stays invisible too (6.1).",
-   "es": "Tu contraseña, los alumnos de otros entrenadores y un dato privado de tu evaluación inicial — una variable voluntaria de actividad que solo sirve para tu cálculo de energía — que **nunca se muestra a ningún entrenador**. Y si nunca diste el consentimiento específico, tu declaración de salud también permanece invisible (6.1)."
+   "en": "Your password, other trainers' students, and one private datum from your initial evaluation — a voluntary activity variable used only for your energy calculation — which is **never shown to any trainer**. If you never gave the specific consent, your health declaration stays invisible too (6.1). If you have no trainer, no trainer sees any of this — the list is here so you know the limits before you ever choose one.",
+   "es": "Tu contraseña, los alumnos de otros entrenadores y un dato privado de tu evaluación inicial — una variable voluntaria de actividad que solo sirve para tu cálculo de energía — que **nunca se muestra a ningún entrenador**. Y si nunca diste el consentimiento específico, tu declaración de salud también permanece invisible (6.1). Si no tienes entrenador, ningún entrenador ve nada de esto — la lista está aquí para que conozcas los límites antes de elegir uno."
   }
  },
  {
@@ -76053,8 +76401,8 @@ const FAQ_SEED = [
    "es": "¿Dónde está el aviso de privacidad completo?"
   },
   "a": {
-   "en": "The complete notice is public at **https://fit.ronbo.store/privacidad** — you can read it without an account. It explains what data is collected, why, where it is stored (Google Firebase, United States, with restricted access: only you and your trainer) and your rights.",
-   "es": "El aviso completo es público en **https://fit.ronbo.store/privacidad** — puedes leerlo sin tener cuenta. Explica qué datos se recogen, para qué, dónde se guardan (Google Firebase, Estados Unidos, con acceso restringido: solo tú y tu entrenador) y tus derechos."
+   "en": "The complete notice is public at **https://fit.ronbo.store/privacidad** — you can read it without an account. It explains what data is collected, why, where it is stored (Google Firebase, United States, with restricted access: only you, the administrator and, if you have one, your trainer) and your rights.",
+   "es": "El aviso completo es público en **https://fit.ronbo.store/privacidad** — puedes leerlo sin tener cuenta. Explica qué datos se recogen, para qué, dónde se guardan (Google Firebase, Estados Unidos, con acceso restringido: solo tú, el administrador y, si lo tienes, tu entrenador) y tus derechos."
   }
  },
  {
@@ -77244,7 +77592,7 @@ function mealPlanSummaryHTML(plan) {
     const alg = (wishes.allergies || []).filter(Boolean);
     if (alg.length) parts.push(t('planwk.allergyLine', { food: alg.join(', ') }));
   }
-  const line = parts.length ? parts.join(' · ') : t('planwk.noneYet');
+  const line = parts.length ? parts.join(' · ') : tNT('planwk.noneYet');
   return `<p class="planline"><b>${esc(t('planwk.forYou'))}:</b> ${esc(line)}</p>
   <div class="eval-actions"><button type="button" class="btn-ghost btn-sm" id="nutri-btn-planview">${esc(t('plan.title'))}</button></div>`;
 }
@@ -79441,10 +79789,10 @@ function chalSheetPaint() {
      compartir vive en su ficha para gestión o para su creador. */
   if (chalCanManage() || chal.createdBy === chalMe()) h += retoShareCardHTML(chal.id);
   if (state === 'none') {
-    h += `<button type="button" class="btn-primary chal-sheet-act" data-chal-sheet="request">${esc(t('chal.reqBtn'))}</button><p class="progress-hint chal-sheet-note">${esc(t('chal.reqNote'))}</p>`;
+    h += `<button type="button" class="btn-primary chal-sheet-act" data-chal-sheet="request">${esc(t('chal.reqBtn'))}</button><p class="progress-hint chal-sheet-note">${esc(tNT('chal.reqNote'))}</p>`;
   } else if (state === 'pending') {
     if (chal.kind === 'group' && chal.endDate < today) h += `<p class="chal-state chal-state-exp">${esc(t('chal.expiredNoApproval'))}</p>`;
-    else h += `<p class="chal-req-pill">${esc(t('chal.reqPending'))}</p>`;
+    else h += `<p class="chal-req-pill">${esc(tNT('chal.reqPending'))}</p>`;
   } else if (state === 'rejected') {
     h += `<p class="chal-req-pill chal-req-pill-no">✕ ${esc(t('chal.stateRejected'))}</p><p class="progress-hint">${esc(t('chal.rejectedNote'))}</p><button type="button" class="btn-primary chal-sheet-act" data-chal-sheet="again">${esc(t('chal.reqAgain'))}</button>`;
   } else if (state === 'done') {
@@ -79452,7 +79800,7 @@ function chalSheetPaint() {
   } else {
     h += chalBarHTML(part, chal) + `<div class="chal-dates">${chalDatesHTML(chal, part)}</div>`;
     if (!part.completedAt && chal.endDate < today && chal.kind === 'individual' && cat) {
-      h += `<button type="button" class="btn-primary chal-sheet-act" data-chal-sheet="request">${esc(t('chal.reqBtn'))}</button><p class="progress-hint chal-sheet-note">${esc(t('chal.reqNote'))}</p>`;
+      h += `<button type="button" class="btn-primary chal-sheet-act" data-chal-sheet="request">${esc(t('chal.reqBtn'))}</button><p class="progress-hint chal-sheet-note">${esc(tNT('chal.reqNote'))}</p>`;
     }
   }
   const body = $('chal-ficha-sheet-body'); if (!body) return;
@@ -81245,8 +81593,8 @@ function mealPlanStudentSection() {
   }
   const w = NUTRI.myWishes;
   if (!w) {
-    h += `<div class="nutri-card"><b>${esc(t('plan.wishesCta'))}</b><p class="progress-hint">${esc(t('plan.wishesCtaSub'))}</p>
-    <div class="eval-actions"><button type="button" class="btn-primary btn-sm" data-mp="wishes-open">${esc(t('plan.wishesCta'))}</button></div></div>`;
+    h += `<div class="nutri-card"><b>${esc(tNT('plan.wishesCta'))}</b><p class="progress-hint">${esc(tNT('plan.wishesCtaSub'))}</p>
+    <div class="eval-actions"><button type="button" class="btn-primary btn-sm" data-mp="wishes-open">${esc(tNT('plan.wishesCta'))}</button></div></div>`;
   } else {
     const chips = [];
     if (w.goal) chips.push(t('plan.goal.' + w.goal));
@@ -81254,7 +81602,7 @@ function mealPlanStudentSection() {
     if ((w.allergies || []).length) chips.push('⚠️ ' + w.allergies.map(a => t('plan.alg.' + a)).join(', '));
     h += `<p class="progress-hint">✅ ${esc(t('plan.wishesDone'))}${chips.length ? ' · ' + esc(chips.join(' · ')) : ''}</p>
     <div class="eval-actions"><button type="button" class="btn-ghost btn-sm" data-mp="wishes-open">${esc(t('plan.wishesEdit'))}</button></div>
-    <p class="progress-hint">${esc(t('plan.wishesNote'))}</p>`;
+    <p class="progress-hint">${esc(tNT('plan.wishesNote'))}</p>`;
   }
   const hist = (NUTRI.myPlansAll || []).filter(p => p.status === 'archivado');
   if (hist.length) {
@@ -85188,7 +85536,7 @@ function schedSheetHTML() {
     else h += `<div class="sched-note warn">${esc(t('sched.conflictBreak', { meal: mealName(cf.meal), when: cf.when || '' }))}</div>`;
   });
   r.notes.forEach(n => {
-    if (n === 'multi') h += `<div class="sched-note">${esc(t('sched.multiNote'))}</div>`;
+    if (n === 'multi') h += `<div class="sched-note">${esc(tNT('sched.multiNote'))}</div>`;
     if (n === 'noMealBefore') h += `<div class="sched-note">${esc(t('sched.noMealBefore'))}</div>`;
     if (n === 'trainOnWake') h += `<div class="sched-note">${esc(t('sched.trainOnWake'))}</div>`;
   });
@@ -87277,7 +87625,10 @@ function mpHistFood() {
 function mpHistWell() {
   const parts = [];
   const on = mpShareActive();
-  parts.push(`<div class="mp-share"><h4 class="mp-sec">${esc(t('mp.share.title'))}</h4><p class="form-note">${esc(t('mp.share.text'))}</p><div class="mp-share-row"><span>${esc(on ? t('mp.share.on') : t('mp.share.off'))}</span>${on ? `<button type="button" class="btn-ghost btn-sm" data-mp-act="share-off">${esc(t('mp.share.stop'))}</button>` : `<button type="button" class="btn-primary btn-sm" data-mp-act="share-on">${esc(t('mp.share.grant'))}</button>`}</div></div>`);
+  /* PAQUETE 681 (§2.4): sin entrenador el panel pinta el hueco
+     sincero (mp.share.noTrainer), sin interruptor. */
+  if (!stuHasTrainer()) parts.push(`<div class="mp-share"><h4 class="mp-sec">${esc(t('mp.share.title'))}</h4><p class="form-note">${esc(t('mp.share.noTrainer'))}</p></div>`);
+  else parts.push(`<div class="mp-share"><h4 class="mp-sec">${esc(t('mp.share.title'))}</h4><p class="form-note">${esc(t('mp.share.text'))}</p><div class="mp-share-row"><span>${esc(on ? t('mp.share.on') : t('mp.share.off'))}</span>${on ? `<button type="button" class="btn-ghost btn-sm" data-mp-act="share-off">${esc(t('mp.share.stop'))}</button>` : `<button type="button" class="btn-primary btn-sm" data-mp-act="share-on">${esc(t('mp.share.grant'))}</button>`}</div></div>`);
   const painsNow = mpActivePains();
   if (painsNow.length) { parts.push(mpPainAlertHTML(painsNow)); parts.push(mpPainAskHTML(painsNow)); }
   const sleepPts = Object.keys(ACT_SLEEP || {}).filter(d => ACT_SLEEP[d] != null).sort().map(d => ({ d, v: Math.round(num(ACT_SLEEP[d]) / 6) / 10 }));
@@ -87303,6 +87654,9 @@ function mpHistWell() {
   return parts.join('');
 }
 async function mpShareSet(on) {
+  /* PAQUETE 681 (§2.4): sin trainerUid no hay destinatario — la
+     escritura se niega aunque se invoque por consola. */
+  if (!UDATA || !UDATA.trainerUid) return;
   const me = mpMe(); if (!me || !MP) return;
   try {
     const prev = (MP.share && MP.share.wellness) || {};
@@ -88907,7 +89261,7 @@ function fitTestCardHTML(test, fx, cardioOff) {
   const done = all.filter(r => r.complete !== false);
   const lastR = done.length ? done[done.length - 1] : null;
   let head = `<div class="fit-card"><div class="fit-card-head"><span class="fit-card-name">${esc(t('fit.t.' + test))}</span>`;
-  if (cardioOff) return head + `</div><p class="progress-hint">${esc(t('fit.cardioOff'))}</p></div>`;
+  if (cardioOff) return head + `</div><p class="progress-hint">${esc(tNT('fit.cardioOff'))}</p></div>`;
   head += `<button type="button" class="btn-primary btn-sm" data-fit-act="run" data-test="${test}">${esc(lastR ? t('fit.again') : t('fit.doOne'))}</button></div>`;
   if (!all.length) return head + `<p class="progress-hint">${esc(t('fit.neverYet'))}</p></div>`;
   const rows = all.slice().reverse().slice(0, 6).map(r => {
