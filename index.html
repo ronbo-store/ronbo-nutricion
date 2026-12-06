@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261205-sinceramiento">
+<link rel="stylesheet" href="styles.css?v=20261206-carrusel">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -3414,6 +3414,16 @@ cuando no hay declaración legible (decisión 5). -->
      desde su catálogo (D6). La pinta plan21SheetPaint (app.js);
      con entrenador asignado la hoja envía la propuesta por el
      canal de la bandeja, sin escribir planes. -->
+<!-- PAQUETE 684: el contenedor del carrusel único de entrada
+     (directa / reto / interna). Lo pinta e684Paint (app.js). -->
+<div class="pend-float pend-consult r10-screen" id="entry684-float" style="display:none" role="dialog">
+  <div class="pend-head">
+    <button type="button" class="pend-back" id="entry684-back">‹ <span data-i18n="r10.backLbl">Volver</span></button>
+    <h2><span>RONBO.FIT</span></h2>
+    <button type="button" class="pend-close" id="entry684-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+  </div>
+  <div id="entry684-body"></div>
+</div>
 <div class="pend-float pend-consult r10-screen" id="reto21-float" style="display:none" role="dialog">
   <div class="pend-head">
     <button type="button" class="pend-back" id="reto21-back">‹ <span data-i18n="r10.backLbl">Volver</span></button>
@@ -3790,7 +3800,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261205-sinceramiento"></script>
+<script type="module" src="app.js?v=20261206-carrusel"></script>
 
 </body>
 </html>
