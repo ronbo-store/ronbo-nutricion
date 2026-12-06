@@ -6854,7 +6854,13 @@ function applyRoleTabs() {
   if (profBackBtn) profBackBtn.style.display = ROLE === 'usuario' ? '' : 'none';
 }
 
-onAuthStateChanged(auth, async user => {
+/* PAQUETE 685 (C2): el cuerpo de la entrada que antes vivía en
+   el callback anónimo de onAuthStateChanged se extrae TAL CUAL
+   a authStateEntry(user): el listener lo sigue invocando, y el
+   cierre del carrusel (e684Leave/e684Close) puede completar la
+   entrada tras crear la cuenta, cuando Firebase ya no vuelve a
+   disparar el listener (suppressAuthCheck lo había consumido). */
+async function authStateEntry(user) {
   if (!user) {
     /* L-5 (AUTH-554): sin sesión, la puerta nueva vuelve a su
        estado de reposo — la cola conservada queda en el
@@ -7089,7 +7095,8 @@ onAuthStateChanged(auth, async user => {
      burbuja — bubbleEntryMaybeShow decide con la condición
      del disco de Inicio y no la repite en la misma entrada. */
   try { bubbleEntryMaybeShow(); } catch {}
-});
+}
+onAuthStateChanged(auth, user => { authStateEntry(user); });
 
 /* ================= REACCIÓN EN VIVO DE LA SESIÓN (H-C2) =================
    Hallazgo H-C2: la app cargaba el documento del usuario UNA sola
@@ -58278,7 +58285,9 @@ function e684StepsDirecto(role) {
 function e684StepsRetoNew() { return ['portada', 'proposito', 'incluir', 'datos', 'cuando', 'recordatorio', 'salud', 'cuenta', 'correo', 'fin']; }
 function e684StepsInterno(miss) {
   const order = ['proposito', 'cuerpo', 'cuando', 'recordatorio', 'salud'];
-  return ['bienvenidaInt', ...order.filter(k => (miss || []).includes(k)), 'finInt'];
+  /* PAQUETE 685 (C3): la vía interna también pasa por la pantalla
+     «Revisa tu correo» (variante interna: activación + Spam). */
+  return ['bienvenidaInt', ...order.filter(k => (miss || []).includes(k)), 'correoInt', 'finInt'];
 }
 let E684 = null;
 function e684Fresh(via, retoId) {
@@ -58292,7 +58301,26 @@ function e684Fresh(via, retoId) {
 }
 function e684Float() { return $('entry684-float'); }
 function e684Show() { const f = e684Float(); if (f) f.style.display = ''; const x = $('entry684-x'); if (x) x.onclick = () => e684Close(); const b = $('entry684-back'); if (b) b.onclick = () => e684Back(); }
-function e684Close() { const f = e684Float(); if (f) f.style.display = 'none'; E684 = null; }
+function e684Close() {
+  /* PAQUETE 685 (C2): si queda una entrada pendiente (cuenta
+     recién creada en el carrusel), la X también la completa:
+     se captura la bandera ANTES de anular E684 y la entrada se
+     dispara sin esperar, ya con el flotante cerrado. */
+  const pendEntry = !!(E684 && E684.needEntry);
+  const f = e684Float(); if (f) f.style.display = 'none'; E684 = null;
+  if (pendEntry && typeof auth !== 'undefined' && auth && auth.currentUser) { try { authStateEntry(auth.currentUser).catch(() => {}); } catch {} }
+}
+/* PAQUETE 685 (C2): la salida ordenada del cierre — primero se
+   completa la entrada de la app si la cuenta acaba de nacer
+   (needEntry), DESPUÉS se cierra el flotante y se navega. */
+async function e684Leave(navFn) {
+  if (E684 && E684.needEntry && typeof auth !== 'undefined' && auth && auth.currentUser) {
+    E684.needEntry = false;
+    try { await authStateEntry(auth.currentUser); } catch {}
+  }
+  e684Close();
+  if (navFn) { try { navFn(); } catch {} }
+}
 function e684Step() { return E684 ? E684.steps[E684.idx] : ''; }
 function e684ProgHTML() {
   if (!E684 || E684.steps.length < 2) return '';
@@ -58397,7 +58425,7 @@ function e684WhenHTML(reto) {
   return `<h3 class="wiz-h">${esc(t('e684.whenTitle'))}</h3><div class="wiz-body">
   <p class="e684-rec">★ ${esc(rec)}</p>
   <h3 class="wiz-h">${esc(t('entry.daysQ'))}</h3><div class="wiz-chips">${chips}</div>
-  ${E684.days.size < r.minDays ? `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(t('plan21.sheetDaysMin'))}</p>` : ''}
+  <p class="wiz-note" id="e684-dayswarn" style="color:#d33;font-weight:700${E684.days.size < r.minDays ? '' : ';display:none'}">${esc(t('plan21.sheetDaysMin'))}</p>
   <h3 class="wiz-h">${esc(t('entry.minsQ'))}</h3><div class="wiz-chips">${mins}</div>
   <h3 class="wiz-h">${esc(t('entry.timeQ'))}</h3>
   <p class="wiz-expl">🕐 <input type="time" id="e684-time" class="big-input wiz-time" value="${esc(E684.time || '07:30')}"></p>
@@ -58547,6 +58575,8 @@ function e684Paint() {
     h += e684HealthHTML(E684.via === 'reto');
   } else if (scr === 'correo') {
     h += e684MailHTML();
+  } else if (scr === 'correoInt') {
+    h += e684MailInternoHTML();
   } else if (scr === 'fin') {
     h += E684.via === 'reto' ? e684FinRetoHTML() : e684FinDirectoHTML();
   } else if (scr === 'bienvenidaInt') {
@@ -58575,6 +58605,21 @@ function e684HaveListHTML() {
   h += row(!!(inp.hasWeight && Number((inp.assessment || {}).heightCm) > 0), t('e684.haveBody'));
   h += row(plan21AvailDays(inp).length >= r.minDays, t('e684.haveDays'));
   return h;
+}
+/* PAQUETE 685 (C3): la pantalla «Revisa tu correo» de la vía
+   INTERNA — misma estructura que e684MailHTML pero SOLO con la
+   fila de activación del plan y la nota de Spam: la cuenta ya
+   existe y fue verificada en su propio registro, así que la
+   fila de verificación no se anuncia aquí (sería falso). */
+function e684MailInternoHTML() {
+  const r = e684RetoOf(E684.retoId); const retoName = r ? t(CHALX_META[r.chalKey].nameKey) : '';
+  const email = E684.email || (auth.currentUser && auth.currentUser.email) || (typeof UDATA !== 'undefined' && UDATA && UDATA.email) || '';
+  return `<div class="wiz-welcome"><div class="e684-mailico">✉️</div><h3 class="wiz-h">${esc(t('e684.mailTitle'))}</h3>
+  <p class="wiz-expl">${esc(t('e684.mailSub', { email }))}</p>
+  <div class="wiz-body">
+  <div class="e684-mailrow"><b>${esc(t('e684.mailActT', { reto: retoName }))}</b><p>${esc(t(E684.retoId === 'plan-21' ? 'e684.mailActB' : 'e684.mailActB2'))}</p></div>
+  <p class="e684-skipbox">${esc(t('e684.mailSpam'))}</p></div>
+  <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e684-go">${esc(t('e684.continue'))}</button></div></div>`;
 }
 function e684MailHTML() {
   const isReto = E684.via === 'reto';
@@ -58743,7 +58788,13 @@ function e684FinRetoHTML() {
 /* ── Escritores con las formas vivas (wizSave* / r21Save*651) ── */
 async function e684WriteProposito(uid) {
   if (!E684.purposes.length) return;
-  await setDoc(doc(db, 'users', uid), { entryPurposes: [...E684.purposes], goalObjective: e684DeriveObjective(E684.purposes) }, { merge: true });
+  /* PAQUETE 685 (C1): en las reglas vivas entryPurposes solo cabe
+     en la rama de perfil y goalObjective solo en la de metas —
+     juntos en UN setDoc la escritura se deniega SIEMPRE (sonda
+     viva del cierre de la 684: combinado 403; cada campo solo,
+     200). Dos escrituras secuenciales, una por rama. */
+  await setDoc(doc(db, 'users', uid), { entryPurposes: [...E684.purposes] }, { merge: true });
+  await setDoc(doc(db, 'users', uid), { goalObjective: e684DeriveObjective(E684.purposes) }, { merge: true });
   if (typeof UDATA !== 'undefined' && UDATA) { UDATA.entryPurposes = [...E684.purposes]; UDATA.goalObjective = e684DeriveObjective(E684.purposes); }
 }
 async function e684WriteBody(uid) {
@@ -58920,6 +58971,11 @@ async function e684Next() {
     E684.err = '';
     return e684Goto(E684.idx + 1);
   }
+  if (scr === 'correoInt') {
+    /* PAQUETE 685 (C3): de la pantalla de correo interna se
+       avanza a finInt; e684Goto intercepta ese destino y activa. */
+    return e684Goto(E684.idx + 1);
+  }
   if (scr === 'finInt' || (scr === 'bienvenidaInt' && E684.steps[E684.idx + 1] === 'finInt')) {
     return e684ActivateInternal();
   }
@@ -58957,6 +59013,11 @@ async function e684Create() {
   try { uid = await regCreateAccount(pd, { carousel: true }); }
   catch (e) { E684.busy = false; const re = $('reg-error'); E684.err = (re && re.textContent) || t('err.createFail'); e684Paint(); return; }
   if (!uid) { E684.busy = false; E684.err = t('err.createFail'); e684Paint(); return; }
+  /* PAQUETE 685 (C2): la cuenta acaba de nacer con
+     suppressAuthCheck consumido — la entrada de la app queda
+     pendiente y la completa la salida del cierre (e684Leave /
+     e684Close). La vía interna no crea cuenta: no aplica. */
+  E684.needEntry = true;
   await e684ApplyData(uid);
   if (E684.via === 'directo') {
     try { wizMarkSeen(); } catch {}
@@ -58987,11 +59048,36 @@ function e684Bind(body) {
   const cs = q('#e684-consent'); if (cs) cs.onchange = () => { E684.consent = !!cs.checked; e684Paint(); };
   const da = q('#e684-decl-accept'); if (da) da.onchange = () => { E684.consent = !!da.checked; };
   const pc = q('#e684-pal-cb'); if (pc) pc.onchange = () => { E684.palConfirm = !!pc.checked; };
-  qa('[data-e684-purpose]').forEach(b => b.onclick = () => { E684.purposes = e684TogglePurpose3(E684.purposes, b.dataset.e684Purpose); e684Paint(); });
+  qa('[data-e684-purpose]').forEach(b => b.onclick = () => {
+    /* PAQUETE 685 (C4): alternar EN EL SITIO, sin repintar — el
+       repintado completo reconstruía el chip bajo el dedo y
+       deshacía toques. Se refrescan las clases y el Continuar. */
+    E684.purposes = e684TogglePurpose3(E684.purposes, b.dataset.e684Purpose);
+    qa('[data-e684-purpose]').forEach(x => x.classList.toggle('on', E684.purposes.includes(x.dataset.e684Purpose)));
+    const goP = q('#e684-go'); if (goP) goP.disabled = !(E684.purposes.length > 0);
+  });
   qa('[data-e684-act]').forEach(b => b.onclick = () => { E684.act = Number(b.dataset.e684Act); e684Paint(); });
   qa('[data-e684-focus]').forEach(b => b.onclick = () => { E684.focus = b.dataset.e684Focus; e684Paint(); });
   qa('[data-e684-sex]').forEach(b => b.onclick = () => { E684.sex = b.dataset.e684Sex; e684Paint(); });
-  qa('[data-e684-day]').forEach(b => b.onclick = () => { const d = Number(b.dataset.e684Day); if (E684.days.has(d)) E684.days.delete(d); else E684.days.add(d); e684Paint(); });
+  qa('[data-e684-day]').forEach(b => b.onclick = () => {
+    /* PAQUETE 685 (C4): alternar EN EL SITIO, sin repintar (la
+       clase viva de cada pantalla: «sel» en días-y-equipo, «on»
+       en cuándo). Se refrescan las clases de los chips, el aviso
+       de días mínimos y el Continuar de la pantalla en curso. */
+    const d = Number(b.dataset.e684Day); if (E684.days.has(d)) E684.days.delete(d); else E684.days.add(d);
+    const clsD = e684Step() === 'diasequipo' ? 'sel' : 'on';
+    qa('[data-e684-day]').forEach(x => x.classList.toggle(clsD, E684.days.has(Number(x.dataset.e684Day))));
+    const goD = q('#e684-go');
+    if (goD) {
+      if (e684Step() === 'cuando') {
+        const rD = (E684.retoId && E684_RETOS[E684.retoId]) || E684_RETOS['plan-21'];
+        goD.disabled = !(E684.days.size >= rD.minDays && E684.time);
+        const warnD = q('#e684-dayswarn'); if (warnD) warnD.style.display = E684.days.size < rD.minDays ? '' : 'none';
+      } else {
+        goD.disabled = !(E684.days.size > 0 && E684.place);
+      }
+    }
+  });
   qa('[data-e684-place]').forEach(b => b.onclick = () => { E684.place = b.dataset.e684Place; e684Paint(); });
   qa('[data-e684-mins]').forEach(b => b.onclick = () => { E684.mins = Number(b.dataset.e684Mins); e684Paint(); });
   qa('[data-e684-remch]').forEach(b => b.onclick = () => { if (b.dataset.e684Remch !== 'email' && E684_TRIAL) { toast(t('e684.remTrialNote')); } });
@@ -59011,12 +59097,12 @@ function e684Bind(body) {
   qa('[data-purpose-enutriskip]').forEach(b => b.onclick = () => { E684.roleData.nutriChoice = 'skip'; E684.roleData.nutriUid = ''; e684Paint(); });
   qa('[data-purpose-ememb]').forEach(b => b.onclick = () => { E684.roleData.membership = b.dataset.purposeEmemb; e684Paint(); });
   qa('[data-e684-mod]').forEach(b => b.onclick = () => { E684.roleData.modality = b.dataset.e684Mod; if (E684.role === 'con_entrenador' && E684.roleData.trainerUid) { const tr = REG_DIRECTORY.find(x => x.uid === E684.roleData.trainerUid); if (!tr || (Array.isArray(tr.modalities) && !tr.modalities.includes(E684.roleData.modality))) E684.roleData.trainerUid = ''; } e684Paint(); });
-  const wk = q('#e684-week'); if (wk) wk.onclick = () => { e684Close(); try { planbOpen(); } catch {} };
-  const ak = q('#e684-ask'); if (ak) ak.onclick = () => { e684Close(); try { planbOpen(); } catch {} };
-  const gr = q('#e684-goretos'); if (gr) gr.onclick = () => { e684Close(); try { navOpenPage('challenges'); } catch {} };
-  const gh = q('#e684-gohome'); if (gh) gh.onclick = () => { e684Close(); try { navOpenPage('home'); } catch {} };
-  const gl = q('#e684-golib'); if (gl) gl.onclick = () => { e684Close(); try { navOpenPage('library'); } catch {} };
-  const vp = q('#e684-viewplan'); if (vp) vp.onclick = () => { const rid = E684.retoId, ck = E684_RETOS[rid].chalKey; e684Close(); if (rid === 'plan-21') { try { navOpenPage('challenges'); } catch {} r21ProgramOpen({}); } else { try { navOpenPage('challenges'); } catch {} try { chalSheetOpenId(ck); } catch {} } };
+  const wk = q('#e684-week'); if (wk) wk.onclick = () => { e684Leave(() => { try { planbOpen(); } catch {} }); };
+  const ak = q('#e684-ask'); if (ak) ak.onclick = () => { e684Leave(() => { try { planbOpen(); } catch {} }); };
+  const gr = q('#e684-goretos'); if (gr) gr.onclick = () => { e684Leave(() => { try { navOpenPage('challenges'); } catch {} }); };
+  const gh = q('#e684-gohome'); if (gh) gh.onclick = () => { e684Leave(() => { try { navOpenPage('home'); } catch {} }); };
+  const gl = q('#e684-golib'); if (gl) gl.onclick = () => { e684Leave(() => { try { navOpenPage('library'); } catch {} }); };
+  const vp = q('#e684-viewplan'); if (vp) vp.onclick = () => { const rid = E684.retoId, ck = E684_RETOS[rid].chalKey; e684Leave(() => { if (rid === 'plan-21') { try { navOpenPage('challenges'); } catch {} r21ProgramOpen({}); } else { try { navOpenPage('challenges'); } catch {} try { chalSheetOpenId(ck); } catch {} } }); };
   if (e684Step() === 'fin' && E684.via === 'directo' && !E684.spoken) {
     E684.spoken = true;
     const wkKey = E684.sex === 'female' ? 'e684.welcomeF' : E684.sex === 'male' ? 'e684.welcomeM' : 'e684.welcomeN';
