@@ -4893,6 +4893,30 @@ button.wkex-row:active { background: #eef7f5; }
 .chalx-chev { flex: none; font-size: 14px; opacity: .7; }
 .chalx-body { padding: 0 14px 14px; }
 .chalx-body .chal-item { margin: 0; border: 0; background: none; padding: 0; }
+/* AUTH-687: la línea plegada como fila — la zona de despliegue
+   (.chalx-head) ocupa el ancho libre y los botones de la línea
+   (Editar del administrador y el QR del reto) van a su derecha,
+   iguales en los seis retos, con toque ≥44 px. */
+.chalx-line { display: flex; align-items: stretch; }
+.chalx-line .chalx-head { flex: 1 1 auto; width: auto; min-width: 0; }
+/* AUTH-687: nombre y estado en columna dentro de la cabeza — con los
+   botones de la línea a la derecha, el chip (que no se encoge) dejaba
+   el nombre en ~5 px y su texto se derramaba sobre el chip a 360 px;
+   en columna, el nombre usa todo el ancho libre y el estado va debajo. */
+.chalx-mid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.chalx-mid .chalx-name { flex: none; max-width: 100%; }
+.chalx-linebtn { flex: none; width: 52px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 2px; background: none; border: 0; border-left: 1px solid var(--line, #e2e8f0); cursor: pointer; color: inherit; font: inherit; }
+.chalx-linebtn:active { opacity: .6; }
+.chalx-linebtn-ic { font-size: 19px; line-height: 1; }
+.chalx-linebtn-tx { font-size: 10.5px; font-weight: 700; line-height: 1; }
+.chalx-qrthumb { width: 24px; height: 24px; background: #fff; display: block; }
+/* AUTH-687: la pantalla completa del QR de un reto (su código en
+   grande, con su zona quieta, el nombre del reto y su enlace
+   corto en texto) — las mismas clases del paquete QR. */
+.chalqr-body { text-align: center; padding-top: 10px; }
+.chalqr-big { display: block; margin: 0 auto; width: min(420px, 78vw); height: auto; background: #fff; padding: 12px; box-sizing: border-box; }
+.chalqr-hint { margin: 14px auto 0; max-width: 420px; font-size: 15.5px; font-weight: 700; color: #1f2a44; }
+.chalqr-url { margin: 8px 0 0; font-size: 14px; font-weight: 700; letter-spacing: .04em; color: #0d9488; }
 .chalx-desc { margin: 2px 0 10px; }
 /* El editor del administrador (679). */
 .chalx-form label { display: block; margin: 10px 0; }
@@ -8367,7 +8391,7 @@ button.rcard-head.reco-fold-head { width: 100%; box-sizing: border-box; backgrou
    acciones en fila y el bloque de compartir INTEGRADO en la misma
    tarjeta (sin la caja independiente de AUTH-572). */
 .chal-cover { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 12px; overflow: hidden; }
-.chal-cover img { display: block; width: 100%; height: 132px; object-fit: cover; border-radius: 12px; }
+.chal-cover img { display: block; width: 100%; height: 132px; object-fit: cover; object-position: top; border-radius: 12px; }
 .chal-cover:active { opacity: .75; }
 .chal-name-btn { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .chal-card-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }

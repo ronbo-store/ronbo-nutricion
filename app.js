@@ -57064,7 +57064,10 @@ function r21ViewPaint() {
   } else if (st && st.state === 'done') {
     actions = `<p class="r10-prog-note" style="margin-top:14px">${esc(t('plan21.doneBody'))}</p>`;
   } else {
-    actions = `<div class="r21-nav"><button type="button" class="btn-primary" data-r10-act="start">${esc(t('chal.p21StartBtn'))}</button></div>`;
+    /* AUTH-687 (decisión de Ronald del 2026-12-05): fuera el botón
+       «Empezar el reto» también de esta página — la entrada es el
+       «Elegir» de la 684 (el carrusel pide solo lo que falta). */
+    actions = `<div class="r21-nav"><button type="button" class="btn-primary" data-r10-act="elegir">${esc(t('e684.choose'))}</button></div>`;
   }
   body.innerHTML = `
     ${R21V.deName ? `<p class="r10-prog-note">${esc(t('r10.invitedBy', { name: R21V.deName }))}</p>` : ''}
@@ -57093,6 +57096,8 @@ function r21ViewAct(act) {
      están las dos puertas («Registrarme» / «Ya tengo cuenta»). */
     R21V = null; if (R21) r21Paint(); return; }
   if (act === 'start') { R21V = null; r21Open('retos'); return; }
+  if (act === 'elegir') { /* AUTH-687: la entrada desde la página del programa es el carrusel de la 684. */
+    R21V = null; try { r21Close(); } catch {} try { e684OpenInternal('plan21'); } catch {} return; }
   if (act === 'myplan') {
     R21V = null;
     try { r21Close(); } catch {}
@@ -81130,7 +81135,9 @@ async function chalPlan21State(me, plansPre) {
    y el salto a su plan; en espera de salud → su nota; enviado
    al entrenador → su constancia; terminado → su cierre, SIN
    botón de repetir (la salida del día 22 es la de D8 y vive
-   en la tarjeta del plan). */
+   en la tarjeta del plan). AUTH-687: su cabecera ya no pinta la
+   cara de la mascota fisicoculturista (decisión de Ronald del
+   2026-12-05: esa imagen sale del Reto 21). */
 function chalPlan21CardHTML(opts = {}) {
   const st = CHAL.p21 || { state: 'none', plan: null, dayIx: 0 };
   let inner = '';
@@ -81151,7 +81158,7 @@ function chalPlan21CardHTML(opts = {}) {
     <div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="p21start">${esc(t('plan21.startBtn'))}</button></div>`;
   }
   return `<div class="chal-item chal-p21${opts.featured ? ' chal-featured' : ''}">
-    <div class="chal-item-head"><span class="chal-head-l"><img class="chal-cat-face" src="${CHAL_FACE_MUSCLE}" alt="" aria-hidden="true" onerror="this.remove()"><b>${esc(t('plan21.title'))}</b></span><span class="chal-head-tags">${opts.featured ? `<span class="chal-tag chal-tag-star">${esc(t('chal.featuredTag'))}</span>` : ''}<span class="chal-tag">${esc(t('chal.p21Tag'))}</span></span></div>
+    <div class="chal-item-head"><span class="chal-head-l"><b>${esc(t('plan21.title'))}</b></span><span class="chal-head-tags">${opts.featured ? `<span class="chal-tag chal-tag-star">${esc(t('chal.featuredTag'))}</span>` : ''}<span class="chal-tag">${esc(t('chal.p21Tag'))}</span></span></div>
     ${inner}
   </div>`;
 }
@@ -81208,7 +81215,14 @@ function chalActiveHTML(shareHTML) {
 function chalP21CardDecorate(h, shareHTML) {
   if (!h) return h;
   const st = CHAL.p21 || { state: 'none' };
-  const cover = `<button type="button" class="chal-cover" data-chal-act="p21info" aria-label="${esc(t('r10.viewProgram'))}"><img src="${esc(CHAL_FACE_MUSCLE)}" alt="" loading="lazy"></button>`;
+  /* AUTH-687 (decisión de Ronald del 2026-12-05): la portada del
+     Reto 21 ya NO es la mascota fisicoculturista (musculos.webp,
+     con la cabeza cortada) — es la imagen del reto, la misma de
+     su línea plegada (la de la configuración si el administrador
+     la cambió; si no, la de la casa), y sigue abriendo la página
+     del programa. */
+  const coverImg = (chalxCfgOf('plan21') && chalxCfgOf('plan21').image) || CHALX_META.plan21.img;
+  const cover = `<button type="button" class="chal-cover" data-chal-act="p21info" aria-label="${esc(t('r10.viewProgram'))}"><img src="${esc(coverImg)}" alt="" loading="lazy" onerror="this.remove()"></button>`;
   const openIx = h.indexOf('>');
   if (openIx > 0) h = h.slice(0, openIx + 1) + cover + h.slice(openIx + 1);
   if (h.includes('<h3 class="chal-hero-name">')) h = h.replace('<h3 class="chal-hero-name">', '<button type="button" class="chal-hero-name chal-name-btn" data-chal-act="p21info">').replace('</h3>', '</button>');
@@ -81310,10 +81324,12 @@ function chalP21HeroHTML() {
     const pct = Math.round((dayIx + 1) / 21 * 100);
     return `<div class="chal-hero"><div class="chal-kick">${esc(t('chal.p21ActiveKick'))}</div><h3 class="chal-hero-name">${esc(chalxNameOf('plan21'))}</h3><div class="chal-big">${esc(t('plan21.dayOf', { x: dayIx + 1 }))}</div><div class="chal-hbar"><i style="width:${pct}%"></i></div><div class="chal-bar-lbl"><span>${esc(t('chal.p21WeekOf', { w: wk }))}</span><span>${esc(t('chal.p21PctDone', { p: pct }))}</span></div>${chalP21AssignedByHTML(st)}${chalP21WeekHTML(plan, dayIx)}${dayIx >= 7 && dayIx <= 20 ? `<div id="chal-p21-ask"></div>` : ''}${wk < 3 ? `<div class="chal-next">${esc(t('chal.p21NextWeek', { w: wk + 1 }))}</div>` : ''}<button type="button" class="btn-primary chal-hero-btn" data-chal-act="p21view">${esc(t('chal.p21ViewBtn'))}</button></div>` + achOwnSectionHTML(achCfgOf('plan21'));
   }
-  /* Momento 1 — sin empezar: qué incluye en dos líneas, la rutina
-     en miniatura y el botón grande que abre LA MISMA hoja de
-     arranque de AUTH-503 (data-chal-act="p21start"). */
-  return `<div class="chal-hero">${head}<div class="chal-inc"><p>💪 <b>${esc(t('chal.p21IncTrainB'))}</b> ${esc(t('chal.p21IncTrain'))}</p><p>🍽️ <b>${esc(t('chal.p21IncFoodB'))}</b> ${esc(t('chal.p21IncFood'))}</p></div><div class="chal-secttl">${esc(t('chal.p21RoutineTtl'))}</div><div id="chal-p21-mini">${chalP21MiniHTML()}</div><p class="chal-mini-note">${esc(t('chal.p21RoutineNote'))}</p><button type="button" class="btn-primary chal-hero-btn" data-chal-act="p21start">${esc(t('chal.p21StartBtn'))}</button></div>`;
+  /* Momento 1 — sin empezar: qué incluye en dos líneas y la
+     rutina en miniatura. AUTH-687 (decisión de Ronald del
+     2026-12-05): el botón «Empezar el reto» que aquí abría la
+     hoja de arranque de AUTH-503 SALE — la entrada única es el
+     «Elegir» de la 684, que la tarjeta pinta sobre este héroe. */
+  return `<div class="chal-hero">${head}<div class="chal-inc"><p>💪 <b>${esc(t('chal.p21IncTrainB'))}</b> ${esc(t('chal.p21IncTrain'))}</p><p>🍽️ <b>${esc(t('chal.p21IncFoodB'))}</b> ${esc(t('chal.p21IncFood'))}</p></div><div class="chal-secttl">${esc(t('chal.p21RoutineTtl'))}</div><div id="chal-p21-mini">${chalP21MiniHTML()}</div><p class="chal-mini-note">${esc(t('chal.p21RoutineNote'))}</p></div>`;
 }
 
 /* La pregunta D9 en el héroe: mismo cálculo (plan21AskDue), misma
@@ -81501,6 +81517,47 @@ function chalxChipOf(key) {
    botón del editor solo para el administrador. Si la imagen
    no carga, la tarjeta se pinta sin imagen (la retirada de
    la casa: nunca un hueco roto). */
+/* ════════════════════════════════════════════════════════
+   AUTH-687 · LA LÍNEA PLEGADA DE RETOS: EDITAR, QR Y
+   ESTRUCTURA UNIFORME (decisiones de Ronald del 2026-12-05,
+   revisando la app en vivo; prioridad URGENTE del 2026-12-06).
+   Sobre la tarjeta común de la 679, la MISMA línea plegada de
+   cada reto gana dos botones propios, iguales en los seis:
+   (1) «Editar» — SOLO para el administrador — que abre el
+   editor de la 679 sin desplegar la tarjeta (antes el editor
+   solo vivía dentro del cuerpo desplegado); (2) el botón del
+   QR del reto, que abre su código A TODA LA PANTALLA en su
+   pantalla propia #chalqr-float (con su «Volver» visible, la
+   regla de navegación de la casa), listo para compartirlo
+   (WhatsApp, Instagram, el mecanismo de siempre: el QR codifica
+   EXACTAMENTE el enlace corto sin atribución que retoShortURL
+   produce, y cada imagen se verificó decodificándola de vuelta
+   contra esa dirección). La pantalla y las imágenes son las
+   del paquete «QR de registro + QR por reto» (construido, en
+   espera): esta 687 trae a la línea su pieza del QR por reto;
+   al promoverse aquel paquete, su pieza 1 (QR de registro en
+   Inicio + ?registro=1) sigue intacta y su fila interior por
+   puerta se concilia con esta pantalla ya viva (no se duplica
+   la pantalla ni las imágenes). ════════════════ */
+const CHALX_QR = {
+  plan21:       { retoId: 'plan-21',      img: 'assets/qr-reto-21.png' },
+  prog22:       { retoId: 'prog22',       img: 'assets/qr-reto-prog22.png' },
+  gluteo:       { retoId: 'gluteo',       img: 'assets/qr-reto-gluteo.png' },
+  gluteoCasa:   { retoId: 'gluteocasa',   img: 'assets/qr-reto-gluteocasa.png' },
+  lumbar14:     { retoId: 'lumbar14',     img: 'assets/qr-reto-lumbar14.png' },
+  flexibilidad: { retoId: 'flexibilidad', img: 'assets/qr-reto-flexibilidad.png' }
+};
+function chalQrOpen(chalxKey) {
+  const q = CHALX_QR[chalxKey]; if (!q) return;
+  const fl = $('chalqr-float'); if (!fl) return;
+  const url = retoShortURL(q.retoId);
+  const tt = $('chalqr-title'); if (tt) tt.textContent = chalxNameOf(chalxKey);
+  const body = $('chalqr-body');
+  if (body) body.innerHTML = `<img class="chalqr-big" src="${esc(q.img)}" alt="${esc(t('qrreg.chalAlt'))}"><p class="chalqr-hint">${esc(t('qrreg.chalHint'))}</p><p class="chalqr-url">${esc(url.replace('https://', ''))}</p>`;
+  const bk = $('chalqr-back'); if (bk) bk.onclick = () => chalQrClose();
+  fl.style.display = '';
+}
+function chalQrClose() { const fl = $('chalqr-float'); if (fl) fl.style.display = 'none'; }
 function chalxDoor(key, inner) {
   if (!inner) return '';
   const cfg = chalxCfgOf(key);
@@ -81509,13 +81566,24 @@ function chalxDoor(key, inner) {
   const open = !!CHALX_OPEN[key];
   const chip = chalxChipOf(key);
   const img = (cfg && cfg.image) || CHALX_META[key].img;
+  const qr = CHALX_QR[key];
   let h = `<div class="chalx-card" data-chalx-card="${key}">`;
-  h += `<button type="button" class="chalx-head" data-chal-act="chalx-toggle" data-chalx-key="${key}" aria-expanded="${open ? 'true' : 'false'}">`
+  /* AUTH-687: la línea plegada es una fila — la zona de despliegue
+     (imagen + nombre + chip) y, a su derecha, los botones de la
+     línea: «Editar» solo para el administrador y el QR del reto
+     para todo el que ve la tarjeta. Los botones son hermanos de
+     la zona de despliegue (nunca un botón dentro de otro botón)
+     y se despachan por la delegación de siempre (data-chal-act). */
+  h += `<div class="chalx-line">`
+    + `<button type="button" class="chalx-head" data-chal-act="chalx-toggle" data-chalx-key="${key}" aria-expanded="${open ? 'true' : 'false'}">`
     + `<img class="chalx-img" src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">`
-    + `<span class="chalx-name">${esc(chalxNameOf(key))}</span>`
+    + `<span class="chalx-mid"><span class="chalx-name">${esc(chalxNameOf(key))}</span>`
     + (chip ? `<span class="chal-tag chalx-chip">${esc(chip)}</span>` : '')
     + (cfg && cfg.visible === false && admin ? `<span class="chal-tag chalx-chip chalx-hid">${esc(t('chalx.hidden'))}</span>` : '')
-    + `<span class="chalx-chev" aria-hidden="true">${open ? '▴' : '▾'}</span></button>`;
+    + `</span><span class="chalx-chev" aria-hidden="true">${open ? '▴' : '▾'}</span></button>`
+    + (admin ? `<button type="button" class="chalx-linebtn" data-chal-act="chalx-edit" data-chalx-key="${key}" aria-label="${esc(t('chalx.editBtn'))}"><span class="chalx-linebtn-ic" aria-hidden="true">✎</span><span class="chalx-linebtn-tx">${esc(t('chalx.editShort'))}</span></button>` : '')
+    + (qr ? `<button type="button" class="chalx-linebtn" data-chal-act="chalx-qr" data-chalx-key="${key}" aria-label="${esc(t('qrreg.chalLine'))}"><img class="chalx-qrthumb" src="${esc(qr.img)}" alt="" loading="lazy" onerror="this.remove()"><span class="chalx-linebtn-tx">QR</span></button>` : '')
+    + `</div>`;
   if (open) {
     const desc = chalxDescOf(key);
     h += `<div class="chalx-body">`
@@ -82163,6 +82231,7 @@ function chalActDispatch(el) {
   else if (act === 'chalx-toggle') { const k = el.dataset.chalxKey; if (k) { CHALX_OPEN[k] = !CHALX_OPEN[k]; chalRenderPaint(); } }
   else if (act === 'e684-elegir') { const k = el.dataset.chalxKey; if (k) { try { e684OpenInternal(k); } catch {} } }
   else if (act === 'chalx-edit') { if (el.dataset.chalxKey) chalxEditOpen(el.dataset.chalxKey); }
+  else if (act === 'chalx-qr') { const k = el.dataset.chalxKey; if (k) { try { chalQrOpen(k); } catch {} } }
   else if (act === 'table') {
     CHAL.openTables[id] = !CHAL.openTables[id];
     if (CHAL.openTables[id] && !CHAL.partsByChal[id]) {
