@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261206-carrusel">
+<link rel="stylesheet" href="styles.css?v=20261206-linea">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -3482,6 +3482,22 @@ cuando no hay declaración legible (decisión 5). -->
   </div>
   <div id="chalx-body"></div>
 </div>
+<!-- AUTH-687 · Pantalla completa del código QR de un reto (decisión
+     de Ronald del 2026-12-05: el botón del QR vive en la línea
+     plegada de cada reto y, al desplegarse, el código se muestra
+     en toda la pantalla): pantalla propia con «Volver» visible
+     (patrón r10-screen de la casa). La abre chalQrOpen desde el
+     botón QR de la línea y pinta el código en grande, con su
+     zona quieta, el nombre del reto y su enlace corto en texto.
+     Es la misma pantalla del paquete «QR de registro + QR por
+     reto»: no se duplica cuando aquel se promueva. -->
+<div class="pend-float pend-consult r10-screen" id="chalqr-float" style="display:none" role="dialog">
+  <div class="pend-head">
+    <button type="button" class="pend-back" id="chalqr-back">‹ <span data-i18n="r10.backLbl">Back</span></button>
+    <h2><span id="chalqr-title"></span></h2>
+  </div>
+  <div id="chalqr-body" class="chalqr-body"></div>
+</div>
 <!-- CHAT 1:1 (647): hoja de normas de convivencia. -->
 <div class="pend-float pend-consult" id="chat-guide-float" style="display:none" role="dialog">
   <div class="pend-head">
@@ -3800,7 +3816,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261206-carrusel"></script>
+<script type="module" src="app.js?v=20261206-linea"></script>
 
 </body>
 </html>

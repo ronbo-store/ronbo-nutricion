@@ -6035,6 +6035,10 @@ export default {
   /* Retos (AUTH-2026-11-04-235) */
   'chal.title': '🏆 Retos',
   'chalx.editBtn': 'Entrar y editar',
+  'chalx.editShort': 'Editar',
+  'qrreg.chalLine': 'Código QR del reto: tócalo para verlo a pantalla completa',
+  'qrreg.chalAlt': 'Código QR del reto',
+  'qrreg.chalHint': 'Muestra este código para compartir el reto: al escanearlo, se abre su página.',
   'chalx.editTitle': 'Editar reto',
   'chalx.name': 'Nombre',
   'chalx.desc': 'Descripción',
