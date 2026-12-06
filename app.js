@@ -58229,7 +58229,7 @@ function e684BodyHTML(titleKey, skippable) {
   <p class="wiz-expl">${esc(t('e684.bodySub'))}</p>
   <p class="wiz-lab"><b>${esc(t('e684.bodySexQ'))}</b></p>
   <div class="wiz-chips">${sexBtn('female', t('e684.sexF'))}${sexBtn('male', t('e684.sexM'))}</div>
-  <p class="wiz-note e684-priv">${esc(t('e684.bodyPriv'))}</p>
+  <p class="wiz-note e684-priv">${esc(tNT('e684.bodyPriv'))}</p>
   <label class="wiz-lab">${esc(t('wiz.bodyWeight'))}</label>
   <input type="number" id="e684-w" class="big-input" inputmode="decimal" step="0.5" value="${esc(E684.weight)}" placeholder="70">
   <label class="wiz-lab">${esc(t('wiz.bodyHeight'))}</label>
@@ -58368,7 +58368,7 @@ function e684Paint() {
     h += `<h3 class="wiz-h">${esc(t('e684.photosTitle'))}</h3><div class="wiz-body"><p class="wiz-expl">${esc(t('e684.photosSub'))}</p>
     <div class="e684-poses"><div class="e684-poses-h"><span>${esc(t('e684.today'))}</span><span>${esc(t('e684.in15'))}</span></div>${slot('front')}${slot('side')}${slot('back')}</div>
     <div class="e684-skipbox"><b>${esc(t('e684.photosSkipTitle'))}</b><p>${esc(t('e684.photosSkipSub'))}</p><p>${esc(t('e684.photosR1'))}</p><p>${esc(t('e684.photosR2'))}</p></div>
-    <p class="wiz-note">${esc(t('e684.photosPriv'))}</p>
+    <p class="wiz-note">${esc(tNT('e684.photosPriv'))}</p>
     <p class="wiz-note">${esc(t('e684.photosFoot'))}</p></div>` + e684NavHTML(t('e684.continue'), { skip: true });
   } else if (scr === 'cuenta') {
     const isReto = E684.via === 'reto';
@@ -58546,7 +58546,7 @@ function e684FinDirectoHTML() {
   }
   const daysLbl = [...E684.days].sort((a, b) => WIZ_DAY_ORDER.indexOf(a) - WIZ_DAY_ORDER.indexOf(b)).map(d => plan21DayName(d)).join(' · ');
   return `<div class="wiz-welcome">
-  <img class="e684-celeb" src="${MASCOT_CELEB_URL}" alt="Ronbo" onerror="this.remove()">
+  <div class="e684-celebwrap"><div class="sf-celeb-confetti" aria-hidden="true">${sessCelebConfetti(todayISO())}</div><img class="e684-celeb" src="${SESS_CELEB_URLS[sessCelebIdxFor(todayISO())]}" alt="Ronbo" onerror="this.remove()"></div>
   <div class="wiz-bigtitle">${esc(t('e684.finTitle', { name: first }))}</div>
   <p class="wiz-expl"><b>${esc(t(wk))}</b></p>
   <p class="wiz-note">${esc(t('e684.voiceNote'))}</p>

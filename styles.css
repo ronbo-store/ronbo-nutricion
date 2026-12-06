@@ -8967,6 +8967,7 @@ body.swap-sheet-open #students-live-strip{display:none !important}
 .e684-cover-img { width: 100%; border-radius: 14px; display: block; margin: 6px 0 10px; }
 .e684-ronbo { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; }
 .e684-celeb { width: min(260px, 70vw); display: block; margin: 4px auto 8px; }
+.e684-celebwrap { position: relative; }
 .e684-rec { background: #e6f4f1; border: 1px solid #bfe3da; border-radius: 10px; padding: 10px 12px; font-weight: 600; }
 .e684-priv { background: #f2f7f5; border-radius: 10px; padding: 8px 10px; }
 .e684-door.dis { opacity: .45; }
