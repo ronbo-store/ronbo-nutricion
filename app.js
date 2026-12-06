@@ -58399,7 +58399,7 @@ async function e684Goto(n) { if (!E684) return; const target = E684.steps[Math.m
 
 /* ── Pintores compartidos ── */
 function e684PurposeHTML(titleKey) {
-  const cards = ENTRY_PURPOSES.map(k => `<button type="button" class="wiz-card${E684.purposes.includes(k) ? ' on' : ''}" data-e684-purpose="${k}"><span class="wiz-card-t">${esc(t('e684.purp.' + k))}</span></button>`).join('');
+  const cards = ENTRY_PURPOSES.map(k => `<button type="button" class="wiz-card${E684.purposes.includes(k) ? ' sel' : ''}" data-e684-purpose="${k}"><span class="wiz-card-t">${esc(t('e684.purp.' + k))}</span></button>`).join('');
   return `<h3 class="wiz-h">${esc(t(titleKey || 'e684.purposeTitle'))}</h3><div class="wiz-body"><p class="wiz-expl">${esc(t('e684.purposeSub'))}</p><div class="wiz-cards">${cards}</div></div>` + e684NavHTML(t('e684.continue'), { disabled: !E684.purposes.length });
 }
 function e684BodyHTML(titleKey, skippable) {
@@ -58419,8 +58419,8 @@ function e684BodyHTML(titleKey, skippable) {
 }
 function e684WhenHTML(reto) {
   const r = reto || E684_RETOS['plan-21'];
-  const chips = WIZ_DAY_ORDER.map(d => `<button type="button" class="wiz-chip${E684.days.has(d) ? ' on' : ''}" data-e684-day="${d}">${esc(plan21DayName(d))}</button>`).join('');
-  const mins = ENTRY_MINS.map(m => `<button type="button" class="wiz-chip${Number(E684.mins) === m ? ' on' : ''}" data-e684-mins="${m}">${m} ${esc(t('entry.minUnit'))}</button>`).join('');
+  const chips = WIZ_DAY_ORDER.map(d => `<button type="button" class="wiz-chip${E684.days.has(d) ? ' sel' : ''}" data-e684-day="${d}">${esc(plan21DayName(d))}</button>`).join('');
+  const mins = ENTRY_MINS.map(m => `<button type="button" class="wiz-chip${Number(E684.mins) === m ? ' sel' : ''}" data-e684-mins="${m}">${m} ${esc(t('entry.minUnit'))}</button>`).join('');
   const rec = r.daily ? t('e684.whenRecDaily', { mins: r.mins }) : t('e684.whenRec', { days: r.minDays, mins: r.mins });
   return `<h3 class="wiz-h">${esc(t('e684.whenTitle'))}</h3><div class="wiz-body">
   <p class="e684-rec">★ ${esc(rec)}</p>
@@ -58436,7 +58436,7 @@ function e684ReminderHTML() {
   return `<h3 class="wiz-h">${esc(t('e684.remTitle'))}</h3><div class="wiz-body">
   <p class="wiz-expl">${esc(t('e684.remSub'))}</p>
   <div class="wiz-cards">
-    <button type="button" class="wiz-card on" data-e684-remch="email"><span class="wiz-card-t">✉️ ${esc(t('e684.remEmail'))}</span></button>
+    <button type="button" class="wiz-card sel" data-e684-remch="email"><span class="wiz-card-t">✉️ ${esc(t('e684.remEmail'))}</span></button>
     <button type="button" class="wiz-card e684-door${dis ? ' dis' : ''}" data-e684-remch="sms" aria-disabled="${dis}"><span class="wiz-card-t">💬 ${esc(t('e684.remSms'))}</span></button>
     <button type="button" class="wiz-card e684-door${dis ? ' dis' : ''}" data-e684-remch="wa" aria-disabled="${dis}"><span class="wiz-card-t">🟢 ${esc(t('e684.remWa'))}</span></button>
   </div>
@@ -58446,7 +58446,7 @@ function e684ReminderHTML() {
   </div>` + e684NavHTML(t('e684.continue'));
 }
 function e684HealthHTML(withAviso) {
-  const conds = ENTRY_DECL_CONDS.map(([k]) => `<button type="button" class="wiz-card${E684.declConds.has(k) ? ' on' : ''}" data-e684-cond="${k}"><span class="wiz-card-t">${esc(t('entry.cond.' + k))}</span></button>`).join('');
+  const conds = ENTRY_DECL_CONDS.map(([k]) => `<button type="button" class="wiz-card${E684.declConds.has(k) ? ' sel' : ''}" data-e684-cond="${k}"><span class="wiz-card-t">${esc(t('entry.cond.' + k))}</span></button>`).join('');
   const specActive = E684.via === 'interno' ? !!(E684.inp && E684.inp.specOk) : false;
   return `<h3 class="wiz-h">${esc(t('e684.healthTitle'))}</h3><div class="wiz-body">
   <p class="wiz-expl">${esc(t('e684.healthSub'))}</p>
@@ -58454,7 +58454,7 @@ function e684HealthHTML(withAviso) {
   <button type="button" class="rlink-fold" id="e684-decl-fold" aria-expanded="${E684.declMore ? 'true' : 'false'}"><span class="rlink-fold-t">${esc(t('entry.declFull'))}</span><span class="rlink-fold-a" aria-hidden="true">${E684.declMore ? '▾' : '›'}</span></button>
   ${E684.declMore ? `<div class="r21-terms">${t('terms.body')}</div>` : ''}
   <div class="wiz-cards wiz-cards2">${conds}</div>
-  <button type="button" class="wiz-card${E684.declNone ? ' on' : ''}" id="e684-cond-none"><span class="wiz-card-t">${esc(t('entry.condNone'))}</span></button>
+  <button type="button" class="wiz-card${E684.declNone ? ' sel' : ''}" id="e684-cond-none"><span class="wiz-card-t">${esc(t('entry.condNone'))}</span></button>
   ${withAviso ? `<label class="consent-check e684-bigcheck"><input type="checkbox" id="e684-decl-accept"${E684.consent ? ' checked' : ''}> <span>${esc(t('e684.healthAccept'))}</span></label>` : ''}
   ${E684.err ? `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(E684.err)}</p>` : ''}
   </div>` + e684NavHTML(t('e684.continue'));
@@ -58509,7 +58509,7 @@ function e684Paint() {
     const icons = { 1: '🛌', 2: '🪑', 3: '🚶', 4: '🏃', 5: '🏗️', 6: '🔥' };
     const cards = [1, 2, 3, 4, 5, 6].map(c => `<button type="button" class="wiz-card${E684.act === c ? ' sel' : ''}" data-e684-act="${c}"><span class="wiz-ico" aria-hidden="true">${icons[c]}</span><span class="wiz-card-tx"><b>${esc(t('fa.actShort' + c))}</b></span></button>`).join('');
     const def1 = faPalDefaultFor(1);
-    const foc = ['strength', 'cardio', 'mobility'].map(f => `<button type="button" class="wiz-chip${E684.focus === f ? ' on' : ''}" data-e684-focus="${f}">${esc(t('e684.focus.' + f))}</button>`).join('');
+    const foc = ['strength', 'cardio', 'mobility'].map(f => `<button type="button" class="wiz-chip${E684.focus === f ? ' sel' : ''}" data-e684-focus="${f}">${esc(t('e684.focus.' + f))}</button>`).join('');
     h += `<h3 class="wiz-h">${esc(t('e684.actTitle'))}</h3><div class="wiz-body"><p class="wiz-expl">${esc(t('e684.actSub'))}</p><div class="wiz-cards wiz-cards2">${cards}</div>
     <p class="wiz-lab"><b>${esc(t('e684.actFocus'))}</b></p><div class="wiz-chips">${foc}</div>
     <div id="e684-palconfirm" style="${E684.act === 1 && def1 != null && def1 < 1.40 ? '' : 'display:none'}"><label class="fa-opt2 wiz-confirm"><input type="checkbox" id="e684-pal-cb"${E684.palConfirm ? ' checked' : ''}> <span>${esc(t('fa.palConfirm'))}</span></label></div>
@@ -58521,7 +58521,7 @@ function e684Paint() {
   } else if (scr === 'diasequipo') {
     const names = t('train.auto.wds').split(',');
     const chips = WIZ_DAY_ORDER.map((wd, i) => `<button type="button" class="wiz-chip${E684.days.has(wd) ? ' sel' : ''}" data-e684-day="${wd}">${esc(names[i] || '')}</button>`).join('');
-    const places = [['gym', 'e684.placeGym'], ['homeEq', 'e684.placeHomeEq'], ['homeNo', 'e684.placeHomeNo']].map(([v, k]) => `<button type="button" class="wiz-card${E684.place === v ? ' on' : ''}" data-e684-place="${v}"><span class="wiz-card-t">${esc(t(k))}</span></button>`).join('');
+    const places = [['gym', 'e684.placeGym'], ['homeEq', 'e684.placeHomeEq'], ['homeNo', 'e684.placeHomeNo']].map(([v, k]) => `<button type="button" class="wiz-card${E684.place === v ? ' sel' : ''}" data-e684-place="${v}"><span class="wiz-card-t">${esc(t(k))}</span></button>`).join('');
     h += `<h3 class="wiz-h">${esc(t('e684.daysTitle'))}</h3><div class="wiz-body"><p class="wiz-lab"><b>${esc(t('e684.daysQ'))}</b></p><div class="wiz-chips">${chips}</div><p class="wiz-lab"><b>${esc(t('e684.daysWhere'))}</b></p><div class="wiz-cards">${places}</div></div>` + e684NavHTML(t('e684.continue'), { disabled: !(E684.days.size && E684.place) });
   } else if (scr === 'cuando') {
     h += e684WhenHTML(r);
@@ -58565,7 +58565,7 @@ function e684Paint() {
     <div class="wiz-nav"><button type="button" class="btn-ghost" id="e684-back">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary" id="e684-create" ${(!isReto && !E684.consent) || E684.busy ? 'disabled' : ''}>${esc(t('e684.createBtn'))}</button></div>
     ${isReto ? '' : `<p class="wiz-note">${esc(t('e684.consentNote'))}</p>`}`;
   } else if (scr === 'incluir') {
-    const opt = (v, k) => `<button type="button" class="wiz-card${E684.include === v ? ' on' : ''}" data-e684-include="${v}"><span class="wiz-card-t">${esc(t(k))}</span></button>`;
+    const opt = (v, k) => `<button type="button" class="wiz-card${E684.include === v ? ' sel' : ''}" data-e684-include="${v}"><span class="wiz-card-t">${esc(t(k))}</span></button>`;
     const door = (v, k) => `<button type="button" class="wiz-card e684-door dis" data-e684-include="${v}" aria-disabled="true"><span class="wiz-card-t">${esc(t(k))}</span></button>`;
     h += `<h3 class="wiz-h">${esc(t('e684.includeTitle'))}</h3><div class="wiz-body"><p class="wiz-expl">${esc(t('e684.includeSub', { reto: r ? t(CHALX_META[r.chalKey].nameKey) : '' }))}</p>
     ${E684.foodMsg ? `<p class="e684-trialmsg">⚠️ ${esc(t('e684.includeTrialMsg'))}</p>` : ''}
@@ -59053,7 +59053,7 @@ function e684Bind(body) {
        repintado completo reconstruía el chip bajo el dedo y
        deshacía toques. Se refrescan las clases y el Continuar. */
     E684.purposes = e684TogglePurpose3(E684.purposes, b.dataset.e684Purpose);
-    qa('[data-e684-purpose]').forEach(x => x.classList.toggle('on', E684.purposes.includes(x.dataset.e684Purpose)));
+    qa('[data-e684-purpose]').forEach(x => x.classList.toggle('sel', E684.purposes.includes(x.dataset.e684Purpose)));
     const goP = q('#e684-go'); if (goP) goP.disabled = !(E684.purposes.length > 0);
   });
   qa('[data-e684-act]').forEach(b => b.onclick = () => { E684.act = Number(b.dataset.e684Act); e684Paint(); });
@@ -59065,7 +59065,7 @@ function e684Bind(body) {
        en cuándo). Se refrescan las clases de los chips, el aviso
        de días mínimos y el Continuar de la pantalla en curso. */
     const d = Number(b.dataset.e684Day); if (E684.days.has(d)) E684.days.delete(d); else E684.days.add(d);
-    const clsD = e684Step() === 'diasequipo' ? 'sel' : 'on';
+    const clsD = 'sel';
     qa('[data-e684-day]').forEach(x => x.classList.toggle(clsD, E684.days.has(Number(x.dataset.e684Day))));
     const goD = q('#e684-go');
     if (goD) {
