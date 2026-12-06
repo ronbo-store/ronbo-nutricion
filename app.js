@@ -5637,9 +5637,11 @@ $('tab-login').onclick = () => {
   try { pkInitLoginAccess(); } catch {}
 };
 $('tab-register').onclick = () => {
-  $('tab-register').classList.add('active'); $('tab-login').classList.remove('active');
-  $('form-register').style.display = ''; $('form-login').style.display = 'none';
+  /* PAQUETE 684 (§7): «Crear cuenta» abre el CARRUSEL de entrada;
+     el formulario de 2 pasos deja de ser la entrada (sus
+     validaciones viven ahora en los pasos del carrusel). */
   loadTrainerDirectory();
+  e684OpenDirect();
 };
 /* Directorio de entrenadores para el registro: documento único
    trainer_directory/current { trainers: [{uid, name}] } que el
@@ -6478,7 +6480,7 @@ async function rolGoOwn() {
 { const rtEl = $('reg-type'); if (rtEl && rtEl.closest('label')) rtEl.closest('label').style.display = 'none';
   for (const id of ['reg-modality-wrap', 'reg-trainer-wrap', 'reg-dossier-wrap', 'reg-dossier-links', 'reg-trainer-hint']) { const el = $(id); if (el) el.style.display = 'none'; } }
 
-async function regCreateAccount(pd) {
+async function regCreateAccount(pd, opts684) {
   const { name, email, pw, phone, gender, social } = PURPOSE.form;
   showRegError('');
   try {
@@ -6630,6 +6632,11 @@ async function regCreateAccount(pd) {
     let notifyRes = null;
     try { notifyRes = await signupNotifyCall(25000); } catch {}
     if (!notifyRes || !notifyRes.ok) { try { await signupNotifyCall(25000); } catch {} }
+    /* PAQUETE 684: en la ruta del CARRUSEL la cuenta nace y la
+       persona se queda DENTRO — sin signOut y sin segundo tecleo
+       (se corrige la fricción F1 del memorando de registro). La
+       ruta de siempre (ventana de propósito) no cambia. */
+    if (opts684 && opts684.carousel) { suppressAuthCheck = false; return cred.user.uid; }
     await signOut(auth);
     suppressAuthCheck = false;
     showRegError('');
@@ -57284,16 +57291,19 @@ function retoLinkStored() {
 function retoCoverMaybeShow() {
   if (auth.currentUser) return;
   const lk = retoLinkStored();
-  /* La página pública sin sesión es la del Plan 21 (su contenido
-     vive en el código); cualquier otro reto se explica ya dentro,
-     en su ficha, tras el acceso. */
-  if (!lk || lk.id !== 'plan-21') return;
-  const fl = $('reto21-float'); if (!fl) return;
-  R21 = r21FreshState('link', true);
-  R21.de = lk.de || '';
-  fl.style.display = '';
-  const x = $('reto21-x'); if (x) x.onclick = () => r21Close();
-  r21Paint();
+  /* PAQUETE 684 (§5): la portada pública sin sesión deja de ser
+     exclusiva del Reto 21 — TODO reto con enlace/QR pinta su
+     portada con la estructura única (Elegir / Saber más) en el
+     contenedor del carrusel de entrada. */
+  if (!lk || !e684RetoOf(lk.id)) return;
+  E684 = e684Fresh('reto', lk.id);
+  E684.de = lk.de || '';
+  if (lk.id === 'plan-21' && lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && E684) E684.de = uid; }); } catch {} }
+  E684.steps = e684StepsRetoNew();
+  const r = e684RetoOf(lk.id);
+  E684.mins = r.mins;
+  if (r.daily) { for (const d of WIZ_DAY_ORDER) E684.days.add(d); }
+  e684Show(); e684Paint();
 }
 async function retoLinkApply() {
   if (!auth.currentUser) return;
@@ -57306,13 +57316,10 @@ async function retoLinkApply() {
      a nadie por un alias que no resolvió. */
   if (lk.alias && !lk.de) { try { lk.de = await retoAliasResolve(lk.alias); } catch {} }
   try { sessionStorage.removeItem('rf-link-reto'); } catch {}
-  if (lk.id !== 'plan-21') {
-    /* Genérico: el link de cualquier otro reto lleva a la
-       pestaña de Retos y abre la ficha de ese reto. */
-    try { navOpenPage('challenges'); } catch {}
-    chalLoad(true).then(() => { try { chalSheetOpenId(lk.id); } catch {} }).catch(() => {});
-    return;
-  }
+  /* PAQUETE 684 (§2.1/§4.4): con la sesión abierta la app DETECTA
+     a la persona — sin portada de venta ni pregunta — y entra al
+     chequeo fresco del reto en el carrusel único (cualquier reto). */
+  if (e684RetoOf(lk.id)) { e684OpenInternal(e684RetoOf(lk.id).chalKey, lk.id); return; }
   let stage = null;
   try { stage = sessionStorage.getItem('rf-reto-stage'); if (stage) sessionStorage.removeItem('rf-reto-stage'); } catch {}
   r21Open('link', { skipCover: stage === 'datos', de: lk.de || '' });
@@ -58024,6 +58031,846 @@ async function plan21SetsEnsure(plan, logs) {
   }
   plan.setsV2 = true;
   return changed;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   PAQUETE 684 · «REGISTRO EN CARRUSEL» (INFORME-TECNICO-684)
+   Un solo carrusel de entrada para las tres vías — directa (sin
+   sesión), reto (enlace/QR, sin sesión) e interna (desde Retos,
+   con sesión) — construido SOBRE la maquinaria viva, sin motor
+   nuevo de datos: los guardados escriben con las mismas formas
+   que hoy escriben el asistente (wizSave*) y el carrusel del
+   Reto 21 (r21Save*651); la cuenta nace con regCreateAccount
+   (en esta ruta, sin signOut); la declaración sigue la secuencia
+   blindada de la 678 P0-6 (consentimiento específico primero, en
+   su propio lote; la declaración después, nunca juntos); la
+   activación del Reto 21 nace por plan21Start (el arranque único
+   de AUTH-503) con la atribución del enlace (retoApplyAttribution);
+   las fotos suben por uploadProgressPhoto (el módulo vivo de
+   «Mi progreso»); la semana sugerida abre el armador vivo
+   (planbOpen); la bienvenida hablada usa entrySpeak (la ruta de
+   voz viva del botón «Escuchar»). Delta de reglas: CERO — todas
+   las escrituras son del propietario sobre sus documentos, con
+   las formas que la app ya escribe hoy; sin campos raíz nuevos
+   en users/{uid} y sin colecciones nuevas.
+   ════════════════════════════════════════════════════════════════ */
+/* Interruptor ÚNICO del periodo de prueba (informe §4.3/§4.6):
+   con la prueba activa, la alimentación de los retos y los
+   canales SMS/WhatsApp del recordatorio se ven pero no se
+   pueden elegir (puertas honestas). El día que Ronald lo decida,
+   se apaga aquí y el diseño no cambia. */
+const E684_TRIAL = true;
+/* La tabla ÚNICA de contenido por reto (informe §5): de aquí leen
+   la portada pública, la banda de recomendación y el resumen de
+   «Saber más». Nombre/descripción/foto salen de CHALX_META (la
+   metadata viva); sello, chips y recomendación, de esta tabla.
+   Un reto futuro nace con la misma estructura llenando su fila. */
+const E684_RETOS = {
+  'plan-21':     { chalKey: 'plan21',       days: 21, minDays: 4, mins: 45 },
+  'prog22':      { chalKey: 'prog22',       days: 42, minDays: 3, mins: 30 },
+  'gluteo':      { chalKey: 'gluteo',       days: 28, minDays: 4, mins: 45 },
+  'gluteoCasa':  { chalKey: 'gluteoCasa',   days: 28, minDays: 4, mins: 30 },
+  'lumbar14':    { chalKey: 'lumbar14',     days: 14, minDays: 7, mins: 10, daily: true },
+  'flexibilidad': { chalKey: 'flexibilidad', days: 21, minDays: 7, mins: 10, daily: true }
+};
+function e684RetoOf(id) { return E684_RETOS[id] || null; }
+function e684TogglePurpose3(list, key) {
+  const a = [...(list || [])]; const i = a.indexOf(key);
+  if (i >= 0) a.splice(i, 1); else if (a.length < 3 && ENTRY_PURPOSES.includes(key)) a.push(key);
+  return a;
+}
+/* El objetivo del cálculo se DERIVA del propósito principal
+   (informe §2.2: una sola pregunta de propósito, de la que se
+   deriva el objetivo cuando falte): peso → bajar · músculo →
+   ganar · el resto → mantener. Se guarda con la forma viva de
+   wizSaveGoal (goalObjective en users). */
+function e684DeriveObjective(purposes) {
+  const p = (purposes || [])[0] || '';
+  return p === 'weight' ? 'bajar' : p === 'muscle' ? 'ganar' : 'mantener';
+}
+/* «¿Dónde entrenas?» → familias de equipo vivas (WIZ_EQ_FAMS),
+   con la forma de wizSaveEq (equipFamilies en users). */
+function e684PlaceFams(place) {
+  if (place === 'gym') return WIZ_EQ_FAMS.slice();
+  if (place === 'homeEq') return ['mancuernas', 'corporal', 'kb'];
+  if (place === 'homeNo') return ['corporal'];
+  return [];
+}
+/* ── Chequeo fresco extendido (informe §2.3): se EXTIENDE la
+   regla viva r21MissingList (año, peso, estatura, propósito,
+   tiempo) traduciendo sus faltantes a pasos del carrusel, se
+   re-verifica el tiempo contra el mínimo DEL RETO (la regla
+   viva fija 4, que es el del Reto 21) y se SUMAN recordatorio
+   con su hora y declaración/consentimientos vigentes. La misma
+   función alimenta las tres vías. inp = plan21FetchInputs +
+   { sex, schedPrefs, hasDecl, specOk }. ── */
+function e684MissingList684(inp, reto) {
+  const base = r21MissingList(inp || {});
+  const miss = [];
+  if (base.includes('proposito')) miss.push('proposito');
+  if (base.includes('anio') || base.includes('peso') || base.includes('estatura') || !(inp && inp.sex)) miss.push('cuerpo');
+  const u = (inp && inp.udata) || {};
+  const r = reto || E684_RETOS['plan-21'];
+  if (plan21AvailDays(inp).length < r.minDays || !ENTRY_MINS.includes(Number(u.entryTrainMins)) || !/^\d{2}:\d{2}$/.test(String(u.entryTrainTime || ''))) miss.push('cuando');
+  const sp = (inp && inp.schedPrefs) || {};
+  if (!(sp.remindersOn && sp.entryReminder && /^\d{2}:\d{2}$/.test(String(sp.entryReminder.time || '')))) miss.push('recordatorio');
+  if (!(inp && inp.hasDecl)) miss.push('salud');
+  return miss;
+}
+/* Listas de pasos por vía (puras: la batería las verifica). */
+function e684StepsDirecto(role) {
+  const s = ['bienvenida', 'proposito', 'actividad', 'cuerpo', 'diasequipo', 'recordatorio', 'rol'];
+  if (role) s.push('rolrama');
+  s.push('fotos', 'cuenta', 'correo', 'fin');
+  return s;
+}
+function e684StepsRetoNew() { return ['portada', 'proposito', 'incluir', 'datos', 'cuando', 'recordatorio', 'salud', 'cuenta', 'correo', 'fin']; }
+function e684StepsInterno(miss) {
+  const order = ['proposito', 'cuerpo', 'cuando', 'recordatorio', 'salud'];
+  return ['bienvenidaInt', ...order.filter(k => (miss || []).includes(k)), 'finInt'];
+}
+let E684 = null;
+function e684Fresh(via, retoId) {
+  return { via, retoId: retoId || '', steps: [], idx: 0, busy: false,
+    purposes: [], act: 0, palConfirm: false, focus: '', sex: '', weight: '', height: '', year: '',
+    days: new Set(), place: '', remTime: '', include: 'train', foodMsg: false,
+    declConds: new Set(), declNone: false, specOk: false, declMore: false,
+    mins: 30, time: '07:30', role: '', roleData: { use: '', modality: '', trainerUid: '', suggest: false, membership: '', formation: '', gym: '', nutriUid: '', nutriChoice: '', nutriSuggest: false },
+    photos: {}, photoOpen: false, name: '', email: '', consent: false, moreOpen: false, progOpen: false,
+    outcome: '', built: null, trainerName: '', spoken: false, de: '', err: '' };
+}
+function e684Float() { return $('entry684-float'); }
+function e684Show() { const f = e684Float(); if (f) f.style.display = ''; const x = $('entry684-x'); if (x) x.onclick = () => e684Close(); const b = $('entry684-back'); if (b) b.onclick = () => e684Back(); }
+function e684Close() { const f = e684Float(); if (f) f.style.display = 'none'; E684 = null; }
+function e684Step() { return E684 ? E684.steps[E684.idx] : ''; }
+function e684ProgHTML() {
+  if (!E684 || E684.steps.length < 2) return '';
+  const scr = e684Step();
+  if (scr === 'bienvenida' || scr === 'portada' || scr === 'bienvenidaInt') return '';
+  const pct = Math.round(((E684.idx + 1) / E684.steps.length) * 100);
+  return `<div class="wiz-bar"><i style="width:${pct}%"></i></div><p class="wiz-stepline">${esc(t('wiz.stepOf', { n: E684.idx + 1, total: E684.steps.length }))}</p>`;
+}
+function e684NavHTML(goLabel, opts) {
+  const o = opts || {};
+  return `<div class="wiz-nav"><button type="button" class="btn-ghost" id="e684-back">${esc(t('wiz.back'))}</button>${o.skip ? `<button type="button" class="btn-ghost" id="e684-skip">${esc(t('e684.skipNow'))}</button>` : ''}<button type="button" class="btn-primary" id="e684-go"${o.disabled ? ' disabled' : ''}>${esc(goLabel || t('e684.continue'))}</button></div>`;
+}
+/* ── Apertura de vías ── */
+function e684OpenDirect() {
+  if (auth.currentUser) return;
+  E684 = e684Fresh('directo', '');
+  E684.steps = e684StepsDirecto('');
+  e684Show(); e684Paint();
+}
+async function e684OpenReto(retoId, opts) {
+  const r = e684RetoOf(retoId); if (!r) return;
+  if (auth.currentUser) { await e684OpenInternal(r.chalKey, retoId); return; }
+  E684 = e684Fresh('reto', retoId);
+  E684.de = (opts && opts.de) || '';
+  E684.steps = e684StepsRetoNew();
+  /* La recomendación del reto entra PRECARGADA (§4.5): minutos
+     del reto y sus días mínimos marcados de entrada. */
+  E684.mins = r.mins;
+  if (r.daily) { for (const d of WIZ_DAY_ORDER) E684.days.add(d); }
+  e684Show(); e684Paint();
+}
+async function e684OpenInternal(chalKey, retoIdOpt) {
+  if (!auth.currentUser) return;
+  const retoId = retoIdOpt || Object.keys(E684_RETOS).find(k => E684_RETOS[k].chalKey === chalKey) || 'plan-21';
+  const r = e684RetoOf(retoId); if (!r) return;
+  if (chalKey === 'plan21') {
+    try { const st = await chalPlan21State(auth.currentUser.uid); if (st && st.state !== 'none') { try { navOpenPage('challenges'); } catch {} r21ProgramOpen({}); return; } } catch {}
+  }
+  E684 = e684Fresh('interno', retoId);
+  E684.steps = ['bienvenidaInt'];
+  e684Show(); e684PaintLoading();
+  try {
+    const inp = await e684FetchFresh(auth.currentUser.uid);
+    E684.inp = inp;
+    E684.purposes = [...(((inp.udata || {}).entryPurposes) || [])].filter(k => ENTRY_PURPOSES.includes(k)).slice(0, 3);
+    E684.days = new Set(plan21AvailDays(inp));
+    E684.mins = ENTRY_MINS.includes(Number((inp.udata || {}).entryTrainMins)) ? Number(inp.udata.entryTrainMins) : r.mins;
+    E684.time = /^\d{2}:\d{2}$/.test(String((inp.udata || {}).entryTrainTime || '')) ? String(inp.udata.entryTrainTime) : '07:30';
+    if (inp.sex) E684.sex = inp.sex;
+    const miss = e684MissingList684(inp, r);
+    E684.miss = miss;
+    E684.steps = e684StepsInterno(miss);
+  } catch { E684.steps = ['bienvenidaInt', 'finInt']; E684.miss = []; }
+  E684.idx = 0;
+  e684Paint();
+}
+/* La lectura fresca de la matrícula (§2.3/§4.4): el documento
+   vivo en ESTE momento — insumos del plan (plan21FetchInputs),
+   el dato privado, las preferencias de horario/recordatorio y
+   el estado de declaración y consentimiento específico. */
+async function e684FetchFresh(uid) {
+  const inp = await plan21FetchInputs(uid);
+  try { const s = await getDoc(doc(db, 'users', uid, 'energyPrivate', 'sex')); inp.sex = s.exists() ? (s.data() || {}).sexForCalc || '' : ''; } catch { inp.sex = ''; }
+  try { const s = await getDoc(schedPrefsRef()); inp.schedPrefs = s.exists() ? (s.data() || {}) : {}; } catch { inp.schedPrefs = {}; }
+  try { await fetchDeclarations(uid); } catch {}
+  inp.hasDecl = (typeof activeDecl === 'function') ? !!activeDecl() : false;
+  inp.specOk = (typeof specIsActive === 'function') ? specIsActive(inp.udata) : false;
+  return inp;
+}
+function e684PaintLoading() { const b = $('entry684-body'); if (b) b.innerHTML = `<p class="wiz-note" style="text-align:center;padding:26px 0">${esc(t('train.loading'))}</p>`; }
+function e684Back() {
+  if (!E684 || E684.busy) return;
+  if (E684.idx > 0) { E684.idx--; e684Paint(); }
+}
+async function e684Goto(n) { if (!E684) return; const target = E684.steps[Math.max(0, Math.min(n, E684.steps.length - 1))]; if (target === 'finInt') { E684.idx = E684.steps.indexOf('finInt'); return e684ActivateInternal(); } E684.idx = Math.max(0, Math.min(n, E684.steps.length - 1)); e684Paint(); }
+
+/* ── Pintores compartidos ── */
+function e684PurposeHTML(titleKey) {
+  const cards = ENTRY_PURPOSES.map(k => `<button type="button" class="wiz-card${E684.purposes.includes(k) ? ' on' : ''}" data-e684-purpose="${k}"><span class="wiz-card-t">${esc(t('e684.purp.' + k))}</span></button>`).join('');
+  return `<h3 class="wiz-h">${esc(t(titleKey || 'e684.purposeTitle'))}</h3><div class="wiz-body"><p class="wiz-expl">${esc(t('e684.purposeSub'))}</p><div class="wiz-cards">${cards}</div></div>` + e684NavHTML(t('e684.continue'), { disabled: !E684.purposes.length });
+}
+function e684BodyHTML(titleKey, skippable) {
+  const sexBtn = (v, lbl) => `<button type="button" class="wiz-chip e684-sexchip${E684.sex === v ? ' on' : ''}" data-e684-sex="${v}" aria-pressed="${E684.sex === v}">${esc(lbl)}</button>`;
+  return `<h3 class="wiz-h">${esc(t(titleKey))}</h3><div class="wiz-body">
+  <p class="wiz-expl">${esc(t('e684.bodySub'))}</p>
+  <p class="wiz-lab"><b>${esc(t('e684.bodySexQ'))}</b></p>
+  <div class="wiz-chips">${sexBtn('female', t('e684.sexF'))}${sexBtn('male', t('e684.sexM'))}</div>
+  <p class="wiz-note e684-priv">${esc(t('e684.bodyPriv'))}</p>
+  <label class="wiz-lab">${esc(t('wiz.bodyWeight'))}</label>
+  <input type="number" id="e684-w" class="big-input" inputmode="decimal" step="0.5" value="${esc(E684.weight)}" placeholder="70">
+  <label class="wiz-lab">${esc(t('wiz.bodyHeight'))}</label>
+  <input type="number" id="e684-h" class="big-input" inputmode="numeric" step="1" value="${esc(E684.height)}" placeholder="170">
+  <label class="wiz-lab">${esc(t('wiz.bodyYear'))}</label>
+  <input type="number" id="e684-by" class="big-input" inputmode="numeric" step="1" value="${esc(E684.year)}" placeholder="1992">
+  </div>` + e684NavHTML(t('e684.continue'), { skip: !!skippable });
+}
+function e684WhenHTML(reto) {
+  const r = reto || E684_RETOS['plan-21'];
+  const chips = WIZ_DAY_ORDER.map(d => `<button type="button" class="wiz-chip${E684.days.has(d) ? ' on' : ''}" data-e684-day="${d}">${esc(plan21DayName(d))}</button>`).join('');
+  const mins = ENTRY_MINS.map(m => `<button type="button" class="wiz-chip${Number(E684.mins) === m ? ' on' : ''}" data-e684-mins="${m}">${m} ${esc(t('entry.minUnit'))}</button>`).join('');
+  const rec = r.daily ? t('e684.whenRecDaily', { mins: r.mins }) : t('e684.whenRec', { days: r.minDays, mins: r.mins });
+  return `<h3 class="wiz-h">${esc(t('e684.whenTitle'))}</h3><div class="wiz-body">
+  <p class="e684-rec">★ ${esc(rec)}</p>
+  <h3 class="wiz-h">${esc(t('entry.daysQ'))}</h3><div class="wiz-chips">${chips}</div>
+  ${E684.days.size < r.minDays ? `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(t('plan21.sheetDaysMin'))}</p>` : ''}
+  <h3 class="wiz-h">${esc(t('entry.minsQ'))}</h3><div class="wiz-chips">${mins}</div>
+  <h3 class="wiz-h">${esc(t('entry.timeQ'))}</h3>
+  <p class="wiz-expl">🕐 <input type="time" id="e684-time" class="big-input wiz-time" value="${esc(E684.time || '07:30')}"></p>
+  </div>` + e684NavHTML(t('e684.continue'), { disabled: !(E684.days.size >= r.minDays && E684.time) });
+}
+function e684ReminderHTML() {
+  const dis = E684_TRIAL;
+  return `<h3 class="wiz-h">${esc(t('e684.remTitle'))}</h3><div class="wiz-body">
+  <p class="wiz-expl">${esc(t('e684.remSub'))}</p>
+  <div class="wiz-cards">
+    <button type="button" class="wiz-card on" data-e684-remch="email"><span class="wiz-card-t">✉️ ${esc(t('e684.remEmail'))}</span></button>
+    <button type="button" class="wiz-card e684-door${dis ? ' dis' : ''}" data-e684-remch="sms" aria-disabled="${dis}"><span class="wiz-card-t">💬 ${esc(t('e684.remSms'))}</span></button>
+    <button type="button" class="wiz-card e684-door${dis ? ' dis' : ''}" data-e684-remch="wa" aria-disabled="${dis}"><span class="wiz-card-t">🟢 ${esc(t('e684.remWa'))}</span></button>
+  </div>
+  ${dis ? `<p class="wiz-note">${esc(t('e684.remTrialNote'))}</p>` : ''}
+  <label class="wiz-lab">${esc(t('e684.remTime'))}</label>
+  <p class="wiz-expl">🕐 <input type="time" id="e684-remtime" class="big-input wiz-time" value="${esc(E684.remTime || E684.time || '07:00')}"></p>
+  </div>` + e684NavHTML(t('e684.continue'));
+}
+function e684HealthHTML(withAviso) {
+  const conds = ENTRY_DECL_CONDS.map(([k]) => `<button type="button" class="wiz-card${E684.declConds.has(k) ? ' on' : ''}" data-e684-cond="${k}"><span class="wiz-card-t">${esc(t('entry.cond.' + k))}</span></button>`).join('');
+  const specActive = E684.via === 'interno' ? !!(E684.inp && E684.inp.specOk) : false;
+  return `<h3 class="wiz-h">${esc(t('e684.healthTitle'))}</h3><div class="wiz-body">
+  <p class="wiz-expl">${esc(t('e684.healthSub'))}</p>
+  ${specActive ? '' : `<label class="consent-check"><input type="checkbox" id="r21-spec-ok"${E684.specOk ? ' checked' : ''}><span>${t('health.specText')}</span></label>`}
+  <button type="button" class="rlink-fold" id="e684-decl-fold" aria-expanded="${E684.declMore ? 'true' : 'false'}"><span class="rlink-fold-t">${esc(t('entry.declFull'))}</span><span class="rlink-fold-a" aria-hidden="true">${E684.declMore ? '▾' : '›'}</span></button>
+  ${E684.declMore ? `<div class="r21-terms">${t('terms.body')}</div>` : ''}
+  <div class="wiz-cards wiz-cards2">${conds}</div>
+  <button type="button" class="wiz-card${E684.declNone ? ' on' : ''}" id="e684-cond-none"><span class="wiz-card-t">${esc(t('entry.condNone'))}</span></button>
+  ${withAviso ? `<label class="consent-check e684-bigcheck"><input type="checkbox" id="e684-decl-accept"${E684.consent ? ' checked' : ''}> <span>${esc(t('e684.healthAccept'))}</span></label>` : ''}
+  ${E684.err ? `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(E684.err)}</p>` : ''}
+  </div>` + e684NavHTML(t('e684.continue'));
+}
+/* ── Portada pública unificada (§5) ── */
+function e684CoverHTML(retoId) {
+  const r = e684RetoOf(retoId); const meta = CHALX_META[r.chalKey];
+  const name = t(meta.nameKey), desc = t(meta.descKey);
+  const more = E684.moreOpen ? `<div class="e684-more"><p><b>${esc(t('e684.moreWhat'))}</b></p><p>${esc(t('e684.more.' + retoId))}</p><p><b>${esc(t('e684.moreNeeds'))}</b></p><p>${esc(t('e684.moreNeedsBody'))}</p></div>` : '';
+  const prog = E684.progOpen ? `<div class="e684-prog">${e684ProgramHTML(retoId)}</div>` : '';
+  return `<div class="rlink-brand"><span class="rlink-logo">RONBO.FIT</span><span class="rlink-slogan">${esc(t('auth.subtitle'))}</span></div>
+  <img class="e684-cover-img" src="${esc(meta.img)}" alt="" loading="lazy" onerror="this.remove()">
+  <p><span class="chal-tag">${esc(t('e684.seal', { d: r.days }))}</span></p>
+  <h3 class="wiz-h rlink-title">${esc(name)}</h3>
+  <p class="wiz-expl">${esc(desc)}</p>
+  <div class="wiz-chips"><span class="wiz-chip on">${esc(t('e684.chip.' + retoId + '.1'))}</span><span class="wiz-chip on">${esc(t('e684.chip.' + retoId + '.2'))}</span></div>
+  <div class="entry-mascot"><img class="entry-mascot-img" src="icons/ronbo-mascota.png" alt="Ronbo" loading="lazy" onerror="this.remove()"><div class="entry-bubble"><p>${esc(t('entry.welcome'))}</p></div></div>
+  <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e684-choose">${esc(t('e684.choose'))}</button></div>
+  <div class="wiz-nav"><button type="button" class="btn-ghost r21-big" id="e684-more">${esc(t(E684.moreOpen ? 'e684.less' : 'e684.moreBtn'))}</button></div>
+  ${more}
+  <div class="wiz-nav"><button type="button" class="btn-ghost" id="e684-prog">${esc(t('r10.viewProgram'))}</button></div>
+  ${prog}
+  <div class="wiz-nav"><button type="button" class="btn-ghost" id="e684-haveacct">${esc(t('e684.haveAccount'))}</button></div>
+  <p class="wiz-note">${esc(t('e684.freeNote'))}</p>`;
+}
+function e684ProgramHTML(retoId) {
+  if (retoId === 'plan-21') {
+    try { return PLAN21_SESSIONS.map(s => `<div class="rlink-sess"><div class="rlink-sess-h"><b>${esc(t('plan21.sess' + s.code))}</b></div></div>`).join(''); } catch { return ''; }
+  }
+  const seed = (typeof chalxSeedTpl === 'function') ? chalxSeedTpl(E684_RETOS[retoId].chalKey) : null;
+  if (!seed) return `<p class="wiz-note">${esc(t('e684.progInApp'))}</p>`;
+  const lists = Object.values(seed).filter(Array.isArray);
+  return lists.map(l => `<div class="rlink-sess"><div class="rlink-sess-h"><b>${esc(t('e684.progBlock', { n: l.length }))}</b></div></div>`).join('') || `<p class="wiz-note">${esc(t('e684.progInApp'))}</p>`;
+}
+
+/* ── El pintor único del carrusel ── */
+function e684Paint() {
+  const body = $('entry684-body'); if (!body || !E684) return;
+  const scr = e684Step(); const r = E684.retoId ? e684RetoOf(E684.retoId) : null;
+  let h = e684ProgHTML();
+  if (scr === 'bienvenida') {
+    h += `<div class="wiz-welcome"><img class="entry-mascot-img e684-ronbo" src="icons/ronbo-mascota.png" alt="Ronbo" onerror="this.remove()">
+    <div class="rlink-brand"><span class="rlink-logo">RONBO.FIT</span><span class="rlink-slogan">${esc(t('auth.subtitle'))}</span></div>
+    <p class="wiz-expl">${esc(t('e684.welcomeCreate'))}</p>
+    <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e684-go">${esc(t('e684.start'))}</button></div>
+    <div class="wiz-nav"><button type="button" class="btn-ghost r21-big" id="e684-haveacct">${esc(t('e684.haveAccount'))}</button></div></div>`;
+  } else if (scr === 'portada') {
+    h += e684CoverHTML(E684.retoId);
+  } else if (scr === 'proposito') {
+    h += e684PurposeHTML('e684.purposeTitle');
+  } else if (scr === 'actividad') {
+    const icons = { 1: '🛌', 2: '🪑', 3: '🚶', 4: '🏃', 5: '🏗️', 6: '🔥' };
+    const cards = [1, 2, 3, 4, 5, 6].map(c => `<button type="button" class="wiz-card${E684.act === c ? ' sel' : ''}" data-e684-act="${c}"><span class="wiz-ico" aria-hidden="true">${icons[c]}</span><span class="wiz-card-tx"><b>${esc(t('fa.actShort' + c))}</b></span></button>`).join('');
+    const def1 = faPalDefaultFor(1);
+    const foc = ['strength', 'cardio', 'mobility'].map(f => `<button type="button" class="wiz-chip${E684.focus === f ? ' on' : ''}" data-e684-focus="${f}">${esc(t('e684.focus.' + f))}</button>`).join('');
+    h += `<h3 class="wiz-h">${esc(t('e684.actTitle'))}</h3><div class="wiz-body"><p class="wiz-expl">${esc(t('e684.actSub'))}</p><div class="wiz-cards wiz-cards2">${cards}</div>
+    <p class="wiz-lab"><b>${esc(t('e684.actFocus'))}</b></p><div class="wiz-chips">${foc}</div>
+    <div id="e684-palconfirm" style="${E684.act === 1 && def1 != null && def1 < 1.40 ? '' : 'display:none'}"><label class="fa-opt2 wiz-confirm"><input type="checkbox" id="e684-pal-cb"${E684.palConfirm ? ' checked' : ''}> <span>${esc(t('fa.palConfirm'))}</span></label></div>
+    </div>` + e684NavHTML(t('e684.continue'), { disabled: !E684.act });
+  } else if (scr === 'cuerpo') {
+    h += e684BodyHTML(E684.via === 'reto' ? 'e684.dataTitle' : 'e684.bodyTitle', true);
+  } else if (scr === 'datos') {
+    h += e684BodyHTML('e684.dataTitle', true);
+  } else if (scr === 'diasequipo') {
+    const names = t('train.auto.wds').split(',');
+    const chips = WIZ_DAY_ORDER.map((wd, i) => `<button type="button" class="wiz-chip${E684.days.has(wd) ? ' sel' : ''}" data-e684-day="${wd}">${esc(names[i] || '')}</button>`).join('');
+    const places = [['gym', 'e684.placeGym'], ['homeEq', 'e684.placeHomeEq'], ['homeNo', 'e684.placeHomeNo']].map(([v, k]) => `<button type="button" class="wiz-card${E684.place === v ? ' on' : ''}" data-e684-place="${v}"><span class="wiz-card-t">${esc(t(k))}</span></button>`).join('');
+    h += `<h3 class="wiz-h">${esc(t('e684.daysTitle'))}</h3><div class="wiz-body"><p class="wiz-lab"><b>${esc(t('e684.daysQ'))}</b></p><div class="wiz-chips">${chips}</div><p class="wiz-lab"><b>${esc(t('e684.daysWhere'))}</b></p><div class="wiz-cards">${places}</div></div>` + e684NavHTML(t('e684.continue'), { disabled: !(E684.days.size && E684.place) });
+  } else if (scr === 'cuando') {
+    h += e684WhenHTML(r);
+  } else if (scr === 'recordatorio') {
+    h += e684ReminderHTML();
+  } else if (scr === 'rol') {
+    const card = (v, icon, tk, sk, group) => `<button type="button" class="purpose-opt${E684.role === v ? ' sel' : ''}" data-e684-role="${v}"><span class="purpose-ico">${icon}</span><span class="purpose-opt-main"><span class="purpose-opt-title">${esc(t(tk))}</span><span class="purpose-opt-sub">${esc(t(sk))}</span></span><span class="purpose-check">✓</span></button>`;
+    h += `<h3 class="wiz-h">${esc(t('e684.roleTitle'))}</h3><div class="wiz-body"><p class="wiz-expl">${esc(t('e684.roleSub'))}</p>
+    <p class="purpose-sub"><b>${esc(t('e684.roleTrainGroup'))}</b></p><div class="purpose-opts">
+    ${card('cuenta', '🏃', 'purpose.own', 'purpose.ownSub')}
+    ${card('con_entrenador', '🤝', 'purpose.withTrainer', 'purpose.withTrainerSub')}
+    ${card('con_nutricionista', '🥗', 'purpose.withNutri', 'purpose.withNutriSub')}</div>
+    <p class="purpose-sub"><b>${esc(t('e684.roleWorkGroup'))}</b></p><div class="purpose-opts">
+    ${card('entrenador', '💪', 'purpose.trainer', 'purpose.trainerSub')}
+    ${card('nutricionista', '🩺', 'purpose.nutritionist', 'purpose.nutritionistSub')}
+    ${card('business', '🏢', 'purpose.business', 'purpose.businessSub')}
+    <button type="button" class="purpose-opt disabled" disabled aria-disabled="true"><span class="purpose-ico">🛡️</span><span class="purpose-opt-main"><span class="purpose-opt-title">${esc(t('purpose.admin'))}</span><span class="purpose-opt-sub">${esc(t('purpose.adminLocked'))}</span></span><span class="purpose-lock">🔒</span></button>
+    </div></div>` + e684NavHTML(t('e684.continue'), { disabled: !E684.role });
+  } else if (scr === 'rolrama') {
+    h += e684BranchHTML();
+  } else if (scr === 'fotos') {
+    const slot = s => { const f = E684.photos[s]; return `<div class="e684-pose"><span>${esc(t('progress.' + s))}</span>${f ? `<span class="e684-pose-ok">✓ ${esc(f.name || '')}</span>` : `<span class="muted">${esc(t('e684.noPhoto'))}</span>`}<label class="btn-ghost btn-sm e684-pose-btn">${esc(t('e684.takeOne'))}<input type="file" accept="image/*" capture="environment" data-e684-photo="${s}" hidden></label></div>`; };
+    h += `<h3 class="wiz-h">${esc(t('e684.photosTitle'))}</h3><div class="wiz-body"><p class="wiz-expl">${esc(t('e684.photosSub'))}</p>
+    <div class="e684-poses"><div class="e684-poses-h"><span>${esc(t('e684.today'))}</span><span>${esc(t('e684.in15'))}</span></div>${slot('front')}${slot('side')}${slot('back')}</div>
+    <div class="e684-skipbox"><b>${esc(t('e684.photosSkipTitle'))}</b><p>${esc(t('e684.photosSkipSub'))}</p><p>${esc(t('e684.photosR1'))}</p><p>${esc(t('e684.photosR2'))}</p></div>
+    <p class="wiz-note">${esc(t('e684.photosPriv'))}</p>
+    <p class="wiz-note">${esc(t('e684.photosFoot'))}</p></div>` + e684NavHTML(t('e684.continue'), { skip: true });
+  } else if (scr === 'cuenta') {
+    const isReto = E684.via === 'reto';
+    h += `<p><span class="chal-tag">${esc(t('e684.lastStep'))}</span></p><h3 class="wiz-h">${esc(t('e684.acctTitle'))}</h3><div class="wiz-body">
+    <p class="wiz-expl">${esc(t(isReto ? 'e684.acctSubReto' : 'e684.acctSubDirect'))}</p>
+    <label class="wiz-lab">${esc(t('e684.acctName'))}</label><input type="text" id="e684-name" class="big-input" autocomplete="name" value="${esc(E684.name)}">
+    <label class="wiz-lab">${esc(t('e684.acctEmail'))}</label><input type="email" id="e684-email" class="big-input" autocomplete="email" value="${esc(E684.email)}">
+    <label class="wiz-lab">${esc(t('e684.acctPw'))}</label><span class="e684-pwwrap"><input type="password" id="e684-pw" class="big-input" autocomplete="new-password"><button type="button" class="btn-ghost btn-sm" data-e684-eye="e684-pw" aria-label="👁">👁</button></span>
+    <label class="wiz-lab">${esc(t('e684.acctPw2'))}</label><span class="e684-pwwrap"><input type="password" id="e684-pw2" class="big-input" autocomplete="new-password"><button type="button" class="btn-ghost btn-sm" data-e684-eye="e684-pw2" aria-label="👁">👁</button></span>
+    ${isReto ? '' : `<button type="button" class="acct598-fold-line" id="e684-terms-btn" aria-expanded="${E684.declMore ? 'true' : 'false'}"><span>${esc(t('acct598.privacyNotice'))}</span><span class="acct598-chev">›</span></button>
+    ${E684.declMore ? `<div class="consent-text">${t('terms.body')}</div>` : ''}
+    <label class="consent-check e684-bigcheck"><input type="checkbox" id="e684-consent"${E684.consent ? ' checked' : ''}> <span>${esc(t('terms.accept'))}</span></label>`}
+    ${E684.err ? `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(E684.err)}</p>` : ''}
+    </div>
+    <div class="wiz-nav"><button type="button" class="btn-ghost" id="e684-back">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary" id="e684-create" ${(!isReto && !E684.consent) || E684.busy ? 'disabled' : ''}>${esc(t('e684.createBtn'))}</button></div>
+    ${isReto ? '' : `<p class="wiz-note">${esc(t('e684.consentNote'))}</p>`}`;
+  } else if (scr === 'incluir') {
+    const opt = (v, k) => `<button type="button" class="wiz-card${E684.include === v ? ' on' : ''}" data-e684-include="${v}"><span class="wiz-card-t">${esc(t(k))}</span></button>`;
+    const door = (v, k) => `<button type="button" class="wiz-card e684-door dis" data-e684-include="${v}" aria-disabled="true"><span class="wiz-card-t">${esc(t(k))}</span></button>`;
+    h += `<h3 class="wiz-h">${esc(t('e684.includeTitle'))}</h3><div class="wiz-body"><p class="wiz-expl">${esc(t('e684.includeSub', { reto: r ? t(CHALX_META[r.chalKey].nameKey) : '' }))}</p>
+    ${E684.foodMsg ? `<p class="e684-trialmsg">⚠️ ${esc(t('e684.includeTrialMsg'))}</p>` : ''}
+    <div class="wiz-cards">${opt('train', 'e684.includeTrain')}${E684_TRIAL ? door('food', 'e684.includeFood') + door('both', 'e684.includeBoth') : opt('food', 'e684.includeFood') + opt('both', 'e684.includeBoth')}</div>
+    </div>` + e684NavHTML(t('e684.continue'));
+  } else if (scr === 'salud') {
+    h += e684HealthHTML(E684.via === 'reto');
+  } else if (scr === 'correo') {
+    h += e684MailHTML();
+  } else if (scr === 'fin') {
+    h += E684.via === 'reto' ? e684FinRetoHTML() : e684FinDirectoHTML();
+  } else if (scr === 'bienvenidaInt') {
+    const name = (UDATA && UDATA.name) || '';
+    const first = String(name).split(' ')[0] || name;
+    h += `<div class="wiz-welcome"><img class="e684-cover-img" src="${esc(CHALX_META[r.chalKey].img)}" alt="" onerror="this.remove()">
+    <p><span class="chal-tag">${esc(t('e684.seal', { d: r.days }))}</span></p>
+    <div class="wiz-bigtitle">${esc(t('e684.helloName', { name: first }))}</div>
+    <p class="wiz-expl">${esc(t(E684.sex === 'female' ? 'e684.welcomeRetoF' : E684.sex === 'male' ? 'e684.welcomeRetoM' : 'e684.welcomeRetoN', { reto: t(CHALX_META[r.chalKey].nameKey) }))}</p>
+    <p class="wiz-expl">${esc(t(CHALX_META[r.chalKey].descKey))}</p>
+    <div class="wiz-chips"><span class="wiz-chip on">${esc(t('e684.chip.' + E684.retoId + '.1'))}</span><span class="wiz-chip on">${esc(t('e684.chip.' + E684.retoId + '.2'))}</span></div>
+    ${(E684.miss && E684.miss.length) ? `<p class="wiz-lab"><b>${esc(t('e684.missingTitle'))}</b></p><div class="wiz-body">${e684HaveListHTML()}</div>` : `<p class="wiz-note">✓ ${esc(t('e684.allReady'))}</p>`}
+    <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e684-go">${esc(t('e684.start'))}</button></div></div>`;
+  } else if (scr === 'finInt') {
+    h += e684FinRetoHTML();
+  }
+  body.innerHTML = h;
+  e684Bind(body);
+}
+function e684HaveListHTML() {
+  if (!E684.inp) return '';
+  const inp = E684.inp, u = inp.udata || {}, r = e684RetoOf(E684.retoId);
+  const row = (ok, label) => `<p>${ok ? '✓' : '•'} ${esc(label)}</p>`;
+  let h = '';
+  h += row(!!(u.entryPurposes && u.entryPurposes.length), t('e684.havePurpose') + (u.entryPurposes && u.entryPurposes.length ? ': ' + u.entryPurposes.map(k => t('e684.purp.' + k)).join(', ') : ''));
+  h += row(!!(inp.hasWeight && Number((inp.assessment || {}).heightCm) > 0), t('e684.haveBody'));
+  h += row(plan21AvailDays(inp).length >= r.minDays, t('e684.haveDays'));
+  return h;
+}
+function e684MailHTML() {
+  const isReto = E684.via === 'reto';
+  const retoName = isReto ? t(CHALX_META[e684RetoOf(E684.retoId).chalKey].nameKey) : '';
+  return `<div class="wiz-welcome"><div class="e684-mailico">✉️</div><h3 class="wiz-h">${esc(t('e684.mailTitle'))}</h3>
+  <p class="wiz-expl">${esc(t('e684.mailSub', { email: E684.email }))}</p>
+  <div class="wiz-body">
+  <div class="e684-mailrow"><b>1 · ${esc(t('e684.mailVerifyT'))}</b><p>${esc(t('e684.mailVerifyB'))}</p></div>
+  ${isReto ? `<div class="e684-mailrow"><b>2 · ${esc(t('e684.mailActT', { reto: retoName }))}</b><p>${esc(t(E684.retoId === 'plan-21' ? 'e684.mailActB' : 'e684.mailActB2'))}</p></div>` : ''}
+  <p class="e684-skipbox">${esc(t('e684.mailSpam'))}</p></div>
+  <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e684-go">${esc(t(isReto ? 'e684.viewPlan' : 'e684.continue'))}</button></div></div>`;
+}
+
+/* La rama del rol (informe §4.1 paso 7): las MISMAS reglas vivas
+   de la ventana de propósito — modalidad → lista de esa
+   modalidad o «que me lo sugieran»; membresías; formación;
+   nombre del gimnasio; coach de alimentación omisible — pintadas
+   con purposeOptCard y los directorios vivos, y volcadas al
+   mismo objeto pd que regCreateAccount ya consume. */
+function e684BranchHTML() {
+  const P = E684.roleData, role = E684.role;
+  let body = '';
+  if (role === 'cuenta') {
+    body = `<p class="purpose-sub"><b>${esc(t('purpose.useTitle'))}</b></p><div class="purpose-opts">
+    ${purposeOptCard('euse', '🍽️', 'purpose.useMeals', esc(t('purpose.useMealsSub')), { value: 'meals', selected: P.use === 'meals' })}
+    ${purposeOptCard('euse', '🏋️', 'purpose.useTraining', esc(t('purpose.useTrainingSub')), { value: 'training', selected: P.use === 'training' })}
+    ${purposeOptCard('euse', '⭐', 'purpose.useBoth', esc(t('purpose.useBothSub')), { value: 'both', selected: P.use === 'both', chip: 'purpose.useFullChip', chipCls: 'purpose-chip-teal' })}</div>
+    ${e684NutriChoiceHTML()}`;
+  } else if (role === 'con_entrenador') {
+    const modIcons = { presencial: '📍', hibrido: '🔀', virtual: '💻' };
+    let listHtml = '';
+    if (P.modality) {
+      const opts = REG_DIRECTORY.filter(tr => { if (tr.available === false) return false; if (Array.isArray(tr.modalities) && !tr.modalities.includes(P.modality)) return false; return true; });
+      const cards = opts.map(tr => { const full = tr.quotaTotal != null && isFinite(Number(tr.quotaTotal)) && (Number(tr.quotaUsed) || 0) >= Number(tr.quotaTotal); return purposeOptCard('etrainer', '👤', '', '', { value: tr.uid, selected: P.trainerUid === tr.uid, disabled: full, photo: tr.photoUrl || '', imgTop: true, rawTitle: tr.name || t('esc.currentTrainer'), rawSub: full ? t('esc.poolFull') : '' }); }).join('');
+      listHtml = `<div class="purpose-opts" style="margin-top:10px">${cards || `<p class="purpose-sub">${esc(t('purpose.noTrainers'))}</p>`}
+      ${purposeOptCard('esuggest', '✨', 'purpose.suggestTitle', esc(t('purpose.suggestSub')), { value: 'suggest', selected: P.suggest })}</div>`;
+    }
+    body = `<p class="purpose-sub"><b>${esc(t('purpose.trainerTitle'))}</b></p>
+    <p class="muted purpose-mod-cap">${esc(t('esc.modality'))}</p>
+    <div class="purpose-mod-row">${ESC_MODALITIES.map(m => `<button type="button" class="purpose-mod${m === P.modality ? ' sel' : ''}" data-e684-mod="${m}"><span class="purpose-ico">${modIcons[m]}</span><span class="purpose-mod-label">${esc(escModLabel(m))}</span><span class="purpose-mod-badge">✓</span></button>`).join('')}</div>
+    ${listHtml}${e684NutriChoiceHTML()}`;
+  } else if (role === 'entrenador') {
+    const membCard = (lvl, icon, chipKey) => purposeOptCard('ememb', icon, 'esc.level.' + lvl, lvl === 'prueba' ? esc(t('purpose.trialDesc', { days: trialDaysOf(), n: membershipQuotaOf('prueba') })) : esc(t('purpose.upTo', { n: membershipQuotaOf(lvl) })), { value: lvl, selected: P.membership === lvl, chip: chipKey, chipCls: chipKey === 'purpose.newChip' ? 'purpose-chip-new' : '' });
+    body = `<p class="purpose-sub"><b>${esc(t('purpose.membTitle'))}</b><span class="purpose-chip">${esc(t('purpose.noChargeChip'))}</span></p><div class="purpose-opts">
+    ${membCard('basico', '🥉')}${membCard('premium', '🥈')}${membCard('elite', '🥇')}${membCard('prueba', '🧪', 'purpose.newChip')}</div>`;
+  } else if (role === 'con_nutricionista') {
+    const modIconsN = { virtual: '💻', presencial: '📍' };
+    let listHtmlN = '';
+    if (P.modality) {
+      const optsN = (typeof NUTRI_REG_DIRECTORY !== 'undefined' ? NUTRI_REG_DIRECTORY : []).filter(tr => !(Array.isArray(tr.modalities) && !tr.modalities.includes(P.modality)));
+      const cardsN = optsN.map(tr => purposeOptCard('enutri', '👤', '', '', { value: tr.uid, selected: P.nutriUid === tr.uid, photo: tr.photoUrl || '', rawTitle: tr.name || t('nutri.boxTitle'), rawSub: '' })).join('');
+      listHtmlN = `<div class="purpose-opts" style="margin-top:10px">${cardsN || `<p class="purpose-sub">${esc(t('nutri.poolEmpty'))}</p>`}
+      ${purposeOptCard('enutrisuggest', '✨', 'purpose.suggestTitle', esc(t('purpose.suggestSub')), { value: 'suggest', selected: P.suggest })}</div>`;
+    }
+    body = `<p class="purpose-sub"><b>${esc(t('purpose.nutriTitle'))}</b></p>
+    <p class="muted purpose-mod-cap">${esc(t('esc.modality'))}</p>
+    <div class="purpose-mod-row">${['virtual', 'presencial'].map(m => `<button type="button" class="purpose-mod${m === P.modality ? ' sel' : ''}" data-e684-mod="${m}"><span class="purpose-ico">${modIconsN[m]}</span><span class="purpose-mod-label">${esc(t('nutri.mod.' + m))}</span><span class="purpose-mod-badge">✓</span></button>`).join('')}</div>
+    ${listHtmlN}`;
+  } else if (role === 'nutricionista') {
+    const membCardN = (lvl, icon) => purposeOptCard('ememb', icon, 'esc.level.' + lvl, esc(t('purpose.upTo', { n: membershipQuotaOf(lvl) })), { value: lvl, selected: P.membership === lvl });
+    body = `<p class="purpose-sub"><b>${esc(t('purpose.nutriProTitle'))}</b><span class="purpose-chip">${esc(t('purpose.noChargeChip'))}</span></p>
+    <p class="purpose-sub">${esc(t('purpose.formationLabel'))}</p>
+    <textarea id="e684-formation" class="nutri-area" rows="3" maxlength="1200" placeholder="${esc(t('purpose.formationPh'))}">${esc(P.formation || '')}</textarea>
+    <div class="purpose-opts">${membCardN('basico', '🥉')}${membCardN('premium', '🥈')}${membCardN('elite', '🥇')}</div>`;
+  } else if (role === 'business') {
+    body = `<p class="purpose-sub">${esc(t('purpose.bizBody'))}</p>
+    <input type="text" id="e684-gym" class="fdbiz-gym" maxlength="80" placeholder="${esc(t('fdbiz.gymPh'))}" value="${esc(P.gym || '')}">`;
+  }
+  const ready = e684BranchReady();
+  return `<h3 class="wiz-h">${esc(t('e684.roleTitle'))}</h3><div class="wiz-body">${body}</div>` + e684NavHTML(t('e684.continue'), { disabled: !ready });
+}
+function e684NutriChoiceHTML() {
+  const P = E684.roleData;
+  const dir = (typeof NUTRI_REG_DIRECTORY !== 'undefined' ? NUTRI_REG_DIRECTORY : []).filter(x => x && x.uid);
+  const cards = dir.map(tr => purposeOptCard('enutri2', '👤', '', '', { value: tr.uid, selected: P.nutriChoice === 'pick' && P.nutriUid === tr.uid, photo: tr.photoUrl || '', rawTitle: tr.name || t('nutri.boxTitle'), rawSub: '' })).join('');
+  return `<div class="purpose-nutri-block"><p class="purpose-sub"><b>${esc(t('purpose.nutriTitle'))}</b><span class="purpose-chip">${esc(t('purpose.nutriOptional'))}</span></p>
+  ${cards ? '' : `<p class="purpose-sub">${esc(t('nutri.poolEmpty'))}</p>`}
+  <div class="purpose-opts">${cards}
+  ${purposeOptCard('enutrisuggest2', '✨', 'purpose.suggestTitle', esc(t('purpose.suggestSub')), { value: 'suggest', selected: P.nutriChoice === 'suggest' })}
+  ${purposeOptCard('enutriskip', '⏭️', 'purpose.nutriSkip', esc(t('purpose.nutriSkipSub')), { value: 'skip', selected: P.nutriChoice === 'skip' || !P.nutriChoice })}
+  </div></div>`;
+}
+function e684BranchReady() {
+  const P = E684.roleData;
+  switch (E684.role) {
+    case 'cuenta': return !!P.use;
+    case 'con_entrenador': return !!(P.trainerUid || P.suggest);
+    case 'entrenador': return !!P.membership;
+    case 'con_nutricionista': return !!(P.nutriUid || P.suggest);
+    case 'nutricionista': return !!P.membership;
+    case 'business': return true;
+    default: return false;
+  }
+}
+function e684BuildPd() {
+  const P = E684.roleData;
+  const pd = { purpose: E684.role };
+  if (E684.role === 'cuenta') pd.use = P.use || 'both';
+  if (E684.role === 'con_entrenador') { pd.modality = P.modality || 'virtual'; if (P.suggest) pd.suggest = true; else if (P.trainerUid) pd.trainerUid = P.trainerUid; }
+  if (E684.role === 'entrenador') pd.membership = P.membership;
+  if (E684.role === 'con_nutricionista') { pd.modality = P.modality || 'virtual'; if (P.suggest) pd.suggest = true; else if (P.nutriUid) pd.nutriUid = P.nutriUid; }
+  if (E684.role === 'nutricionista') { pd.membership = P.membership; pd.formation = P.formation || ''; }
+  if (E684.role === 'business' && P.gym) pd.gym = P.gym;
+  if (P.nutriChoice === 'pick' && P.nutriUid && E684.role !== 'con_nutricionista') { pd.nutriChoice = 'pick'; pd.nutriUid = P.nutriUid; }
+  if (P.nutriChoice === 'suggest' && E684.role !== 'con_nutricionista') pd.nutriChoice = 'suggest';
+  return pd;
+}
+/* ── Cierres ── */
+function e684FinDirectoHTML() {
+  const first = String(E684.name || '').split(' ')[0] || E684.name || '';
+  const wk = E684.sex === 'female' ? 'e684.welcomeF' : E684.sex === 'male' ? 'e684.welcomeM' : 'e684.welcomeN';
+  if (E684.role === 'con_entrenador') {
+    const tn = E684.trainerName;
+    return `<div class="wiz-welcome"><div class="r21-done">✓</div><div class="wiz-bigtitle">${esc(t('e684.finTitle', { name: first }))}</div>
+    <p class="wiz-expl">${esc(tn ? t('e684.trainerMsg', { name: tn }) : t('e684.trainerMsgSuggest'))}</p>
+    <p class="e684-waitline">${esc(t('e684.waitPlan'))}</p>
+    <p class="e684-skipbox">${esc(t('e684.libNote'))}</p>
+    <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e684-golib">${esc(t('e684.goLib'))}</button></div>
+    <div class="wiz-nav"><button type="button" class="btn-ghost r21-big" id="e684-gohome">${esc(t('e684.goHome'))}</button></div></div>`;
+  }
+  const daysLbl = [...E684.days].sort((a, b) => WIZ_DAY_ORDER.indexOf(a) - WIZ_DAY_ORDER.indexOf(b)).map(d => plan21DayName(d)).join(' · ');
+  return `<div class="wiz-welcome">
+  <img class="e684-celeb" src="${MASCOT_CELEB_URL}" alt="Ronbo" onerror="this.remove()">
+  <div class="wiz-bigtitle">${esc(t('e684.finTitle', { name: first }))}</div>
+  <p class="wiz-expl"><b>${esc(t(wk))}</b></p>
+  <p class="wiz-note">${esc(t('e684.voiceNote'))}</p>
+  <div class="wiz-body e684-summary">
+    <p>✓ ${esc(t('e684.sumAccount'))} · <b>${esc(t('e684.sumCreated'))}</b></p>
+    <p>✓ ${esc(t('e684.sumPurpose'))} · <b>${esc(E684.purposes.map(k => t('e684.purp.' + k)).join(', '))}</b></p>
+    <p>✓ ${esc(t('e684.sumDays'))} · <b>${esc(daysLbl)}</b></p>
+  </div>
+  <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e684-week">${esc(t('e684.weekBtn'))}</button></div>
+  <p class="wiz-note">${esc(t('e684.weekSub'))}</p>
+  <div class="e684-askronbo"><img class="entry-mascot-img" src="icons/ronbo-mascota.png" alt="Ronbo" onerror="this.remove()"><button type="button" class="btn-ghost" id="e684-ask">${esc(t('e684.askRonbo'))}</button></div>
+  <div class="wiz-nav"><button type="button" class="btn-ghost r21-big" id="e684-goretos">${esc(t('e684.viewRetos'))}</button></div>
+  <div class="wiz-nav"><button type="button" class="btn-ghost r21-big" id="e684-gohome">${esc(t('e684.goHome'))}</button></div></div>`;
+}
+function e684FinRetoHTML() {
+  const r = e684RetoOf(E684.retoId); const retoName = t(CHALX_META[r.chalKey].nameKey);
+  const first = String((E684.name || (UDATA && UDATA.name) || '')).split(' ')[0] || '';
+  if (E684.outcome === 'hold' || E684.outcome === 'sent') {
+    return `<div class="wiz-welcome"><div class="wiz-bigtitle">⏳ ${esc(t('chal.p21WaitTitle'))}</div>
+    <p class="wiz-expl">${esc(E684.outcome === 'sent' ? t('plan21.sentTrainer') : t('plan21.startedHold'))}</p>
+    <p class="wiz-note">${esc(t('chal.p21WaitNote'))}</p>
+    <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e684-gohome">${esc(t('r21.understood'))}</button></div></div>`;
+  }
+  const b = E684.built;
+  let day1 = '';
+  if (b && b.days) {
+    const d1 = b.days.find(d => !d.freeDay && (d.exercises || []).length);
+    if (d1) day1 = `<div class="wiz-body e684-summary"><p><b>${esc(t('e684.day1'))}</b></p>${d1.exercises.slice(0, 5).map(ex => `<p>${esc(ex.name || ex.exerciseId || '')}</p>`).join('')}</div>`;
+  }
+  const daysLbl = [...E684.days].sort((a, b) => WIZ_DAY_ORDER.indexOf(a) - WIZ_DAY_ORDER.indexOf(b)).map(d => plan21DayName(d)).join(' · ');
+  return `<div class="wiz-welcome"><div class="r21-done">✓</div><div class="wiz-bigtitle">${esc(t('e684.planReady'))}</div>
+  <div class="wiz-body e684-summary">
+    <p>${esc(t('e684.sumPurpose'))} · <b>${esc(E684.purposes.map(k => t('e684.purp.' + k)).join(', '))}</b></p>
+    <p>${esc(t('e684.sumDays'))} · <b>${esc(daysLbl)}</b></p>
+    <p>${esc(t('entry.timeQ'))} · <b>${esc(E684.time || '')} · ${esc(String(E684.mins || ''))} min</b></p>
+  </div>
+  ${day1}
+  ${(E684.via === 'interno' && E684.retoId === 'plan-21') ? `<div class="e684-mailrow"><b>${esc(t('e684.actMailT'))}</b><p>${esc(t('e684.actMailB'))}</p></div>` : ''}
+  <div class="entry-mascot"><img class="entry-mascot-img" src="icons/ronbo-mascota.png" alt="Ronbo" onerror="this.remove()"><div class="entry-bubble"><p>${esc(t('e684.seeTomorrow', { name: first }))}</p></div></div>
+  <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e684-viewplan">${esc(t('e684.viewPlan'))}</button></div></div>`;
+}
+
+/* ── Escritores con las formas vivas (wizSave* / r21Save*651) ── */
+async function e684WriteProposito(uid) {
+  if (!E684.purposes.length) return;
+  await setDoc(doc(db, 'users', uid), { entryPurposes: [...E684.purposes], goalObjective: e684DeriveObjective(E684.purposes) }, { merge: true });
+  if (typeof UDATA !== 'undefined' && UDATA) { UDATA.entryPurposes = [...E684.purposes]; UDATA.goalObjective = e684DeriveObjective(E684.purposes); }
+}
+async function e684WriteBody(uid) {
+  const payload = { updatedAt: serverTimestamp(), updatedBy: uid };
+  let has = false;
+  if (E684.act) { const pal = faPalDefaultFor(E684.act); payload.activityCategoryId = E684.act; if (pal != null) { payload.palBasal = pal; payload.palExceptionConfirmed = pal < 1.40; } has = true; }
+  const by = parseInt(E684.year, 10); if (Number.isInteger(by) && by >= 1900) { payload.birthYear = by; has = true; }
+  const h = Math.round(num(E684.height)); if (h >= 50 && h <= 250) { payload.heightCm = h; has = true; }
+  if (has) { await setDoc(doc(db, 'users', uid, 'assessment', 'current'), payload, { merge: true }); if (typeof MY_ASMT !== 'undefined' && MY_ASMT) MY_ASMT.doc = { ...((MY_ASMT && MY_ASMT.doc) || {}), ...payload }; }
+  const wDisp = num(E684.weight), wCanon = massToCanonical(wDisp);
+  if (wDisp > 0 && wCanon >= 20 && wCanon <= 400) {
+    const date = todayISO();
+    await setDoc(doc(db, 'nutrition_weight', uid + '_' + date), { ownerUid: uid, date, weight: wCanon, weightOriginal: wDisp, weightUnitOriginal: UNIT_PREFS.mass, fat: 0, muscle: 0, water: 0, visceral: 0, notes: '', updatedAt: serverTimestamp() });
+  }
+  if (E684.sex) {
+    const data = { sexForCalc: E684.sex, purposeVersion: FA_PURPOSE_VERSION, updatedAt: serverTimestamp(), providedAt: serverTimestamp() };
+    await setDoc(doc(db, 'users', uid, 'energyPrivate', 'sex'), data, { merge: true });
+    if (typeof MY_ENERGY !== 'undefined') MY_ENERGY = { state: 'ok', sex: E684.sex };
+  }
+}
+async function e684WriteDaysEq(uid) {
+  const arr = WIZ_DAY_ORDER.filter(d => E684.days.has(d));
+  const fams = e684PlaceFams(E684.place);
+  const payload = {};
+  if (arr.length) payload.availDays = arr;
+  if (fams.length) payload.equipFamilies = fams;
+  if (Object.keys(payload).length) { await setDoc(doc(db, 'users', uid), payload, { merge: true }); if (typeof UDATA !== 'undefined' && UDATA) Object.assign(UDATA, payload); }
+}
+async function e684WriteWhen(uid) {
+  const arr = WIZ_DAY_ORDER.filter(d => E684.days.has(d));
+  await setDoc(doc(db, 'users', uid), { availDays: arr, entryTrainMins: Number(E684.mins), entryTrainTime: String(E684.time) }, { merge: true });
+  if (typeof UDATA !== 'undefined' && UDATA) { UDATA.availDays = arr; UDATA.entryTrainMins = Number(E684.mins); UDATA.entryTrainTime = String(E684.time); }
+  try {
+    const ref = schedPrefsRef(); const snap = await getDoc(ref); const cur = snap && snap.exists() ? (snap.data() || {}) : {};
+    const tt = { ...((cur && cur.trainTimes) || {}) };
+    for (const wd of arr) tt[String(wd)] = { time: String(E684.time), durMin: Number(E684.mins) };
+    await setDoc(ref, { trainTimes: tt }, { merge: true });
+  } catch {}
+}
+async function e684WriteReminder(uid) {
+  const time = String(E684.remTime || E684.time || '07:00');
+  try {
+    const ref = schedPrefsRef(); const snap = await getDoc(ref);
+    if (snap && snap.exists()) {
+      await setDoc(ref, { remindersOn: true, entryReminder: { channel: 'email', time } }, { merge: true });
+    } else {
+      await setDoc(ref, { kind: 'schedPrefs', uid, ownerUid: uid, updatedAt: serverTimestamp(), remindersOn: true, entryReminder: { channel: 'email', time }, trainTimes: {} }, { merge: true });
+    }
+    if (typeof SCHED_PREFS !== 'undefined' && SCHED_PREFS) { SCHED_PREFS.remindersOn = true; SCHED_PREFS.entryReminder = { channel: 'email', time }; }
+  } catch {}
+}
+/* La declaración, con la secuencia blindada de la 678 P0-6:
+   consentimiento específico primero (su lote, su recibo) y la
+   declaración DESPUÉS — nunca en el mismo lote. */
+async function e684SaveDecl(uid) {
+  try { await fetchDeclarations(uid); } catch {}
+  if (typeof activeDecl === 'function' && activeDecl()) return true;
+  if (!E684.declNone && !E684.declConds.size) { E684.err = t('entry.declNeed'); return false; }
+  const fresh = await freshUserDocServer(uid);
+  if (!specIsActive(fresh)) {
+    if (!E684.specOk) { E684.err = t('health.needSpec'); return false; }
+    if (!(await consentOpsAllowed())) return false;
+    const prev = specOf(fresh) || {};
+    const next = { status: 'accepted', version: SPEC_VERSION, acceptedAt: serverTimestamp() };
+    if (prev.withdrawnAt) next.withdrawnAt = prev.withdrawnAt;
+    const { batch, seq, rid } = await consentBatchSafe(uid, { healthConsent: next }, prev.status === 'withdrawn' ? 'specific-renewed' : 'specific-granted', SPEC_VERSION);
+    await batch.commit();
+    if (typeof UDATA !== 'undefined' && UDATA) { UDATA.consentSeq = seq; UDATA.consentReceiptId = rid; UDATA.healthConsent = { status: 'accepted', version: SPEC_VERSION, acceptedAt: new Date() }; if (prev.withdrawnAt) UDATA.healthConsent.withdrawnAt = prev.withdrawnAt; }
+  }
+  const conditions = E684.declNone ? [] : ENTRY_DECL_CONDS.filter(([k]) => E684.declConds.has(k)).map(([, v]) => v);
+  const n = (typeof MY_DECLS !== 'undefined' ? MY_DECLS : []).reduce((m, d) => Math.max(m, d.version || 0), 0) + 1;
+  await setDoc(doc(declCol(uid), 'v' + n), { version: n, conditions, details: '', state: 'active', declaredAt: serverTimestamp(), updatedAt: serverTimestamp(), blockedAt: null });
+  try { MY_DECLS = await fetchDeclarations(uid); declLoadState = 'ok'; } catch {}
+  try { planHoldEvaluate(uid, { soloPropios: true }).catch(() => []); } catch {}
+  return true;
+}
+async function e684ApplyData(uid) {
+  try { await e684WriteProposito(uid); } catch {}
+  try { await e684WriteBody(uid); } catch {}
+  if (E684.via === 'directo') { try { await e684WriteDaysEq(uid); } catch {} }
+  if (E684.via === 'reto') { try { await e684WriteWhen(uid); } catch {} }
+  try { await e684WriteReminder(uid); } catch {}
+  for (const s of PROGRESS_SLOTS) { const f = E684.photos[s]; if (f) { try { await uploadProgressPhoto(s, f); } catch {} } }
+  try { await faComputeMine(uid); } catch {}
+  try { await goalsEngineRun('base'); } catch {}
+}
+/* Activación del Reto 21 por el arranque único vivo (plan21Start),
+   con la misma envoltura de r21Activate: consentimiento general
+   solo si no está vigente, sello del modo y atribución del enlace. */
+async function e684ActivatePlan21(uid) {
+  const cur0 = (typeof UDATA !== 'undefined' && UDATA) || {};
+  if (!(consentIsActive(cur0) && cur0.termsVersion === TERMS_VERSION)) {
+    if (!(await consentOpsAllowed())) return 'none';
+    const { batch, seq, rid } = await consentBatchSafe(uid, { acceptedTerms: true, termsVersion: TERMS_VERSION, termsAcceptedAt: serverTimestamp() }, 'general-renewed', TERMS_VERSION);
+    await batch.commit();
+    if (typeof UDATA !== 'undefined' && UDATA) { UDATA.consentSeq = seq; UDATA.consentReceiptId = rid; UDATA.acceptedTerms = true; UDATA.termsVersion = TERMS_VERSION; }
+  }
+  const inp = await plan21FetchInputs(uid);
+  PLAN21_SHEET = { inp, days: new Set(plan21AvailDays(inp)), fams: new Set(((inp.udata || {}).equipFamilies || [])), showDays: false, showEq: false, more593: false };
+  if (E684.via === 'reto') PLAN21_LINK_SKIP_FOOD = true;
+  try { await plan21Start(); } finally { PLAN21_LINK_SKIP_FOOD = false; }
+  const st = await chalPlan21State(uid);
+  const outcome = st && st.state ? st.state : 'none';
+  if (E684.via === 'reto' && st && st.plan) { try { await setDoc(doc(db, 'training_plans', st.plan.id), { retoMode: 'train', ...(E684.de ? { assignedBy: E684.de } : {}) }, { merge: true }); } catch {} }
+  if (E684.via === 'reto') { try { await retoApplyAttribution(); } catch {} }
+  try { E684.built = plan21Build(inp, plan21StartISO(inp)); } catch {}
+  return outcome;
+}
+
+function e684HarvestBody() {
+  const w = $('e684-w'), h = $('e684-h'), by = $('e684-by');
+  if (w) E684.weight = w.value; if (h) E684.height = h.value; if (by) E684.year = by.value;
+}
+function e684BodyValid() {
+  if (E684.year) { const by = parseInt(E684.year, 10), maxY = new Date().getFullYear() - 18; if (!Number.isInteger(by) || by < 1900 || by > maxY) { toast(t('fa.errBy', { max: maxY }), true); return false; } }
+  if (E684.height) { const h = num(E684.height); if (!(h >= 50 && h <= 250)) { toast(t('fa.errH'), true); return false; } }
+  if (E684.weight) { const w = num(E684.weight), wc = massToCanonical(w); if (!(w > 0) || !(wc >= 20 && wc <= 400)) { toast(t('units.errWeightRange'), true); return false; } }
+  return true;
+}
+async function e684Next() {
+  if (!E684 || E684.busy) return;
+  const scr = e684Step(); const uid = auth.currentUser && auth.currentUser.uid;
+  if (scr === 'proposito') {
+    if (!E684.purposes.length) return;
+    if (uid) { E684.busy = true; try { await e684WriteProposito(uid); } catch (e) { failToast(e); } E684.busy = false; }
+    return e684Goto(E684.idx + 1);
+  }
+  if (scr === 'actividad') {
+    if (!E684.act) return;
+    if (E684.act === 1) { const pal = faPalDefaultFor(1); if (pal != null && pal < 1.40 && !E684.palConfirm) { toast(t('fa.errConfirm'), true); return; } }
+    return e684Goto(E684.idx + 1);
+  }
+  if (scr === 'cuerpo' || scr === 'datos') {
+    e684HarvestBody(); if (!e684BodyValid()) return;
+    if (uid) { E684.busy = true; try { await e684WriteBody(uid); } catch (e) { failToast(e); } E684.busy = false; }
+    return e684Goto(E684.idx + 1);
+  }
+  if (scr === 'cuando') {
+    const tm = $('e684-time'); if (tm && tm.value) E684.time = tm.value;
+    const r = e684RetoOf(E684.retoId) || E684_RETOS['plan-21'];
+    if (E684.days.size < r.minDays || !E684.time) return;
+    if (uid) { E684.busy = true; try { await e684WriteWhen(uid); } catch (e) { failToast(e); } E684.busy = false; }
+    return e684Goto(E684.idx + 1);
+  }
+  if (scr === 'recordatorio') {
+    const rt = $('e684-remtime'); if (rt && rt.value) E684.remTime = rt.value;
+    if (uid) { E684.busy = true; try { await e684WriteReminder(uid); } catch {} E684.busy = false; }
+    return e684Goto(E684.idx + 1);
+  }
+  if (scr === 'rol') {
+    if (!E684.role) return;
+    try { await loadTrainerDirectory(); } catch {}
+    E684.steps = e684StepsDirecto(E684.role);
+    E684.idx = E684.steps.indexOf('rolrama');
+    return e684Paint();
+  }
+  if (scr === 'rolrama') {
+    const g = $('e684-gym'); if (g) E684.roleData.gym = g.value;
+    const f = $('e684-formation'); if (f) E684.roleData.formation = f.value;
+    if (!e684BranchReady()) return;
+    return e684Goto(E684.idx + 1);
+  }
+  if (scr === 'salud') {
+    const specBox = $('r21-spec-ok'); if (specBox) E684.specOk = !!specBox.checked;
+    const accBox = $('e684-decl-accept'); if (accBox) E684.consent = !!accBox.checked;
+    if (E684.via === 'reto' && !E684.consent) { E684.err = t('e684.healthAccept'); e684Paint(); return; }
+    if (!E684.declNone && !E684.declConds.size) { E684.err = t('entry.declNeed'); e684Paint(); return; }
+    if (uid) {
+      E684.busy = true;
+      const okDecl = await e684SaveDecl(uid);
+      E684.busy = false;
+      if (!okDecl) { e684Paint(); return; }
+    }
+    E684.err = '';
+    return e684Goto(E684.idx + 1);
+  }
+  if (scr === 'finInt' || (scr === 'bienvenidaInt' && E684.steps[E684.idx + 1] === 'finInt')) {
+    return e684ActivateInternal();
+  }
+  return e684Goto(E684.idx + 1);
+}
+async function e684ActivateInternal() {
+  if (!E684 || E684.busy) return;
+  const uid = auth.currentUser && auth.currentUser.uid; if (!uid) return;
+  E684.busy = true; e684PaintLoading();
+  try {
+    if (E684.retoId === 'plan-21') { E684.outcome = await e684ActivatePlan21(uid); }
+    else {
+      E684.outcome = 'active';
+      try { const inp = await plan21FetchInputs(uid); E684.built = null; } catch {}
+    }
+  } catch { E684.outcome = 'hold'; }
+  E684.busy = false;
+  E684.idx = E684.steps.indexOf('finInt');
+  e684Paint();
+}
+async function e684Create() {
+  if (!E684 || E684.busy) return;
+  const name = ($('e684-name') || {}).value || '', email = ($('e684-email') || {}).value || '';
+  const pw = ($('e684-pw') || {}).value || '', pw2 = ($('e684-pw2') || {}).value || '';
+  E684.name = name.trim(); E684.email = email.trim();
+  if (!E684.name) { E684.err = t('e684.nameReq'); e684Paint(); return; }
+  if (!/.+@.+\..+/.test(E684.email)) { E684.err = t('err.badEmail'); e684Paint(); return; }
+  if (pw.length < 6) { E684.err = t('err.weakPw'); e684Paint(); return; }
+  if (pw !== pw2) { E684.err = t('err.pwmatch'); e684Paint(); return; }
+  PURPOSE.form = { name: E684.name, email: E684.email, pw, phone: '', gender: E684.sex || '', social: '' };
+  const pd = E684.via === 'reto' ? { purpose: 'cuenta', use: 'training' } : e684BuildPd();
+  if (E684.via === 'reto') { try { sessionStorage.removeItem('rf-link-reto'); sessionStorage.removeItem('rf-reto-stage'); } catch {} }
+  E684.busy = true; e684Paint();
+  let uid = '';
+  try { uid = await regCreateAccount(pd, { carousel: true }); }
+  catch (e) { E684.busy = false; const re = $('reg-error'); E684.err = (re && re.textContent) || t('err.createFail'); e684Paint(); return; }
+  if (!uid) { E684.busy = false; E684.err = t('err.createFail'); e684Paint(); return; }
+  await e684ApplyData(uid);
+  if (E684.via === 'directo') {
+    try { wizMarkSeen(); } catch {}
+    if (E684.role === 'con_entrenador' && E684.roleData.trainerUid) { const tr = REG_DIRECTORY.find(x => x.uid === E684.roleData.trainerUid); E684.trainerName = tr ? (tr.name || '') : ''; }
+  }
+  if (E684.via === 'reto') {
+    const okDecl = await e684SaveDecl(uid);
+    if (E684.retoId === 'plan-21') { E684.outcome = await e684ActivatePlan21(uid); }
+    else E684.outcome = 'active';
+    if (!okDecl && E684.outcome === 'active') E684.outcome = 'hold';
+  }
+  E684.busy = false;
+  E684.idx = E684.steps.indexOf('correo');
+  e684Paint();
+}
+function e684Bind(body) {
+  const q = s => body.querySelector(s), qa = s => body.querySelectorAll(s);
+  const go = q('#e684-go'); if (go) go.onclick = () => e684Next();
+  const bk = q('#e684-back'); if (bk) bk.onclick = () => e684Back();
+  const sk = q('#e684-skip'); if (sk) sk.onclick = () => { if (e684Step() === 'cuerpo' || e684Step() === 'datos') { E684.weight = ''; E684.height = ''; E684.year = ''; E684.sex = E684.sex || ''; } e684Goto(E684.idx + 1); };
+  const ha = q('#e684-haveacct'); if (ha) ha.onclick = () => { e684Close(); const tb = $('tab-login'); if (tb) { try { tb.click(); } catch {} } };
+  const ch = q('#e684-choose'); if (ch) ch.onclick = () => e684Goto(1);
+  const mo = q('#e684-more'); if (mo) mo.onclick = () => { E684.moreOpen = !E684.moreOpen; e684Paint(); };
+  const pg = q('#e684-prog'); if (pg) pg.onclick = () => { E684.progOpen = !E684.progOpen; e684Paint(); };
+  const cr = q('#e684-create'); if (cr) cr.onclick = () => e684Create();
+  const tb2 = q('#e684-terms-btn'); if (tb2) tb2.onclick = () => { E684.declMore = !E684.declMore; e684Paint(); };
+  const df = q('#e684-decl-fold'); if (df) df.onclick = () => { E684.declMore = !E684.declMore; e684Paint(); };
+  const cs = q('#e684-consent'); if (cs) cs.onchange = () => { E684.consent = !!cs.checked; e684Paint(); };
+  const da = q('#e684-decl-accept'); if (da) da.onchange = () => { E684.consent = !!da.checked; };
+  const pc = q('#e684-pal-cb'); if (pc) pc.onchange = () => { E684.palConfirm = !!pc.checked; };
+  qa('[data-e684-purpose]').forEach(b => b.onclick = () => { E684.purposes = e684TogglePurpose3(E684.purposes, b.dataset.e684Purpose); e684Paint(); });
+  qa('[data-e684-act]').forEach(b => b.onclick = () => { E684.act = Number(b.dataset.e684Act); e684Paint(); });
+  qa('[data-e684-focus]').forEach(b => b.onclick = () => { E684.focus = b.dataset.e684Focus; e684Paint(); });
+  qa('[data-e684-sex]').forEach(b => b.onclick = () => { E684.sex = b.dataset.e684Sex; e684Paint(); });
+  qa('[data-e684-day]').forEach(b => b.onclick = () => { const d = Number(b.dataset.e684Day); if (E684.days.has(d)) E684.days.delete(d); else E684.days.add(d); e684Paint(); });
+  qa('[data-e684-place]').forEach(b => b.onclick = () => { E684.place = b.dataset.e684Place; e684Paint(); });
+  qa('[data-e684-mins]').forEach(b => b.onclick = () => { E684.mins = Number(b.dataset.e684Mins); e684Paint(); });
+  qa('[data-e684-remch]').forEach(b => b.onclick = () => { if (b.dataset.e684Remch !== 'email' && E684_TRIAL) { toast(t('e684.remTrialNote')); } });
+  qa('[data-e684-role]').forEach(b => b.onclick = () => { E684.role = b.dataset.e684Role; e684Paint(); });
+  qa('[data-e684-include]').forEach(b => b.onclick = () => { const v = b.dataset.e684Include; if (E684_TRIAL && v !== 'train') { E684.foodMsg = true; E684.include = 'train'; } else { E684.include = v; E684.foodMsg = false; } e684Paint(); });
+  qa('[data-e684-cond]').forEach(b => b.onclick = () => { const k = b.dataset.e684Cond; if (E684.declConds.has(k)) E684.declConds.delete(k); else { E684.declConds.add(k); E684.declNone = false; } e684Paint(); });
+  const cn = q('#e684-cond-none'); if (cn) cn.onclick = () => { E684.declNone = !E684.declNone; if (E684.declNone) E684.declConds.clear(); e684Paint(); };
+  qa('[data-e684-eye]').forEach(b => b.onclick = () => { const inp = $(b.dataset.e684Eye); if (inp) inp.type = inp.type === 'password' ? 'text' : 'password'; });
+  qa('[data-e684-photo]').forEach(inp => inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) { E684.photos[inp.dataset.e684Photo] = f; e684Paint(); } });
+  qa('[data-purpose-euse]').forEach(b => b.onclick = () => { E684.roleData.use = b.dataset.purposeEuse; e684Paint(); });
+  qa('[data-purpose-etrainer]').forEach(b => b.onclick = () => { if (b.disabled) return; E684.roleData.trainerUid = b.dataset.purposeEtrainer; E684.roleData.suggest = false; e684Paint(); });
+  qa('[data-purpose-esuggest]').forEach(b => b.onclick = () => { E684.roleData.suggest = true; E684.roleData.trainerUid = ''; e684Paint(); });
+  qa('[data-purpose-enutri]').forEach(b => b.onclick = () => { if (b.disabled) return; E684.roleData.nutriUid = b.dataset.purposeEnutri; E684.roleData.nutriChoice = 'pick'; E684.roleData.suggest = false; e684Paint(); });
+  qa('[data-purpose-enutrisuggest]').forEach(b => b.onclick = () => { E684.roleData.suggest = true; E684.roleData.nutriChoice = 'suggest'; E684.roleData.nutriUid = ''; e684Paint(); });
+  qa('[data-purpose-enutri2]').forEach(b => b.onclick = () => { if (b.disabled) return; E684.roleData.nutriUid = b.dataset.purposeEnutri2; E684.roleData.nutriChoice = 'pick'; e684Paint(); });
+  qa('[data-purpose-enutrisuggest2]').forEach(b => b.onclick = () => { E684.roleData.nutriChoice = 'suggest'; E684.roleData.nutriUid = ''; e684Paint(); });
+  qa('[data-purpose-enutriskip]').forEach(b => b.onclick = () => { E684.roleData.nutriChoice = 'skip'; E684.roleData.nutriUid = ''; e684Paint(); });
+  qa('[data-purpose-ememb]').forEach(b => b.onclick = () => { E684.roleData.membership = b.dataset.purposeEmemb; e684Paint(); });
+  qa('[data-e684-mod]').forEach(b => b.onclick = () => { E684.roleData.modality = b.dataset.e684Mod; if (E684.role === 'con_entrenador' && E684.roleData.trainerUid) { const tr = REG_DIRECTORY.find(x => x.uid === E684.roleData.trainerUid); if (!tr || (Array.isArray(tr.modalities) && !tr.modalities.includes(E684.roleData.modality))) E684.roleData.trainerUid = ''; } e684Paint(); });
+  const wk = q('#e684-week'); if (wk) wk.onclick = () => { e684Close(); try { planbOpen(); } catch {} };
+  const ak = q('#e684-ask'); if (ak) ak.onclick = () => { e684Close(); try { planbOpen(); } catch {} };
+  const gr = q('#e684-goretos'); if (gr) gr.onclick = () => { e684Close(); try { navOpenPage('challenges'); } catch {} };
+  const gh = q('#e684-gohome'); if (gh) gh.onclick = () => { e684Close(); try { navOpenPage('home'); } catch {} };
+  const gl = q('#e684-golib'); if (gl) gl.onclick = () => { e684Close(); try { navOpenPage('library'); } catch {} };
+  const vp = q('#e684-viewplan'); if (vp) vp.onclick = () => { const rid = E684.retoId, ck = E684_RETOS[rid].chalKey; e684Close(); if (rid === 'plan-21') { try { navOpenPage('challenges'); } catch {} r21ProgramOpen({}); } else { try { navOpenPage('challenges'); } catch {} try { chalSheetOpenId(ck); } catch {} } };
+  if (e684Step() === 'fin' && E684.via === 'directo' && !E684.spoken) {
+    E684.spoken = true;
+    const wkKey = E684.sex === 'female' ? 'e684.welcomeF' : E684.sex === 'male' ? 'e684.welcomeM' : 'e684.welcomeN';
+    try { entrySpeak(t(wkKey)); } catch {}
+  }
 }
 /* AUTH-584 · LA CORRECCIÓN DE LOS 10 HALLAZGOS EN LOS PLANES
    DEL RETO YA ASIGNADOS, por la misma vía de la casa que
@@ -80674,6 +81521,7 @@ function chalxDoor(key, inner) {
     h += `<div class="chalx-body">`
       + (desc ? `<p class="chalx-desc">${esc(desc)}</p>` : '')
       + (cfg && cfg.visible === false && admin ? `<p class="progress-hint">${esc(t('chalx.hiddenNote'))}</p>` : '')
+      + `<div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="e684-elegir" data-chalx-key="${key}">${esc(t('e684.choose'))}</button></div>`
       + inner
       + (admin ? `<div class="chal-actions"><button type="button" class="btn-ghost" data-chal-act="chalx-edit" data-chalx-key="${key}">${esc(t('chalx.editBtn'))}</button></div>` : '')
       + `</div>`;
@@ -81313,6 +82161,7 @@ function chalActDispatch(el) {
   else if (act === 'actions') chalItemActionsOpen(id);
   else if (act === 'p21week') { CHAL593_WEEK_OPEN = !CHAL593_WEEK_OPEN; chalRenderPaint(); }
   else if (act === 'chalx-toggle') { const k = el.dataset.chalxKey; if (k) { CHALX_OPEN[k] = !CHALX_OPEN[k]; chalRenderPaint(); } }
+  else if (act === 'e684-elegir') { const k = el.dataset.chalxKey; if (k) { try { e684OpenInternal(k); } catch {} } }
   else if (act === 'chalx-edit') { if (el.dataset.chalxKey) chalxEditOpen(el.dataset.chalxKey); }
   else if (act === 'table') {
     CHAL.openTables[id] = !CHAL.openTables[id];
