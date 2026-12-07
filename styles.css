@@ -2587,6 +2587,21 @@ div.swap-card { cursor: default; }
 .swap-forms-title { font-size: 20px; font-weight: 800; color: #14201f; line-height: 1.25; margin: 2px 0 4px; }
 .swap-forms-q { font-size: 14.5px; color: #3f5468; margin: 0 0 12px; }
 .swap-forms .swap-card-btn { display: inline-flex; align-items: center; min-height: 48px; padding: 10px 20px; font-size: 14.5px; }
+/* PAQUETE 694 (2026-12-07): la jerarquía visual del recorrido de
+   cambiar — el PRINCIPAL (la ficha con variantes en la lista, y
+   su forma estándar en el panel de formas) lleva borde fuerte,
+   fondo teal suave, nombre en 800 y pastilla SÓLIDA; cada
+   VARIANTE nace sangrada 20 px, con borde de acento de 5 px a
+   la izquierda y pastilla de borde PUNTEADO. Principal y
+   variante se distinguen de un vistazo en la lista, en la
+   búsqueda y en el panel «¿Por cuál forma lo cambias?». */
+.swap-card.is-principal, .swap-card.is-std { border: 2px solid #0d9488; background: #f0fdfa; }
+.swap-card.is-principal .swap-card-name, .swap-card.is-std .swap-card-name { font-weight: 800; }
+.swap-card.is-variant { margin-left: 20px; width: calc(100% - 20px); border-left: 5px solid #0d9488; background: #f7fbfa; }
+.swap-card-tag.tag-principal, .swap-card-tag.tag-std { background: #0d9488; border-color: #0d9488; color: #fff; }
+.swap-card-tag.tag-variant { background: #fff; border: 1px dashed #0d9488; }
+.swap-forms-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.swap-forms-head .swap-card-tag { margin-top: 0; }
 
 /* DICTADO DE EJERCICIOS SIN IA (2026-11-06): la hoja vive sobre el
    armazón .swap-sheet; controles grandes y claros porque la app se
