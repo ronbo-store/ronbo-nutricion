@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261207-recetas">
+<link rel="stylesheet" href="styles.css?v=20261205-mapa">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -766,6 +766,23 @@
     </div>
     <p class="met-updated" id="met-sheet-updated"></p>
     <div id="met-sheet-body"></div>
+  </div>
+
+  <!-- MAPA DE LA BIBLIOTECA (paquete 654): pantalla propia del
+       mapa. El mapa NO vive en la app: lo sirve el Worker tras su
+       puerta de acceso y aquí se monta en un <iframe srcdoc>
+       (mismo molde que Métricas: .pend-float + cabecera con ✕ +
+       «‹ Volver» siempre visible). El sello (D4) va en
+       #libmap-sheet-stamp: fecha de los datos en grande y fecha
+       de regeneración en pequeño. -->
+  <div class="pend-float" id="libmap-float" style="display:none" role="dialog">
+    <div class="pend-head">
+      <h2><span id="libmap-sheet-title"></span></h2>
+      <button type="button" class="pend-close" id="libmap-sheet-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <button type="button" class="back-row" id="libmap-sheet-back">‹ <span data-i18n="pendact.back">Back</span></button>
+    <p class="met-sub" id="libmap-sheet-stamp"></p>
+    <div id="libmap-sheet-body"></div>
   </div>
 
   <!-- AUTH-595 · PLIEGUES Nº13: las pantallas propias de «Mi
@@ -2852,6 +2869,13 @@ cuando no hay declaración legible (decisión 5). -->
        NO es el explorador visual del editor de planes (ese queda
        intacto). -->
   <div class="tab-pane" id="tab-library" style="display:none">
+  <!-- PUERTA DEL MAPA (paquete 654 · D3 de Ronald): visible para
+       TODO el mundo, también para el alumno corriente — por eso
+       vive FUERA de #library-section (que conserva sus puertas de
+       rol de siempre) y la pinta app.js (libmapDoorPaint) en cada
+       apertura de la pestaña. Quien tiene acceso abre el mapa;
+       quien no, lee en la pantalla del mapa qué necesita. -->
+  <div id="libmap-door-box"></div>
   <div class="admin-section" id="library-section" style="display:none">
     <!-- AUTH-592 (pliegues nº 10): «Nuevo» sube a la cabecera
          junto al título; el texto explicativo fijo nace recogido
@@ -3832,7 +3856,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261207-recetas"></script>
+<script type="module" src="app.js?v=20261205-mapa"></script>
 
 </body>
 </html>
