@@ -21167,7 +21167,7 @@ function renderGoalsEngine() {
     todayBlock = homeFoldLineHTML('today', t('home567.todayDetail'), t('home567.mealsOf', { a: nHas, b: tc.perMeal.length }))
       + `<div id="home-today-store" style="display:none"><div id="home-today-block">${todayInner}</div></div>`;
   }
-  let html = `<div class="fb3-card" id="gm-card">` + (gmiD ? gmiHeadHTML(gmiD) : fusedNullHeadHTML()) + todayBlock + fusedObjHTML(gmiD) + gmHeadHTML(!!gmiD);
+  let html = `<div class="fb3-card" id="gm-card">` + (gmiD ? gmiHeadHTML(gmiD) : fusedNullHeadHTML()) + todayBlock + `<div id="plan-today-zone"></div>` + fusedObjHTML(gmiD) + gmHeadHTML(!!gmiD);
   if (GM_CARD_OPEN) {
   html += `<p class="progress-hint">${esc(t('gm.objective'))}</p><div class="eval-actions" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">${objBtns}</div>`;
   /* AUTH-377 (punto 2): una línea bajo el grupo con la explicación
@@ -21263,6 +21263,9 @@ function renderGoalsEngine() {
   }
   html += `</div>`;
   box.innerHTML = html;
+  /* 692: el anuncio de las comidas planificadas se rellena en
+     cuanto los menús de la persona están en memoria. */
+  try { planTodayZoneFill(); } catch {}
   const tg = $('gm-toggle'); if (tg) tg.onclick = () => { GM_CARD_OPEN = !GM_CARD_OPEN; renderGoalsEngine(); };
   const go = $('gmi-open'); if (go) go.onclick = () => openGmiDetail();
   const ol = $('gmi-objline'); if (ol) ol.onclick = () => openGmiDetail();
@@ -22068,6 +22071,23 @@ function buildDateSelector(keep) {
     const o = document.createElement('option');
     o.value = hoy; o.textContent = dateName(hoy) + t('date.today');
     sel.appendChild(o);
+  }
+  /* 692 · FECHAS FUTURAS PARA PLANIFICAR: tras «hoy» van, en
+     orden, los días que quedan de la semana en curso y TODA la
+     semana siguiente — registrar la comida de un día futuro es
+     planificarlo, por las mismas rutas de siempre (Texto/IA,
+     foto, manual: todas leen esta única fecha). Los días pasados
+     sin registro siguen sin ofrecerse, como hasta hoy. */
+  {
+    const future = [];
+    for (const d of weekDates(hoy)) if (d > hoy) future.push(d);
+    const nextMon = weekDates(addDaysISO(hoy, 7))[0];
+    for (let i = 0; i < 7; i++) future.push(addDaysISO(nextMon, i));
+    for (const d of future) {
+      const o = document.createElement('option');
+      o.value = d; o.textContent = dateName(d);
+      sel.appendChild(o);
+    }
   }
   dates.forEach(d => {
     if (d === hoy) return;
@@ -25861,9 +25881,67 @@ async function aiRunIdentify() {
        pendiente que al fin se completó a mano (su misma clave), el
        pendiente ya cumplió: se retira antes de seguir el flujo. */
     if (aiState.pendKey) { try { pendRemove(aiState.pendKey); } catch {} aiState.pendKey = null; aiState.pendSaved = false; }
+    /* 692: si el cálculo puede hacerse en casa con la tabla
+       verificada, el registro se completa con ESTA única
+       llamada — no hay paso de preguntas ni segunda espera. */
+    const local = aiLocalCalcR2();
+    if (local) { aiLandDraft(local); return; }
     aiState.step = 'questions';
     aiRender();
   } catch (e) { if (aiState) { aiState.step = 'error'; aiState.errStage = 'identify'; aiNoteError(e); /* CONSERVAR Y SUBIR DESPUÉS: si el servicio no está disponible (puerta caída, 5xx, sin conexión, tiempo agotado o tope diario), la entrada queda conservada EN EL DISPOSITIVO con su fecha y hora exactas para subirse sola cuando el servicio responda; los demás errores conservan el comportamiento de siempre. */ try { pendAiConserve(aiState, e); } catch {} aiRender(); } }
+}
+/* 692 · UN SOLO ANÁLISIS POR REGISTRO: la identificación (la
+   única llamada a la IA) ya trae los alimentos y sus cantidades.
+   Cuando NO hay preguntas que responder (o la persona las dejó
+   todas en «saltar») y CADA alimento es un producto de la tabla
+   verificada de la casa (FOOD_REF, valores USDA), el cálculo se
+   hace AQUÍ, al momento, con esa tabla — la misma que usa la
+   ruta manual — y el registro cuesta UNA sola llamada y una
+   sola espera. Si algún alimento no está en la tabla, si viene
+   en ml o si falta su cantidad, el flujo sigue EXACTAMENTE como
+   siempre: preguntas → «Continuar» → cálculo del intermediario.
+   Los totales se arman sumando los ítems ya redondeados, para
+   que el desglose cuadre con el total al gramo y a la kcal. */
+function aiLocalCalcR2() {
+  if (!aiState || !aiState.r1) return null;
+  const ans = aiFinalAnswers();
+  if (Object.keys(ans).some(k => ans[k] && ans[k] !== 'skipped')) return null;
+  const foods = (aiState.foods || []).filter(f => (f.name || '').trim());
+  if (!foods.length) return null;
+  const r1d = x => Math.round(x * 10) / 10;
+  const items = [];
+  for (const f of foods) {
+    if (f.unit === 'ml') return null;
+    /* «unidad» sin piezas × gramos-por-pieza: la MISMA condición
+       que el «Continuar» clásico trata como dato faltante
+       (missingPP, AUTH-613) — aquí tampoco se calcula en casa. */
+    if (f.unit === 'unidad' && !(num(f.pieces) > 0 && num(f.perPiece) > 0)) return null;
+    const g = aiEffGrams(f);
+    if (!(g > 0)) return null;
+    const ref = foodRefMatch(f.name);
+    if (!ref || !ref.per100) return null;
+    const p = ref.per100, k = g / 100;
+    items.push({
+      name: f.name.trim(), portion_g: Math.round(g),
+      kcal: Math.round((Number(p.kcal) || 0) * k), prot: r1d((Number(p.prot) || 0) * k),
+      carb: r1d((Number(p.carb) || 0) * k), sugar: r1d((Number(p.sugar) || 0) * k),
+      fat: r1d((Number(p.fat) || 0) * k)
+    });
+  }
+  const totals = { kcal: 0, prot: 0, carb: 0, sugar: 0, fat: 0 };
+  for (const it of items) { totals.kcal += it.kcal; totals.prot += it.prot; totals.carb += it.carb; totals.sugar += it.sugar; totals.fat += it.fat; }
+  totals.prot = r1d(totals.prot); totals.carb = r1d(totals.carb); totals.sugar = r1d(totals.sugar); totals.fat = r1d(totals.fat);
+  return { totals, items, model: 'tabla-casa', local: true };
+}
+/* El salto al borrador con un cálculo ya hecho (el local de la
+   692): el mismo aterrizaje que usa aiCalculate cuando el
+   intermediario responde — métricas frescas, nombre sugerido
+   refrescado si la persona no lo editó. */
+function aiLandDraft(r2) {
+  aiState.r2 = r2; aiState.step = 'draft';
+  aiState.metrics = null; aiState.metricsEdited = false; aiState._recalcOk = false; aiState.saveError = false;
+  if (!aiState.nameEdited) aiState.name = aiSuggestedName();
+  aiRender();
 }
 async function aiCalculate() {
   if (!aiState || !aiState.r1) return;
@@ -25897,6 +25975,11 @@ async function aiCalculate() {
   /* Sin alimentos con nombre no hay nada que calcular: se avisa y el
      flujo se queda en las preguntas (visible), sin llamar al proveedor. */
   if (!foods.length) { toast(t('err.mealMissing'), true); return; }
+  /* 692: el «Continuar» tampoco llama al intermediario si, tras
+     las ediciones de la persona, el cálculo sigue pudiendo
+     hacerse en casa con la tabla verificada. */
+  const local = aiLocalCalcR2();
+  if (local) { aiLandDraft(local); return; }
   aiState.step = 'loading'; aiState.errStage = 'calculate'; aiState.cap = false; aiState.disabled = false; aiState.doorDown = false; aiState.btWindow = false;
   aiRender();
   try {
@@ -26243,7 +26326,7 @@ function aiRenderInner() {
        estimación del modelo) nace con él, editable como los demás. */
     const mfib = (mv.fiber != null && mv.fiber !== '') ? mv.fiber : (fiberOf(tot) != null ? Math.round(fiberOf(tot) * 10) / 10 : '');
     const mfieldF = `<label class="ai-metric"><span>${t('form.fiber')}</span><input type="number" class="ai-m" data-k="fiber" value="${esc(String(mfib))}" min="0" step="any" inputmode="decimal" placeholder="—"></label>`;
-    aiShow(`<h3>${t('ai.draftTitle')}</h3><label class="ai-metric ai-name"><span>${t('form.food')}</span><input type="text" id="ai-name" value="${esc(aiState.name != null ? aiState.name : aiSuggestedName())}" maxlength="120" placeholder="${t('form.foodPh')}"></label><ul class="ai-foods">${rows}</ul>${range ? `<p class="progress-hint">${t('ai.range').replace('{a}', Math.round(range[0])).replace('{b}', Math.round(range[1]))}</p>` : ''}${aiMealSelectHTML()}${aiSplitHTML()}<p class="ai-metrics-title">${t('ai.metricsTitle')}</p><div class="ai-metrics">${mfield('kcal', t('form.kcal'))}${mfield('prot', t('form.protein'))}${mfield('carb', t('form.carbs'))}${mfield('sugar', t('form.sugar'))}${mfield('fat', t('form.fat'))}${mfieldF}</div>${aiState.saveError ? `<p class="ai-err">${t('ai.saveError')}</p>` : ''}<div class="ai-actions"><button type="button" class="btn-main btn-sm" id="ai-save">${t('ai.save')}</button><button type="button" class="btn-ghost btn-sm" id="ai-use">${t('ai.useDraft')}</button><button type="button" class="btn-ghost btn-sm" id="ai-foods">${t('ai.backToFoods')}</button><button type="button" class="btn-ghost btn-sm" id="ai-cancel2">${t('ai.discard')}</button></div>`);
+    aiShow(`<h3>${t('ai.draftTitle')}</h3><label class="ai-metric ai-name"><span>${t('form.food')}</span><input type="text" id="ai-name" value="${esc(aiState.name != null ? aiState.name : aiSuggestedName())}" maxlength="120" placeholder="${t('form.foodPh')}"></label><ul class="ai-foods">${rows}</ul>${range ? `<p class="progress-hint">${t('ai.range').replace('{a}', Math.round(range[0])).replace('{b}', Math.round(range[1]))}</p>` : ''}${aiMealSelectHTML()}${aiSplitHTML()}<p class="ai-metrics-title">${t('ai.metricsTitle')}</p><div class="ai-metrics">${mfield('kcal', t('form.kcal'))}${mfield('prot', t('form.protein'))}${mfield('carb', t('form.carbs'))}${mfield('sugar', t('form.sugar'))}${mfield('fat', t('form.fat'))}${mfieldF}</div>${r2.local ? `<p class="progress-hint">${t('ai.localNote')}</p>` : ''}${aiState.saveError ? `<p class="ai-err">${t('ai.saveError')}</p>` : ''}<div class="ai-actions"><button type="button" class="btn-main btn-sm" id="ai-save">${t('ai.save')}</button><button type="button" class="btn-ghost btn-sm" id="ai-use">${t('ai.useDraft')}</button><button type="button" class="btn-ghost btn-sm" id="ai-recipe">${t('recipes.saveAsRecipe')}</button><button type="button" class="btn-ghost btn-sm" id="ai-foods">${t('ai.backToFoods')}</button><button type="button" class="btn-ghost btn-sm" id="ai-cancel2">${t('ai.discard')}</button></div>`);
     aiWireMeal();
     aiWireSplit();
     const nameInp = $('ai-name');
@@ -26251,6 +26334,7 @@ function aiRenderInner() {
     p.querySelectorAll('.ai-m').forEach(inp => inp.addEventListener('input', aiMarkMetricsEdited));
     $('ai-cancel2').onclick = aiDiscardGuarded;
     $('ai-save').onclick = aiSaveDirect;
+    const rb692 = $('ai-recipe'); if (rb692) { rb692.onclick = aiSaveAsRecipe; if (aiState.recipeSaved) rb692.disabled = true; }
     $('ai-foods').onclick = () => { aiCaptureMetrics(); aiCaptureMeal(); aiState.step = 'questions'; aiRender(); };
     $('ai-use').onclick = () => {
       /* Refuerzo H-2: este clic NUNCA puede morir en silencio. */
@@ -26743,7 +26827,7 @@ function scanPrefill(d) {
    calculan en vivo al escribir, con la misma función pura. */
 let recipeDraft = null; // {id} de la receta que prellenó el formulario — solo memoria; muere con el episodio (aiClearDraft)
 const RECIPES_UI = { list: null, wishes: undefined, pattern: 'all', q: '', servings: {}, book: 'all', showN: 30 };
-const RECIPE_PATTERNS = ['all', 'vegano', 'vegetariano', 'sin_gluten', 'keto', 'proteina'];
+const RECIPE_PATTERNS = ['all', 'vegano', 'vegetariano', 'sin_gluten', 'keto', 'proteina', 'mine'];
 const RECIPE_MEAT_FAMS = ['pollo', 'carne', 'cerdo', 'pescado', 'mariscos'];
 const RECIPE_ANIMAL_FAMS = RECIPE_MEAT_FAMS.concat(['huevos', 'lacteos']);
 const RECIPE_ANIMAL_REFS = ['miel', 'mayonesa']; // miel: producto animal · mayonesa: lleva huevo
@@ -26845,7 +26929,12 @@ function recipeSearchText(r) {
 function recipeFilter(list, pattern, q, book) {
   const nq = acNorm(q || '');
   return (list || []).filter(r => {
-    if (pattern && pattern !== 'all' && !recipeTags(r).has(pattern)) return false;
+    /* 692 · «Mis recetas»: no es una etiqueta de la receta sino
+       la autoría — solo los documentos propios de la persona. */
+    if (pattern === 'mine') {
+      const me = (typeof auth !== 'undefined' && auth.currentUser && auth.currentUser.uid) || null;
+      if (!me || r.ownerUid !== me) return false;
+    } else if (pattern && pattern !== 'all' && !recipeTags(r).has(pattern)) return false;
     /* AUTH-467: el filtro por libro/categoría convive con el de
        dieta; sin libro elegido (o 'all') no acota nada. */
     if (book && book !== 'all' && (!r.book || r.book.id !== book)) return false;
@@ -27171,21 +27260,43 @@ let REC_FORM = null; // {ings:[{refId, grams}]}
 async function recipesAnchors() {
   if (REC_ANCHORS) return REC_ANCHORS;
   const byKey = new Map();
+  const byName = new Set();
+  const put = a => {
+    const key = a.refId || a.libKey || a.name;
+    if (!key || !a.per100 || byKey.has(key)) return;
+    const nn = acNorm(a.name || '');
+    if (nn && byName.has(nn)) return;
+    byKey.set(key, a);
+    if (nn) byName.add(nn);
+  };
   try {
     const meals = (await pmLoadLib()) || [];
-    for (const m of meals) for (const g of (m.ingredients || [])) {
-      const key = g.refId || g.libKey || g.name;
-      if (!key || !g.per100 || byKey.has(key)) continue;
-      byKey.set(key, { refId: g.refId || null, libKey: g.libKey || null, name: g.name || key, nameEn: g.nameEn || g.name || key, per100: g.per100, family: g.family || null, allergens: g.allergens || [] });
+    /* 692 · LA CAUSA DEL SELECTOR VACÍO: las comidas preparadas
+       guardan sus ingredientes en «items» — el campo que lee
+       TODO el módulo de alimentación (pmScaleItem, mmMealBlocked)
+       — y esta función leía «ingredients», que no existe en esos
+       documentos: la paleta nacía SIEMPRE vacía y el selector de
+       «＋ Nueva receta» abría sin una sola opción (prueba real de
+       Ronald, 2026-12-06). Se leen los dos nombres y la paleta se
+       completa con la tabla verificada de la casa (FOOD_REF). */
+    for (const m of meals) for (const g of (m.items || m.ingredients || [])) {
+      put({ refId: g.refId || null, libKey: g.libKey || null, name: g.name || '', nameEn: g.nameEn || g.name || '', per100: g.per100, family: g.family || null, allergens: g.allergens || [] });
     }
   } catch {}
+  for (const p of FOOD_REF) {
+    put({ refId: p.id, libKey: null, name: p.es, nameEn: p.en, per100: { kcal: p.per100.kcal, prot: p.per100.prot, carb: p.per100.carb, sugar: p.per100.sugar, fat: p.per100.fat, fiber: null }, family: null, allergens: [] });
+  }
   REC_ANCHORS = [...byKey.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
   return REC_ANCHORS;
 }
 async function recipesFormShow() {
   const box = $('recipes-form'); if (!box) return;
-  const anchors = await recipesAnchors();
-  REC_FORM = { ings: [{ refId: anchors.length ? (anchors[0].refId || anchors[0].libKey || anchors[0].name) : '', grams: 100 }] };
+  await recipesAnchors();
+  /* 692: la fila nace SIN ingrediente elegido — se elige
+     buscándolo en el selector con búsqueda (recipesFormIngsPaint);
+     preseleccionar el primero de la paleta guardaba recetas con
+     un ingrediente que la persona nunca tocó. */
+  REC_FORM = { ings: [{ refId: '', grams: 100 }] };
   box.style.display = '';
   const pro = (typeof IS_OWNER !== 'undefined' && IS_OWNER === true) ||
     (typeof NUTRI !== 'undefined' && NUTRI.myProfile && NUTRI.myProfile.status === 'aprobado');
@@ -27205,7 +27316,7 @@ async function recipesFormShow() {
       <button type="button" class="btn-secondary" id="rcp-cancel">${esc(t('recipes.cancel'))}</button>
     </div>
   </div>`;
-  const a0 = $('rcp-add-ing'); if (a0) a0.onclick = () => { REC_FORM.ings.push({ refId: REC_ANCHORS[0] ? (REC_ANCHORS[0].refId || REC_ANCHORS[0].libKey || REC_ANCHORS[0].name) : '', grams: 50 }); recipesFormIngsPaint(); };
+  const a0 = $('rcp-add-ing'); if (a0) a0.onclick = () => { REC_FORM.ings.push({ refId: '', grams: 50 }); recipesFormIngsPaint(); };
   const s0 = $('rcp-save'); if (s0) s0.onclick = recipesFormSave;
   const c0 = $('rcp-cancel'); if (c0) c0.onclick = () => { box.style.display = 'none'; box.innerHTML = ''; REC_FORM = null; };
   /* AUTH-582 (P4): las acciones del formulario viven en el pie
@@ -27224,16 +27335,55 @@ function recipesFormIngsPaint() {
   const wrap = $('rcp-form-ings'); if (!wrap || !REC_FORM) return;
   const anchors = REC_ANCHORS || [];
   const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
-  wrap.innerHTML = REC_FORM.ings.map((row, i) => `<div class="rcp-ing-row">
-    <select data-rcp-ing="${i}">${anchors.map(a => {
-      const key = a.refId || a.libKey || a.name;
-      return `<option value="${esc(key)}"${key === row.refId ? ' selected' : ''}>${esc(L === 'en' ? a.nameEn : a.name)}</option>`;
-    }).join('')}</select>
+  const nameOf = a => (L === 'en' ? (a.nameEn || a.name) : a.name) || '';
+  const keyOf = a => a.refId || a.libKey || a.name;
+  /* 692 · SELECTOR CON BÚSQUEDA: el <select> nativo se sustituye
+     por una caja de búsqueda con lista de resultados — la persona
+     escribe («patas», «pollo», «huevo»…) y toca el ingrediente
+     real de la paleta; al teclear algo distinto del nombre
+     elegido, la fila queda SIN elegir hasta tocar un resultado
+     (lo que se guarda es exactamente lo que se ve elegido). */
+  wrap.innerHTML = REC_FORM.ings.map((row, i) => {
+    const sel = anchors.find(a => keyOf(a) === row.refId) || null;
+    return `<div class="rcp-ing-row">
+    <div class="rcp-ing-pick">
+      <input type="search" data-rcp-q="${i}" placeholder="${esc(t('recipes.searchIng'))}" value="${esc(sel ? nameOf(sel) : '')}" autocomplete="off" aria-label="${esc(t('recipes.searchIng'))}">
+      <div class="rcp-ing-list" data-rcp-list="${i}" style="display:none"></div>
+    </div>
     <input type="number" data-rcp-grams="${i}" min="1" max="2000" step="1" value="${esc(String(row.grams))}" aria-label="${esc(t('recipes.fGrams'))}">
     <span class="rcp-g">g</span>
     <button type="button" class="rcp-ing-x" data-rcp-del="${i}" aria-label="✕">✕</button>
-  </div>`).join('');
-  wrap.querySelectorAll('[data-rcp-ing]').forEach(sel => sel.onchange = () => { REC_FORM.ings[Number(sel.dataset.rcpIng)].refId = sel.value; recipesFormTotals(); });
+  </div>`;
+  }).join('');
+  const paintList = (i, qRaw) => {
+    const list = wrap.querySelector(`[data-rcp-list="${i}"]`);
+    if (!list) return;
+    const q = acNorm(qRaw || '');
+    const hits = anchors.filter(a => !q || acNorm((a.name || '') + ' ' + (a.nameEn || '')).includes(q)).slice(0, 12);
+    list.innerHTML = hits.length
+      ? hits.map(a => `<button type="button" class="rcp-ing-opt" data-rcp-pick="${i}" data-key="${esc(keyOf(a))}">${esc(nameOf(a))}</button>`).join('')
+      : `<p class="progress-hint rcp-ing-none">${esc(t('recipes.ingNone'))}</p>`;
+    list.style.display = '';
+    list.querySelectorAll('[data-rcp-pick]').forEach(b => b.onclick = () => {
+      const row = REC_FORM.ings[Number(b.dataset.rcpPick)]; if (!row) return;
+      row.refId = b.dataset.key;
+      const a = anchors.find(x => keyOf(x) === row.refId);
+      const inp = wrap.querySelector(`[data-rcp-q="${b.dataset.rcpPick}"]`);
+      if (inp && a) inp.value = nameOf(a);
+      list.style.display = 'none';
+      recipesFormTotals();
+    });
+  };
+  wrap.querySelectorAll('[data-rcp-q]').forEach(inp => {
+    const i = Number(inp.dataset.rcpQ);
+    inp.addEventListener('focus', () => paintList(i, inp.value));
+    inp.addEventListener('input', () => {
+      const row = REC_FORM.ings[i]; if (!row) return;
+      const sel = anchors.find(a => keyOf(a) === row.refId) || null;
+      if (!sel || inp.value !== nameOf(sel)) { row.refId = ''; recipesFormTotals(); }
+      paintList(i, inp.value);
+    });
+  });
   wrap.querySelectorAll('[data-rcp-grams]').forEach(inp => inp.oninput = () => { REC_FORM.ings[Number(inp.dataset.rcpGrams)].grams = Math.max(0, Number(inp.value) || 0); recipesFormTotals(); });
   wrap.querySelectorAll('[data-rcp-del]').forEach(b => b.onclick = () => { REC_FORM.ings.splice(Number(b.dataset.rcpDel), 1); recipesFormIngsPaint(); });
   recipesFormTotals();
@@ -28656,6 +28806,86 @@ function itemsIfSquare(items, tot) {
    aunque un campo falle; y cualquier fallo muestra un toast de error
    en vez de silencio. El diagnóstico en motor real (390×844, formas del
    caso real) no reprodujo el fallo — ver h2-diagnostico.mjs. */
+/* 692 · «GUARDAR COMO RECETA» DESDE EL RESULTADO (Texto/IA,
+   foto o voz): lo que la persona acaba de registrar queda como
+   receta suya reutilizable en «Mis recetas» y en su planificador,
+   sin volver a escribir los ingredientes. El documento nace con
+   EXACTAMENTE la misma forma que escribe el formulario de
+   receta de la casa (recipesFormSave): los valores por 100 g de
+   cada alimento se derivan del cálculo confirmado (su total ÷
+   sus gramos × 100), así la receta recalcula idéntica desde sus
+   ingredientes; si el emparejado alimento↔ítem no es 1:1, la
+   receta nace con sus valores por porción y su lista de
+   ingredientes con gramos, sin «ings» derivados. Las
+   restricciones NO se derivan: sin familias conocidas no se
+   afirma ninguna (restrictions queda vacío, jamás una etiqueta
+   inventada). Ámbito y estado, los del formulario: general, y
+   publicada para propietario/coach aprobado o pendiente para el
+   resto — en ambos casos visible al momento en SU «Mis
+   recetas» y en SU planificador (692, piezas 3 y 4). */
+let aiRecipeSaving = false;
+async function aiSaveAsRecipe() {
+  if (!aiState || aiState.step !== 'draft' || !aiState.r2 || aiRecipeSaving) return;
+  aiCaptureMetrics();
+  aiCaptureMeal();
+  const name = aiRecordName();
+  const known = aiKnownFoods();
+  if (!name || !known.length) { toast(t('err.mealMissing'), true); return; }
+  const tot = (aiState.r2 && aiState.r2.totals) || {};
+  const m = aiState.metrics || {};
+  const val = k => Math.max(0, num((m[k] != null && m[k] !== '') ? m[k] : (tot[k] || 0)));
+  const items = Array.isArray(aiState.r2.items) ? aiState.r2.items : [];
+  const r1d = x => Math.round(x * 10) / 10;
+  let ings = null;
+  if (items.length === known.length) {
+    ings = [];
+    for (let i = 0; i < known.length; i++) {
+      const g = Number(known[i].grams) || 0, it = items[i] || {};
+      if (!(g > 0)) { ings = null; break; }
+      const per = (v) => r1d((Number(v) || 0) / g * 100);
+      ings.push({
+        refId: null, libKey: null, name: known[i].name, nameEn: known[i].name, grams: Math.round(g),
+        per100: { kcal: Math.round((Number(it.kcal) || 0) / g * 100), prot: per(it.prot), carb: per(it.carb), sugar: per(it.sugar), fat: per(it.fat), fiber: fiberOf(it) != null ? per(fiberOf(it)) : null },
+        family: null, allergens: []
+      });
+    }
+  }
+  const me = auth.currentUser && auth.currentUser.uid;
+  const isOwner = (typeof IS_OWNER !== 'undefined' && IS_OWNER === true);
+  const isNutri = (typeof NUTRI !== 'undefined' && NUTRI.myProfile && NUTRI.myProfile.status === 'aprobado');
+  const fib = (m.fiber != null && m.fiber !== '') ? r1d(num(m.fiber)) : (fiberOf(tot) != null ? r1d(fiberOf(tot)) : (ings ? (recipeCompute(ings).covF[1] > 0 ? r1d(recipeCompute(ings).fiberKnown) : null) : null));
+  const data = {
+    ownerUid: me,
+    scope: isNutri && !isOwner ? 'privada' : 'general',
+    status: (isOwner || isNutri) ? 'publicada' : 'pendiente',
+    title: { es: name, en: name },
+    ings: ings || [],
+    ingredients: {
+      es: known.map(f => ({ name: f.name, qty: Math.round(Number(f.grams) || 0), unit: 'g' })),
+      en: known.map(f => ({ name: f.name, qty: Math.round(Number(f.grams) || 0), unit: 'g' }))
+    },
+    steps: { es: [], en: [] },
+    timeMin: 0,
+    servings: 1,
+    macrosPerServing: { kcal: Math.round(val('kcal')), prot: r1d(val('prot')), carb: r1d(val('carb')), azuc: r1d(val('sugar')), gras: r1d(val('fat')) },
+    fiber: fib,
+    cov: ings ? (() => { const c = recipeCompute(ings); return { fiber: c.covF, sugar: c.covS }; })() : { fiber: [0, 0], sugar: [0, 0] },
+    allergens: [],
+    restrictions: [],
+    goalTags: recipeGoalTags(Math.round(val('kcal'))),
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+  };
+  aiRecipeSaving = true;
+  const btn = $('ai-recipe'); if (btn) btn.disabled = true;
+  try {
+    await addDoc(collection(db, 'recipes'), data);
+    aiState.recipeSaved = true;
+    RECIPES_UI.list = null;
+    if (typeof PLANWK !== 'undefined') PLANWK.ownRecipes = null;
+    toast(t('recipes.savedAsRecipe'));
+  } catch { toast(t('recipes.saveRecipeErr'), true); if (btn) btn.disabled = false; }
+  aiRecipeSaving = false;
+}
 function aiUseDraft(r1, r2) {
   MEAL_FORM_MANUAL_NEW = false; // AUTH-287: el formulario se abre directo desde la revisión — su zona de IA es la única puerta ahí
   let failed = false;
@@ -84113,6 +84343,50 @@ function planWeekRange(weekStart) {
 }
 /* La banda del día con la MISMA regla del editor (mmMetricState,
    ±10 % en kcal): pastilla corta junto al total del día. */
+/* 692 · EL ANUNCIO DE LAS COMIDAS PLANIFICADAS (Inicio): la
+   tarjeta de metas lleva una zona que dice, en una línea por
+   día, qué tiene la persona EN SU PLAN para hoy — y para
+   mañana si hoy no hay nada o además de hoy — leído de SU menú
+   vigente (el automático primero: es el plan que la app le
+   armó; luego el suyo manual y el de su coach, la precedencia
+   de planResolveMenu). Hasta hoy la app solo avisaba de
+   REGISTRAR («registra tu desayuno»); de lo planificado no
+   decía nada (verificación de la prueba de Ronald, 2026-12-06).
+   Sin plan o sin platos, la zona queda vacía: no se anuncia lo
+   que no existe. */
+async function planTodayZoneFill() {
+  const zone0 = $('plan-today-zone'); if (!zone0) return;
+  const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  let menus = (typeof NUTRI !== 'undefined' && NUTRI.myMenus) || null;
+  if (!menus) {
+    try { menus = await mmLoadMenus(me); if (typeof NUTRI !== 'undefined') NUTRI.myMenus = menus; }
+    catch { menus = []; }
+  }
+  const line = (iso, labelKey) => {
+    const { own, coachVig, auto } = planResolveMenu(menus || [], mmMondayOf(iso), me);
+    const menu = auto || own || coachVig;
+    if (!menu) return '';
+    const day = (menu.days || []).find(d => d.date === iso);
+    if (!day) return '';
+    const parts = [];
+    for (const m of (day.meals || [])) {
+      if (mmIsAutoMenu(menu)) {
+        if (!m.recipeId) continue;
+        const title = (m.title && (m.title[LANG] || m.title.es || m.title.en)) || '';
+        if (title) parts.push(mealName(m.name) + ' — ' + title);
+      } else if ((m.items || []).length) {
+        const names = (m.items || []).slice(0, 2).map(it => it.name || '').filter(Boolean).join(', ');
+        if (names) parts.push(mealName(m.name) + ' — ' + names);
+      }
+    }
+    if (!parts.length) return '';
+    return `<p class="plan-today-line">🍽️ <b>${esc(t(labelKey))}:</b> ${esc(parts.join(' · '))}</p>`;
+  };
+  const hoy = todayISO();
+  const html = line(hoy, 'planau.todayPlan') + line(addDaysISO(hoy, 1), 'planau.tomorrowPlan');
+  const zone = $('plan-today-zone');
+  if (zone) zone.innerHTML = html;
+}
 function planBandChip(kcal, targetKcal, hasItems) {
   if (!hasItems || targetKcal == null) return '';
   const st = mmMetricState(kcal, targetKcal, 'kcal');
@@ -84120,6 +84394,33 @@ function planBandChip(kcal, targetKcal, hasItems) {
   if (st.state === 'over') return `<span class="plan-chip high">${esc(t('menu.over', { n: Math.round(st.diff) }))}</span>`;
   if (st.state === 'under') return `<span class="plan-chip low">${esc(t('menu.under', { n: Math.round(-st.diff) }))}</span>`;
   return '';
+}
+/* 692 · LA PROTEÍNA DEL DÍA, CONTRA SU META: la cabecera del
+   día ya comparaba las kcal; la proteína — la demanda que la
+   persona vigila — no se comparaba en ningún sitio de la
+   semana. Chip con lo que hay y lo que falta (o la marca de
+   cubierto); sin meta de proteína o sin dato, no se pinta
+   nada: avisar sin inventar. */
+function planProtChip(tot, tgt, has) {
+  if (!has || !tgt || !(Number(tgt.prot) > 0) || !tot || tot.prot == null) return '';
+  const tp = Math.round(Number(tgt.prot)), pp = Math.round(Number(tot.prot));
+  const txt = 'P ' + pp + ' / ' + tp + ' g';
+  if (pp >= tp) return `<span class="plan-chip ok">${esc(txt)} ✓</span>`;
+  return `<span class="plan-chip low">${esc(txt)} · ${esc(t('planau.protShort', { n: tp - pp }))}</span>`;
+}
+/* 692 · LA LÍNEA DE COBERTURA DEL DÍA ABIERTO: total contra
+   meta en kcal y proteína, con cada faltante nombrado; si el
+   día cubre las dos, lo dice. Solo avisa — jamás añade ni
+   sugiere comida que la persona no haya puesto. */
+function planCoverLineHTML(tot, tgt, has) {
+  if (!has || !tgt || !(Number(tgt.kcal) > 0)) return '';
+  const tk = Math.round(Number(tgt.kcal)), kk = Math.round(Number(tot.kcal) || 0);
+  let s = `${esc(t('planau.dayTotals', { kcal: kk, prot: tot.prot == null ? '—' : Math.round(Number(tot.prot)) }))} · ${esc(t('planau.coverLine', { kcal: tk, prot: Math.round(Number(tgt.prot) || 0) }))}`;
+  const miss = [];
+  if (kk < tk) miss.push(t('planau.kcalShort', { n: tk - kk }));
+  if (Number(tgt.prot) > 0 && tot.prot != null && Math.round(Number(tot.prot)) < Math.round(Number(tgt.prot))) miss.push(t('planau.protShort', { n: Math.round(Number(tgt.prot)) - Math.round(Number(tot.prot)) }));
+  s += miss.length ? ` · ${esc(miss.join(' · '))}` : ` · ${esc(t('planau.covered'))}`;
+  return `<p class="plan-day-totals">${s}</p>`;
 }
 /* Qué menús hay en una semana, espejo del editor: el propio del
    alumno (mmMenuForWeek) y el vigente de su coach, si lo hay. */
@@ -84215,7 +84516,7 @@ function planSheetHTML() {
       const isToday = iso === todayISO();
       const open = PLANWK.openDay === iso;
       const kcalTxt = tgt ? `${Math.round(tot.kcal)} / ${Math.round(tgt.kcal)} kcal` : `${Math.round(tot.kcal)} kcal`;
-      h += `<div class="plan-day${isToday ? ' today' : ''}"><button type="button" class="plan-day-head" data-plan-day="${iso}" aria-expanded="${open}"><span class="plan-day-name">${esc(weekdayName(iso))} ${parseInt(iso.slice(8), 10)}</span>${isToday ? `<span class="plan-today-tag">${esc(t('planwk.today'))}</span>` : ''}<span class="plan-day-kcal">${esc(kcalTxt)}</span>${planBandChip(tot.kcal, tgt ? tgt.kcal : null, has)}<span class="plan-chev">${open ? '▴' : '▾'}</span></button>${open ? `<div class="plan-day-body">${isAuto ? planAutoDayMealsHTML(day) : planDayMealsHTML(day)}</div>` : ''}</div>`;
+      h += `<div class="plan-day${isToday ? ' today' : ''}"><button type="button" class="plan-day-head" data-plan-day="${iso}" aria-expanded="${open}"><span class="plan-day-name">${esc(weekdayName(iso))} ${parseInt(iso.slice(8), 10)}</span>${isToday ? `<span class="plan-today-tag">${esc(t('planwk.today'))}</span>` : ''}<span class="plan-day-kcal">${esc(kcalTxt)}</span>${planBandChip(tot.kcal, tgt ? tgt.kcal : null, has)}${planProtChip(tot, tgt, has)}<span class="plan-chev">${open ? '▴' : '▾'}</span></button>${open ? `<div class="plan-day-body">${isAuto ? planAutoDayMealsHTML(day) : planDayMealsHTML(day)}${planCoverLineHTML(tot, tgt, has)}</div>` : ''}</div>`;
     }
     if (PLANWK.view === 'semana' && isAuto) h += planAutoListHTML(auto) + planAutoFootHTML();
   } else {
@@ -84840,7 +85141,7 @@ async function planAutoLoadDetails(ids) {
   if (!want.length) return;
   if (!PLANWK.details) PLANWK.details = new Set();
   const byId = {};
-  for (const r of (PLANWK.catalog || [])) byId[r.id] = r;
+  for (const r of planCatalogAll()) byId[r.id] = r;
   await Promise.all(want.map(async id => {
     if (PLANWK.details.has(id)) return;
     PLANWK.details.add(id);
@@ -84853,6 +85154,33 @@ async function planAutoLoadDetails(ids) {
       if (Array.isArray(d.ingredientsDetail)) r.ingredientsDetail = d.ingredientsDetail;
     } catch {}
   }));
+}
+/* 692 · LAS RECETAS PROPIAS EN EL PLANIFICADOR: el catálogo
+   general (scope general + publicada) es el que arma las
+   semanas automáticas y NO se toca; las recetas de la persona
+   (sus documentos propios, en cualquier estado — la propuesta
+   pendiente es suya y la usa ella) viven en su propia lista y
+   se unen al catálogo SOLO donde la persona elige a mano:
+   el selector de platos, el ajuste de cantidad y los detalles.
+   La consulta es la misma probable ante las reglas que usa el
+   Recetario para los documentos propios (AUTH-365). */
+async function planOwnRecipesLoad() {
+  if (PLANWK.ownRecipes) return PLANWK.ownRecipes;
+  const me = auth.currentUser && auth.currentUser.uid;
+  if (!me) { PLANWK.ownRecipes = []; return PLANWK.ownRecipes; }
+  try {
+    const snap = await getDocs(query(collection(db, 'recipes'), where('ownerUid', '==', me)));
+    const list = [];
+    snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+    PLANWK.ownRecipes = list;
+  } catch { PLANWK.ownRecipes = []; }
+  return PLANWK.ownRecipes;
+}
+function planCatalogAll() {
+  const byId = new Map();
+  for (const r of (PLANWK.catalog || [])) byId.set(r.id, r);
+  for (const r of (PLANWK.ownRecipes || [])) if (!byId.has(r.id)) byId.set(r.id, r);
+  return [...byId.values()];
 }
 async function planAutoLoadCatalog() {
   if (PLANWK.catalog) return PLANWK.catalog;
@@ -84956,7 +85284,7 @@ function planAutoMacroTxt(meal, field) {
    de esto (la identidad app↔Worker no se entera). */
 function planMechPaintFor(meal, day) {
   if (!meal || !meal.recipeId) return '';
-  const r = (PLANWK.catalog || []).find(x => x.id === meal.recipeId);
+  const r = planCatalogAll().find(x => x.id === meal.recipeId);
   if (!r) return '';
   const prof = planMechProfile(r);
   const prefs = (typeof SCHED_PREFS !== 'undefined' && SCHED_PREFS) || {};
@@ -85258,7 +85586,7 @@ function planDishPaint() {
   if (!ctx || !ctx.meal || !ctx.meal.recipeId) { planDishClose(); return; }
   const meal = ctx.meal;
   const title = (meal.title && (meal.title[LANG] || meal.title.es || meal.title.en)) || '';
-  const inCat = (PLANWK.catalog || []).some(r => r.id === meal.recipeId);
+  const inCat = planCatalogAll().some(r => r.id === meal.recipeId);
   const kcalNow = Math.round((meal.values && meal.values.kcal) || 0);
   const kcalAdj = Math.round(kcalNow / (meal.factor || 1) * PLANDISH.factor);
   body.innerHTML = `
@@ -85325,7 +85653,7 @@ async function planDishApply(kind, recipe) {
   } else if (kind === 'change' || kind === 'add') {
     if (!recipe) return false;
     await planAutoLoadDetails([recipe.id]);
-    const full = (PLANWK.catalog || []).find(r => r.id === recipe.id) || recipe;
+    const full = planCatalogAll().find(r => r.id === recipe.id) || recipe;
     const v = recipeValues(full);
     if (!(v.kcal > 0)) return false;
     let target;
@@ -85340,7 +85668,7 @@ async function planDishApply(kind, recipe) {
     }
     to = recipe.id;
   } else if (kind === 'adjust') {
-    const full = (PLANWK.catalog || []).find(r => r.id === meal.recipeId);
+    const full = planCatalogAll().find(r => r.id === meal.recipeId);
     if (!full) return false;
     await planAutoLoadDetails([full.id]);
     const built = planAutoMealFromRecipe(full, recipeValues(full), PLANDISH.factor);
@@ -85380,6 +85708,9 @@ function planPickOpen(key, addSlot) {
   if (!bd || !f) return;
   bd.style.display = ''; f.style.display = '';
   planPickPaint();
+  /* 692: las recetas propias se cargan al abrir y la lista se
+     repinta con ellas en cuanto llegan (si la hoja sigue abierta). */
+  planOwnRecipesLoad().then(() => { const f2 = $('planpick-float'); if (f2 && f2.style.display !== 'none') planPickPaint(); }).catch(() => {});
   try { coverSync(); } catch {}
 }
 function planPickClose() {
@@ -85395,7 +85726,8 @@ function planPickPaint() {
   const slot = PLANDISH.addSlot || (ctx && ctx.meal ? ctx.meal.name : '');
   const wishes = (typeof NUTRI !== 'undefined' && NUTRI.myWishes) || {};
   const q = acNorm(PLANPICK.q || '');
-  const list = (PLANWK.catalog || []).filter(r => {
+  const myUid = (typeof auth !== 'undefined' && auth.currentUser && auth.currentUser.uid) || null;
+  const list = planCatalogAll().filter(r => {
     const v = recipeValues(r);
     if (!(v.kcal > 0)) return false;
     if (!planAutoSlots(r).includes(slot)) return false;
@@ -85408,12 +85740,12 @@ function planPickPaint() {
     const v = recipeValues(r);
     const prof = planMechProfile(r);
     const title = (r.title && (r.title[LANG] || r.title.es || r.title.en)) || '';
-    return `<button type="button" class="planpick-row" data-planpick="${esc(r.id)}">${r.photoUrl ? `<img class="plan-auto-thumb" src="${esc(r.photoUrl)}" alt="">` : ''}<span class="planpick-main"><span class="planpick-title">${esc(title)}</span><span class="planpick-sub">${Math.round(v.kcal)} kcal${prof.label ? ' · ' + esc(t('planau.mech.' + prof.label)) : ''}${prof.actMin != null ? ' · ' + Math.round(prof.actMin) + ' min' : ''}${prof.nIng > 0 ? ' · ' + esc(t('planau.mechIngs', { n: prof.nIng })) : ''}</span></span></button>`;
+    return `<button type="button" class="planpick-row" data-planpick="${esc(r.id)}">${r.photoUrl ? `<img class="plan-auto-thumb" src="${esc(r.photoUrl)}" alt="">` : ''}<span class="planpick-main"><span class="planpick-title">${esc(title)}</span><span class="planpick-sub">${Math.round(v.kcal)} kcal${myUid && r.ownerUid === myUid ? ' · ' + esc(t('planau.ownTag')) : ''}${prof.label ? ' · ' + esc(t('planau.mech.' + prof.label)) : ''}${prof.actMin != null ? ' · ' + Math.round(prof.actMin) + ' min' : ''}${prof.nIng > 0 ? ' · ' + esc(t('planau.mechIngs', { n: prof.nIng })) : ''}</span></span></button>`;
   }).join('') : `<p class="progress-hint">${esc(t('planau.pickEmpty'))}</p>`}</div>`;
   const inp = $('planpick-q');
   if (inp) inp.oninput = () => { PLANPICK.q = inp.value; const pos = inp.selectionStart; planPickPaint(); const n = $('planpick-q'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } };
   body.querySelectorAll('[data-planpick]').forEach(b => { b.onclick = async () => {
-    const r = (PLANWK.catalog || []).find(x => x.id === b.getAttribute('data-planpick'));
+    const r = planCatalogAll().find(x => x.id === b.getAttribute('data-planpick'));
     if (!r) return;
     const c2 = planDishCtx();
     const kind = PLANDISH.addSlot ? 'add' : ((c2 && c2.meal && c2.meal.recipeId) ? 'change' : 'add');
