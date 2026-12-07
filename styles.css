@@ -6295,6 +6295,8 @@ body.swap-sheet-open .asst-fab { display: none !important; }
 .rcp-ing-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
 .rcp-ing-row select { flex: 1 1 auto; min-width: 0; }
 .rcp-ing-row input { width: 92px; }
+/* 693: el selector de unidad de la fila (gramos / unidad / cucharada / lata / scoop) — ancho propio, toque de la casa. */
+.rcp-ing-row .rcp-unit { width: auto; flex: 0 1 128px; min-width: 0; min-height: 44px; font-size: 15px; }
 .rcp-ing-x { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #b91c1c; background: transparent; color: inherit; font-weight: 800; cursor: pointer; }
 
 /* DIARIO VISUAL DE LA SEMANA (AUTH-2026-11-10-366): cuadrícula de
