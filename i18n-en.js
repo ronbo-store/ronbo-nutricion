@@ -6062,6 +6062,10 @@ export default {
   /* Retos (AUTH-2026-11-04-235) */
   'chal.title': '🏆 Challenges',
   'chalx.editBtn': 'Enter & edit',
+  'chalx.editShort': 'Edit',
+  'qrreg.chalLine': 'Challenge QR code: tap to view it full screen',
+  'qrreg.chalAlt': 'Challenge QR code',
+  'qrreg.chalHint': 'Show this code to share the challenge: scanning it opens its page.',
   'chalx.editTitle': 'Edit challenge',
   'chalx.name': 'Name',
   'chalx.desc': 'Description',
