@@ -9094,3 +9094,20 @@ body.swap-sheet-open #students-live-strip{display:none !important}
 .libmap-cfg-row .lc-name { flex: 1; min-width: 0; }
 .libmap-cfg-row select { min-height: 44px; max-width: 46%; }
 .libmap-cfg-row input[type="checkbox"] { width: 26px; height: 26px; flex: none; }
+/* PAQUETE 691 · WhatsApp: campo del teléfono en el perfil, bloque
+   del permiso en el registro, panel de administración y tarjeta
+   «Mensaje de Ronbo» en Inicio. Controles grandes de la casa
+   (mínimo 44px), sin achicar toques. */
+.wa-phone-input { flex: 1 1 auto; min-width: 0; min-height: 48px; font: inherit; padding: 8px 12px; border: 2px solid #0d9488; border-radius: 12px; box-sizing: border-box; background: #fff; color: #123; }
+.wa-activate-btn { display: inline-flex; align-items: center; min-height: 48px; padding: 8px 18px; text-decoration: none; }
+.wa-consent-block { margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(13,148,136,.4); }
+.wa-consent-block input[type="tel"] { width: 100%; min-height: 48px; font: inherit; padding: 8px 12px; border: 2px solid #0d9488; border-radius: 12px; box-sizing: border-box; }
+.waadm-block { margin: 18px 0; padding: 14px; border: 1px solid rgba(13,148,136,.35); border-radius: 16px; }
+.waadm-block h3 { margin: 0 0 10px; }
+.waadm-block .consent-check { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; min-height: 44px; }
+.waadm-block .consent-check input { width: 22px; height: 22px; flex: 0 0 auto; margin-top: 2px; }
+.waadm-text { width: 100%; box-sizing: border-box; margin-top: 10px; }
+.waadm-quote { background: rgba(13,148,136,.07); }
+.wa-appmsg-card { border: 2px solid #0d9488; }
+.wa-appmsg-kicker { font-weight: 800; margin: 0 0 6px; }
+.wa-appmsg-text { margin: 0 0 10px; white-space: pre-wrap; }

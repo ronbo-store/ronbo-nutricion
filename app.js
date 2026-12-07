@@ -2838,6 +2838,60 @@ PERMS597.forEach(k => {
   if (btn) btn.onclick = () => { const body = document.getElementById('perms597-' + k + '-body'); perms597Set(k, !(body && body.style.display !== 'none')); };
 });
 
+/* ════════════════════════════════════════════════════════════════
+   PAQUETE 691 · «NOTA DE VOZ DIARIA POR WHATSAPP»
+   El tercer panel hermano de «Mi perfil» (tras el resumen diario
+   por correo y el aviso de día exigente): el consentimiento EXPRESO
+   de la persona para recibir cada mañana, en su WhatsApp, la nota
+   de voz de Ronbo con sus comidas de hoy, sus calorías y su entreno
+   del día con el gasto estimado. El ajuste vive en el mapa cerrado
+   users/{uid}.waVoice { on, phone, tz, consentAt, offAt } — la
+   forma del delta de reglas del paquete, espejo de daySummary y
+   eveAlert. Nace APAGADO: sin encendido expreso no se envía nada
+   (el consentimiento de WhatsApp es opt-in, no defecto). La hora
+   de llegada es la hora de recordatorio de la persona (schedprefs
+   entryReminder.time; defecto 07:00). En periodo de prueba el
+   canal está desactivado (E684_TRIAL, la regla de la 684: en
+   prueba, recordatorio sí; SMS y WhatsApp no) y el servidor lo
+   espeja con su puerta WA_TRIAL. La baja es inmediata: apagar
+   aquí o responder STOP en el WhatsApp (lo aplica el webhook del
+   Worker sobre el mismo mapa).
+   ════════════════════════════════════════════════════════════════ */
+/* El número dedicado de RONBO FIT en WhatsApp (E.164, sin «+» ni
+   espacios): lo rellena la promoción del paquete cuando Ronald
+   complete los pasos de Meta (portafolio comercial y registro
+   del número). Vacío = el botón «Activar en WhatsApp» no se
+   pinta: jamás un enlace a un número inventado. */
+const WA_VOICE_NUMBER = '';
+/* Normaliza el teléfono que la persona escribe a la forma que
+   guardan las reglas y usa la Cloud API: «+» inicial y solo
+   dígitos tras él. Sin «+»: 10 dígitos se leen de EE. UU. (+1) y
+   11 empezando en 1 también; cualquier otra cosa sin código de
+   país devuelve '' (la pantalla pide el código, no lo adivina).
+   Pura: la batería del paquete la verifica tal cual. */
+function waPhoneNorm(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  const plus = s.startsWith('+');
+  const digs = s.replace(/[^0-9]/g, '');
+  if (!digs) return '';
+  if (plus) return (digs.length >= 7 && digs.length <= 15) ? '+' + digs : '';
+  if (digs.length === 10) return '+1' + digs;
+  if (digs.length === 11 && digs.startsWith('1')) return '+' + digs;
+  return '';
+}
+/* El estado EFECTIVO del ajuste: el mapa guardado manda; sin
+   mapa o sin «on» booleano, apagado (nace apagado, al contrario
+   que el resumen diario: aquí manda el consentimiento expreso). */
+function waEffectiveOf(u) {
+  const sv = (u && typeof u.waVoice === 'object' && u.waVoice) ? u.waVoice : null;
+  return {
+    saved: sv,
+    on: !!(sv && sv.on === true),
+    phone: (sv && typeof sv.phone === 'string') ? sv.phone : '',
+    tz: (sv && typeof sv.tz === 'string' && sv.tz) ? sv.tz : ''
+  };
+}
+
 async function renderProfileView() {
   const box = $('profile-card-box'); if (!box) return;
   try { mishorCardSync(); } catch {}
@@ -2878,6 +2932,19 @@ async function renderProfileView() {
      no se escribe nada por mostrar. */
   const eveSaved = (u.eveAlert && typeof u.eveAlert === 'object') ? u.eveAlert : null;
   const eveEffOn = eveSaved && typeof eveSaved.on === 'boolean' ? eveSaved.on : true;
+  /* PAQUETE 691: el estado efectivo de la nota de voz por
+     WhatsApp (waEffectiveOf): nace APAGADO — solo vale el
+     encendido expreso guardado. La hora que se enseña es la del
+     recordatorio (SCHED_PREFS.entryReminder, ya cargado al
+     llegar aquí; defecto 07:00, el de e684WriteReminder). En
+     periodo de prueba (E684_TRIAL) el interruptor se pinta
+     deshabilitado con su nota honesta: verse, se ve; elegirse,
+     no — la misma puerta de la 684 para SMS/WhatsApp. */
+  const waEff = waEffectiveOf(u);
+  const waTrial = (typeof E684_TRIAL !== 'undefined' && E684_TRIAL === true);
+  const waShownOn = waEff.on && !waTrial;
+  const waRemTime = (typeof SCHED_PREFS !== 'undefined' && SCHED_PREFS && SCHED_PREFS.entryReminder && /^\d{2}:\d{2}$/.test(String(SCHED_PREFS.entryReminder.time || '')))
+    ? String(SCHED_PREFS.entryReminder.time) : '07:00';
   if (ROLE === 'usuario') {
     const rel = MY_REL || {};
     /* AUTH-372: para el alumno autónomo la elección manda — sin
@@ -2950,6 +3017,29 @@ async function renderProfileView() {
       </div>
       <div id="myprof-eve-body" style="display:none">
       <p class="progress-hint">${esc(t('eve.help'))}</p>
+      </div>
+    </div>
+    <div class="ds-panel${waShownOn ? ' is-on' : ' is-off'}" id="myprof-wa-panel">
+      <div class="prof595-line">
+      <button type="button" class="ds-row" id="myprof-wa-toggle" aria-pressed="${waShownOn ? 'true' : 'false'}"${waTrial ? ' disabled aria-disabled="true"' : ''}>
+        <span class="ds-row-label">${esc(t('wa.title'))}</span>
+        <span class="ds-row-side"><span class="ds-switch" aria-hidden="true"><span class="ds-knob">${waShownOn ? '✓' : '✕'}</span></span><span class="ds-state" id="myprof-wa-state">${esc(t(waShownOn ? 'myprof.dsStateOn' : 'myprof.dsStateOff'))}</span></span>
+      </button>
+      <button type="button" class="prof595-foldbtn" id="myprof-wa-fold" aria-expanded="false" aria-label="${esc(t('prof595.more'))}"><span aria-hidden="true">›</span></button>
+      </div>
+      <div id="myprof-wa-body" style="display:none">
+      <p class="progress-hint">${esc(t('wa.hint'))}</p>
+      ${waTrial ? `<p class="progress-hint"><b>${esc(t('wa.trialNote'))}</b></p>` : `
+      <div class="ds-time-row">
+        <span class="ds-time-label">${esc(t('wa.phoneLabel'))}</span>
+        <input type="tel" id="myprof-wa-phone" class="wa-phone-input" autocomplete="tel" inputmode="tel" placeholder="${esc(t('wa.phonePh'))}" value="${esc(waEff.phone)}">
+      </div>
+      <p class="progress-hint">${esc(t('wa.consent'))}</p>
+      <p class="progress-hint">${esc(t('wa.timeLine', { time: waRemTime }))}</p>
+      <p class="progress-hint">${esc(t('myprof.dsTz', { tz: dsTz || '—' }))}</p>
+      ${waShownOn && WA_VOICE_NUMBER ? `<p><a class="btn-secondary wa-activate-btn" href="https://wa.me/${esc(WA_VOICE_NUMBER)}?text=${encodeURIComponent('QUIERO MI NOTA')}" target="_blank" rel="noopener">${esc(t('wa.activate'))}</a></p>
+      <p class="progress-hint">${esc(t('wa.activateHint'))}</p>` : ''}
+      <p class="progress-hint">${esc(t('wa.stopHint'))}</p>`}
       </div>
     </div>
     <button type="button" class="readg-fold" id="myprof-readg-open"><span class="readg-fold-t">📚 ${esc(t('readg.title'))}</span><span class="readg-fold-sub">${esc(t('readg.doorSub'))}</span><span class="readg-fold-chev" aria-hidden="true">›</span></button>
@@ -3135,6 +3225,74 @@ async function renderProfileView() {
       } catch (e) { eveRevert(); failToast(e); }
     });
   }
+  /* PAQUETE 691: cableado del panel de WhatsApp — el patrón de
+     los dos paneles hermanos. Encender ES la aceptación expresa:
+     exige el número válido y sella consentAt con la hora del
+     servidor; apagar sella offAt y es la baja inmediata (la otra
+     baja es el STOP del webhook). Cambiar el número guarda solo
+     {phone}. La zona se guarda sola al abrir SOLO si el mapa ya
+     existe: el mapa nace de un acto expreso, nunca de una visita.
+     En periodo de prueba el interruptor nace deshabilitado y
+     este bloque no corre (waTrial): se ve, no se toca. */
+  const wPanel = $('myprof-wa-panel'), wTgl = $('myprof-wa-toggle');
+  if (wPanel && wTgl && !waTrial) {
+    let waOn = waEff.on;
+    let waPhoneVal = waEff.phone;
+    const waPaint = () => {
+      wPanel.classList.toggle('is-on', waOn);
+      wPanel.classList.toggle('is-off', !waOn);
+      wTgl.setAttribute('aria-pressed', waOn ? 'true' : 'false');
+      const kb = wTgl.querySelector('.ds-knob'); if (kb) kb.textContent = waOn ? '✓' : '✕';
+      const st = $('myprof-wa-state'); if (st) st.textContent = t(waOn ? 'myprof.dsStateOn' : 'myprof.dsStateOff');
+    };
+    const waRevert = () => {
+      const e = waEffectiveOf(UDATA);
+      waOn = e.on; waPhoneVal = e.phone;
+      const inp = $('myprof-wa-phone'); if (inp) inp.value = waPhoneVal;
+      waPaint();
+    };
+    const waOpenBody = () => { const bd = $('myprof-wa-body'); if (bd && bd.style.display === 'none') { bd.style.display = ''; const fb = $('myprof-wa-fold'); if (fb) fb.setAttribute('aria-expanded', 'true'); } };
+    wTgl.addEventListener('click', async () => {
+      const inp = $('myprof-wa-phone');
+      if (!waOn) {
+        const norm = waPhoneNorm(inp ? inp.value : waPhoneVal);
+        if (!inp || !String(inp.value || '').trim()) { waOpenBody(); toast(t('wa.needPhone')); if (inp) inp.focus(); return; }
+        if (!norm) { waOpenBody(); toast(t('wa.badPhone')); inp.focus(); return; }
+        waOn = true; waPhoneVal = norm; waPaint();
+        try {
+          await setDoc(doc(db, 'users', me.uid), { waVoice: { on: true, phone: norm, tz: dsTz, consentAt: serverTimestamp() } }, { merge: true });
+          UDATA = { ...UDATA, waVoice: { ...((UDATA.waVoice && typeof UDATA.waVoice === 'object') ? UDATA.waVoice : {}), on: true, phone: norm, tz: dsTz } };
+          toast(t('wa.saved'));
+        } catch (e) { waRevert(); failToast(e); }
+      } else {
+        waOn = false; waPaint();
+        try {
+          await setDoc(doc(db, 'users', me.uid), { waVoice: { on: false, offAt: serverTimestamp() } }, { merge: true });
+          UDATA = { ...UDATA, waVoice: { ...((UDATA.waVoice && typeof UDATA.waVoice === 'object') ? UDATA.waVoice : {}), on: false } };
+          toast(t('wa.saved'));
+        } catch (e) { waRevert(); failToast(e); }
+      }
+    });
+    const waInp = $('myprof-wa-phone');
+    if (waInp) waInp.addEventListener('change', async () => {
+      if (!String(waInp.value || '').trim()) return;
+      const norm = waPhoneNorm(waInp.value);
+      if (!norm) { toast(t('wa.badPhone')); waInp.value = waPhoneVal; return; }
+      if (norm === waPhoneVal) { waInp.value = norm; return; }
+      try {
+        await setDoc(doc(db, 'users', me.uid), { waVoice: { phone: norm } }, { merge: true });
+        waPhoneVal = norm; waInp.value = norm;
+        UDATA = { ...UDATA, waVoice: { ...((UDATA.waVoice && typeof UDATA.waVoice === 'object') ? UDATA.waVoice : {}), phone: norm } };
+        toast(t('wa.saved'));
+      } catch (e) { waInp.value = waPhoneVal; failToast(e); }
+    });
+    if (me && dsTz && waEff.saved && waEff.tz !== dsTz) {
+      try {
+        await setDoc(doc(db, 'users', me.uid), { waVoice: { tz: dsTz } }, { merge: true });
+        UDATA = { ...UDATA, waVoice: { ...UDATA.waVoice, tz: dsTz } };
+      } catch {}
+    }
+  }
   /* AUTH-595 · PLIEGUES Nº13: los pliegues de la tarjeta — la
      explicación del idioma tras «Ver más» y los cuerpos del
      resumen diario y del aviso de día exigente tras su línea
@@ -3160,6 +3318,7 @@ async function renderProfileView() {
   };
   prof595FoldWire('myprof-ds-fold', 'myprof-ds-body');
   prof595FoldWire('myprof-eve-fold', 'myprof-eve-body');
+  prof595FoldWire('myprof-wa-fold', 'myprof-wa-body');
   /* Nombre del entrenador del alumno (pieza B del paquete «App
      instalada visible», 2026-10-26): se resuelve SIEMPRE con la
      cadena ÚNICA del proyecto — la misma de la tarjeta «Mi
@@ -3319,6 +3478,348 @@ function admuseNameOf(uid) {
    Registro ÚNICO de las secciones de Administración. El paquete
    del editor (plantillas de correo + FAQ) añade sus secciones
    registrando aquí sus entradas — misma base, misma zona. */
+/* ════════════════════════════════════════════════════════════════
+   PAQUETE 691 · PANEL DE ADMINISTRACIÓN DE WHATSAPP (ampliación,
+   orden de Ronald 2026-12-06 23:01 CST). Solo el administrador:
+   vive como sección de la zona de Administración y abre su
+   pantalla propia (#waadm-float), con volver siempre visible.
+   Desde aquí Ronald redacta y envía mensajes escritos y notas de
+   voz (voz de Ronbo o su propia grabación), fotos y videos, a
+   todas las personas con consentimiento o a grupos elegidos, al
+   momento o programados, y ve el registro con el costo del mes.
+
+   LA CATEGORÍA MANDA (verificado 2026-12-06): la categoría y el
+   costo estimado de cada envío se muestran ANTES de mandar.
+   · Ventana de 24 h abierta (la persona escribió hace menos de
+     24 h): mensaje de SERVICIO, forma libre (texto, voz, foto,
+     video), sin costo de plantilla de Meta.
+   · Ventana cerrada + propósito UTILIDAD (recordatorio del plan
+     o cómo usar la app): plantilla de utilidad aprobada,
+     $0.0034 por mensaje entregado. La plantilla es de texto: si
+     el contenido es una nota de voz, la plantilla lleva su texto
+     con el botón «Escuchar mi nota» y el audio se entrega en
+     cuanto la ventana se abre.
+   · Ánimo iniciado en frío = MARKETING ($0.0250) y Meta hoy NO
+     entrega plantillas de marketing a números de EE. UU.: el
+     panel NO lo manda por WhatsApp; a quien no tenga la ventana
+     abierta le llega DENTRO de la app (tarjeta «Mensaje de
+     Ronbo» en Inicio, documentos waAppMsg). Nada de esto viola
+     las reglas de Meta ni disfraza una categoría de otra.
+   El panel solo REGISTRA la campaña (nutrition_progress,
+   kind 'waCampaign', ownerUid = el administrador); la entrega la
+   ejecuta el trabajo del servidor del paquete, que recalcula la
+   ruta de cada persona al momento de enviar y deja su waLog con
+   la categoría y el costo reales. ════════════════════════ */
+const WA_UTILITY_USD = 0.0034;
+/* La cotización del panel: pura, la verifica la batería del
+   paquete. recips: [{uid, windowUntil}] (windowUntil = ms epoch
+   del cierre de la ventana de 24 h, de los documentos waWindow
+   que escribe el webhook). Devuelve las rutas por persona y el
+   costo estimado: SOLO paga la pierna de plantilla de utilidad;
+   el servicio en ventana y la entrega en la app no llevan costo
+   de plantilla de Meta. */
+function waQuote(recips, purpose, contentType, nowMs) {
+  const q = { service: [], utility: [], app: [], estUsd: 0 };
+  for (const r of (recips || [])) {
+    const open = typeof r.windowUntil === 'number' && r.windowUntil > nowMs;
+    if (open) { q.service.push(r.uid); continue; }
+    if (purpose === 'utilidad' && (contentType === 'text' || contentType === 'voice')) { q.utility.push(r.uid); continue; }
+    q.app.push(r.uid);
+  }
+  q.estUsd = Math.round(q.utility.length * WA_UTILITY_USD * 10000) / 10000;
+  return q;
+}
+/* El costo acumulado del mes desde el registro (documentos
+   waLog con costUsd numérico y «at» ISO): pura, la verifica la
+   batería. monthKey = 'YYYY-MM' del mes que se suma. */
+function waMonthCostOf(logs, monthKey) {
+  let sum = 0;
+  for (const l of (logs || [])) {
+    if (l && typeof l.costUsd === 'number' && typeof l.at === 'string' && l.at.slice(0, 7) === monthKey) sum += l.costUsd;
+  }
+  return Math.round(sum * 10000) / 10000;
+}
+const WAADM = { users: [], windows: {}, recBlob: null, recUrl: '', wired: false };
+async function waAdmLoadData() {
+  const us = [];
+  const snap = await getDocs(query(collection(db, 'users'), where('waVoice.on', '==', true)));
+  snap.forEach(d => { const u = d.data() || {}; us.push({ uid: d.id, name: u.name || ADMIN_NAME_CACHE[d.id] || '', phone: (u.waVoice && u.waVoice.phone) || '', trainerUid: u.trainerUid || '' }); });
+  const wins = {};
+  try {
+    const ws = await getDocs(query(collection(db, 'nutrition_progress'), where('kind', '==', 'waWindow')));
+    ws.forEach(d => { const w = d.data() || {}; if (w.ownerUid && typeof w.untilMs === 'number') wins[w.ownerUid] = w.untilMs; });
+  } catch {}
+  WAADM.users = us; WAADM.windows = wins;
+  return us;
+}
+async function waAdmLoadLog(limitN) {
+  const out = [];
+  const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('kind', '==', 'waLog'), limit(limitN || 100)));
+  snap.forEach(d => out.push({ id: d.id, ...(d.data() || {}) }));
+  out.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  return out;
+}
+function waLogStatusLabel(l) {
+  if (!l) return '';
+  if (l.status === 'optout') return t('wa.logOptout');
+  if (l.status === 'failed') return t('wa.logFailed');
+  if (l.status === 'read' || l.status === 'played') return t('wa.logRead');
+  if (l.status === 'delivered') return t('wa.logDelivered');
+  if (l.leg === 'template') return t('wa.logTemplate');
+  if (l.leg === 'audio' || l.leg === 'service-audio') return t('wa.logAudio');
+  if (l.leg === 'app') return t('wa.campTitle');
+  return t('wa.logQueued');
+}
+function admSecMountWaPanel(body) {
+  body.innerHTML = `<p class="progress-hint">${esc(t('wa.panelSub'))}</p>
+    <p class="progress-hint" id="waadm-month">…</p>
+    <p><button type="button" class="btn-secondary" id="waadm-open">${esc(t('wa.panelOpen'))}</button></p>`;
+  const b = body.querySelector('#waadm-open');
+  if (b) b.addEventListener('click', () => { try { waAdmOpen(); } catch {} });
+  (async () => {
+    try {
+      const logs = await waAdmLoadLog(200);
+      const mk = new Date().toISOString().slice(0, 7);
+      const el = body.querySelector('#waadm-month');
+      if (el) el.textContent = t('wa.monthCost', { cost: waMonthCostOf(logs, mk).toFixed(2) });
+    } catch { const el = body.querySelector('#waadm-month'); if (el) el.textContent = ''; }
+  })();
+}
+function waAdmOpen() {
+  const f = $('waadm-float'); if (!f) return;
+  const tt = $('waadm-sheet-title'); if (tt) tt.textContent = t('wa.panelTitle');
+  f.style.display = '';
+  if (!WAADM.wired) {
+    WAADM.wired = true;
+    const x = $('waadm-sheet-x'); if (x) x.addEventListener('click', waAdmClose);
+    const bk = $('waadm-sheet-back'); if (bk) bk.addEventListener('click', waAdmClose);
+  }
+  waAdmPaint();
+}
+function waAdmClose() { const f = $('waadm-float'); if (f) f.style.display = 'none'; }
+async function waAdmPaint() {
+  const body = $('waadm-sheet-body'); if (!body) return;
+  body.innerHTML = `<div class="wempty">${esc(t('train.loading'))}</div>`;
+  try { await waAdmLoadData(); } catch {}
+  const now = Date.now();
+  const userRows = WAADM.users.map(u => {
+    const open = (WAADM.windows[u.uid] || 0) > now;
+    return `<label class="consent-check waadm-user"><input type="checkbox" data-waadm-user="${esc(u.uid)}"><span>${esc(u.name || u.phone || u.uid)} · ${esc(u.phone)}${open ? ` · <b>${esc(t('wa.winOpen'))}</b>` : ''}</span></label>`;
+  }).join('');
+  body.innerHTML = `
+  <div class="waadm-block"><h3>${esc(t('wa.toLabel'))}</h3>
+    <label class="consent-check"><input type="radio" name="waadm-to" value="all" checked><span>${esc(t('wa.toAll', { n: WAADM.users.length }))}</span></label>
+    <label class="consent-check"><input type="radio" name="waadm-to" value="trainer"><span>${esc(t('wa.toTrainer'))}</span></label>
+    <label class="consent-check"><input type="radio" name="waadm-to" value="notrainer"><span>${esc(t('wa.toNoTrainer'))}</span></label>
+    <label class="consent-check"><input type="radio" name="waadm-to" value="pick"><span>${esc(t('wa.toPick'))}</span></label>
+    <div id="waadm-users" style="display:none">${userRows || `<p class="progress-hint">${esc(t('wa.logEmpty'))}</p>`}</div>
+  </div>
+  <div class="waadm-block"><h3>${esc(t('wa.purposeLabel'))}</h3>
+    <label class="consent-check"><input type="radio" name="waadm-purpose" value="utilidad" checked><span>${esc(t('wa.purposeUtility'))}</span></label>
+    <label class="consent-check"><input type="radio" name="waadm-purpose" value="animo"><span>${esc(t('wa.purposeAnimo'))}</span></label>
+    <p class="progress-hint">${esc(t('wa.quoteAnimoNote'))}</p>
+  </div>
+  <div class="waadm-block"><h3>${esc(t('wa.contentLabel'))}</h3>
+    <label class="consent-check"><input type="radio" name="waadm-ct" value="text" checked><span>${esc(t('wa.ctText'))}</span></label>
+    <label class="consent-check"><input type="radio" name="waadm-ct" value="voice"><span>${esc(t('wa.ctVoice'))}</span></label>
+    <label class="consent-check"><input type="radio" name="waadm-ct" value="rec"><span>${esc(t('wa.ctRec'))}</span></label>
+    <label class="consent-check"><input type="radio" name="waadm-ct" value="photo"><span>${esc(t('wa.ctPhoto'))}</span></label>
+    <label class="consent-check"><input type="radio" name="waadm-ct" value="video"><span>${esc(t('wa.ctVideo'))}</span></label>
+    <label class="wiz-lab">${esc(t('wa.langLabel'))} <select id="waadm-lang" class="big-input"><option value="es"${LANG === 'es' ? ' selected' : ''}>Español</option><option value="en"${LANG === 'en' ? ' selected' : ''}>English</option></select></label>
+    <textarea id="waadm-text" class="big-input waadm-text" rows="4" placeholder="${esc(t('wa.textPh'))}"></textarea>
+    <div id="waadm-recbox" style="display:none">
+      <p><button type="button" class="btn-secondary" id="waadm-rec-btn">${esc(t('wa.recStart'))}</button></p>
+      <audio id="waadm-rec-audio" controls style="display:none;width:100%"></audio>
+    </div>
+    <div id="waadm-filebox" style="display:none">
+      <p><input type="file" id="waadm-file" accept="image/*,video/*"></p>
+    </div>
+  </div>
+  <div class="waadm-block"><h3>${esc(t('wa.whenLabel'))}</h3>
+    <label class="consent-check"><input type="radio" name="waadm-when" value="now" checked><span>${esc(t('wa.whenNow'))}</span></label>
+    <label class="consent-check"><input type="radio" name="waadm-when" value="sched"><span>${esc(t('wa.whenSched'))}</span></label>
+    <p><input type="datetime-local" id="waadm-when-at" class="big-input" style="display:none"></p>
+  </div>
+  <div class="waadm-block waadm-quote"><h3>${esc(t('wa.quoteTitle'))}</h3><div id="waadm-quote"></div>
+    <p><button type="button" class="btn-primary" id="waadm-send">${esc(t('wa.sendNow'))}</button></p>
+  </div>
+  <div class="waadm-block"><h3>${esc(t('wa.logTitle'))}</h3><div id="waadm-log"><div class="wempty">${esc(t('train.loading'))}</div></div></div>`;
+  waAdmWire(body);
+  waAdmPaintQuote();
+  waAdmPaintLog();
+}
+function waAdmRecipients() {
+  const to = (document.querySelector('input[name="waadm-to"]:checked') || {}).value || 'all';
+  let list = WAADM.users.slice();
+  if (to === 'trainer') list = list.filter(u => !!u.trainerUid);
+  else if (to === 'notrainer') list = list.filter(u => !u.trainerUid);
+  else if (to === 'pick') {
+    const picked = new Set(Array.from(document.querySelectorAll('[data-waadm-user]:checked')).map(c => c.getAttribute('data-waadm-user')));
+    list = list.filter(u => picked.has(u.uid));
+  }
+  return list.map(u => ({ uid: u.uid, windowUntil: WAADM.windows[u.uid] || 0 }));
+}
+function waAdmForm() {
+  const purpose = (document.querySelector('input[name="waadm-purpose"]:checked') || {}).value || 'utilidad';
+  const ct = (document.querySelector('input[name="waadm-ct"]:checked') || {}).value || 'text';
+  const when = (document.querySelector('input[name="waadm-when"]:checked') || {}).value || 'now';
+  const txt = $('waadm-text'); const lang = $('waadm-lang'); const wat = $('waadm-when-at');
+  return { purpose, contentType: ct === 'rec' ? 'voice-own' : ct, rawCt: ct, when,
+    text: txt ? txt.value.trim() : '', lang: lang ? lang.value : 'es',
+    sendAt: (when === 'sched' && wat && wat.value) ? new Date(wat.value).getTime() : 0 };
+}
+function waAdmPaintQuote() {
+  const box = $('waadm-quote'); if (!box) return;
+  const f = waAdmForm();
+  const recips = waAdmRecipients();
+  const q = waQuote(recips, f.purpose, f.contentType, Date.now());
+  box.innerHTML = `
+    <p class="progress-hint">${esc(t('wa.quoteService', { n: q.service.length }))}</p>
+    <p class="progress-hint">${esc(t('wa.quoteUtility', { n: q.utility.length, cost: WA_UTILITY_USD.toFixed(4) }))}</p>
+    <p class="progress-hint">${esc(t('wa.quoteApp', { n: q.app.length }))}</p>
+    <p><b>${esc(t('wa.quoteTotal', { cost: q.estUsd.toFixed(2) }))}</b></p>`;
+  const sb = $('waadm-send');
+  if (sb) sb.textContent = (f.when === 'sched' ? t('wa.schedule') : t('wa.sendNow')) + ' · $' + q.estUsd.toFixed(2);
+}
+function waAdmWire(body) {
+  body.querySelectorAll('input[name="waadm-to"]').forEach(r => r.addEventListener('change', () => {
+    const pick = (document.querySelector('input[name="waadm-to"]:checked') || {}).value === 'pick';
+    const ub = $('waadm-users'); if (ub) ub.style.display = pick ? '' : 'none';
+    waAdmPaintQuote();
+  }));
+  body.querySelectorAll('[data-waadm-user]').forEach(c => c.addEventListener('change', waAdmPaintQuote));
+  body.querySelectorAll('input[name="waadm-purpose"], input[name="waadm-ct"]').forEach(r => r.addEventListener('change', () => {
+    const ct = (document.querySelector('input[name="waadm-ct"]:checked') || {}).value || 'text';
+    const rb = $('waadm-recbox'); if (rb) rb.style.display = ct === 'rec' ? '' : 'none';
+    const fb = $('waadm-filebox'); if (fb) fb.style.display = (ct === 'photo' || ct === 'video') ? '' : 'none';
+    const tx = $('waadm-text'); if (tx) tx.placeholder = t(ct === 'voice' ? 'wa.scriptPh' : 'wa.textPh');
+    waAdmPaintQuote();
+  }));
+  body.querySelectorAll('input[name="waadm-when"]').forEach(r => r.addEventListener('change', () => {
+    const sched = (document.querySelector('input[name="waadm-when"]:checked') || {}).value === 'sched';
+    const wat = $('waadm-when-at'); if (wat) wat.style.display = sched ? '' : 'none';
+    waAdmPaintQuote();
+  }));
+  const wat = $('waadm-when-at'); if (wat) wat.addEventListener('change', waAdmPaintQuote);
+  const recBtn = $('waadm-rec-btn');
+  if (recBtn) {
+    let mr = null, chunks = [];
+    recBtn.addEventListener('click', async () => {
+      if (mr && mr.state === 'recording') { mr.stop(); return; }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        chunks = [];
+        mr = new MediaRecorder(stream);
+        mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+        mr.onstop = () => {
+          stream.getTracks().forEach(tr => tr.stop());
+          WAADM.recBlob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+          if (WAADM.recUrl) URL.revokeObjectURL(WAADM.recUrl);
+          WAADM.recUrl = URL.createObjectURL(WAADM.recBlob);
+          const au = $('waadm-rec-audio'); if (au) { au.src = WAADM.recUrl; au.style.display = ''; }
+          recBtn.textContent = t('wa.recStart');
+          waAdmPaintQuote();
+        };
+        mr.start();
+        recBtn.textContent = t('wa.recStop');
+      } catch (e) { failToast(e); }
+    });
+  }
+  const sb = $('waadm-send');
+  if (sb) sb.addEventListener('click', () => { waAdmSend().catch(e => failToast(e)); });
+}
+async function waAdmSend() {
+  const f = waAdmForm();
+  const recips = waAdmRecipients();
+  if (!recips.length) { toast(t('wa.needRecip')); return; }
+  if ((f.contentType === 'text' || f.contentType === 'voice') && !f.text) { toast(t('wa.needText')); return; }
+  const campaignId = 'wacamp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  let mediaPath = '', mediaName = '';
+  if (f.contentType === 'voice-own') {
+    if (!WAADM.recBlob) { toast(t('wa.needMedia')); return; }
+    mediaName = 'grabacion' + (WAADM.recBlob.type.includes('mp4') ? '.m4a' : '.webm');
+    mediaPath = 'wa_media/' + campaignId + '/' + mediaName;
+    await uploadBytes(sRef(storage, mediaPath), WAADM.recBlob);
+  } else if (f.contentType === 'photo' || f.contentType === 'video') {
+    const fi = $('waadm-file');
+    const file = fi && fi.files && fi.files[0];
+    if (!file) { toast(t('wa.needMedia')); return; }
+    const max = f.contentType === 'photo' ? 5 * 1024 * 1024 : 16 * 1024 * 1024;
+    if (file.size > max) { toast(t('wa.needMedia')); return; }
+    mediaName = file.name || ('adjunto.' + (f.contentType === 'photo' ? 'jpg' : 'mp4'));
+    mediaPath = 'wa_media/' + campaignId + '/' + mediaName;
+    await uploadBytes(sRef(storage, mediaPath), file);
+  }
+  const q = waQuote(recips, f.purpose, f.contentType, Date.now());
+  const meUid = (auth.currentUser && auth.currentUser.uid) || '';
+  await setDoc(doc(db, 'nutrition_progress', campaignId), {
+    kind: 'waCampaign', ownerUid: meUid, createdBy: meUid, createdAt: serverTimestamp(),
+    sendAt: f.sendAt || 0, status: f.sendAt ? 'scheduled' : 'queued',
+    purpose: f.purpose, contentType: f.contentType, lang: f.lang, text: f.text || '',
+    mediaPath, mediaName, recipients: recips.map(r => r.uid),
+    quote: { service: q.service.length, utility: q.utility.length, app: q.app.length, estUsd: q.estUsd }
+  });
+  toast(t('wa.sentOk'));
+  WAADM.recBlob = null; WAADM.recUrl = '';
+  waAdmPaintLog();
+}
+async function waAdmPaintLog() {
+  const box = $('waadm-log'); if (!box) return;
+  try {
+    const logs = await waAdmLoadLog(100);
+    const mk = new Date().toISOString().slice(0, 7);
+    if (!logs.length) { box.innerHTML = `<p class="progress-hint">${esc(t('wa.logEmpty'))}</p>`; return; }
+    box.innerHTML = `<p class="progress-hint"><b>${esc(t('wa.monthCost', { cost: waMonthCostOf(logs, mk).toFixed(2) }))}</b></p>` + logs.slice(0, 30).map(l => {
+      const who = ADMIN_NAME_CACHE[l.ownerUid] || l.ownerUid || '';
+      const when = l.at ? new Date(l.at).toLocaleString(LANG === 'es' ? 'es-MX' : 'en-US') : '';
+      const cost = typeof l.costUsd === 'number' && l.costUsd > 0 ? ' · $' + l.costUsd.toFixed(4) : '';
+      return `<p class="progress-hint">${esc(when)} · ${esc(who)} · ${esc(waLogStatusLabel(l))}${esc(cost)}</p>`;
+    }).join('');
+  } catch { box.innerHTML = `<p class="progress-hint">${esc(t('wa.logEmpty'))}</p>`; }
+}
+/* La pierna «dentro de la app» de las campañas: las tarjetas
+   «Mensaje de Ronbo» sin leer (nutrition_progress kind waAppMsg
+   del propio usuario) se pintan al frente de Inicio, sobre la
+   tarjeta de metas, con su foto/video/audio si lo traen, y el
+   botón «Entendido» las marca vistas en el acto (parche del
+   propio documento, la baja de siempre). Sin documentos, no se
+   pinta nada ni se lee dos veces la misma tarjeta en la sesión. */
+const WA_APPMSG_PAINTED = new Set();
+async function waAppMsgSync() {
+  try {
+    if (typeof ROLE === 'undefined' || ROLE !== 'usuario') return;
+    const meUid = (auth.currentUser && auth.currentUser.uid) || '';
+    if (!meUid) return;
+    const box = $('goals-engine'); if (!box) return;
+    const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', meUid), where('kind', '==', 'waAppMsg')));
+    const news = [];
+    snap.forEach(d => { const m = d.data() || {}; if (m.status === 'new' && !WA_APPMSG_PAINTED.has(d.id)) news.push({ id: d.id, ...m }); });
+    news.sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+    for (const m of news) {
+      WA_APPMSG_PAINTED.add(m.id);
+      let media = '';
+      if (m.mediaPath) {
+        try {
+          const url = await getDownloadURL(sRef(storage, m.mediaPath));
+          if (m.contentType === 'photo') media = `<img src="${esc(url)}" alt="" style="max-width:100%;border-radius:12px">`;
+          else if (m.contentType === 'video') media = `<video src="${esc(url)}" controls style="max-width:100%;border-radius:12px"></video>`;
+          else media = `<audio src="${esc(url)}" controls style="width:100%"></audio>`;
+        } catch {}
+      }
+      const card = document.createElement('div');
+      card.className = 'fb3-card wa-appmsg-card';
+      card.innerHTML = `<p class="wa-appmsg-kicker">💬 ${esc(t('wa.campTitle'))}</p>`
+        + (m.text ? `<p class="wa-appmsg-text">${esc(m.text)}</p>` : '') + media
+        + `<p><button type="button" class="btn-secondary" data-waappmsg-ok="${esc(m.id)}">${esc(t('wa.gotIt'))}</button></p>`;
+      box.insertBefore(card, box.firstChild);
+      const ok = card.querySelector('[data-waappmsg-ok]');
+      if (ok) ok.addEventListener('click', async () => {
+        try { await updateDoc(doc(db, 'nutrition_progress', m.id), { status: 'seen', seenAt: serverTimestamp() }); } catch {}
+        card.remove();
+      });
+    }
+  } catch {}
+}
 const ADMIN_SECTIONS = [
   { id: 'aiusage', sub: 'tech', titleKey: 'admuse.aiTitle', mount: admSecMountAiUsage, refresh: admUsageRefresh },
   { id: 'foodlib', sub: 'tech', titleKey: 'foodlib.adminTitle', mount: admSecMountFoodlib, refresh: admSecRefreshFoodlib },
@@ -3332,6 +3833,7 @@ const ADMIN_SECTIONS = [
   { id: 'faqed', sub: 'system', titleKey: 'faq.edTitle', mount: admSecMountFaqEd, refresh: renderFaqEditorBox },
   { id: 'gestor', sub: 'system', titleKey: 'move.gestTitle', mount: admSecMountGestor, refresh: renderGestorBox },
   { id: 'countries', sub: 'system', titleKey: 'mkd.admTitle', mount: admSecMountCountries },
+  { id: 'wapanel', sub: 'system', titleKey: 'wa.panelTitle', mount: admSecMountWaPanel },
 ];
 const ADM_SEC_OPEN = {};     // id → abierta (solo presentación)
 const ADM_SEC_MOUNTED = {};  // id → contenido ya montado
@@ -21387,6 +21889,7 @@ function homeSheetReset() {
 function renderGoalsEngine() {
   const box = $('goals-engine'); if (!box || !auth.currentUser) return;
   homeSheetReset();   /* AUTH-567: la hoja de Inicio se vacía con la pintura anterior (el patrón de AUTH-565/566) */
+  try { waAppMsgSync(); } catch {}   /* PAQUETE 691: tarjetas «Mensaje de Ronbo» sin leer, al frente de Inicio */
   const prov = UDATA.goalsProvenance || null;
   const obj = UDATA.goalObjective || '';
   const fx = gmFocusEffective(UDATA);
@@ -58914,6 +59417,7 @@ function e684Fresh(via, retoId) {
   return { via, retoId: retoId || '', steps: [], idx: 0, busy: false,
     purposes: [], act: 0, palConfirm: false, focus: '', sex: '', weight: '', height: '', year: '',
     days: new Set(), place: '', remTime: '', include: 'train', foodMsg: false,
+    waConsent: false, waPhone: '',
     declConds: new Set(), declNone: false, specOk: false, declMore: false,
     mins: 30, time: '07:30', role: '', roleData: { use: '', modality: '', trainerUid: '', suggest: false, membership: '', formation: '', gym: '', nutriUid: '', nutriChoice: '', nutriSuggest: false },
     photos: {}, photoOpen: false, name: '', email: '', consent: false, moreOpen: false, progOpen: false,
@@ -59063,6 +59567,11 @@ function e684ReminderHTML() {
   ${dis ? `<p class="wiz-note">${esc(t('e684.remTrialNote'))}</p>` : ''}
   <label class="wiz-lab">${esc(t('e684.remTime'))}</label>
   <p class="wiz-expl">🕐 <input type="time" id="e684-remtime" class="big-input wiz-time" value="${esc(E684.remTime || E684.time || '07:00')}"></p>
+  <div class="wa-consent-block">
+  <label class="consent-check"><input type="checkbox" id="e684-wa-ok"${E684.waConsent ? ' checked' : ''}><span>${t('wa.regConsent')}</span></label>
+  <p class="wiz-expl">📱 <input type="tel" id="e684-wa-phone" class="big-input" autocomplete="tel" inputmode="tel" placeholder="${esc(t('wa.phonePh'))}" value="${esc(E684.waPhone || '')}"${E684.waConsent ? '' : ' disabled'}></p>
+  <p class="wiz-note">${esc(t('wa.regNote'))}</p>
+  </div>
   </div>` + e684NavHTML(t('e684.continue'));
 }
 function e684HealthHTML(withAviso) {
@@ -59466,6 +59975,28 @@ async function e684WriteReminder(uid) {
     if (typeof SCHED_PREFS !== 'undefined' && SCHED_PREFS) { SCHED_PREFS.remindersOn = true; SCHED_PREFS.entryReminder = { channel: 'email', time }; }
   } catch {}
 }
+/* PAQUETE 691 (decisión de Ronald, 2026-12-06 23:03 CST): el
+   permiso de WhatsApp se pide EN EL REGISTRO, en el paso del
+   recordatorio — teléfono + aceptación expresa — y se guarda en
+   el mapa waVoice con consentAt = serverTimestamp() (fecha y
+   hora del servidor: el recibo del permiso). Sin casilla marcada
+   o sin número válido NO se escribe nada: nadie recibe nada sin
+   haberlo aceptado. El permiso resuelve el consentimiento que
+   Meta exige; NO cambia las categorías de Meta (el diseño de
+   ventana de 24 h del paquete se mantiene) y en periodo de
+   prueba el envío sigue desactivado (E684_TRIAL + WA_TRIAL del
+   servidor): el permiso queda guardado y el envío empieza al
+   activarse el canal. La baja vive en el perfil (el mismo mapa)
+   y por STOP en el WhatsApp. */
+async function e684WriteWaConsent(uid) {
+  if (!E684 || !E684.waConsent) return;
+  const phone = waPhoneNorm(E684.waPhone);
+  if (!phone) return;
+  let tz = '';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {}
+  await setDoc(doc(db, 'users', uid), { waVoice: { on: true, phone, tz, consentAt: serverTimestamp() } }, { merge: true });
+  if (typeof UDATA !== 'undefined' && UDATA) UDATA = { ...UDATA, waVoice: { on: true, phone, tz } };
+}
 /* La declaración, con la secuencia blindada de la 678 P0-6:
    consentimiento específico primero (su lote, su recibo) y la
    declaración DESPUÉS — nunca en el mismo lote. */
@@ -59561,7 +60092,12 @@ async function e684Next() {
   }
   if (scr === 'recordatorio') {
     const rt = $('e684-remtime'); if (rt && rt.value) E684.remTime = rt.value;
-    if (uid) { E684.busy = true; try { await e684WriteReminder(uid); } catch {} E684.busy = false; }
+    /* PAQUETE 691: el permiso de WhatsApp se lee del paso tal
+       cual quedó (casilla + teléfono) y se guarda con su escritura
+       propia; un fallo suyo jamás frena el registro. */
+    const wok = $('e684-wa-ok'); if (wok) E684.waConsent = !!wok.checked;
+    const wph = $('e684-wa-phone'); if (wph) E684.waPhone = wph.value;
+    if (uid) { E684.busy = true; try { await e684WriteReminder(uid); } catch {} try { await e684WriteWaConsent(uid); } catch {} E684.busy = false; }
     return e684Goto(E684.idx + 1);
   }
   if (scr === 'rol') {
@@ -59701,6 +60237,12 @@ function e684Bind(body) {
   qa('[data-e684-place]').forEach(b => b.onclick = () => { E684.place = b.dataset.e684Place; e684Paint(); });
   qa('[data-e684-mins]').forEach(b => b.onclick = () => { E684.mins = Number(b.dataset.e684Mins); e684Paint(); });
   qa('[data-e684-remch]').forEach(b => b.onclick = () => { if (b.dataset.e684Remch !== 'email' && E684_TRIAL) { toast(t('e684.remTrialNote')); } });
+  /* PAQUETE 691: la casilla del permiso de WhatsApp habilita el
+     campo del teléfono en el acto (sin repintar el paso: lo
+     tecleado no se pierde). */
+  const waOk = q('#e684-wa-ok'), waPh = q('#e684-wa-phone');
+  if (waOk) waOk.onchange = () => { E684.waConsent = !!waOk.checked; const p = q('#e684-wa-phone'); if (p) { p.disabled = !waOk.checked; if (waOk.checked) p.focus(); } };
+  if (waPh) waPh.oninput = () => { E684.waPhone = waPh.value; };
   qa('[data-e684-role]').forEach(b => b.onclick = () => { E684.role = b.dataset.e684Role; e684Paint(); });
   qa('[data-e684-include]').forEach(b => b.onclick = () => { const v = b.dataset.e684Include; if (E684_TRIAL && v !== 'train') { E684.foodMsg = true; E684.include = 'train'; } else { E684.include = v; E684.foodMsg = false; } e684Paint(); });
   qa('[data-e684-cond]').forEach(b => b.onclick = () => { const k = b.dataset.e684Cond; if (E684.declConds.has(k)) E684.declConds.delete(k); else { E684.declConds.add(k); E684.declNone = false; } e684Paint(); });
