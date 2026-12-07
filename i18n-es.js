@@ -2545,6 +2545,8 @@ export default {
   'train.swap.dropTitle': 'Ya no quieres este',
   'train.swap.variantsTitle': 'Variantes de este ejercicio',
   'train.swap.variantTag': 'Variante de este ejercicio',
+  'train.swap.selectBtn': 'Seleccionar',
+  'train.swap.principalTag': 'Principal',
   'train.swap.directTitle': 'Reemplazos directos',
   'train.swap.sameEquipment': 'Mismo equipo', 'train.swap.sameCategory': 'Misma categoría',
   'train.swap.alsoGroup': 'También trabajan {group}', 'train.swap.moreTitle': 'Todos los ejercicios',

@@ -36901,12 +36901,24 @@ function swapCardHTML(ex, opts) {
      «Tiene variantes» (sin cambiar el botón) y tocarla abre el
      panel de formas (la vista de AUTH-424, ahora pantalla propia
      con su pregunta); sin variantes, el toque agrega directo. */
-  const btn = inSession ? t('train.n09.mybAddedBtn') : (TRAIN_PICK && TRAIN_PICK.kind === 'add' ? t('train.swap.addBtn') : t('train.custom.swap'));
+  /* PAQUETE 694 (2026-12-07): dentro del recorrido de CAMBIAR
+     (modos swap / replace-add) el botón de la tarjeta dice
+     «Seleccionar» — «Cambiar» es solo el botón de ENTRADA al
+     recorrido (palabra de Ronald del 2026-12-07: «cambiar sería
+     uno y el otro seleccionar»). Y la ficha CON variantes
+     elegibles se identifica como PRINCIPAL (clase is-principal
+     y pastilla «Principal»): la estructura principal →
+     variantes se distingue a la vista en toda la hoja. En
+     «agregar» y en «warm» nada cambia. */
+  const swapMode = !!(TRAIN_PICK && (TRAIN_PICK.kind === 'swap' || TRAIN_PICK.kind === 'replace-add'));
+  const btn = inSession ? t('train.n09.mybAddedBtn') : (TRAIN_PICK && TRAIN_PICK.kind === 'add' ? t('train.swap.addBtn') : (swapMode ? t('train.swap.selectBtn') : t('train.custom.swap')));
+  const isPrincipal = swapMode && swapPickableVariants(ex).length > 0;
+  const principalTag = isPrincipal ? `<span class="swap-card-tag tag-principal">${esc(t('train.swap.principalTag'))}</span>` : '';
   const hasVarTag = (TRAIN_PICK && TRAIN_PICK.kind === 'add' && swapPickableVariants(ex).length) ? `<span class="swap-card-tag">${esc(t('train.forms.hasVariants'))}</span>` : '';
   const th = !ex.foto_url ? ytThumbOf(ex.video_youtube_url) : '';
-  const card = `<button type="button" class="swap-card${inSession ? ' is-added' : ''}" data-swap-pick="${esc(ex.id)}"${lockHard ? ' disabled aria-disabled="true"' : ''}>
+  const card = `<button type="button" class="swap-card${inSession ? ' is-added' : ''}${isPrincipal ? ' is-principal' : ''}" data-swap-pick="${esc(ex.id)}"${lockHard ? ' disabled aria-disabled="true"' : ''}>
     ${ex.foto_url ? `<img class="swap-card-img" src="${esc(ex.foto_url)}" alt="" loading="lazy">` : (th ? `<img class="swap-card-img" src="${esc(th)}" alt="" loading="lazy" data-yt-fb="swap" onerror="ytThumbErr(this)">` : '<span class="swap-card-img swap-card-noimg" aria-hidden="true"></span>')}
-    <span class="swap-card-main"><span class="swap-card-name">${esc(opts.nameOverride || libNameOf(ex))}</span>${sub ? `<span class="swap-card-sub">${esc(sub)}</span>` : ''}${tag}${hasVarTag}${inSession ? `<span class="swap-card-tag">${esc(t('train.pick.inSession'))}</span>` : ''}</span><span class="swap-card-btn">${esc(btn)}</span></button>`;
+    <span class="swap-card-main"><span class="swap-card-name">${esc(opts.nameOverride || libNameOf(ex))}</span>${sub ? `<span class="swap-card-sub">${esc(sub)}</span>` : ''}${tag}${principalTag}${hasVarTag}${inSession ? `<span class="swap-card-tag">${esc(t('train.pick.inSession'))}</span>` : ''}</span><span class="swap-card-btn">${esc(btn)}</span></button>`;
   /* AUTH-510: en «agregar», las formas elegibles de la ficha se
      pintan EN LA LISTA, tras su tarjeta — antes los nombres de las
      variantes no se veían y la única puerta era tocar la tarjeta
@@ -36932,12 +36944,17 @@ function swapVariantCardHTML(entry, v, vi) {
   const vTh = !vPhoto ? ytThumbOf((v && v.video_youtube_url) || entry.video_youtube_url) : '';
   const inner = `
     ${vPhoto ? `<img class="swap-card-img" src="${esc(vPhoto)}" alt="" loading="lazy">` : (vTh ? `<img class="swap-card-img" src="${esc(vTh)}" alt="" loading="lazy" data-yt-fb="swap" onerror="ytThumbErr(this)">` : '<span class="swap-card-img swap-card-noimg" aria-hidden="true"></span>')}
-    <span class="swap-card-main"><span class="swap-card-name">${esc(trainVariantSoloName(entry, v) || (libNameOf(entry) + ' — ' + libField(v, 'nombre')))}</span>${sub ? `<span class="swap-card-sub">${esc(sub)}</span>` : ''}<span class="swap-card-tag">${esc(t('train.swap.variantTag'))}</span></span>`;
+    <span class="swap-card-main"><span class="swap-card-name">${esc(trainVariantSoloName(entry, v) || (libNameOf(entry) + ' — ' + libField(v, 'nombre')))}</span>${sub ? `<span class="swap-card-sub">${esc(sub)}</span>` : ''}<span class="swap-card-tag tag-variant">${esc(t('train.swap.variantTag'))}</span></span>`;
   /* Elegible (decisión de Ronald 2026-10-30): la tarjeta ES el botón
-     y lleva el índice de la variante en data-swap-variant. */
+     y lleva el índice de la variante en data-swap-variant.
+     PAQUETE 694 (2026-12-07): esta tarjeta solo vive dentro del
+     recorrido de cambiar — su botón dice «Seleccionar» y la
+     tarjeta lleva el tratamiento de VARIANTE (is-variant:
+     sangría, borde de acento y pastilla punteada), el espejo
+     del PRINCIPAL (is-principal) de swapCardHTML. */
   if (SWAP_VARIANT_PICK && Number.isInteger(vi))
-    return `<button type="button" class="swap-card swap-card-variant" data-swap-variant="${vi}">${inner}<span class="swap-card-btn">${esc(t('train.custom.swap'))}</span></button>`;
-  return `<div class="swap-card swap-card-variant">${inner}</div>`;
+    return `<button type="button" class="swap-card swap-card-variant is-variant" data-swap-variant="${vi}">${inner}<span class="swap-card-btn">${esc(t('train.swap.selectBtn'))}</span></button>`;
+  return `<div class="swap-card swap-card-variant is-variant">${inner}</div>`;
 }
 /* AUTH-424: tarjeta de una FORMA concreta (base o variante) que SÍ
    se puede elegir al agregar/cambiar desde cualquier lista de la
@@ -36974,9 +36991,17 @@ function swapVariantPickCardHTML(entry, v, vi) {
      mismo puesto (incluso a una variante del mismo
      ejercicio) sigue permitido. */
   const inSession = !!(TRAIN_PICK && TRAIN_PICK.kind === 'add' && SWAP_EFF_FORMS && SWAP_EFF_FORMS.has(swapFormKey(entry.id, vi)));
-  const btn = inSession ? t('train.n09.mybAddedBtn') : (TRAIN_PICK && TRAIN_PICK.kind === 'warm' ? t('train.warm.pickBtn') : (TRAIN_PICK && TRAIN_PICK.kind === 'add' ? t('train.swap.addBtn') : t('train.custom.swap')));
-  const tag = v ? `<span class="swap-card-tag">${esc(t('train.swap.variantTag'))}</span>` : `<span class="swap-card-tag">${esc(t('plan.variantStd'))}</span>`;
-  return `<button type="button" class="swap-card swap-card-variant${inSession ? ' is-added' : ''}" data-swap-variant-pick="${esc(entry.id)}" data-swap-variant-vi="${vi}"${inSession ? ' disabled aria-disabled="true"' : ''}>
+  /* PAQUETE 694 (2026-12-07): en el recorrido de CAMBIAR (swap /
+     replace-add) el botón dice «Seleccionar» y las formas se
+     distinguen a la vista: la ESTÁNDAR lleva el tratamiento del
+     principal (is-std: borde fuerte y pastilla sólida) y cada
+     VARIANTE el suyo (is-variant: sangría y borde de acento,
+     pastilla punteada). En «agregar» («Agregar») y en «warm»
+     («Elegir») ni la palabra ni el tratamiento cambian. */
+  const swapMode = !!(TRAIN_PICK && (TRAIN_PICK.kind === 'swap' || TRAIN_PICK.kind === 'replace-add'));
+  const btn = inSession ? t('train.n09.mybAddedBtn') : (TRAIN_PICK && TRAIN_PICK.kind === 'warm' ? t('train.warm.pickBtn') : (TRAIN_PICK && TRAIN_PICK.kind === 'add' ? t('train.swap.addBtn') : (swapMode ? t('train.swap.selectBtn') : t('train.custom.swap'))));
+  const tag = v ? `<span class="swap-card-tag${swapMode ? ' tag-variant' : ''}">${esc(t('train.swap.variantTag'))}</span>` : `<span class="swap-card-tag${swapMode ? ' tag-std' : ''}">${esc(t('plan.variantStd'))}</span>`;
+  return `<button type="button" class="swap-card swap-card-variant${inSession ? ' is-added' : ''}${swapMode ? (v ? ' is-variant' : ' is-std') : ''}" data-swap-variant-pick="${esc(entry.id)}" data-swap-variant-vi="${vi}"${inSession ? ' disabled aria-disabled="true"' : ''}>
     ${photo ? `<img class="swap-card-img" src="${esc(photo)}" alt="" loading="lazy">` : (th ? `<img class="swap-card-img" src="${esc(th)}" alt="" loading="lazy" data-yt-fb="swap" onerror="ytThumbErr(this)">` : '<span class="swap-card-img swap-card-noimg" aria-hidden="true"></span>')}
     <span class="swap-card-main"><span class="swap-card-name">${esc(name)}</span>${sub ? `<span class="swap-card-sub">${esc(sub)}</span>` : ''}${tag}${inSession ? `<span class="swap-card-tag">${esc(t('train.pick.inSession'))}</span>` : ''}</span><span class="swap-card-btn">${esc(btn)}</span></button>`;
 }
@@ -36997,9 +37022,17 @@ function swapVariantPickCardHTML(entry, v, vi) {
    tocar una forma aplica el cambio por swapSheetApplyVariantPick. */
 function swapAddFormsHTML(entry) {
   const swapMode = !!(TRAIN_PICK && (TRAIN_PICK.kind === 'swap' || TRAIN_PICK.kind === 'replace-add'));
+  /* PAQUETE 694 (2026-12-07): en el recorrido de cambiar, la
+     cabecera del panel nombra al ejercicio como el PRINCIPAL
+     (pastilla sólida junto al título) cuyas formas se eligen
+     debajo: la estándar con su tratamiento y cada variante
+     con el suyo (swapVariantPickCardHTML). En «agregar» la
+     cabecera queda como estaba. */
   return `<div class="swap-forms">` +
     `<button type="button" class="swap-forms-back" data-swap-variants-back="1">‹ ${esc(t('train.forms.back'))}</button>` +
-    `<div class="swap-forms-title">${esc(libNameOf(entry))}</div>` +
+    (swapMode
+      ? `<div class="swap-forms-head"><div class="swap-forms-title">${esc(libNameOf(entry))}</div><span class="swap-card-tag tag-principal">${esc(t('train.swap.principalTag'))}</span></div>`
+      : `<div class="swap-forms-title">${esc(libNameOf(entry))}</div>`) +
     `<p class="swap-forms-q">${esc(t(swapMode ? 'train.forms.questionSwap' : 'train.forms.question'))}</p>` +
     swapVariantPickCardHTML(entry, null, -1) +
     swapPickableVariants(entry).map(x => swapVariantPickCardHTML(entry, x.v, x.vi)).join('') +
