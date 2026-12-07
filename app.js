@@ -40143,29 +40143,13 @@ function sessArticleClose() {
   const fl = $('sess-article-float'); if (fl) { fl.style.display = 'none'; fl.innerHTML = ''; }
   try { coverSync(); } catch {}
 }
-/* ── LA HOJA DEL MENSAJE (675): el texto completo del
-   mensaje del día tras su línea plegada, con el molde
-   de la hoja del artículo. El mensaje se deriva al
-   abrir (shareMsgRevealedFor de hoy), como en la
-   línea; sin mensaje revelado no se abre. ── */
-let SESS_MSG = null;
-function sessMsgOpen() {
-  const msg = shareMsgRevealedFor(todayISO()); if (!msg) return;
-  SESS_MSG = { icon: msg.icon || '🌟', text: msg.text };
-  sessMsgPaint();
-  const fl = $('sess-msg-float'); if (fl) fl.style.display = 'block';
-  try { coverSync(); } catch {}
-}
-function sessMsgPaint() {
-  const fl = $('sess-msg-float'); if (!fl || !SESS_MSG) return;
-  fl.innerHTML = `<div class="sf-art-head"><span class="sf-art-lab">${esc(t('sess.dayMsg'))}</span><button type="button" class="sf-art-x" data-sess-msg="close" aria-label="${esc(t('move.close'))}">✕</button></div>`
-    + `<div class="sf-msg"><span class="sf-msg-ic" aria-hidden="true">${esc(SESS_MSG.icon)}</span><span class="sf-msg-text">${esc(SESS_MSG.text)}</span></div>`;
-}
-function sessMsgClose() {
-  SESS_MSG = null;
-  const fl = $('sess-msg-float'); if (fl) { fl.style.display = 'none'; fl.innerHTML = ''; }
-  try { coverSync(); } catch {}
-}
+/* ── LA HOJA DEL MENSAJE (675) SE RETIRÓ con la 695
+   (2026-12-07): el mensaje del día nace desplegado en
+   la ventana (sessMsgHTML) por orden expresa de Ronald
+   y la hoja perdió su única puerta — fuera su estado
+   (SESS_MSG), sus funciones (sessMsgOpen/Paint/Close),
+   su oyente [data-sess-msg] y su flotante
+   (#sess-msg-float, retirado de index.html). ── */
 /* ═══ AUTH-531 · LAS REFLEXIONES Y LAS LECTURAS, GRABADAS
    (decisión de Ronald, 2026-11-20 12:37 CST: «Grabarlas con
    las voces de la app»): la Reflexión del panel y las
@@ -40598,6 +40582,28 @@ function sessDotTap(plan, key, si, viaVoice) {
       return;
     }
   }
+  /* 695 · LA ADOPCIÓN DE LA SUGERENCIA (molde de la de
+     AUTH-511 en sessWarmTap): la línea enseñó la carga de
+     la última vez en los círculos sin carga (.hist); al
+     MARCAR, esa carga entra en cada fila del tramo que
+     sigue sin la suya — el registro recibe lo que la
+     línea enseñó. Desmarcar no escribe nada; la fila que
+     ya trae su carga (la suya, la de la rueda o la del
+     dictado) no se toca. */
+  if (si >= fr) {
+    try {
+      const sugA = sessHistSuggest(exTap);
+      if (sugA && sugA.state === 'ok') {
+        for (let j = fr; j <= si; j++) {
+          const sj = chk.sets[j];
+          if (sj && !sessSetIsZero(exTap, sj) && String(sj.loadVal == null ? '' : sj.loadVal).trim() === '') {
+            const vA = sugA.loads[j] || sugA.maxLoad || '';
+            if (vA) sj.loadVal = vA;
+          }
+        }
+      }
+    } catch {}
+  }
   if (si >= fr) { for (let j = fr; j <= si; j++) { const sj = chk.sets[j]; if (sj && !sessSetIsZero(exTap, sj)) sessDotMark(sj); } }
   else { for (let j = si; j < fr; j++) { const s = chk.sets[j]; if (s && s.dot === true) delete s.dot; } }
   trainChecksPersist(plan.id);
@@ -40951,6 +40957,42 @@ function sessSetFace(s, ex) {
   if (trainTimedHasLoad(ex || null)) return { t: 'q' };
   return { t: 'num' };
 }
+/* ═══ 695 · LA SUGERENCIA DEL HISTORIAL PARA LOS CÍRCULOS
+   (corrección de Ronald, 2026-12-07 11:08 CST: «Los botones
+   rojos de ejecución no me traen la información de peso
+   según mi historial»): la vez pasada del EJERCICIO — la
+   regla de la 682 que la 695 adelanta a este escaneo
+   (trainLastTimeSession) — leída UNA vez por pintado, SOLO
+   lectura: pintar no escribe. Devuelve:
+   — null: los registros aún no cargaron (sin poblar): no
+     se afirma nada, ni siquiera «primera vez».
+   — { state:'none' }: leídos y sin NINGUNA sesión del
+     ejercicio en ninguna forma: primera vez verdadera.
+   — { state:'legacy', date, varName }: hay vez pasada
+     pero sin detalle de cargas (legado o sin series con
+     dato): no hay peso que enseñar y no se inventa.
+   — { state:'noloads', date, varName }: la vez pasada
+     trae detalle por serie pero NINGUNA carga (p. ej.
+     solo repeticiones): tampoco hay peso que enseñar.
+   — { state:'ok', date, varName, loads, maxLoad }: la
+     sesión con detalle; loads[i] es la carga de su serie
+     i en la unidad del visor (del canónico loadKg, como
+     las caras propias) y maxLoad su mayor carga — la
+     referencia honesta de la casa cuando una serie de la
+     sesión no trae la suya. varName anota la forma cuando
+     la sesión traída no es la de la vista. ═══ */
+function sessHistSuggest(ex) {
+  if (typeof MY_LOGS_ALL === 'undefined' || !Array.isArray(MY_LOGS_ALL)) return null;
+  let ses = null;
+  try { ses = trainLastTimeSession(ex, MY_LOGS_ALL, todayISO()); } catch {}
+  if (!ses) return { state: 'none' };
+  if (ses.legacy) return { state: 'legacy', date: ses.date, varName: ses.varName || null };
+  const loads = ses.sets.map(s => (s && typeof s.loadKg === 'number' && s.loadKg > 0) ? fmtMassVal(s.loadKg) : '');
+  let maxKg = null;
+  ses.sets.forEach(s => { if (s && typeof s.loadKg === 'number' && s.loadKg > 0 && (maxKg == null || s.loadKg > maxKg)) maxKg = s.loadKg; });
+  if (maxKg == null) return { state: 'noloads', date: ses.date, varName: ses.varName || null };
+  return { state: 'ok', date: ses.date, varName: ses.varName || null, loads, maxLoad: fmtMassVal(maxKg) };
+}
 function sessDotsHTML(curChk, ck, flowSt, ex) {
   if (!curChk || !Array.isArray(curChk.sets) || !curChk.sets.length) return '';
   if (curChk.done === true || (flowSt !== 'open' && flowSt !== 'paused')) return '';
@@ -40976,6 +41018,13 @@ function sessDotsHTML(curChk, ck, flowSt, ex) {
   if (SESS_VOICE.st === 'listening' && SESS_VOICE.ck === ck) {
     return `<div class="sf-listen"><div class="sf-listen-waves" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="sf-listen-t">${esc(t('sess.voice.listening', { n: SESS_VOICE.si + 1 }))}</div><div class="sf-listen-ej">${esc(t('sess.voice.example'))}</div><div class="sf-listen-row"><button type="button" class="sf-listen-btn cancel" data-sess-voice-cancel="1">${esc(t('form.cancel'))}</button><button type="button" class="sf-listen-btn done" data-sess-voice-done="1">${esc(t('sess.voice.doneBtn'))}</button></div></div>`;
   }
+  /* 695: la sugerencia del historial se lee UNA vez por
+     pintado (sessHistSuggest — solo lectura) y las banderas
+     de la línea: qSeen (algún círculo nació «?») y sugSeen
+     (alguno enseñó la carga traída) arman la anotación de
+     bajo de la fila al final del pintor. */
+  const histSug = sessHistSuggest(ex);
+  let qSeen = false, sugSeen = false;
   const dots = sets.map((s, si2) => {
     if (zeroF[si2]) return '';   /* AUTH-528: la serie en cero no pinta círculo */
     /* AUTH-502 · EL CÍRCULO QUE CUENTA: el anillo SVG del
@@ -41013,7 +41062,25 @@ function sessDotsHTML(curChk, ck, flowSt, ex) {
     const clsF = si2 === nextI ? 'next' : 'todo';
     if (face.t === 'load') return `<button type="button" class="sf-dot ${clsF}" data-sess-dot="${ck}:${si2}" aria-label="${esc(t('train.d.set'))} ${si2 + 1} · ${esc(face.v)} ${esc(UNIT_PREFS.mass)}"><span class="sf-dot-n">${esc(face.v)}</span><span class="sf-dot-u">${esc(String(UNIT_PREFS.mass).toUpperCase())}</span></button>`;
     if (face.t === 'sec') return `<button type="button" class="sf-dot ${clsF}" data-sess-dot="${ck}:${si2}" aria-label="${esc(t('train.d.set'))} ${si2 + 1} · ${esc(face.v)} ${esc(t('sess.face.secWord'))}"><span class="sf-dot-n">${esc(face.v)}</span><span class="sf-dot-u">${esc(t('sess.face.secU'))}</span></button>`;
-    if (face.t === 'q') return `<button type="button" class="sf-dot ${clsF} q" data-sess-dotq="${ck}:${si2}" aria-label="${esc(t('sess.face.noLoad', { n: si2 + 1 }))}"><span class="sf-dot-q">?</span></button>`;
+    if (face.t === 'q') {
+      qSeen = true;
+      /* 695: con historial con cargas, el círculo ENSEÑA la
+         carga de la última vez (la de su serie; sin la suya,
+         la mayor de la sesión) con la clase .hist y el gesto
+         de marcar de siempre — al marcar, sessDotTap ADOPTA
+         esa carga en la fila (la adopción vive allí, molde
+         de la de AUTH-511). Su aria lo dice entero: serie,
+         carga y «Última vez», con la forma anotada cuando la
+         sesión traída es de otra forma. Sin historial con
+         cargas, el «?» de AUTH-511 queda como estaba. */
+      const sugV = (histSug && histSug.state === 'ok') ? (histSug.loads[si2] || histSug.maxLoad || '') : '';
+      if (sugV) {
+        sugSeen = true;
+        const ariaH = `${t('train.d.set')} ${si2 + 1} · ${sugV} ${UNIT_PREFS.mass} · ${t('train.lastTime.card')}${histSug.varName ? ' · ' + histSug.varName : ''}`;
+        return `<button type="button" class="sf-dot ${clsF} hist" data-sess-dot="${ck}:${si2}" aria-label="${esc(ariaH)}"><span class="sf-dot-n">${esc(sugV)}</span><span class="sf-dot-u">${esc(String(UNIT_PREFS.mass).toUpperCase())}</span></button>`;
+      }
+      return `<button type="button" class="sf-dot ${clsF} q" data-sess-dotq="${ck}:${si2}" aria-label="${esc(t('sess.face.noLoad', { n: si2 + 1 }))}"><span class="sf-dot-q">?</span></button>`;
+    }
     return `<button type="button" class="sf-dot ${clsF}" data-sess-dot="${ck}:${si2}" aria-label="${esc(t('train.d.set'))} ${si2 + 1}">${si2 + 1}</button>`;
   }).join('');
   /* AUTH-489 · EL BOTONCITO «EDITAR» DE LA LÍNEA (orden de
@@ -41098,7 +41165,22 @@ function sessDotsHTML(curChk, ck, flowSt, ex) {
      desde aquí, como siempre. */
   const liveCd2 = sessCdOf(curChk);
   if (liveCd2) sessCdArm();
-  return `<div class="${rowCls}">${warmDots}${dots}${editBtn}${voiceBtn}</div>`;
+  /* 695 · LA ANOTACIÓN DE LA LÍNEA, solo cuando algún
+     círculo nació «?» (la única situación en la que el
+     historial tenía algo que decir aquí): si enseñó la
+     carga traída, la línea lo firma — «Última vez · {fecha}»
+     y la forma anotada si la sesión es de otra —; si hay
+     vez pasada sin cargas que enseñar, lo dice sin
+     inventar peso; y si no hay historial en ninguna
+     forma, «Primera vez» a secas, como mandó Ronald.
+     Sin círculos «?» la línea queda byte a byte como
+     siempre: ninguna anotación nace. */
+  let histCap = '';
+  if (sugSeen) histCap = `<div class="sf-histcap">${esc(t('train.lastTime.card'))} · ${esc(histShortDate(histSug.date))}${histSug.varName ? ' · ' + esc(histSug.varName) : ''}</div>`;
+  else if (qSeen && histSug && histSug.state === 'none') histCap = `<div class="sf-histcap">${esc(t('sess.face.firstTime'))}</div>`;
+  else if (qSeen && histSug && histSug.state === 'legacy') histCap = `<div class="sf-histcap">${esc(t('train.lastTime.card'))} · ${esc(histShortDate(histSug.date))} · ${esc(t('train.lastTime.legacy'))}${histSug.varName ? ' · ' + esc(histSug.varName) : ''}</div>`;
+  else if (qSeen && histSug && histSug.state === 'noloads') histCap = `<div class="sf-histcap">${esc(t('train.lastTime.card'))} · ${esc(histShortDate(histSug.date))}${histSug.varName ? ' · ' + esc(histSug.varName) : ''}</div>`;
+  return `<div class="${rowCls}">${warmDots}${dots}${editBtn}${voiceBtn}</div>` + histCap;
 }
 /* ═══ PAQUETE «APROXIMACIÓN EN CURSO» (2026-11-25) · LA
    PUERTA DE APROXIMACIÓN EN LA VISTA COMPLETA: la línea
@@ -41460,14 +41542,22 @@ function sessVoiceSheetSync() {
   const eb = sheet.querySelector('[data-voice-sheet-edit]');
   if (eb) eb.onclick = () => { const ck2 = SESS_VOICE.sheetCk; sessVoiceSheetClose(); try { sessPanelEditGo(ck2); } catch {} };
 }
-/* 675 · EL MENSAJE DEL DÍA, SOLO SU LÍNEA: una fila-botón
-   con el icono del mensaje, su rótulo y el «›» — sin el
-   texto (solo el nombre); el toque abre su hoja
-   (sessMsgOpen). Sin mensaje (antes del revelado de las
-   05:00) no se pinta nada, como siempre. */
+/* 695 · EL MENSAJE DEL DÍA NACE DESPLEGADO (corrección
+   expresa de Ronald, 2026-12-07 11:08 CST: «El botón de
+   mensaje debe nacer desplegado sin ocupar una página
+   nueva»): la tarjeta enseña su texto COMPLETO en línea,
+   sin tocar nada y sin hoja — excepción expresa a la
+   regla de nacer plegado, como el bloque QR de Inicio.
+   La hoja del mensaje de la 675 se retira con este
+   paquete: su única puerta era esta línea. Sin mensaje
+   (antes del revelado de las 05:00) no se pinta nada,
+   como siempre. La Reflexión de hoy NO comparte este
+   componente (su pintor es sessReflHTML, con su propia
+   hoja del artículo): queda como está — observación
+   anotada en el informe de la 695 para decisión suya. */
 function sessMsgHTML(msg) {
   if (!msg) return '';
-  return `<button type="button" class="sf-card sf-foldcard" data-sess-msg="open"><span class="sf-fold-ic" aria-hidden="true">${esc(msg.icon || '🌟')}</span><span class="sf-fold-lab">${esc(t('sess.dayMsg'))}</span><span class="sf-fold-gap" aria-hidden="true"></span><span class="sf-fold-chev" aria-hidden="true">›</span></button>`;
+  return `<div class="sf-card"><div class="sf-card-lab">${esc(msg.icon || '🌟')} ${esc(t('sess.dayMsg'))}</div><div class="sf-msg"><span class="sf-msg-text">${esc(msg.text)}</span></div></div>`;
 }
 /* AUTH-501 · LA FILA «VER CÓMO SE HACE» CON LA IMAGEN DE LA
    FICHA (diseño aprobado por Ronald el 2026-11-18): el botón de
@@ -41988,7 +42078,7 @@ function sessFullSync(run) {
   const cMin = sessCardioMin(run);   /* AUTH-482: el mismo total que la píldora — vivo + cardio incluido */
   const head = `<div class="sf-head"><span class="sess-pill-dot" aria-hidden="true"></span><span class="sf-training">${esc(t('sess.pillPlain'))}</span>${run.label ? `<span class="sf-day">${esc(run.label)}</span>` : ''}</div>`;
   const clockBlk = `<div class="sf-clockrow"><span class="sf-clock" id="sess-full-time">00:00:00</span>${sessTotalTagHTML()}</div>` + sessCardioLineHTML('sf-cardio', cMin);
-  const msgBlk = sessMsgHTML(msg);   /* 675: el mensaje es solo su línea plegada (sessMsgHTML); su hoja lo abre */
+  const msgBlk = sessMsgHTML(msg);   /* 695: el mensaje nace desplegado en su tarjeta (sessMsgHTML) — sin línea plegada ni hoja */
   const minBtn = `<button type="button" class="sf-min" data-sess-view="bar">⌄ ${esc(t('sess.minimize'))}</button>`;
   let sig, html;
   let l8On = false;   /* VISTA EN UNA PANTALLA · L8: la composición de cardio final pendiente a ≤740 px de alto lleva la hora total en la cabecera y no la fila del reloj grande — la clase la lee el CSS; esta función la pone y la quita en cada sincronización */
@@ -42938,16 +43028,9 @@ document.addEventListener('click', ev => {
     try { sessArticlePaint(); } catch {}
   }
 });
-/* La hoja del mensaje (675): abrir desde su línea y
-   cerrar viven en su propio oyente, molde del de la
-   hoja del artículo. */
-document.addEventListener('click', ev => {
-  const b = (ev.target && ev.target.closest) ? ev.target.closest('[data-sess-msg]') : null;
-  if (!b) return;
-  const act = b.dataset.sessMsg;
-  if (act === 'open') { try { sessMsgOpen(); } catch {} }
-  else if (act === 'close') { try { sessMsgClose(); } catch {} }
-});
+/* La hoja del mensaje (675) y su oyente [data-sess-msg]
+   se retiraron con la 695: el mensaje nace desplegado
+   (sessMsgHTML) y ya no hay hoja que abrir ni cerrar. */
 /* ═══ AUTH-425 · LA BARRA FINA DEL ENTRENO, RETIRADA
    (orden de Ronald, 2026-11-12 11:00 CST: «Quita la barra de
    arriba, ya la tenemos bien hecha abajo»): la barra fina de
@@ -50845,6 +50928,31 @@ function progCloseAnnounceHTML(dc) {
    como la vez pasada, sin detalle. El
    día propio de la ventana (excludeIso) no cuenta: su sesión aún
    no es «la vez pasada». */
+/* ═══ 695 · LA REGLA DE LA 682 LLEGA A ESTE ESCANEO (decisión
+   de Ronald del 2026-12-04, aprobada el 2026-12-06; la 695 la
+   adelanta a la superficie de la sesión en vivo): la última vez
+   es la del EJERCICIO y la forma se anota, no separa. El filtro
+   de exclusión D2 se sustituye SOLO AQUÍ por la preferencia en
+   dos fases del informe de la 682 (§1.2): primero las sesiones
+   de la forma de la vista; si no hay ninguna con detalle, la
+   más reciente del ejercicio en cualquier forma, con su forma
+   anotada (trainHistVarName, §1.3 de la 682). El respaldo
+   legado F-37 se conserva tal cual, con la misma preferencia:
+   manda el detalle (de la vista primero), luego el legado (de
+   la vista primero). Los otros dos escaneos D2
+   (trainHistLoadsRows y progSessionsOf) NO se tocan: son el
+   alcance restante de la 682, en su turno. ═══ */
+function trainHistVarName(varsH, ev) {
+  if (!varsH) return null;
+  if (Number.isInteger(ev)) {
+    if (ev < 0 || ev >= varsH.length) return null;
+    const v = varsH[ev];
+    if (v && v.es_estandar) return t('train.lastTime.stdForm');
+    const nm = v ? libField(v, 'nombre') : '';
+    return nm || null;
+  }
+  return t('train.lastTime.stdForm');
+}
 function trainLastTimeSession(ex, allLogs, excludeIso) {
   const id = ex && ex.exerciseId ? String(ex.exerciseId) : null;
   const name = ex && !id ? String(ex.name || '') : null;
@@ -50853,11 +50961,11 @@ function trainLastTimeSession(ex, allLogs, excludeIso) {
   const varsH = entryH && Array.isArray(entryH.variantes) && entryH.variantes.length ? entryH.variantes : null;
   const stdIdx = varsH ? varsH.findIndex(v => v && v.es_estandar) : -1;
   const viEx = ex && Number.isInteger(ex.variantIndex) ? ex.variantIndex : null;
-  const viewKeyH = trainHistFormKey(varsH, viEx);   /* D2: la forma de la vista */
+  const viewKeyH = trainHistFormKey(varsH, viEx);   /* 682: la forma de la vista manda la preferencia */
   /* F-37: la búsqueda ordena ELLA MISMA por fecha descendente;
      no depende del orden de carga de MY_LOGS_ALL. */
   const logs = (Array.isArray(allLogs) ? [...allLogs] : []).sort((a, b) => String((b && b.date) || '').localeCompare(String((a && a.date) || '')));
-  let legacyFallback = null;
+  let detView = null, detAny = null, legView = null, legAny = null;
   for (const log of logs) {
     if (!log || (excludeIso && log.date === excludeIso)) continue;
     const st = trainLogStatus(log);
@@ -50868,19 +50976,22 @@ function trainLastTimeSession(ex, allLogs, excludeIso) {
       const match = id ? (e.exerciseId != null && String(e.exerciseId) === id)
         : (e.exerciseId == null && e.name != null && String(e.name) === name);
       if (!match) continue;
-      /* D2 (sustituye a la regla reunida de AUTH-509): la
-         sesión solo cuenta si es de ESTA forma — su clave de
-         forma es la de la vista (exerciseId + variantIndex,
-         con la estándar en -1). */
+      /* 682 (sustituye al filtro D2 en este escaneo): la sesión
+         cuenta siempre; su forma decide la FASE de la
+         preferencia y, si no es la de la vista, su anotación. */
       const ev = varsH ? (Number.isInteger(e.variantIndex) ? e.variantIndex : null) : null;
-      if (trainHistFormKey(varsH, ev) !== viewKeyH) continue;
-      const varName = null;   /* D2: la sesión siempre es de esta forma; ya no hay procedencia que etiquetar */
+      const isView = trainHistFormKey(varsH, ev) === viewKeyH;
+      const varName = isView ? null : trainHistVarName(varsH, ev);
       const sets = Array.isArray(e.sets) ? e.sets : null;
       /* F-37: una aparición v1 sin series NO tapa la búsqueda:
-         se recuerda como respaldo y se sigue hacia atrás hasta
-         dar con una anterior CON series (misma regla de
-         variantes); solo si no hay ninguna vale el respaldo. */
-      if (!sets) { if (!legacyFallback) legacyFallback = { legacy: true, date: log.date }; continue; }
+         se recuerda como respaldo (en su fase) y se sigue hacia
+         atrás hasta dar con una anterior CON series; solo si no
+         hay ninguna con detalle vale el respaldo. */
+      if (!sets) {
+        const leg = { legacy: true, date: log.date, varName };
+        if (isView) { if (!legView) legView = leg; } else if (!legAny) legAny = leg;
+        continue;
+      }
       /* AUTH-417: una serie por tiempo con su tiempo hecho
          ES una serie con dato (sin esto, la sesión de la plancha
          sería invisible como «vez pasada»). */
@@ -50890,13 +51001,15 @@ function trainLastTimeSession(ex, allLogs, excludeIso) {
            respaldo, igual que la aparición v1 de F-37 — no tapa
            la búsqueda de una anterior con detalle, pero si no
            hay ninguna, ella ES la vez pasada, sin detalle. */
-        if (!legacyFallback) legacyFallback = { legacy: true, date: log.date };
+        const leg = { legacy: true, date: log.date, varName };
+        if (isView) { if (!legView) legView = leg; } else if (!legAny) legAny = leg;
         continue;
       }
-      return { legacy: false, date: log.date, sets: withData, varName };
+      const det = { legacy: false, date: log.date, sets: withData, varName };
+      if (isView) { if (!detView) detView = det; } else if (!detAny) detAny = det;
     }
   }
-  return legacyFallback;
+  return detView || detAny || legView || legAny;
 }
 /* La carga TAL COMO QUEDÓ REGISTRADA: lo tecleado con su unidad
    verdadera (loadOriginal + loadUnitOriginal — el mismo par que

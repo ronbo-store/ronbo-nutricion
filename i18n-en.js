@@ -3978,7 +3978,7 @@ export default {
   'sess.cardioIncl': 'includes {min} min of cardio',
   'sess.edit': 'Edit', 'sess.reflTag': 'REFLECTION', 'sess.listenShort': 'read it or listen',
   'sess.voice.btn': 'Dictate the set by voice', 'sess.warmSet': 'Warm-up set',
-  'sess.face.noLoad': 'Set {n} with no load — tap to choose the weight', 'sess.face.warmNoLoad': 'Warm-up set {n} with no load — tap to choose the weight', 'sess.face.secU': 'SEC', 'sess.face.secWord': 'seconds',
+  'sess.face.noLoad': 'Set {n} with no load — tap to choose the weight', 'sess.face.warmNoLoad': 'Warm-up set {n} with no load — tap to choose the weight', 'sess.face.firstTime': 'First time', 'sess.face.secU': 'SEC', 'sess.face.secWord': 'seconds',
   'sess.voice.listening': '🎙 Listening… dictate your set {n}', 'sess.voice.example': 'Say: “twelve reps, sixty-five pounds”', 'sess.voice.doneBtn': 'Done',
   'sess.voice.heard': '🎙 I heard: {parts}', 'sess.voice.repsN': '{n} repetitions', 'sess.voice.rep1': '1 repetition', 'sess.voice.bodyweight': 'bodyweight',
   'sess.voice.loaded': 'Set {n} loaded and checked ✓', 'sess.voice.fix': 'Did I get it wrong? Tap Edit and fix it as always', 'sess.voice.chipSet': 'Set {n}',
