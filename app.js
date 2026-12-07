@@ -39324,13 +39324,24 @@ function sessPillSync(run) {
        entrada y sin estado de flujo (la
        app se reabrió a mitad de ejercicio), la píldora
        ofrece «Seguir»: el ejercicio sigue en curso, con
-       su tiempo bancado esperando en la marca. */
+       su tiempo bancado esperando en la marca.
+       ADDENDUM 695 (Ronald, 2026-12-07, sobre su captura
+       de la sesión): las etiquetas de esta máquina se
+       corrigen a lo literal en las TRES caras de la
+       ventana de la sesión (completa, píldora y barra) —
+       con entrada y sin estado de flujo el reloj del
+       ejercicio va en 0:00, nada ha empezado, y el botón
+       dice «▶ Iniciar» (train.flow.start, el mismo gesto
+       data-pill-resume: la lógica no cambia); en pausa
+       dice «▶ Continuar» (train.flow.continue). «▶ Seguir»
+       (train.flow.resume) queda solo en la tarjeta del
+       día, fuera de la ventana de la sesión. */
     let btn;
     if (!curChk) btn = `<button type="button" class="sp-btn ini" data-pill-start="${ck}">${esc(t('train.flow.start'))}</button>`;
     else if (flowSt === 'closing') btn = `<span class="sp-how">${esc(t('train.flow.howWas'))}</span>` + (flowHasData(curChk) ? `<span class="sp-faces">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="sp-face" data-pill-face="${ck}:${n}" aria-label="${esc(t('train.flow.band.' + n))} · ${esc(t('train.flow.face.' + n))}"><img src="${FLOW_FACE_URLS[n - 1]}" alt="" loading="lazy" onerror="this.remove()"></button>`).join('')}</span>` : '');
-    else if (flowSt === 'paused') btn = `<button type="button" class="sp-btn ini" data-pill-resume="${ck}">${esc(t('train.flow.resume'))}</button><button type="button" class="sp-btn fin" data-pill-finish="${ck}">${esc(t('train.flow.finish'))}</button>`;
+    else if (flowSt === 'paused') btn = `<button type="button" class="sp-btn ini" data-pill-resume="${ck}">${esc(t('train.flow.continue'))}</button><button type="button" class="sp-btn fin" data-pill-finish="${ck}">${esc(t('train.flow.finish'))}</button>`;
     else if (flowSt === 'open') btn = `<button type="button" class="sp-btn stop" data-pill-pause="${ck}">${esc(t('train.flow.pause'))}</button><button type="button" class="sp-btn fin" data-pill-finish="${ck}">${esc(t('train.flow.finish'))}</button>`;
-    else btn = `<button type="button" class="sp-btn ini" data-pill-resume="${ck}">${esc(t('train.flow.resume'))}</button>`;
+    else btn = `<button type="button" class="sp-btn ini" data-pill-resume="${ck}">${esc(t('train.flow.start'))}</button>`;
     /* AUTH-456 · LA PASTILLA DEL EJERCICIO (variante B
        de Ronald): junto a los botones de la fila, el
        tiempo del ejercicio de ahora en corto. Nace solo
@@ -39622,9 +39633,9 @@ function sessBarSync(run) {
     let btns;
     if (!curChk) btns = `<button type="button" class="sb-ico ini" data-pill-start="${ck}" aria-label="${esc(wordOf('train.flow.start'))}" title="${esc(wordOf('train.flow.start'))}"><span aria-hidden="true">▶</span></button>`;
     else if (flowSt === 'closing') btns = flowHasData(curChk) ? `<button type="button" class="sb-how" data-sess-view="pill">${esc(t('train.flow.howWas'))} ›</button>` : '';
-    else if (flowSt === 'paused') btns = `<button type="button" class="sb-ico stop" data-pill-resume="${ck}" aria-label="${esc(wordOf('train.flow.resume'))}" title="${esc(wordOf('train.flow.resume'))}"><span aria-hidden="true">▶</span></button><button type="button" class="sb-ico fin" data-pill-finish="${ck}" aria-label="${esc(t('sess.barFinish'))}" title="${esc(t('sess.barFinish'))}"><span aria-hidden="true">✓</span></button>`;
+    else if (flowSt === 'paused') btns = `<button type="button" class="sb-ico stop" data-pill-resume="${ck}" aria-label="${esc(wordOf('train.flow.continue'))}" title="${esc(wordOf('train.flow.continue'))}"><span aria-hidden="true">▶</span></button><button type="button" class="sb-ico fin" data-pill-finish="${ck}" aria-label="${esc(t('sess.barFinish'))}" title="${esc(t('sess.barFinish'))}"><span aria-hidden="true">✓</span></button>`;
     else if (flowSt === 'open') btns = `<button type="button" class="sb-ico stop" data-pill-pause="${ck}" aria-label="${esc(wordOf('train.flow.pause'))}" title="${esc(wordOf('train.flow.pause'))}"><span aria-hidden="true">⏸</span></button><button type="button" class="sb-ico fin" data-pill-finish="${ck}" aria-label="${esc(t('sess.barFinish'))}" title="${esc(t('sess.barFinish'))}"><span aria-hidden="true">✓</span></button>`;
-    else btns = `<button type="button" class="sb-ico ini" data-pill-resume="${ck}" aria-label="${esc(wordOf('train.flow.resume'))}" title="${esc(wordOf('train.flow.resume'))}"><span aria-hidden="true">▶</span></button>`;
+    else btns = `<button type="button" class="sb-ico ini" data-pill-resume="${ck}" aria-label="${esc(wordOf('train.flow.start'))}" title="${esc(wordOf('train.flow.start'))}"><span aria-hidden="true">▶</span></button>`;
     const clock = curChk && flowSt !== 'closing'
       ? `<span class="sb-clock"><span class="sess-bar-exclock">⏱ 0:00</span></span>` : '';
     html = `${amp}${clock}<span class="sb-name">${esc(curName)}</span>${btns}`;
@@ -41871,9 +41882,9 @@ function sessFullSync(run) {
     else if (flowSt === 'closing') acts = flowHasData(curChk)
       ? `<div class="sf-howwas">${esc(t('train.flow.howWas'))}</div><div class="sf-faces">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="sf-face" data-pill-face="${ck}:${n}" aria-label="${esc(t('train.flow.band.' + n))} · ${esc(t('train.flow.face.' + n))}"><img src="${FLOW_FACE_URLS[n - 1]}" alt="" loading="lazy" onerror="this.remove()"></button>`).join('')}</div>`
       : `<div class="sf-howwas">${esc(t('train.flow.doneMsg'))}</div>`;
-    else if (flowSt === 'paused') acts = `<div class="sf-btnrow sf-row3"><button type="button" class="sf-btn ini" data-pill-resume="${ck}">${esc(t('train.flow.resume'))}</button><button type="button" class="sf-btn fin" data-pill-finish="${ck}">${esc(t('train.flow.finish'))}</button>${quitBtn}</div>`;
+    else if (flowSt === 'paused') acts = `<div class="sf-btnrow sf-row3"><button type="button" class="sf-btn ini" data-pill-resume="${ck}">${esc(t('train.flow.continue'))}</button><button type="button" class="sf-btn fin" data-pill-finish="${ck}">${esc(t('train.flow.finish'))}</button>${quitBtn}</div>`;
     else if (flowSt === 'open') acts = `<div class="sf-btnrow sf-row3"><button type="button" class="sf-btn stop" data-pill-pause="${ck}">${esc(t('train.flow.pause'))}</button><button type="button" class="sf-btn fin" data-pill-finish="${ck}">${esc(t('train.flow.finish'))}</button>${quitBtn}</div>`;
-    else acts = `<div class="sf-btnrow sf-row2"><button type="button" class="sf-btn ini" data-pill-resume="${ck}">${esc(t('train.flow.resume'))}</button>${quitBtn}</div>`;
+    else acts = `<div class="sf-btnrow sf-row2"><button type="button" class="sf-btn ini" data-pill-resume="${ck}">${esc(t('train.flow.start'))}</button>${quitBtn}</div>`;
     const goalSec = sessGoalSec(st.eff[st.cur].ex, curChk);   /* AUTH-516: el total asignado del ejercicio en curso, si es por tiempo */
     const goalBlk = goalSec > 0 ? `<span class="sf-goal">· ${esc(t('sess.timeGoal', { t: sessFmtExClock(goalSec * 1000) }))}</span>` : '';
     const exState = flowSt === 'paused'
