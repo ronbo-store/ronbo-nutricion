@@ -9026,3 +9026,16 @@ body.swap-sheet-open #students-live-strip{display:none !important}
 .pl-ex-row.is-grp { box-shadow: inset 4px 0 0 #0fb5a3; }
 
 .pl-ex-grpchip[hidden] { display: none; }
+
+/* 692 · selector de ingredientes con búsqueda (la lista de
+   resultados cuelga de la caja, sobre el formulario), anuncio
+   de las comidas planificadas en Inicio y línea de cobertura
+   del día en el planificador. */
+.rcp-ing-pick { flex: 1 1 auto; min-width: 0; position: relative; }
+.rcp-ing-pick input { width: 100%; }
+.rcp-ing-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; background: #ffffff; border: 1.5px solid #0d9488; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.25); max-height: 264px; overflow-y: auto; padding: 4px; }
+.rcp-ing-opt { display: block; width: 100%; min-height: 44px; text-align: left; background: none; border: none; border-radius: 8px; font: inherit; font-size: 15px; padding: 10px 12px; cursor: pointer; color: #0f172a; }
+.rcp-ing-opt:hover, .rcp-ing-opt:active { background: rgba(13,148,136,.14); }
+.rcp-ing-none { margin: 8px 10px; }
+.plan-today-line { margin: 8px 0 2px; font-size: 14.5px; line-height: 1.45; }
+.plan-day-totals { margin: 10px 14px 12px; font-size: 13.5px; font-weight: 600; color: #475569; }
