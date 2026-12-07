@@ -3921,6 +3921,7 @@ export default {
      del recorrido de nacimiento y de la línea de quitados. */
   'train.flow.start': '▶ Start',
   'train.flow.resume': '▶ Keep going',
+  'train.flow.continue': '▶ Continue',
   'train.flow.finish': 'Finish exercise',
   'train.flow.inCourse': '● In progress',
   'train.flow.howWas': 'How was it?',
