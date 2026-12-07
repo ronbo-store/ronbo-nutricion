@@ -25493,7 +25493,7 @@ const FOOD_REF = [
   { id: 'yema', fdc: 172184, es: 'Yema de huevo', en: 'Egg yolk', re: /^(yemas?( de huevo)?|egg yolks?)$/, per100: { kcal: 322, prot: 15.9, carb: 3.6, sugar: 0.6, fat: 26.5 }, measures: { unidad: 17 } },
   { id: 'huevo', fdc: 171287, es: 'Huevo entero', en: 'Whole egg', re: /^(huevos?( enteros?)?|eggs?|whole eggs?)$/, per100: { kcal: 143, prot: 12.6, carb: 0.7, sugar: 0.4, fat: 9.5 }, measures: { unidad: 50 } },
   { id: 'leche', fdc: 171265, es: 'Leche entera', en: 'Whole milk', re: /^(leche( entera)?|whole milk|milk)$/, per100: { kcal: 61, prot: 3.2, carb: 4.8, sugar: 5.0, fat: 3.2 }, measures: { taza: 244, cucharada: 15 } },
-  { id: 'yogur-griego', fdc: 330137, es: 'Yogur griego natural', en: 'Greek yogurt, plain, nonfat', re: /^(yogur(t)?( griego)?( natural)?( sin grasa)?|greek yogurt( plain)?( nonfat)?)$/, per100: { kcal: 61, prot: 10.3, carb: 3.6, sugar: 3.3, fat: 0.4 }, measures: { unidad: 170 } },
+  { id: 'yogur-griego', fdc: 330137, es: 'Yogur griego natural', en: 'Greek yogurt, plain, nonfat', re: /^(yogur(t)?( griego)?( natural)?( sin grasa)?|greek yogurt( plain)?( nonfat)?)$/, per100: { kcal: 61, prot: 10.3, carb: 3.6, sugar: 3.3, fat: 0.4 }, measures: { unidad: 170, cucharada: 15 } },
   { id: 'cheddar', fdc: 170899, es: 'Queso cheddar', en: 'Cheddar cheese', re: /^(queso cheddar|cheddar( cheese)?)$/, per100: { kcal: 410, prot: 24.2, carb: 2.1, sugar: 0.3, fat: 33.8 }, measures: { rebanada: 28 } },
   { id: 'mozzarella', fdc: 170847, es: 'Queso mozzarella', en: 'Mozzarella cheese', re: /^(queso mozzarella|mozzarella( cheese)?)$/, per100: { kcal: 254, prot: 24.3, carb: 2.8, sugar: 1.1, fat: 15.9 }, measures: { rebanada: 28 } },
   { id: 'mantequilla', fdc: 173410, es: 'Mantequilla', en: 'Butter', re: /^(mantequilla( con sal)?|butter)$/, per100: { kcal: 717, prot: 0.8, carb: 0.1, sugar: 0.1, fat: 81.1 }, measures: { cucharada: 14.2 } },
@@ -25503,7 +25503,7 @@ const FOOD_REF = [
   { id: 'tortilla-harina', fdc: 175037, es: 'Tortilla de harina', en: 'Flour tortilla', re: /^(tortillas? de harina|flour tortillas?)$/, per100: { kcal: 306, prot: 8.2, carb: 49.4, sugar: 3.7, fat: 8.0 }, measures: { unidad: 49 } },
   { id: 'arroz-integral', fdc: 169704, es: 'Arroz integral cocido', en: 'Brown rice, cooked', re: /^(arroz integral|brown rice)$/, per100: { kcal: 123, prot: 2.7, carb: 25.6, sugar: 0.2, fat: 1.0 }, measures: { taza: 202 } },
   { id: 'arroz', fdc: 168878, es: 'Arroz blanco cocido', en: 'White rice, cooked', re: /^(arroz( blanco)?|white rice)$/, per100: { kcal: 130, prot: 2.7, carb: 28.2, sugar: 0.0, fat: 0.3 }, measures: { taza: 158 } },
-  { id: 'avena', fdc: 173904, es: 'Avena en hojuelas (seca)', en: 'Oats, dry', re: /^(avena( en hojuelas)?( seca)?|oats?|oatmeal)$/, per100: { kcal: 379, prot: 13.2, carb: 67.7, sugar: 1.0, fat: 6.5 }, measures: { taza: 81 } },
+  { id: 'avena', fdc: 173904, es: 'Avena en hojuelas (seca)', en: 'Oats, dry', re: /^(avena( en hojuelas)?( seca)?|oats?|oatmeal)$/, per100: { kcal: 379, prot: 13.2, carb: 67.7, sugar: 1.0, fat: 6.5 }, measures: { taza: 81, cucharada: 5.1 } },
   { id: 'pasta', fdc: 169751, es: 'Pasta cocida', en: 'Pasta, cooked', re: /^(pasta|espaguetis?|spaghetti|fideos)$/, per100: { kcal: 157, prot: 5.8, carb: 30.6, sugar: 0.6, fat: 0.9 }, measures: { taza: 124 } },
   { id: 'papa', fdc: 170438, es: 'Papa hervida', en: 'Potato, boiled', re: /^(papas?|potato(es)?)$/, per100: { kcal: 87, prot: 1.9, carb: 20.1, sugar: 0.9, fat: 0.1 }, measures: { unidad: 136, taza: 156 } },
   { id: 'batata', fdc: 170134, es: 'Batata / camote', en: 'Sweet potato', re: /^(batata|camote|boniato|sweet potato)$/, per100: { kcal: 90, prot: 2.0, carb: 20.7, sugar: 6.5, fat: 0.2 }, measures: { unidad: 114 } },
@@ -25539,8 +25539,39 @@ const FOOD_REF = [
   { id: 'cafe', fdc: 171890, es: 'Café negro', en: 'Coffee, brewed', re: /^(cafe( negro| solo)?|coffee( black)?|espresso|americano)$/, per100: { kcal: 1, prot: 0.1, carb: 0.0, sugar: 0.0, fat: 0.0 }, measures: { taza: 237 } },
   { id: 'almendras', fdc: 170567, es: 'Almendras', en: 'Almonds', re: /^(almendras?|almonds?)$/, per100: { kcal: 579, prot: 21.2, carb: 21.6, sugar: 4.4, fat: 49.9 }, measures: { unidad: 1.2, taza: 143 } },
   { id: 'hummus', fdc: 174289, es: 'Hummus', en: 'Hummus', re: /^(hummus)$/, per100: { kcal: 237, prot: 7.8, carb: 15.0, sugar: 0.6, fat: 17.8 }, measures: { cucharada: 15, taza: 246 } },
-  { id: 'elote', fdc: 168525, es: 'Elote / maíz dulce cocido', en: 'Sweet corn, cooked', re: /^(elote|maiz( dulce)?|corn( on the cob)?|sweet corn|mazorca|choclo)$/, per100: { kcal: 96, prot: 3.4, carb: 21.0, sugar: 4.5, fat: 1.5 }, measures: { unidad: 89, taza: 149 } },
+  { id: 'elote', fdc: 168525, es: 'Elote / maíz dulce cocido', en: 'Sweet corn, cooked', re: /^(elote|maiz( dulce)?|corn( on the cob)?|sweet corn|mazorca|choclo)$/, per100: { kcal: 96, prot: 3.4, carb: 21.0, sugar: 4.5, fat: 1.5 }, measures: { unidad: 89, taza: 149, lata: 432 } },
   { id: 'pepino', fdc: 168409, es: 'Pepino', en: 'Cucumber', re: /^(pepino|cucumber)$/, per100: { kcal: 15, prot: 0.6, carb: 3.6, sugar: 1.7, fat: 0.1 }, measures: { unidad: 301 } },
+  /* 693 · LOS 17 QUE FALTABAN (verificados ausentes del selector en
+     la pasada real de recetas de Ronald, 2026-12-07): valores por
+     100 g de USDA FoodData Central (la ficha viaja en `fdc`), salvo
+     la proteína whey, cuya fuente es la etiqueta del fabricante
+     (Six Star 100% Whey Protein Plus, chocolate: 1 scoop de 47 g =
+     180 kcal · P 30 · C 8 · azúcares 2 · G 3 → por 100 g los de
+     abajo; sin ficha FDC, por eso no lleva `fdc`). Equivalentes:
+     patas 1 unidad = 35 g (dato del propio registro de Ronald:
+     3 patas = 105 g); waffle 1 unidad = 35 g (su etiqueta: 2 = 70 g);
+     cebolla crujiente 1 cucharada = 3.5 g (etiqueta: 2 cdas = 7 g);
+     leche en polvo 1 cucharada = 10 g (2 cdas = 20 g, el dato que
+     la propia app registró de su NIDO; sus valores USDA de leche
+     entera en polvo coinciden con esa etiqueta: 99 kcal / 20 g);
+     salvado 1 cucharada = 3.6 g (taza USDA de 58 g ÷ 16). */
+  { id: 'patas-pollo', fdc: 2706085, es: 'Patas de pollo', en: 'Chicken feet', re: /^(patas? de pollo|chicken feet)$/, per100: { kcal: 215, prot: 19.4, carb: 0.2, sugar: 0.0, fat: 14.6 }, measures: { unidad: 35 } },
+  { id: 'caldo-pollo', fdc: 174536, es: 'Caldo de pollo', en: 'Chicken broth', re: /^(caldo de pollo|chicken (broth|stock))$/, per100: { kcal: 6, prot: 0.6, carb: 0.4, sugar: 0.4, fat: 0.2 }, measures: { taza: 240 } },
+  { id: 'salsa-tomate', fdc: 170054, es: 'Salsa de tomate', en: 'Tomato sauce', re: /^(salsa de tomate|tomato sauce)$/, per100: { kcal: 24, prot: 1.2, carb: 5.3, sugar: 3.6, fat: 0.3 } },
+  { id: 'ensalada-mezcla', fdc: 2709792, es: 'Ensalada mezcla', en: 'Mixed salad greens', re: /^(ensalada( mezcla| mixta)?|mixed salad greens|spring mix)$/, per100: { kcal: 21, prot: 1.3, carb: 3.4, sugar: 1.0, fat: 0.2 } },
+  { id: 'higado-res', fdc: 168627, es: 'Hígado de res', en: 'Beef liver', re: /^(higado( de res| encebollado)?|beef liver)$/, per100: { kcal: 175, prot: 26.5, carb: 5.2, sugar: 0.0, fat: 4.7 } },
+  { id: 'champinones', fdc: 169251, es: 'Champiñones', en: 'Mushrooms', re: /^(champinones|setas|hongos|mushrooms?)$/, per100: { kcal: 22, prot: 3.1, carb: 3.3, sugar: 2.0, fat: 0.3 } },
+  { id: 'salvado-trigo', fdc: 169722, es: 'Salvado de trigo', en: 'Wheat bran', re: /^(salvado( de trigo)?|wheat bran)$/, per100: { kcal: 216, prot: 15.6, carb: 64.5, sugar: 0.4, fat: 4.3 }, measures: { cucharada: 3.6 } },
+  { id: 'bacon-pavo', fdc: 2706136, es: 'Bacon de pavo', en: 'Turkey bacon', re: /^(bacon de pavo|tocino de pavo|turkey bacon)$/, per100: { kcal: 253, prot: 13.3, carb: 4.8, sugar: 0.0, fat: 20.0 } },
+  { id: 'leche-polvo', fdc: 170876, es: 'Leche en polvo deslactosada', en: 'Lactose-free powdered milk', re: /^(leche en polvo( deslactosada)?|powdered milk|dry milk)$/, per100: { kcal: 496, prot: 26.3, carb: 38.4, sugar: 38.4, fat: 26.7 }, measures: { cucharada: 10 } },
+  { id: 'proteina-whey', es: 'Proteína whey en polvo', en: 'Whey protein powder', re: /^(proteina whey( en polvo)?|proteina en polvo|whey( protein)?( powder)?)$/, per100: { kcal: 383, prot: 63.8, carb: 17.0, sugar: 4.3, fat: 6.4 }, measures: { scoop: 47 } },
+  { id: 'arandanos', fdc: 171711, es: 'Arándanos azules', en: 'Blueberries', re: /^(arandanos( azules)?|blueberr(y|ies))$/, per100: { kcal: 57, prot: 0.7, carb: 14.5, sugar: 10.0, fat: 0.3 } },
+  { id: 'harina-almendras', fdc: 2139131, es: 'Harina de almendras', en: 'Almond flour', re: /^(harina de almendras?|almond flour)$/, per100: { kcal: 600, prot: 20.0, carb: 20.0, sugar: 6.7, fat: 53.3 } },
+  { id: 'tilapia', fdc: 175177, es: 'Tilapia', en: 'Tilapia', re: /^(tilapia)$/, per100: { kcal: 128, prot: 26.2, carb: 0.0, sugar: 0.0, fat: 2.7 } },
+  { id: 'waffles', fdc: 175038, es: 'Waffles', en: 'Waffles', re: /^(waffles?|gofres?)$/, per100: { kcal: 285, prot: 6.5, carb: 43.0, sugar: 4.9, fat: 9.7 }, measures: { unidad: 35 } },
+  { id: 'cebolla-crujiente', fdc: 2250465, es: 'Cebolla crujiente', en: 'Crispy fried onions', re: /^(cebolla crujiente|cebollas? crujientes|crispy( fried)? onions?|french( fried)? onions?)$/, per100: { kcal: 643, prot: 0.0, carb: 42.9, sugar: 0.0, fat: 50.0 }, measures: { cucharada: 3.5 } },
+  { id: 'cottage-sin-grasa', fdc: 172181, es: 'Queso cottage sin grasa', en: 'Fat-free cottage cheese', re: /^(queso cottage sin grasa|queso cottage 0 ?%|fat ?free cottage cheese|nonfat cottage cheese)$/, per100: { kcal: 72, prot: 10.3, carb: 6.7, sugar: 1.9, fat: 0.3 } },
+  { id: 'fresa-congelada', fdc: 168173, es: 'Fresa congelada', en: 'Frozen strawberries', re: /^(fresas? congeladas?|frozen strawberr(y|ies))$/, per100: { kcal: 35, prot: 0.4, carb: 9.1, sugar: 4.6, fat: 0.1 } },
 ];
 
 /* Limpieza previa a la coincidencia: quita la medida inicial
@@ -27172,10 +27203,20 @@ function recipeFilter(list, pattern, q, book) {
   const nq = acNorm(q || '');
   return (list || []).filter(r => {
     /* 692 · «Mis recetas»: no es una etiqueta de la receta sino
-       la autoría — solo los documentos propios de la persona. */
+       la autoría — solo los documentos propios de la persona.
+       693 · LA CAUSA DE QUE NO FILTRARA: el catálogo entero (las
+       1.130 de los libros y las de la casa) se sembró bajo la
+       cuenta del propietario, así que la autoría sola le devolvía
+       las 1.172. «Mías» = creadas por la cuenta Y no importadas
+       de un libro (ni «book» ni origen «libro»): para el
+       propietario son sus recetas propias (28 vivas al construir:
+       las 17 de la casa + las 11 que dictó); para cualquier otra
+       cuenta, sus creaciones, que nunca traen libro. No se toca
+       ningún dato del catálogo. */
     if (pattern === 'mine') {
       const me = (typeof auth !== 'undefined' && auth.currentUser && auth.currentUser.uid) || null;
       if (!me || r.ownerUid !== me) return false;
+      if (r.book || r.valuesOrigin === 'libro') return false;
     } else if (pattern && pattern !== 'all' && !recipeTags(r).has(pattern)) return false;
     /* AUTH-467: el filtro por libro/categoría convive con el de
        dieta; sin libro elegido (o 'all') no acota nada. */
@@ -27444,14 +27485,14 @@ function recipesRenderList() {
     const title = (r.title && (r.title[L] || r.title.es || r.title.en)) || '';
     const ings = Array.isArray(r.ings) ? r.ings : null;
     const ingHtml = ings
-      ? ings.map(g => `<li>${esc(L === 'en' ? (g.nameEn || g.name || '') : (g.name || ''))} — ${esc(String(g.grams))} g</li>`).join('')
-      : ((((r.ingredients || {})[L]) || []).map(it => `<li>${esc(it.name || '')}${it.qty ? ' — ' + esc(String(it.qty)) + ' ' + esc(it.unit || '') : ''}</li>`).join(''));
+      ? ings.map(g => `<li>${esc(L === 'en' ? (g.nameEn || g.name || '') : (g.name || ''))} — ${esc(g.unit && g.unit !== 'g' && g.qty != null ? String(g.qty) + ' ' + recipesUnitLabel(g.unit, g.qty) : String(g.grams) + ' g')}</li>`).join('')
+      : ((((r.ingredients || {})[L]) || []).map(it => `<li>${esc(it.name || '')}${it.qty ? ' — ' + esc(String(it.qty)) + ' ' + esc(it.unit && it.unit !== 'g' ? recipesUnitLabel(it.unit, it.qty) : (it.unit || '')) : ''}</li>`).join(''));
     const steps = ((r.steps || {})[L]) || [];
     const serv = RECIPES_UI.servings[r.id] || 1;
     return `<article class="rcp-card">
       ${r.photoUrl ? `<img class="rcp-photo" src="${esc(r.photoUrl)}" alt="" loading="lazy">` : `<div class="rcp-photo rcp-photo-ph" aria-hidden="true">🍽️</div>`}
       <h3 class="rcp-title">${esc(title)}${r.status !== 'publicada' ? ` <span class="rcp-pending">${esc(t('recipes.pending'))}</span>` : ''}</h3>
-      <p class="rcp-tags">${tags.map(x => `<span class="rcp-tag">${esc(t('recipes.' + x))}</span>`).join('')}${r.timeMin ? `<span class="rcp-tag">⏱ ${esc(String(r.timeMin))} ${esc(t('recipes.min'))}</span>` : ''}${r.valuesOrigin === 'libro' ? `<span class="rcp-tag rcp-origin">${esc(t('recipes.originBookTag'))}</span>` : ''}</p>
+      <p class="rcp-tags">${tags.map(x => `<span class="rcp-tag">${esc(t('recipes.' + x))}</span>`).join('')}${r.timeMin ? `<span class="rcp-tag">⏱ ${esc(String(r.timeMin))} ${esc(t('recipes.min'))}</span>` : ''}${(r.servings && Number(r.servings) > 1) ? `<span class="rcp-tag">${esc(t('recipes.yieldsChip', { n: String(r.servings) }))}</span>` : ''}${r.valuesOrigin === 'libro' ? `<span class="rcp-tag rcp-origin">${esc(t('recipes.originBookTag'))}</span>` : ''}</p>
       <p class="rcp-vals">${esc(t('recipes.perServing'))}: <b>${esc(String(v.kcal))} kcal</b> · P ${esc(rcpMacroTxt(v, 'prot'))} g · C ${esc(rcpMacroTxt(v, 'carb'))} g · ${esc(t('recipes.sugar'))} ${esc(rcpMacroTxt(v, 'azuc'))} g · ${esc(t('recipes.fat'))} ${esc(rcpMacroTxt(v, 'gras'))} g${v.fiber ? `<br>${esc(t('recipes.fiber'))}: ${v.fiber.full ? esc(String(v.fiber.val)) + ' g' : '≥ ' + esc(String(v.fiber.val)) + ' g — ' + esc(t('recipes.fiberPartialShort'))}` : ''}</p>
       <p class="rcp-sec">${esc(t('recipes.ingredients'))}</p>
       <ul class="rcp-ings">${ingHtml}</ul>
@@ -27498,7 +27539,7 @@ function recipesServingsStep(btn, delta) {
    sale de las comidas preparadas (los anclas de la casa); los
    valores se calculan en vivo con recipeCompute. — */
 let REC_ANCHORS = null;
-let REC_FORM = null; // {ings:[{refId, grams}]}
+let REC_FORM = null; // 693: {ings:[{refId, qty, unit}], servings} — las filas expresan el TOTAL de la receta; el rendimiento divide al guardar.
 async function recipesAnchors() {
   if (REC_ANCHORS) return REC_ANCHORS;
   const byKey = new Map();
@@ -27526,7 +27567,10 @@ async function recipesAnchors() {
     }
   } catch {}
   for (const p of FOOD_REF) {
-    put({ refId: p.id, libKey: null, name: p.es, nameEn: p.en, per100: { kcal: p.per100.kcal, prot: p.per100.prot, carb: p.per100.carb, sugar: p.per100.sugar, fat: p.per100.fat, fiber: null }, family: null, allergens: [] });
+    /* 693: el ancla lleva también los equivalentes de la tabla
+       (measures) — el selector de unidad del formulario solo
+       ofrece las unidades que el ingrediente elegido declara. */
+    put({ refId: p.id, libKey: null, name: p.es, nameEn: p.en, per100: { kcal: p.per100.kcal, prot: p.per100.prot, carb: p.per100.carb, sugar: p.per100.sugar, fat: p.per100.fat, fiber: null }, family: null, allergens: [], measures: p.measures || null });
   }
   REC_ANCHORS = [...byKey.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
   return REC_ANCHORS;
@@ -27538,7 +27582,7 @@ async function recipesFormShow() {
      buscándolo en el selector con búsqueda (recipesFormIngsPaint);
      preseleccionar el primero de la paleta guardaba recetas con
      un ingrediente que la persona nunca tocó. */
-  REC_FORM = { ings: [{ refId: '', grams: 100 }] };
+  REC_FORM = { ings: [{ refId: '', qty: 100, unit: 'g' }], servings: 1 };
   box.style.display = '';
   const pro = (typeof IS_OWNER !== 'undefined' && IS_OWNER === true) ||
     (typeof NUTRI !== 'undefined' && NUTRI.myProfile && NUTRI.myProfile.status === 'aprobado');
@@ -27548,6 +27592,7 @@ async function recipesFormShow() {
     <label>${esc(t('recipes.fTitleEn'))}<input type="text" id="rcp-title-en" maxlength="90"></label>
     <label>${esc(t(pro ? 'recipes.fPhotoOpt' : 'recipes.fPhoto'))}<input type="url" id="rcp-photo" placeholder="https://…"></label>
     <label>${esc(t('recipes.fTime'))}<input type="number" id="rcp-time" min="0" max="600" step="1" value="15"></label>
+    <label>${esc(t('recipes.fYield'))}<input type="number" id="rcp-yield" min="1" max="100" step="1" value="1"></label>
     <div id="rcp-form-ings"></div>
     <button type="button" class="btn-secondary btn-sm" id="rcp-add-ing">${esc(t('recipes.addIng'))}</button>
     <p class="rcp-vals" id="rcp-form-totals"></p>
@@ -27558,7 +27603,8 @@ async function recipesFormShow() {
       <button type="button" class="btn-secondary" id="rcp-cancel">${esc(t('recipes.cancel'))}</button>
     </div>
   </div>`;
-  const a0 = $('rcp-add-ing'); if (a0) a0.onclick = () => { REC_FORM.ings.push({ refId: '', grams: 50 }); recipesFormIngsPaint(); };
+  const a0 = $('rcp-add-ing'); if (a0) a0.onclick = () => { REC_FORM.ings.push({ refId: '', qty: 50, unit: 'g' }); recipesFormIngsPaint(); };
+  const y0 = $('rcp-yield'); if (y0) y0.oninput = () => { REC_FORM.servings = Math.min(100, Math.max(1, Math.round(Number(y0.value) || 1))); recipesFormTotals(); };
   const s0 = $('rcp-save'); if (s0) s0.onclick = recipesFormSave;
   const c0 = $('rcp-cancel'); if (c0) c0.onclick = () => { box.style.display = 'none'; box.innerHTML = ''; REC_FORM = null; };
   /* AUTH-582 (P4): las acciones del formulario viven en el pie
@@ -27572,6 +27618,27 @@ async function recipesFormShow() {
   if (sv2) { const prevS = sv2.onclick; sv2.onclick = async e => { if (prevS) await prevS(e); if (!REC_FORM) p4FootClear('food-recipes'); }; }
   recipesFormIngsPaint();
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+/* 693 · UNIDADES POR FILA: el formulario ofrece gramos y, solo si
+   el ingrediente elegido declara el equivalente en su measures,
+   unidad / cucharada / lata / scoop. La conversión a gramos usa
+   ese equivalente; sin equivalente NO se convierte ni se inventa:
+   la fila no cuenta (recipesFormIngs la descarta, como descarta
+   la fila sin ingrediente). */
+const RCP_FORM_UNITS = ['unidad', 'cucharada', 'lata', 'scoop'];
+function recipesFormUnitList(a) {
+  const out = ['g'];
+  if (a && a.measures) for (const u of RCP_FORM_UNITS) if (a.measures[u]) out.push(u);
+  return out;
+}
+function recipesUnitLabel(u, qty) {
+  const many = qty != null && Number(qty) !== 1;
+  if (u === 'g') return t('recipes.uGram');
+  if (u === 'unidad') return t(many ? 'recipes.uUnits' : 'recipes.uUnit');
+  if (u === 'cucharada') return t(many ? 'recipes.uTbsps' : 'recipes.uTbsp');
+  if (u === 'lata') return t(many ? 'recipes.uCans' : 'recipes.uCan');
+  if (u === 'scoop') return t('recipes.uScoop');
+  return String(u || '');
 }
 function recipesFormIngsPaint() {
   const wrap = $('rcp-form-ings'); if (!wrap || !REC_FORM) return;
@@ -27587,13 +27654,15 @@ function recipesFormIngsPaint() {
      (lo que se guarda es exactamente lo que se ve elegido). */
   wrap.innerHTML = REC_FORM.ings.map((row, i) => {
     const sel = anchors.find(a => keyOf(a) === row.refId) || null;
+    const units = recipesFormUnitList(sel);
+    const cur = units.includes(row.unit) ? row.unit : 'g';
     return `<div class="rcp-ing-row">
     <div class="rcp-ing-pick">
       <input type="search" data-rcp-q="${i}" placeholder="${esc(t('recipes.searchIng'))}" value="${esc(sel ? nameOf(sel) : '')}" autocomplete="off" aria-label="${esc(t('recipes.searchIng'))}">
       <div class="rcp-ing-list" data-rcp-list="${i}" style="display:none"></div>
     </div>
-    <input type="number" data-rcp-grams="${i}" min="1" max="2000" step="1" value="${esc(String(row.grams))}" aria-label="${esc(t('recipes.fGrams'))}">
-    <span class="rcp-g">g</span>
+    <input type="number" data-rcp-qty="${i}" min="0" max="5000" step="any" value="${esc(String(row.qty))}" aria-label="${esc(t('recipes.fQty'))}">
+    <select class="rcp-unit" data-rcp-unit="${i}" aria-label="${esc(t('recipes.fUnit'))}">${units.map(u => `<option value="${u}"${u === cur ? ' selected' : ''}>${esc(recipesUnitLabel(u))}</option>`).join('')}</select>
     <button type="button" class="rcp-ing-x" data-rcp-del="${i}" aria-label="✕">✕</button>
   </div>`;
   }).join('');
@@ -27612,6 +27681,14 @@ function recipesFormIngsPaint() {
       const a = anchors.find(x => keyOf(x) === row.refId);
       const inp = wrap.querySelector(`[data-rcp-q="${b.dataset.rcpPick}"]`);
       if (inp && a) inp.value = nameOf(a);
+      /* 693: si la unidad elegida no existe para el ingrediente
+         nuevo, la fila vuelve a gramos y su selector se reconstruye
+         con las unidades de ESTE ingrediente. */
+      if (a) {
+        if (row.unit !== 'g' && !(a.measures && a.measures[row.unit])) row.unit = 'g';
+        const usel = wrap.querySelector(`[data-rcp-unit="${b.dataset.rcpPick}"]`);
+        if (usel) usel.innerHTML = recipesFormUnitList(a).map(u => `<option value="${u}"${u === row.unit ? ' selected' : ''}>${esc(recipesUnitLabel(u))}</option>`).join('');
+      }
       list.style.display = 'none';
       recipesFormTotals();
     });
@@ -27626,7 +27703,8 @@ function recipesFormIngsPaint() {
       paintList(i, inp.value);
     });
   });
-  wrap.querySelectorAll('[data-rcp-grams]').forEach(inp => inp.oninput = () => { REC_FORM.ings[Number(inp.dataset.rcpGrams)].grams = Math.max(0, Number(inp.value) || 0); recipesFormTotals(); });
+  wrap.querySelectorAll('[data-rcp-qty]').forEach(inp => inp.oninput = () => { REC_FORM.ings[Number(inp.dataset.rcpQty)].qty = Math.max(0, Number(inp.value) || 0); recipesFormTotals(); });
+  wrap.querySelectorAll('[data-rcp-unit]').forEach(sel => sel.onchange = () => { REC_FORM.ings[Number(sel.dataset.rcpUnit)].unit = sel.value; recipesFormTotals(); });
   wrap.querySelectorAll('[data-rcp-del]').forEach(b => b.onclick = () => { REC_FORM.ings.splice(Number(b.dataset.rcpDel), 1); recipesFormIngsPaint(); });
   recipesFormTotals();
 }
@@ -27634,17 +27712,38 @@ function recipesFormIngs() {
   const anchors = REC_ANCHORS || [];
   const find = key => anchors.find(a => (a.refId || a.libKey || a.name) === key);
   return (REC_FORM ? REC_FORM.ings : [])
-    .map(row => { const a = find(row.refId); if (!a) return null; return { ...a, grams: Math.max(0, Number(row.grams) || 0) }; })
+    .map(row => {
+      const a = find(row.refId); if (!a) return null;
+      /* 693: la cantidad de la fila se convierte a gramos con el
+         equivalente de la unidad elegida; la fila con unidad SIN
+         equivalente en el ingrediente no cuenta (no se inventa la
+         conversión) — es la fila que antes se borraba en silencio
+         por llevar los gramos vacíos: ahora PERSISTE porque su
+         unidad trae el peso. */
+      const qty = Math.max(0, Number(row.qty) || 0);
+      let grams = qty;
+      if (row.unit && row.unit !== 'g') {
+        const eq = a.measures && a.measures[row.unit];
+        if (!eq) return null;
+        grams = qty * eq;
+      }
+      return { ...a, grams, qty, unit: row.unit || 'g' };
+    })
     .filter(g => g && g.grams > 0);
 }
 function recipesFormTotals() {
   const el = $('rcp-form-totals'); if (!el) return;
   const ings = recipesFormIngs();
-  const fake = { ings };
-  const v = recipeValues(fake);
-  el.textContent = ings.length
-    ? `${t('recipes.totals')}: ${v.kcal} kcal · P ${v.prot} g · C ${v.carb} g · G ${v.gras} g${v.fiber ? ' · ' + t('recipes.fiber') + ' ' + (v.fiber.full ? '' : '≥ ') + v.fiber.val + ' g' : ''}`
-    : t('recipes.totals') + ': —';
+  if (!ings.length) { el.textContent = t('recipes.totals') + ': —'; return; }
+  const fib = v => v.fiber ? ' · ' + t('recipes.fiber') + ' ' + (v.fiber.full ? '' : '≥ ') + v.fiber.val + ' g' : '';
+  const line = v => `${v.kcal} kcal · P ${v.prot} g · C ${v.carb} g · G ${v.gras} g`;
+  const whole = recipeValues({ ings });
+  const N = Math.max(1, Math.round(Number((REC_FORM && REC_FORM.servings) || 1)));
+  if (N <= 1) { el.textContent = `${t('recipes.totals')}: ${line(whole)}${fib(whole)}`; return; }
+  /* 693: con rendimiento, el formulario muestra el TOTAL de la
+     receta y lo que queda POR PORCIÓN — que es lo que se guarda. */
+  const per = recipeValues({ ings: ings.map(g => ({ ...g, grams: g.grams / N })) });
+  el.textContent = `${t('recipes.totalsWhole')}: ${line(whole)} — ${t('recipes.totals')}: ${line(per)}${fib(per)}`;
 }
 async function recipesFormSave() {
   const box = $('recipes-form'); if (!box || !REC_FORM) return;
@@ -27658,26 +27757,36 @@ async function recipesFormSave() {
   const photoUrl = (($('rcp-photo') || {}).value || '').trim();
   if (!isOwner && !photoUrl) { toast(t('recipes.needPhoto'), true); return; }
   const stepsSplit = id => ((($(id) || {}).value || '').split('\n').map(s => s.trim()).filter(Boolean));
-  const vals = recipeValues({ ings });
+  /* 693 · RENDIMIENTO: las filas expresan el TOTAL de la receta;
+     lo que se guarda es POR PORCIÓN (gramos y cantidad divididos
+     entre el rendimiento, a 1 decimal) y «servings» lleva el
+     rendimiento — así recipeValues, la tarjeta y «Registrar»
+     siguen leyendo por porción sin tocar a ningún consumidor, y
+     las recetas de siempre (sin rendimiento) quedan en 1. */
+  const N = Math.max(1, Math.min(100, Math.round(Number((REC_FORM && REC_FORM.servings) || 1))));
+  const r1 = x => Math.round(x * 10) / 10;
+  const ingsTotal = ings;
+  const ingsPer = ingsTotal.map(g => ({ ...g, grams: r1(g.grams / N), qty: r1(g.qty / N) }));
+  const vals = recipeValues({ ings: ingsPer });
   const allergens = [...new Set(ings.flatMap(g => g.allergens || []))].sort();
   const data = {
     ownerUid: me,
     scope: isNutri && !isOwner ? 'privada' : 'general',
     status: (isOwner || isNutri) ? 'publicada' : 'pendiente',
     title: { es: titleEs, en: titleEn },
-    ings,
+    ings: ingsPer,
     ingredients: {
-      es: ings.map(g => ({ name: g.name, qty: g.grams, unit: 'g' })),
-      en: ings.map(g => ({ name: g.nameEn || g.name, qty: g.grams, unit: 'g' }))
+      es: ingsPer.map(g => ({ name: g.name, qty: g.qty, unit: g.unit })),
+      en: ingsPer.map(g => ({ name: g.nameEn || g.name, qty: g.qty, unit: g.unit }))
     },
     steps: { es: stepsSplit('rcp-steps-es'), en: stepsSplit('rcp-steps-en') },
     timeMin: Math.max(0, Math.round(Number((($('rcp-time') || {}).value)) || 0)),
-    servings: 1,
+    servings: N,
     macrosPerServing: { kcal: vals.kcal, prot: vals.prot, carb: vals.carb, azuc: vals.azuc, gras: vals.gras },
     fiber: vals.fiber ? vals.fiber.val : null,
-    cov: (() => { const c = recipeCompute(ings); return { fiber: c.covF, sugar: c.covS }; })(),
+    cov: (() => { const c = recipeCompute(ingsPer); return { fiber: c.covF, sugar: c.covS }; })(),
     allergens,
-    restrictions: recipeDeriveRestrictions(ings),
+    restrictions: recipeDeriveRestrictions(ingsPer),
     goalTags: recipeGoalTags(vals.kcal),
     createdAt: serverTimestamp(), updatedAt: serverTimestamp()
   };
@@ -27859,6 +27968,7 @@ function rcpfPaint(r) {
   const title = (r.title && (r.title[L] || r.title.es || r.title.en)) || '';
   const meta = [];
   if (r.timeMin) meta.push(`⏱ ${r.timeMin} ${t('recipes.min')}`);
+  if (r.servings && Number(r.servings) > 1) meta.push(t('recipes.yieldsChip', { n: String(r.servings) }));
   if (f.prepMin != null) meta.push(`${t('recipes.prep')}: ${f.prepMin} ${t('recipes.min')}`);
   if (f.cookMin != null) meta.push(`${t('recipes.cook')}: ${f.cookMin} ${t('recipes.min')}`);
   if (pick(f.difficulty)) meta.push(pick(f.difficulty));
