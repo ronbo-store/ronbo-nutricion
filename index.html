@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261206-clase-sel">
+<link rel="stylesheet" href="styles.css?v=20261206-wa-voz">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -739,6 +739,23 @@
     </div>
     <button type="button" class="back-row" id="aierr-sheet-back">‹ <span data-i18n="pendact.back">Back</span></button>
     <div id="aierr-sheet-body"></div>
+  </div>
+
+  <!-- PAQUETE 691: pantalla propia del panel de administración
+       de WhatsApp (solo administrador): redactar y enviar o
+       programar mensajes (texto, nota de voz, foto, video) a las
+       personas con consentimiento, con la categoría y el costo
+       estimados antes de enviar, y el registro de envíos con el
+       costo del mes. La pintan waAdmOpen / waAdmPaint (app.js);
+       con volver siempre visible, como manda la regla de
+       navegación de la casa. -->
+  <div class="pend-float" id="waadm-float" style="display:none" role="dialog">
+    <div class="pend-head">
+      <h2><span id="waadm-sheet-title"></span></h2>
+      <button type="button" class="pend-close" id="waadm-sheet-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <button type="button" class="back-row" id="waadm-sheet-back">‹ <span data-i18n="pendact.back">Back</span></button>
+    <div id="waadm-sheet-body"></div>
   </div>
 
   <!-- «Métricas» (candidato AUTH-591, orden de Ronald 2026-11-24
@@ -3816,7 +3833,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261206-clase-sel"></script>
+<script type="module" src="app.js?v=20261206-wa-voz"></script>
 
 </body>
 </html>
