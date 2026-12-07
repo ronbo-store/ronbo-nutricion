@@ -47,7 +47,14 @@ const COMMS_SYSTEM_KEYS = ['welcome', 'trainer', 'eval', 'meals', 'membership', 
      de entreno — fija del sistema (desactivar sí, borrar no), con
      sus textos editables aquí como las demás; su envío lo hará el
      despertador del Worker cuando el paquete completo se apruebe. */
-  'daySummary'];
+  'daySummary',
+  /* 692 (2026-12-07): la plantilla del plan de alimentación —
+     «Tu menú de la semana está listo», la equivalente de
+     planLoaded para la comida, con su marca {mealPlanSummary}
+     (la semana de comidas de la persona) y {weekOf}. Fija del
+     sistema como las demás; sus textos viven en el mismo
+     documento de plantillas y se editan aquí. */
+  'mealPlanLoaded'];
 const COMMS_CAP = 450; /* tope prudente bajo el límite ~500/día del buzón (§4.6) */
 let COMMS = null;
 
@@ -296,6 +303,19 @@ const COMMS_DAY_SUMMARY_SAMPLE = {
     exercises: 'Squat — 4 × 8-10\nLeg press — 3 × 12\nRomanian deadlift — 3 × 10\nCalf raises — 4 × 15',
     link: 'https://fit.ronbo.store/?dia=2026-11-11' }
 };
+/* 692: las marcas propias del plan de alimentación
+   ({mealPlanSummary}, {weekOf}) en la VISTA PREVIA de
+   Comunicaciones — un ejemplo con la forma exacta que compone
+   el Worker desde el menú vigente de la persona (día por día:
+   comida — plato), para que el propietario vea la plantilla
+   tal cual saldrá. El correo real lo compone el Worker con el
+   menú de cada destinatario. */
+const COMMS_MEAL_PLAN_SAMPLE = {
+  es: { weekOf: 'lunes 8 de diciembre de 2026',
+    summary: 'Tu menú en resumen\nLunes: Desayuno — Avena con plátano · Almuerzo — Sopa de patas de pollo · Cena — Pollo desmenuzado con ensalada\nMartes: Desayuno — Huevos revueltos · Almuerzo — Carne molida con arroz · Cena — Hígado encebollado' },
+  en: { weekOf: 'Monday, December 8, 2026',
+    summary: 'Your meals at a glance\nMonday: Breakfast — Oatmeal with banana · Lunch — Chicken feet soup · Dinner — Shredded chicken with salad\nTuesday: Breakfast — Scrambled eggs · Lunch — Ground beef with rice · Dinner — Liver with onions' }
+};
 const PS_WD_SHOW = {
   es: ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
   en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -362,8 +382,10 @@ function commsFillPreview(tpl, lang, u, plan) {
   const pt = plan ? (plan.title || '') : '';
   const ps = plan ? commsPlanSummary(plan, lang) : (COMMS_PLAN_SUMMARY_SAMPLE[lang] || '');
   const ds = COMMS_DAY_SUMMARY_SAMPLE[lang] || COMMS_DAY_SUMMARY_SAMPLE.en;
+  const mp = COMMS_MEAL_PLAN_SAMPLE[lang] || COMMS_MEAL_PLAN_SAMPLE.en;
   const fill = x => x.split('{name}').join(name).split('{trainerName}').join(tn).split('{trainer}').join(tn).split('{planTitle}').join(pt).split('{planSummary}').join(ps)
-    .split('{dayLabel}').join(ds.dayLabel).split('{dayDate}').join(ds.dayDate).split('{exercises}').join(ds.exercises).split('{link}').join(ds.link);
+    .split('{dayLabel}').join(ds.dayLabel).split('{dayDate}').join(ds.dayDate).split('{exercises}').join(ds.exercises).split('{link}').join(ds.link)
+    .split('{mealPlanSummary}').join(mp.summary).split('{weekOf}').join(mp.weekOf);
   return { subject: fill(subj), body: fill(s) };
 }
 
