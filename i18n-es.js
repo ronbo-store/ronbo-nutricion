@@ -3918,6 +3918,7 @@ export default {
      del recorrido de nacimiento y de la línea de quitados. */
   'train.flow.start': '▶ Iniciar',
   'train.flow.resume': '▶ Seguir',
+  'train.flow.continue': '▶ Continuar',
   'train.flow.finish': 'Finalizar ejercicio',
   'train.flow.inCourse': '● En curso',
   'train.flow.howWas': '¿Qué tal fue?',
@@ -3975,7 +3976,7 @@ export default {
   'sess.cardioIncl': 'incluye {min} min de cardio',
   'sess.edit': 'Editar', 'sess.reflTag': 'REFLEXIÓN', 'sess.listenShort': 'leerlo o escucharlo',
   'sess.voice.btn': 'Dictar la serie por voz', 'sess.warmSet': 'Serie de aproximación',
-  'sess.face.noLoad': 'Serie {n} sin carga — toca para elegir el peso', 'sess.face.warmNoLoad': 'Aproximación {n} sin carga — toca para elegir el peso', 'sess.face.secU': 'SEG', 'sess.face.secWord': 'segundos',
+  'sess.face.noLoad': 'Serie {n} sin carga — toca para elegir el peso', 'sess.face.warmNoLoad': 'Aproximación {n} sin carga — toca para elegir el peso', 'sess.face.firstTime': 'Primera vez', 'sess.face.secU': 'SEG', 'sess.face.secWord': 'segundos',
   'sess.voice.listening': '🎙 Te escucho… dicta tu serie {n}', 'sess.voice.example': 'Di: «doce repeticiones, sesenta y cinco libras»', 'sess.voice.doneBtn': 'Listo',
   'sess.voice.heard': '🎙 Escuché: {parts}', 'sess.voice.repsN': '{n} repeticiones', 'sess.voice.rep1': '1 repetición', 'sess.voice.bodyweight': 'peso corporal',
   'sess.voice.loaded': 'Serie {n} cargada y marcada ✓', 'sess.voice.fix': '¿Lo entendí mal? Toca Editar y corrígelo como siempre', 'sess.voice.chipSet': 'Serie {n}',
