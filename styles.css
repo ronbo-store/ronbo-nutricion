@@ -6289,6 +6289,9 @@ body.swap-sheet-open .asst-fab { display: none !important; }
 .rcp-step { width: 48px; height: 48px; border-radius: 50%; border: 2px solid #0d9488; background: transparent; color: inherit; font-size: 24px; font-weight: 800; cursor: pointer; line-height: 1; }
 .rcp-serv { font-weight: 800; min-width: 86px; text-align: center; }
 .rcp-actions .btn-main { min-height: 48px; padding: 0 18px; }
+/* 696: la puerta «Editar» de la tarjeta vive en la misma fila de
+   acciones — misma altura de toque que su botón principal (48 px). */
+.rcp-actions .btn-secondary { min-height: 48px; padding: 0 18px; }
 #btn-recipe-new { width: 100%; min-height: 48px; margin-top: 6px; }
 .rcp-form label { display: block; font-weight: 700; margin: 10px 0 4px; }
 .rcp-form input, .rcp-form textarea, .rcp-form select { width: 100%; min-height: 44px; font-size: 16px; margin-top: 4px; }

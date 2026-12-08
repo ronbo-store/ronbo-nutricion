@@ -25562,6 +25562,14 @@ const FOOD_REF = [
   { id: 'higado-res', fdc: 168627, es: 'Hígado de res', en: 'Beef liver', re: /^(higado( de res| encebollado)?|beef liver)$/, per100: { kcal: 175, prot: 26.5, carb: 5.2, sugar: 0.0, fat: 4.7 } },
   { id: 'champinones', fdc: 169251, es: 'Champiñones', en: 'Mushrooms', re: /^(champinones|setas|hongos|mushrooms?)$/, per100: { kcal: 22, prot: 3.1, carb: 3.3, sugar: 2.0, fat: 0.3 } },
   { id: 'salvado-trigo', fdc: 169722, es: 'Salvado de trigo', en: 'Wheat bran', re: /^(salvado( de trigo)?|wheat bran)$/, per100: { kcal: 216, prot: 15.6, carb: 64.5, sugar: 0.4, fat: 4.3 }, measures: { cucharada: 3.6 } },
+  /* 696: el salvado de avena faltaba (solo existía el de trigo y
+     la búsqueda «salvado de avena» no devolvía nada — verificado
+     en vivo 2026-12-08). Valores por 100 g consultados EN VIVO en
+     la API de USDA FoodData Central el 2026-12-08: SR Legacy
+     168872 «Oat bran, raw» (246 kcal · P 17.3 · C 66.22 · azúc
+     1.45 · G 7.03, redondeados al decimal de la tabla);
+     cucharada = 5.9 g (taza USDA de 94 g ÷ 16). */
+  { id: 'salvado-avena', fdc: 168872, es: 'Salvado de avena', en: 'Oat bran', re: /^(salvado de avena|oat bran)$/, per100: { kcal: 246, prot: 17.3, carb: 66.2, sugar: 1.5, fat: 7.0 }, measures: { cucharada: 5.9 } },
   { id: 'bacon-pavo', fdc: 2706136, es: 'Bacon de pavo', en: 'Turkey bacon', re: /^(bacon de pavo|tocino de pavo|turkey bacon)$/, per100: { kcal: 253, prot: 13.3, carb: 4.8, sugar: 0.0, fat: 20.0 } },
   { id: 'leche-polvo', fdc: 170876, es: 'Leche en polvo deslactosada', en: 'Lactose-free powdered milk', re: /^(leche en polvo( deslactosada)?|powdered milk|dry milk)$/, per100: { kcal: 496, prot: 26.3, carb: 38.4, sugar: 38.4, fat: 26.7 }, measures: { cucharada: 10 } },
   { id: 'proteina-whey', es: 'Proteína whey en polvo', en: 'Whey protein powder', re: /^(proteina whey( en polvo)?|proteina en polvo|whey( protein)?( powder)?)$/, per100: { kcal: 383, prot: 63.8, carb: 17.0, sugar: 4.3, fat: 6.4 }, measures: { scoop: 47 } },
@@ -27199,6 +27207,16 @@ function recipeSearchText(r) {
   if (r && r.ingredients) for (const L of ['es', 'en']) for (const it of (r.ingredients[L] || [])) push(it.name, null);
   return acNorm(parts.join(' '));
 }
+/* 696 · ¿La receta es PROPIA de la persona? El mismo predicado
+   que el filtro «Mis recetas» (autoría sin libro): es el que
+   manda en la puerta de edición — las recetas de libro y las
+   ajenas NO la llevan. */
+function recipeMine(r) {
+  const me = (typeof auth !== 'undefined' && auth.currentUser && auth.currentUser.uid) || null;
+  if (!me || !r || r.ownerUid !== me) return false;
+  if (r.book || r.valuesOrigin === 'libro') return false;
+  return true;
+}
 function recipeFilter(list, pattern, q, book) {
   const nq = acNorm(q || '');
   return (list || []).filter(r => {
@@ -27481,6 +27499,7 @@ function recipesRenderList() {
      y un cambio de filtro conserva las tarjetas que siguen. */
   const listHTML = page.map(r => {
     const v = recipeValues(r);
+    const mine = recipeMine(r);
     const tags = [...recipeTags(r)].filter(x => RECIPE_PATTERNS.includes(x));
     const title = (r.title && (r.title[L] || r.title.es || r.title.en)) || '';
     const ings = Array.isArray(r.ings) ? r.ings : null;
@@ -27504,12 +27523,20 @@ function recipesRenderList() {
           <span class="rcp-serv">${serv} ${esc(t(serv === 1 ? 'recipes.portionOne' : 'recipes.portionMany'))}</span>
           <button type="button" class="rcp-step" data-rcp-plus="${esc(r.id)}" aria-label="+">+</button>
         </div>
+        ${mine ? `<button type="button" class="btn-secondary" data-rcp-edit="${esc(r.id)}">${esc(t('recipes.editBtn'))}</button>` : ''}
         <button type="button" class="btn-main btn-sm" data-rcp-use="${esc(r.id)}">${esc(t('recipes.logBtn'))}</button>
       </div>
     </article>`;
   }).join('') + (shown.length > page.length ? `<div class="rcp-more"><button type="button" class="btn-secondary" data-rcp-more="1">${esc(t('recipes.moreBtn', { n: shown.length - page.length }))}</button></div>` : '');
   p5Reconcile(listEl, listHTML, p5RcpKey);
   listEl.querySelectorAll('[data-rcp-ficha]').forEach(b => b.onclick = () => rcpfOpen(b.dataset.rcpFicha));
+  /* 696: la puerta de edición abre el MISMO formulario de la
+     casa precargado con la receta (recipesFormShow con receta);
+     el predicado se reverifica al tocar y al abrir. */
+  listEl.querySelectorAll('[data-rcp-edit]').forEach(b => b.onclick = () => {
+    const r = (RECIPES_UI.list || []).find(x => x.id === b.dataset.rcpEdit);
+    if (r && recipeMine(r)) recipesFormShow(r);
+  });
   listEl.querySelectorAll('[data-rcp-more]').forEach(b => b.onclick = () => { RECIPES_UI.showN += 30; recipesRenderList(); });
   listEl.querySelectorAll('[data-rcp-use]').forEach(b => b.onclick = () => {
     const r = (RECIPES_UI.list || []).find(x => x.id === b.dataset.rcpUse);
@@ -27539,7 +27566,7 @@ function recipesServingsStep(btn, delta) {
    sale de las comidas preparadas (los anclas de la casa); los
    valores se calculan en vivo con recipeCompute. — */
 let REC_ANCHORS = null;
-let REC_FORM = null; // 693: {ings:[{refId, qty, unit}], servings} — las filas expresan el TOTAL de la receta; el rendimiento divide al guardar.
+let REC_FORM = null; // 693: {ings:[{refId, qty, unit}], servings} — las filas expresan el TOTAL de la receta; el rendimiento divide al guardar. 696: en modo edición lleva además editId/editStatus/editScope.
 async function recipesAnchors() {
   if (REC_ANCHORS) return REC_ANCHORS;
   const byKey = new Map();
@@ -27575,24 +27602,61 @@ async function recipesAnchors() {
   REC_ANCHORS = [...byKey.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
   return REC_ANCHORS;
 }
-async function recipesFormShow() {
+/* 696 · LAS FILAS AL EDITAR: lo guardado está POR PORCIÓN y el
+   formulario trabaja con la receta COMPLETA — cada fila se
+   reconstruye como TOTAL multiplicando su cantidad por el
+   rendimiento guardado (los gramos los vuelve a derivar el
+   formulario desde la unidad elegida, como al crear). La fila
+   sin cantidad legible usa sus gramos por porción como cantidad
+   en gramos. Receta vieja sin «ings»: las filas salen de
+   «ingredients» resolviendo el ancla por nombre; la que no
+   resuelve no se inventa — se omite. */
+function recipesFormRowsFrom(r) {
+  const N0 = Math.max(1, Math.round(Number(r && r.servings) || 1));
+  const r1 = x => Math.round(x * 10) / 10;
+  let rows = [];
+  if (Array.isArray(r.ings) && r.ings.length) {
+    rows = r.ings.map(g => ({
+      refId: g.refId || g.libKey || g.name || '',
+      qty: r1((g.qty != null ? Number(g.qty) : (Number(g.grams) || 0)) * N0),
+      unit: g.unit || 'g'
+    }));
+  } else {
+    for (const it of (((r.ingredients || {}).es) || [])) {
+      const a = (REC_ANCHORS || []).find(x => acNorm(x.name || '') === acNorm(it.name || ''));
+      if (!a) continue;
+      rows.push({ refId: a.refId || a.libKey || a.name, qty: r1((Number(it.qty) || 0) * N0), unit: it.unit || 'g' });
+    }
+  }
+  return rows.length ? rows : [{ refId: '', qty: 100, unit: 'g' }];
+}
+async function recipesFormShow(editRecipe) {
   const box = $('recipes-form'); if (!box) return;
   await recipesAnchors();
+  /* 696: con una receta PROPIA, el formulario nace en MODO
+     EDICIÓN — precargado, y guardar actualiza el mismo
+     documento. Sin receta (o si no es propia), nace vacío,
+     como siempre. editStatus/editScope guardan los valores
+     del documento: la regla de «recipes» solo deja al dueño
+     actualizar su receta si status y scope NO cambian. */
+  const editing = (editRecipe && editRecipe.id && recipeMine(editRecipe)) ? editRecipe : null;
   /* 692: la fila nace SIN ingrediente elegido — se elige
      buscándolo en el selector con búsqueda (recipesFormIngsPaint);
      preseleccionar el primero de la paleta guardaba recetas con
      un ingrediente que la persona nunca tocó. */
-  REC_FORM = { ings: [{ refId: '', qty: 100, unit: 'g' }], servings: 1 };
+  REC_FORM = editing
+    ? { ings: recipesFormRowsFrom(editing), servings: Math.max(1, Math.min(100, Math.round(Number(editing.servings) || 1))), editId: editing.id, editStatus: editing.status, editScope: editing.scope }
+    : { ings: [{ refId: '', qty: 100, unit: 'g' }], servings: 1, editId: null };
   box.style.display = '';
   const pro = (typeof IS_OWNER !== 'undefined' && IS_OWNER === true) ||
     (typeof NUTRI !== 'undefined' && NUTRI.myProfile && NUTRI.myProfile.status === 'aprobado');
   box.innerHTML = `<div class="rcp-form">
-    <h3>${esc(t('recipes.formTitle'))}</h3>
+    <h3>${esc(t(editing ? 'recipes.editTitle' : 'recipes.formTitle'))}</h3>
     <label>${esc(t('recipes.fTitleEs'))}<input type="text" id="rcp-title-es" maxlength="90"></label>
     <label>${esc(t('recipes.fTitleEn'))}<input type="text" id="rcp-title-en" maxlength="90"></label>
     <label>${esc(t(pro ? 'recipes.fPhotoOpt' : 'recipes.fPhoto'))}<input type="url" id="rcp-photo" placeholder="https://…"></label>
     <label>${esc(t('recipes.fTime'))}<input type="number" id="rcp-time" min="0" max="600" step="1" value="15"></label>
-    <label>${esc(t('recipes.fYield'))}<input type="number" id="rcp-yield" min="1" max="100" step="1" value="1"></label>
+    <label>${esc(t('recipes.fYield'))}<input type="number" id="rcp-yield" min="1" max="100" step="1" value="${editing ? REC_FORM.servings : 1}"></label>
     <div id="rcp-form-ings"></div>
     <button type="button" class="btn-secondary btn-sm" id="rcp-add-ing">${esc(t('recipes.addIng'))}</button>
     <p class="rcp-vals" id="rcp-form-totals"></p>
@@ -27616,6 +27680,17 @@ async function recipesFormShow() {
   if (cn) { const prevC = cn.onclick; cn.onclick = e => { if (prevC) prevC(e); p4FootClear('food-recipes'); }; }
   const sv2 = $('rcp-save');
   if (sv2) { const prevS = sv2.onclick; sv2.onclick = async e => { if (prevS) await prevS(e); if (!REC_FORM) p4FootClear('food-recipes'); }; }
+  /* 696: precarga de textos en modo edición — títulos, foto,
+     tiempo y pasos tal como están guardados. */
+  if (editing) {
+    const setV = (id, v) => { const el = $(id); if (el) el.value = v; };
+    setV('rcp-title-es', (editing.title && editing.title.es) || '');
+    setV('rcp-title-en', (editing.title && editing.title.en) || '');
+    setV('rcp-photo', editing.photoUrl || '');
+    setV('rcp-time', editing.timeMin != null ? String(editing.timeMin) : '15');
+    setV('rcp-steps-es', ((editing.steps && editing.steps.es) || []).join('\n'));
+    setV('rcp-steps-en', ((editing.steps && editing.steps.en) || []).join('\n'));
+  }
   recipesFormIngsPaint();
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -27788,15 +27863,31 @@ async function recipesFormSave() {
     allergens,
     restrictions: recipeDeriveRestrictions(ingsPer),
     goalTags: recipeGoalTags(vals.kcal),
-    createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+    updatedAt: serverTimestamp()
   };
   if (photoUrl) data.photoUrl = photoUrl;
+  /* 696 · MODO EDICIÓN: guardar ACTUALIZA el mismo documento
+     (updateDoc sobre su id) — el id y el createdAt se conservan
+     y NO se crea ninguna receta nueva. status y scope viajan
+     con su valor GUARDADO, no con el recalculado: editar los
+     ingredientes no cambia la moderación de la receta, y la
+     regla de «recipes» solo permite al dueño actualizarla si
+     esos dos campos no cambian. En modo creación, addDoc y
+     createdAt como siempre. */
+  const editId = (REC_FORM && REC_FORM.editId) || null;
+  if (editId) {
+    if (REC_FORM.editStatus != null) data.status = REC_FORM.editStatus;
+    if (REC_FORM.editScope != null) data.scope = REC_FORM.editScope;
+  } else {
+    data.createdAt = serverTimestamp();
+  }
   const btn = $('rcp-save'); if (btn) btn.disabled = true;
   try {
-    await addDoc(collection(db, 'recipes'), data);
+    if (editId) await updateDoc(doc(db, 'recipes', editId), data);
+    else await addDoc(collection(db, 'recipes'), data);
     RECIPES_UI.list = null;
     box.style.display = 'none'; box.innerHTML = ''; REC_FORM = null;
-    toast(t(data.status === 'publicada' ? 'recipes.savedOk' : 'recipes.proposedOk'));
+    toast(editId ? t('recipes.updatedOk') : t(data.status === 'publicada' ? 'recipes.savedOk' : 'recipes.proposedOk'));
     recipesPaint();
   } catch { toast(t('recipes.loadErr'), true); if (btn) btn.disabled = false; }
 }
