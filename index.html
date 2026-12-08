@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261207-seleccionar">
+<link rel="stylesheet" href="styles.css?v=20261208-editar-series">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -3363,6 +3363,19 @@ cuando no hay declaración legible (decisión 5). -->
   </div>
 </div>
 
+<!-- ============ LOGEDIT MODAL (AUTH-701: editar repeticiones y peso ejecutado) ============ -->
+<div id="logedit-modal" class="modal-backdrop" style="display:none">
+  <div class="modal">
+    <button type="button" class="pend-close modal-x" id="logedit-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    <h2 id="logedit-title"></h2>
+    <div id="logedit-rows"></div>
+    <div class="modal-foot">
+      <button type="button" class="btn-ghost" id="logedit-cancel" data-i18n="form.cancel">Cancel</button>
+      <button type="button" class="btn-primary" id="logedit-save">Save</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ FRAME MODAL (fotos de progreso: encuadre) ============ -->
 <div id="frame-modal" class="modal-backdrop" style="display:none">
   <div class="modal">
@@ -3856,7 +3869,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261207-seleccionar"></script>
+<script type="module" src="app.js?v=20261208-editar-series"></script>
 
 </body>
 </html>
