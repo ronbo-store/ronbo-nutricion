@@ -9094,3 +9094,23 @@ body.swap-sheet-open #students-live-strip{display:none !important}
 .libmap-cfg-row .lc-name { flex: 1; min-width: 0; }
 .libmap-cfg-row select { min-height: 44px; max-width: 46%; }
 .libmap-cfg-row input[type="checkbox"] { width: 26px; height: 26px; flex: none; }
+
+/* ═══ EDITAR REPETICIONES Y PESO EJECUTADO (paquete 701) ═══
+   Las filas del editor reutilizan las de la sesión
+   (.train-set-row/.train-set-in); aquí solo van los marcos:
+   el nombre del ejercicio, las filas de botones bajo la
+   banda en vivo y bajo el detalle del día guardado, y la
+   puerta del propio alumno bajo su historial. */
+.logedit-ex { margin-bottom: 14px; }
+.logedit-exname { font-weight: 700; font-size: 15px; color: #1f2a44; margin-bottom: 6px; }
+.stu-live-editrow { margin-top: 8px; }
+.stu-train-editrow { margin-top: 8px; }
+.logedit-ownrow { margin-top: 8px; }
+.logedit-locked { margin-top: 8px; }
+/* AUTH-701: los controles del editor nuevo cumplen la regla
+   táctil de la casa (≥ 44 px) SIN tocar las clases compartidas
+   — en la sesión viva y en los demás modales miden lo de
+   siempre; el ajuste vive solo dentro de estas superficies. */
+#logedit-modal .train-set-in { min-height: 44px; }
+#logedit-modal .modal-foot .btn-primary, #logedit-modal .modal-foot .btn-ghost { min-height: 44px; }
+.stu-live-editrow .btn-sm, .stu-train-editrow .btn-sm, .logedit-ownrow .btn-sm { min-height: 44px; }
