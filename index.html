@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261208-editar">
+<link rel="stylesheet" href="styles.css?v=20261208-circulo">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -3427,12 +3427,18 @@ cuando no hay declaración legible (decisión 5). -->
      y SIN marcar el día como saltado. La condición de
      aparición es la del disco de Inicio (homeStartState). La
      pinta y la mueve el módulo BUB de app.js; sus estilos, en
-     styles.css junto a los del disco AUTH-524. -->
+     styles.css junto a los del disco AUTH-524.
+     PAQUETE 697 (2026-12-08): el círculo mide 192 px (antes
+     232) y hay una TERCERA dirección — arrastrar hacia abajo
+     más allá del umbral MINIMIZA la pantalla y deja viva la
+     pastilla #bub-mini, que la reabre con un toque; la
+     insinuación «⌄ Minimizar» vive bajo el círculo. -->
 <div id="bubble-float" style="display:none" role="dialog" aria-modal="true">
   <div class="bub-stage">
     <div class="bub-track"><div class="bub-fill"></div></div>
     <div class="bub-hint bub-hint-l"><span class="bub-chev">‹</span><span class="bub-hint-tx" id="bub-hint-skip"></span></div>
     <div class="bub-hint bub-hint-r"><span class="bub-hint-tx" id="bub-hint-start"></span><span class="bub-chev">›</span></div>
+    <div class="bub-hint bub-hint-b"><span class="bub-chev">⌄</span><span class="bub-hint-tx" id="bub-hint-min"></span></div>
     <div class="bub-shadow"></div>
     <div class="bub-ringfx"></div>
     <div class="bub-bubble" id="bub-bubble" role="button" tabindex="0">
@@ -3450,6 +3456,14 @@ cuando no hay declaración legible (decisión 5). -->
     </div>
   </div>
 </div>
+<!-- PAQUETE 697 · LA PIEZA MINIMIZADA DE LA BURBUJA: la
+     pastilla que queda cuando la burbuja de entrada se
+     minimiza arrastrando hacia abajo (la tercera dirección);
+     tocarla reabre la burbuja tal cual, sin haber iniciado
+     ni saltado nada. La pinta y la despierta el módulo BUB
+     de app.js; su geometría, en styles.css junto a la de la
+     burbuja. -->
+<button type="button" id="bub-mini" style="display:none"><span aria-hidden="true">▶</span><span id="bub-mini-tx"></span></button>
 <!-- AUTH-503 · PLAN 21 DÍAS: hoja de arranque del alumno
      desde su catálogo (D6). La pinta plan21SheetPaint (app.js);
      con entrenador asignado la hoja envía la propuesta por el
@@ -3856,7 +3870,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261208-editar"></script>
+<script type="module" src="app.js?v=20261208-circulo"></script>
 
 </body>
 </html>

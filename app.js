@@ -20933,7 +20933,28 @@ function homeSkipPress() {
    tiempos: el regreso al centro tras un arrastre parcial
    dura 350 ms en vez de los 0,8 s del bucle de la maqueta,
    porque un gesto real no espera al bucle; la estancia en
-   el extremo con su destello dura los 0,5 s de la maqueta. */
+   el extremo con su destello dura los 0,5 s de la maqueta.
+   PAQUETE 697 (pedido de Ronald, 2026-12-08, con su
+   captura): el círculo mide 192 px (antes 232, un 17 %
+   menos; la geometría vive en styles.css y el recorrido
+   máximo se ajusta en bubMaxDx) y el gesto gana una
+   TERCERA DIRECCIÓN — hacia abajo: bajo el círculo vive la
+   insinuación «⌄ Minimizar», en el mismo lenguaje visual de
+   las laterales, y arrastrar el círculo hacia abajo más
+   allá del umbral (bubMinDy: el 15 % de la altura del
+   escenario, acotado) MINIMIZA la pantalla: la burbuja se
+   va hacia abajo y queda viva la pastilla #bub-mini — el
+   patrón de minimizar de la casa (la pieza del cronómetro,
+   la píldora de la sesión) — que la reabre con un toque.
+   Minimizar no resuelve la entrada: no inicia nada, no
+   salta nada y no escribe nada; el día sigue pendiente y
+   la marca de entrada (seenUid) se conserva, así que la
+   pastilla y la pantalla son la misma entrada. Un arrastre
+   corto hacia abajo regresa al centro como los laterales,
+   y el eje del gesto se fija al primer movimiento claro
+   (el arrastre es horizontal O vertical, nunca los dos).
+   Teclado: flecha abajo minimiza, como Enter inicia y
+   Escape deja en espera. */
 const BUB_PALS = {
   orange: [[255, 210, 62], [255, 157, 10], [255, 106, 0], [255, 110, 0], [255, 120, 0], [120, 30, 0]],
   green: [[168, 242, 186], [47, 191, 113], [10, 157, 95], [18, 178, 108], [16, 168, 102], [0, 84, 42]],
@@ -20948,6 +20969,7 @@ function bubEls() {
     fill: document.querySelector('#bubble-float .bub-fill'),
     hintL: document.querySelector('#bubble-float .bub-hint-l'),
     hintR: document.querySelector('#bubble-float .bub-hint-r'),
+    hintB: document.querySelector('#bubble-float .bub-hint-b'),
     shadow: document.querySelector('#bubble-float .bub-shadow'),
     ring: document.querySelector('#bubble-float .bub-ringfx'),
     bubble: $('bub-bubble'),
@@ -20963,8 +20985,16 @@ function bubRGBA(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
 /* El recorrido máximo del arrastre: el de la maqueta a su
    ancho (86 px en un escenario de 430) — el borde de la
    burbuja se detiene a 13 px del borde del escenario — y
-   proporcional en pantallas más estrechas. */
-function bubMaxDx(stage) { return Math.max(36, (stage && stage.clientWidth ? stage.clientWidth : 430) / 2 - 129); }
+   proporcional en pantallas más estrechas. PAQUETE 697: la
+   constante es 109 = 96 (la mitad del círculo de 192) + 13
+   del margen, la misma cuenta de siempre con el círculo
+   nuevo; en 430 el recorrido pasa de 86 a 106 px. */
+function bubMaxDx(stage) { return Math.max(36, (stage && stage.clientWidth ? stage.clientWidth : 430) / 2 - 109); }
+/* PAQUETE 697 · El umbral del arrastre hacia abajo: el 15 %
+   de la altura del escenario (≈108 px en un teléfono de
+   720 px de alto), acotado entre 80 y 150 px — claro de
+   sentir con el pulgar y lejos de un roce accidental. */
+function bubMinDy(stage) { const h = stage && stage.clientHeight ? stage.clientHeight : 720; return Math.max(80, Math.min(150, Math.round(h * 0.15))); }
 /* La decisión de entrada: la condición del disco de Inicio
    y las guardas de la casa — una sola vez por entrada, con
    el Inicio debajo (sin página abierta encima ni la
@@ -20972,6 +21002,11 @@ function bubMaxDx(stage) { return Math.max(36, (stage && stage.clientWidth ? sta
 function bubbleEntryMaybeShow() {
   const me = auth.currentUser;
   if (!me) return;
+  /* PAQUETE 697: si la pieza minimizada quedó viva pero el
+     día ya se resolvió por otra vía (el disco de Inicio, la
+     tarjeta del día), la pieza se retira sola en el próximo
+     pintado de la entrada: ya no hay burbuja que reabrir. */
+  if (BUB && BUB.minimized && !homeStartState()) { const mn = $('bub-mini'); if (mn) mn.style.display = 'none'; BUB = null; }
   if (BUB && BUB.seenUid === me.uid) return;
   if (NAV_PAGE) return;
   if (NAV_TAB !== 'track') return;
@@ -20983,13 +21018,17 @@ function bubbleEntryMaybeShow() {
 function bubbleShow(uid) {
   const E = bubEls();
   if (!E.root || !E.bubble) return;
-  BUB = { seenUid: uid, open: true, mode: 'idle', dx: 0, dir: 0, faceDir: 0,
-    maxDx: bubMaxDx(E.stage), dragId: null, startX: 0, fxT0: 0, backT0: 0, backFrom: 0,
+  BUB = { seenUid: uid, open: true, mode: 'idle', dx: 0, dy: 0, dir: 0, faceDir: 0,
+    maxDx: bubMaxDx(E.stage), minDy: bubMinDy(E.stage), dragId: null, startX: 0, startY: 0, axis: '',
+    fxT0: 0, backT0: 0, backFrom: 0, backFromY: 0, minT0: 0, minFrom: 0, minimized: false,
     raf: 0, prevOverflow: document.body.style.overflow || '', E };
   $('bub-go-a').textContent = t('home.start.go');
   $('bub-of-a').textContent = t('home.start.sub');
   $('bub-hint-skip').textContent = t('bub.hintSkip');
   $('bub-hint-start').textContent = t('bub.hintStart');
+  const hm = $('bub-hint-min'); if (hm) hm.textContent = t('bub.hintMin');
+  const mn = $('bub-mini'); if (mn) mn.style.display = 'none';
+  if (E.bubble) E.bubble.style.opacity = '';
   E.bubble.setAttribute('aria-label', t('bub.aria'));
   bubWire(E);
   E.root.style.display = '';
@@ -21008,8 +21047,44 @@ function bubbleHide() {
   }
 }
 /* Cerrar sesión: la pantalla se va y la marca de entrada
-   se borra — la próxima entrada vuelve a decidir. */
-function bubbleReset() { bubbleHide(); BUB = null; }
+   se borra — la próxima entrada vuelve a decidir. La pieza
+   minimizada también se retira (PAQUETE 697). */
+function bubbleReset() { bubbleHide(); const mn = $('bub-mini'); if (mn) mn.style.display = 'none'; BUB = null; }
+/* PAQUETE 697 · MINIMIZAR: la pantalla se esconde SIN
+   resolver la entrada y queda viva LA PIEZA — la pastilla
+   #bub-mini, en el sitio de las piezas minimizadas de la
+   casa. El estado nunca vivió en la pantalla: no se inicia
+   nada, no se salta nada, no se escribe nada; el día sigue
+   pendiente, la marca de entrada se conserva y el cuerpo
+   recupera su desplazamiento, como al resolver. */
+function bubMinimize() {
+  const E = bubEls();
+  if (E.root) E.root.style.display = 'none';
+  if (BUB) {
+    BUB.open = false;
+    BUB.minimized = true;
+    if (BUB.raf) cancelAnimationFrame(BUB.raf);
+    document.body.style.overflow = BUB.prevOverflow || '';
+  }
+  const mn = $('bub-mini');
+  if (mn) {
+    const tx = $('bub-mini-tx'); if (tx) tx.textContent = t('home.start.go');
+    mn.setAttribute('aria-label', t('bub.miniAria'));
+    mn.style.display = '';
+  }
+}
+/* PAQUETE 697 · REABRIR DESDE LA PIEZA: un toque y la
+   burbuja vuelve tal cual (misma entrada, misma marca). Si
+   el día ya se resolvió por otra vía, la pieza se retira
+   sin reabrir nada. */
+function bubReopen() {
+  const mn = $('bub-mini');
+  if (!homeStartState()) { if (mn) mn.style.display = 'none'; BUB = null; return; }
+  const uid = (BUB && BUB.seenUid) || (auth.currentUser ? auth.currentUser.uid : '');
+  if (mn) mn.style.display = 'none';
+  if (uid) bubbleShow(uid);
+}
+{ const mn = $('bub-mini'); if (mn && !mn.dataset.bubWired) { mn.dataset.bubWired = '1'; mn.addEventListener('click', () => { try { bubReopen(); } catch {} }); } }
 function bubWire(E) {
   const b = E.bubble;
   if (!b || b.dataset.bubWired) return;
@@ -21020,18 +21095,29 @@ function bubWire(E) {
     BUB.mode = 'drag';
     BUB.dragId = e.pointerId;
     BUB.startX = e.clientX - BUB.dx;
+    BUB.startY = e.clientY - BUB.dy;
+    BUB.axis = '';
     try { b.setPointerCapture(e.pointerId); } catch {}
   });
   b.addEventListener('pointermove', e => {
     if (!BUB || !BUB.open || BUB.mode !== 'drag' || e.pointerId !== BUB.dragId) return;
     const m = BUB.maxDx;
-    BUB.dx = Math.max(-m, Math.min(m, e.clientX - BUB.startX));
+    const rx = e.clientX - BUB.startX;
+    const ry = Math.max(0, e.clientY - BUB.startY);
+    /* PAQUETE 697: el eje se fija con el primer movimiento
+       claro (8 px) — el arrastre es horizontal O vertical,
+       nunca los dos; hacia arriba no hay gesto (ry nace en
+       0 y el eje vertical solo vive hacia abajo). */
+    if (!BUB.axis && Math.max(Math.abs(rx), ry) > 8) BUB.axis = ry > Math.abs(rx) ? 'v' : 'h';
+    if (BUB.axis === 'v') { BUB.dx = 0; BUB.dy = ry; }
+    else { BUB.dx = Math.max(-m, Math.min(m, rx)); BUB.dy = 0; }
   });
   const release = e => {
     if (!BUB || !BUB.open || BUB.mode !== 'drag' || (e && e.pointerId !== BUB.dragId)) return;
     BUB.dragId = null;
-    if (Math.abs(BUB.dx) >= BUB.maxDx - 1) bubbleComplete(BUB.dx > 0 ? 1 : -1);
-    else { BUB.mode = 'back'; BUB.backFrom = BUB.dx; BUB.backT0 = performance.now(); }
+    if (BUB.axis === 'v' && BUB.dy >= BUB.minDy) { BUB.mode = 'mindown'; BUB.minFrom = BUB.dy; BUB.minT0 = performance.now(); }
+    else if (Math.abs(BUB.dx) >= BUB.maxDx - 1) bubbleComplete(BUB.dx > 0 ? 1 : -1);
+    else { BUB.mode = 'back'; BUB.backFrom = BUB.dx; BUB.backFromY = BUB.dy; BUB.backT0 = performance.now(); }
   };
   b.addEventListener('pointerup', release);
   b.addEventListener('pointercancel', release);
@@ -21039,9 +21125,10 @@ function bubWire(E) {
     if (!BUB || !BUB.open || BUB.mode === 'done') return;
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); BUB.dx = BUB.maxDx; bubbleComplete(1); }
     else if (e.key === 'Escape') { e.preventDefault(); BUB.dx = -BUB.maxDx; bubbleComplete(-1); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); BUB.mode = 'mindown'; BUB.minFrom = BUB.dy; BUB.minT0 = performance.now(); }
   });
   window.addEventListener('resize', () => {
-    if (BUB && BUB.open) BUB.maxDx = bubMaxDx(BUB.E ? BUB.E.stage : null);
+    if (BUB && BUB.open) { BUB.maxDx = bubMaxDx(BUB.E ? BUB.E.stage : null); BUB.minDy = bubMinDy(BUB.E ? BUB.E.stage : null); }
   });
 }
 /* Llegar al extremo: la cara de confirmación y su destello
@@ -21071,16 +21158,28 @@ function bubFrame(now) {
   if (B.mode === 'back') {
     const u = Math.min(1, (now - B.backT0) / 350);
     B.dx = B.backFrom * (1 - bubEaseO(u));
-    if (u >= 1) { B.dx = 0; B.mode = 'idle'; }
+    B.dy = (B.backFromY || 0) * (1 - bubEaseO(u));
+    if (u >= 1) { B.dx = 0; B.dy = 0; B.mode = 'idle'; }
   }
   let fxU = -1;
   if (B.mode === 'done') {
     fxU = Math.min(1, (now - B.fxT0) / 500);
     if (fxU >= 1) { bubFinish(); return; }
   }
+  /* PAQUETE 697 · La bajada de minimizar: 320 ms con la
+     misma curva de salida; la burbuja cae al 60 % de la
+     altura del escenario mientras se apaga, y al cumplirse
+     queda la pieza (bubMinimize). */
+  let minU = -1;
+  if (B.mode === 'mindown') {
+    minU = Math.min(1, (now - B.minT0) / 320);
+    const target = (E.stage && E.stage.clientHeight ? E.stage.clientHeight : 720) * 0.6;
+    B.dy = B.minFrom + (target - B.minFrom) * bubEaseO(minU);
+    if (minU >= 1) { bubMinimize(); return; }
+  }
   const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const pulse = reduced ? 1 : 1 + 0.018 * Math.sin(now * Math.PI * 2 / 1600);
-  bubPaint(E, pulse, fxU);
+  bubPaint(E, pulse, fxU, minU);
 }
 /* El pintado de cada fotograma: las fórmulas de la escena
    de la maqueta, tal cual — paletas que se mezclan con el
@@ -21089,9 +21188,9 @@ function bubFrame(now) {
    .55/.25), el recorrido que se tiñe desde el centro, las
    insinuaciones que se encienden/apagan y la sombra que
    sigue a la burbuja. */
-function bubPaint(E, pulse, fxU) {
+function bubPaint(E, pulse, fxU, minU) {
   const B = BUB;
-  const dx = B.dx, max = B.maxDx, a = max ? Math.min(1, Math.abs(dx) / max) : 0;
+  const dx = B.dx, dy = B.dy || 0, max = B.maxDx, a = max ? Math.min(1, Math.abs(dx) / max) : 0;
   const pal = bubMix(BUB_PALS.orange, dx > 0 ? BUB_PALS.green : BUB_PALS.red, Math.pow(a, .85));
   const glow = a * (dx >= 0 ? .6 : .5);
   /* La cara B dice lo del lado hacia el que se va (o se
@@ -21113,18 +21212,23 @@ function bubPaint(E, pulse, fxU) {
   E.bubble.style.background = `radial-gradient(circle at 50% 38%, ${bubRGBA(pal[0], .97)} 0%, ${bubRGBA(pal[1], .97)} 55%, ${bubRGBA(pal[2], .98)} 100%)`;
   E.bubble.style.border = `3px solid ${bubRGBA(pal[4], .95)}`;
   E.bubble.style.boxShadow = `0 0 ${44 + 34 * glow}px ${14 + 10 * glow}px ${bubRGBA(pal[3], .52 + .2 * glow)}, inset 0 0 30px ${bubRGBA(pal[2], .40)}`;
-  E.bubble.style.transform = `translateX(${dx}px) scale(${scale})`;
+  E.bubble.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+  E.bubble.style.opacity = (minU >= 0) ? String(1 - minU) : '';
   E.faceA.style.textShadow = `0 2px 10px ${bubRGBA(pal[5], .55)}`;
   E.faceB.style.textShadow = `0 2px 10px ${bubRGBA(pal[5], .55)}`;
   E.faceA.style.opacity = String(1 - swap);
   E.faceB.style.opacity = String(swap);
   E.faceA.style.transform = `scale(${1 - .06 * swap})`;
   E.faceB.style.transform = `scale(${.94 + .06 * swap})`;
-  E.shadow.style.transform = `translateX(calc(-50% + ${dx}px)) scaleX(${2 - scale})`;
-  E.shadow.style.opacity = String(.9 - .25 * (scale - 1) * 8);
+  /* PAQUETE 697: la sombra sigue también la bajada (al 82 %
+     del recorrido, como si el círculo se acercara a su
+     apoyo) y se apaga con el avance hacia el umbral. */
+  const av = B.minDy ? bubClamp01(dy / B.minDy) : 0;
+  E.shadow.style.transform = `translateX(calc(-50% + ${dx}px)) translateY(${Math.round(dy * 0.82)}px) scaleX(${2 - scale})`;
+  E.shadow.style.opacity = String((.9 - .25 * (scale - 1) * 8) * (1 - .45 * av));
   E.track.style.opacity = String((dx !== 0 || B.mode === 'done') ? Math.min(1, a * 3) * .9 : 0);
   if (a > 0) {
-    const w = (a * max + 116) + 'px';
+    const w = (a * max + 96) + 'px';
     if (dx > 0 || (B.mode === 'done' && B.dir > 0)) {
       E.fill.style.left = '50%'; E.fill.style.right = 'auto'; E.fill.style.width = w;
       E.fill.style.background = `linear-gradient(90deg, ${bubRGBA(BUB_PALS.green[1], 0)}, ${bubRGBA(BUB_PALS.green[1], .85)})`;
@@ -21134,7 +21238,7 @@ function bubPaint(E, pulse, fxU) {
     }
     E.fill.style.opacity = '.68';
   } else E.fill.style.opacity = '0';
-  E.ring.style.transform = `translateX(${dx}px) scale(${1 + .55 * ring})`;
+  E.ring.style.transform = `translate(${dx}px, ${dy}px) scale(${1 + .55 * ring})`;
   E.ring.style.opacity = String(ring * .9);
   let hintRO = .62, hintLO = .62;
   if (dx > 0) { hintRO = .62 + .38 * a; hintLO = .62 * (1 - a * .7); }
@@ -21144,6 +21248,19 @@ function bubPaint(E, pulse, fxU) {
   E.hintL.style.opacity = String(hintLO * (1 - coverL));
   E.hintR.style.transform = `translateY(-50%) scale(${1 + .06 * (hintRO - .62)})`;
   E.hintL.style.transform = `translateY(-50%) scale(${1 + .06 * (hintLO - .62)})`;
+  /* PAQUETE 697 · La insinuación de minimizar, con la misma
+     lógica de las laterales: se enciende con el avance hacia
+     su umbral, se apaga cuando el gesto es horizontal y la
+     tapa el propio círculo al pasar sobre ella (la cubierta
+     arranca a los 40 px de bajada y la cubre a los 100). */
+  if (E.hintB) {
+    let hintBO = .62 + .38 * av;
+    if (dx !== 0) hintBO = .62 * (1 - a * .7);
+    const coverB = bubClamp01((dy - 40) / 60);
+    if (B.mode === 'mindown') hintBO = 0; else hintBO *= (1 - coverB);
+    E.hintB.style.opacity = String(hintBO);
+    E.hintB.style.transform = `translateX(-50%) scale(${1 + .06 * av})`;
+  }
 }
 let FUSED_WATER = { date: '', ml: 0 };
 async function fusedWaterPaint() {
