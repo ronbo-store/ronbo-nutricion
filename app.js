@@ -2862,7 +2862,7 @@ PERMS597.forEach(k => {
    complete los pasos de Meta (portafolio comercial y registro
    del número). Vacío = el botón «Activar en WhatsApp» no se
    pinta: jamás un enlace a un número inventado. */
-const WA_VOICE_NUMBER = '';
+const WA_VOICE_NUMBER = '19015181510';
 /* Normaliza el teléfono que la persona escribe a la forma que
    guardan las reglas y usa la Cloud API: «+» inicial y solo
    dígitos tras él. Sin «+»: 10 dígitos se leen de EE. UU. (+1) y
