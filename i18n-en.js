@@ -4033,6 +4033,7 @@ export default {
   'train.d.dayN': 'Day {n}', 'train.d.cntDone': 'Done', 'train.d.cntPartial': 'Partial', 'train.d.cntSkipped': 'Skipped',
   'train.d.restWord': 'Rest', 'train.d.notYet': 'Not logged yet', 'train.d.inCourse': 'In progress · not closed yet',
   'train.d.setsLabel': 'Sets', 'train.d.skippedNote': 'You marked this day as skipped.',
+  'train.edit.btn': 'Edit', 'train.edit.title': 'Edit reps and weight', 'train.edit.save': 'Save', 'train.edit.saved': 'Record updated', 'train.edit.locked': 'You already edited this record; only your trainer can change it.', 'train.edit.secPh': 'seconds', 'train.edit.empty': 'This student has no sets recorded in the session yet.',
   'train.view.rest': 'Rest', 'train.view.warmup': 'Warm-up', 'train.view.session': 'Session',
   'train566.alignLine': 'Days to align', 'train566.reqLine': 'Requests', 'train566.reqOpen': '{n} open',
   'home567.todayDetail': 'Today in detail', 'home567.mealsOf': '{a} of {b} meals',
