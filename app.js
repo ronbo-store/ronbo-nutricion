@@ -11522,7 +11522,11 @@ function stuLiveHTML(uid, d) {
   const list = d.list || [];
   const line = txt => `<div class="stu-now-line"><span>${esc(txt)}</span></div>`;
   const allDone = list.length > 0 && list.every((it, ei) => { const c = d.checks[diK + ':' + ei]; return !!(c && c.done === true); });
-  if (allDone) return `<div class="stu-now">${line(t('students.nowDone'))}</div>`;
+  /* AUTH-701: la puerta de edición en vivo del entrenador —
+     abre el editor de repeticiones y peso ejecutado sobre
+     este mismo espejo (todas las entradas con marcas). */
+  const editRow = `<div class="stu-live-editrow"><button type="button" class="btn-ghost btn-sm" data-stu-live-edit="1">${esc(t('train.edit.btn'))}</button></div>`;
+  if (allDone) return `<div class="stu-now">${line(t('students.nowDone'))}${editRow}</div>`;
   const head = `<div class="stu-now-row stu-live-head"><span class="stu-now-tag">${esc(t('students.nowCur'))}</span><span class="stu-now-name stu-live-name">${esc(stuLiveNameOf(list[curEi]))}</span></div>`;
   const dots = stuLiveDotsHTML(d);
   const band = dots ? `<div class="stu-live-band"><div class="sf-dots">${dots}</div></div>` : '';
@@ -11531,7 +11535,7 @@ function stuLiveHTML(uid, d) {
   const tail = nextItem
     ? `<div class="stu-now-row stu-live-next"><span class="stu-now-tag">${esc(t('students.nowNext'))}</span><span class="stu-now-name stu-live-name">${esc(stuLiveNameOf(nextItem))}</span></div>`
     : line(t('students.nowLast'));
-  return `<div class="stu-now">${head}${band}${tail}</div>`;
+  return `<div class="stu-now">${head}${band}${tail}${editRow}</div>`;
 }
 function stuLivePaint() {
   try {
@@ -11556,6 +11560,7 @@ function stuLivePaint() {
 function stuLiveWire(box) {
   if (!box) return;
   box.querySelectorAll('[data-stu-live-dot]').forEach(b => b.onclick = () => stuLiveDotTap(Number(b.dataset.stuLiveDot)));
+  box.querySelectorAll('[data-stu-live-edit]').forEach(b => b.onclick = () => openLiveEditSheet());
 }
 /* El toque del entrenador: la frontera de sessDotTap sobre
    una COPIA del mapa del documento — tocar en o tras la
@@ -11587,6 +11592,272 @@ function stuLiveDotTap(si) {
     updateDoc(doc(db, 'training_live', uid), { checks, updatedAt: now }).catch(() => {});
   } catch {}
 }
+/* ═══ AUTH-701 · EDITAR REPETICIONES Y PESO EJECUTADO
+   (orden de Ronald, 2026-12-08) ═══
+   LA FACULTAD, tal como la pidió:
+   · El administrador y TODOS los entrenadores pueden
+     modificar las repeticiones y el peso EJECUTADO por sus
+     alumnos durante el entrenamiento en vivo — el cambio se
+     refleja de inmediato en la pantalla del alumno y en sus
+     estadísticas — y también DESPUÉS de terminado y guardado
+     el día, sin límite de veces.
+   · Cada alumno puede editar SUS PROPIAS repeticiones y
+     peso ejecutado UNA SOLA VEZ por registro (el día ya
+     guardado); tras esa única edición, el registro queda
+     bloqueado para él y solo su entrenador puede seguir
+     cambiándolo.
+   LAS PIEZAS (ningún mecanismo nuevo de datos):
+   · EN VIVO: el editor del entrenador escribe sobre el
+     espejo training_live — el mismo documento compartido de
+     AUTH-634, con el sello by/at por serie de stuLiveDotTap —
+     y la fusión del alumno (tlFuse, extendida en este
+     paquete a los valores) lo funde en su borrador: su
+     pantalla se repinta por la época de AUTH-497 y el
+     registro del cierre nace de ese mismo borrador, así que
+     las estadísticas — que leen training_logs — salen de la
+     misma fuente, nunca de una copia. Las reglas vivas ya
+     admiten la escritura del entrenador asignado en el
+     espejo: delta CERO en esta mitad.
+   · DÍA GUARDADO: el editor escribe updateDoc sobre el
+     propio training_logs, con exercisesDone rehecho campo a
+     campo con la conversión del cierre (loadKg canónico +
+     loadOriginal/loadUnitOriginal del visor; el desglose
+     loadDetail solo sobrevive si la carga no cambió — la
+     misma regla del escritor del cierre). Cada entrada
+     tocada lleva su sello interior editedBy/editedAt (el
+     interior de exercisesDone no lo validan las reglas,
+     como markedAt o la cara). La edición del alumno sella
+     además el documento con studentEditAt (hora del
+     servidor) y la REGLA NUEVA de training_logs la hace
+     única: sin sello previo, el sello naciendo en la misma
+     escritura y el diff cerrado a
+     exercisesDone/updatedAt/studentEditAt; la rama del
+     entrenador asignado lleva el mismo diff cerrado sin el
+     sello, y la del propietario es libre, como en el resto
+     de la casa (carpeta reglas-701 del paquete).
+   · SOLO SERIES DE TRABAJO (sets): las de aproximación
+     (warmupSets) no se editan aquí — no alimentan ninguna
+     estadística y el encargo nombra lo ejecutado del
+     entrenamiento. Declarado.
+   · LA EDICIÓN DEL ALUMNO EN VIVO no es pieza nueva:
+     durante la sesión el alumno ya escribe sus valores en
+     su propia pantalla (es el autor del borrador); su
+     «una sola vez» es sobre el REGISTRO, el día guardado. */
+let LOGEDIT = null;   // { mode:'log'|'live', role:'trainer'|'student', uid, log?, liveDoc? }
+function logEditHasSets(log) {
+  return !!(log && Array.isArray(log.exercisesDone) && log.exercisesDone.some(e => e && Array.isArray(e.sets) && e.sets.length));
+}
+/* La puerta del propio alumno bajo su día guardado: el
+   botón «Editar» si aún no usó su única edición; la nota de
+   bloqueo si ya la usó; nada en cualquier otro caso. */
+function logEditOwnHTML(log) {
+  try {
+    const me = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : '';
+    if (!me || !log || log.clientUid !== me || !logEditHasSets(log)) return '';
+    const st = trainLogStatus(log);
+    if (st !== 'done' && st !== 'partial') return '';
+    if (log.studentEditAt) return `<p class="progress-hint logedit-locked">${esc(t('train.edit.locked'))}</p>`;
+    return `<div class="logedit-ownrow"><button type="button" class="btn-ghost btn-sm" data-logedit-open="${esc(log.id)}">${esc(t('train.edit.btn'))}</button></div>`;
+  } catch { return ''; }
+}
+/* La carga inicial del editor, en la unidad DEL VISOR: el
+   original guardado si nació en esta misma unidad (exacto,
+   sin reconversión); si no, el canónico kg convertido. */
+function logEditLoadInit(s) {
+  if (!s) return '';
+  if (s.loadOriginal != null && s.loadUnitOriginal === UNIT_PREFS.mass) return String(s.loadOriginal);
+  if (typeof s.loadKg === 'number' && isFinite(s.loadKg) && s.loadKg > 0) return String(uRound1(massToDisplay(s.loadKg)));
+  return '';
+}
+function logEditRowsHTML(entries) {
+  return entries.map(en => `<div class="logedit-ex"><div class="logedit-exname">${esc(en.name)}</div>${en.sets.map(sm => `
+    <div class="train-set-row"><span class="train-set-n">${t('train.d.set')} ${sm.si + 1}${sm.planned ? ` · ${esc(sm.planned)}` : ''}</span>
+      <input type="number" inputmode="decimal" min="0" class="train-set-in" data-le-key="${esc(en.key)}:${sm.si}" data-le-f="reps" data-le-timed="${sm.timed ? '1' : '0'}" placeholder="${esc(sm.timed ? t('train.edit.secPh') : t('train.d.repsPh'))}" value="${esc(sm.val)}" aria-label="${esc(sm.timed ? t('train.edit.secPh') : t('train.d.repsPh'))}">
+      <input type="number" inputmode="decimal" min="0" step="any" class="train-set-in" data-le-key="${esc(en.key)}:${sm.si}" data-le-f="load" placeholder="${t('train.d.loadPh')}" value="${esc(sm.load)}" aria-label="${t('train.d.loadPh')}">
+      <span class="train-set-unit">${esc(UNIT_PREFS.mass)}</span></div>`).join('')}</div>`).join('');
+}
+function logEditShow(entries) {
+  const m = $('logedit-modal'); if (!m) return;
+  $('logedit-title').textContent = t('train.edit.title');
+  $('logedit-rows').innerHTML = logEditRowsHTML(entries);
+  const sv = $('logedit-save'); if (sv) { sv.disabled = false; sv.textContent = t('train.edit.save'); }
+  m.style.display = '';
+}
+function logEditClose() {
+  const m = $('logedit-modal'); if (m) m.style.display = 'none';
+  LOGEDIT = null;
+  try { backReturn(); } catch {}
+}
+/* El editor sobre el día guardado (entrenador o el propio
+   alumno): las entradas son las de exercisesDone, en su
+   orden, con el nombre resuelto como en el detalle. */
+function openLogEditSheet(ctx) {
+  const log = ctx && ctx.log;
+  if (!log || !logEditHasSets(log)) return;
+  const entries = [];
+  (log.exercisesDone || []).forEach((e, ei) => {
+    if (!e || !Array.isArray(e.sets) || !e.sets.length) return;
+    entries.push({ key: String(ei), name: trainExName(e) || e.name || '', sets: e.sets.map((s, si) => ({
+      si, planned: (s && s.repsPlanned) || '', timed: trainSetHistVal(s) != null,
+      val: trainSetHistVal(s) != null ? String(s.secDone) : (s && s.repsDone != null && s.repsDone !== '' ? String(s.repsDone) : ''),
+      load: logEditLoadInit(s) })) });
+  });
+  if (!entries.length) return;
+  LOGEDIT = { mode: 'log', role: ctx.role, uid: ctx.uid, log };
+  logEditShow(entries);
+}
+/* El editor en vivo del entrenador: las entradas son las
+   del espejo (la lista del día en curso y las marcas que el
+   alumno ya creó); al guardar se escribe el espejo con el
+   sello by/at por serie cambiada, como stuLiveDotTap. */
+function openLiveEditSheet() {
+  const uid = STU_LIVE.uid;
+  const d = STU_LIVE.doc;
+  if (!uid || !stuLiveDocOk(d)) return;
+  const entries = [];
+  (d.list || []).forEach((item, ei) => {
+    const chk = (d.checks || {})[d.di + ':' + ei];
+    if (!chk || !Array.isArray(chk.sets) || !chk.sets.length) return;
+    const ex = stuLiveExOf(item);
+    entries.push({ key: d.di + ':' + ei, name: stuLiveNameOf(item), sets: chk.sets.map((s, si) => {
+      const timed = trainTimedOf(ex, s) != null;
+      return { si, planned: (s && s.repsPlanned) || '', timed,
+        val: timed ? (s && typeof s.secDone === 'number' ? String(s.secDone) : '') : (s && s.repsDone != null ? String(s.repsDone) : ''),
+        load: (s && s.loadVal != null) ? String(s.loadVal) : '' };
+    }) });
+  });
+  if (!entries.length) { toast(t('train.edit.empty'), true); return; }
+  LOGEDIT = { mode: 'live', role: 'trainer', uid, liveDoc: d };
+  logEditShow(entries);
+}
+function logEditCollect() {
+  const vals = {};
+  document.querySelectorAll('#logedit-rows [data-le-key]').forEach(inp => {
+    const k = inp.dataset.leKey;
+    const v = vals[k] || (vals[k] = { reps: '', load: '', timed: false });
+    if (inp.dataset.leF === 'reps') { v.reps = inp.value.trim(); v.timed = inp.dataset.leTimed === '1'; }
+    else if (inp.dataset.leF === 'load') v.load = inp.value.trim();
+  });
+  return vals;
+}
+/* La aplicación sobre el registro: copia profunda de
+   exercisesDone con los valores del editor; solo lo que
+   cambia de verdad se reescribe (la carga intacta conserva
+   su desglose y su original, byte a byte). Devuelve el
+   nuevo exercisesDone y si hubo cambio. */
+function logEditApply(log, vals, meUid) {
+  const out = JSON.parse(JSON.stringify(log.exercisesDone || []));
+  let anyChange = false;
+  out.forEach((e, ei) => {
+    if (!e || !Array.isArray(e.sets)) return;
+    let entryChanged = false;
+    e.sets = e.sets.map((s, si) => {
+      const v = vals[ei + ':' + si];
+      if (!v || !s) return s;
+      const ns = { ...s };
+      if (v.timed) {
+        const n = v.reps === '' ? null : Math.floor(Number(v.reps));
+        if (n != null && isFinite(n) && n > 0) { if (ns.secDone !== n) { ns.secDone = n; entryChanged = true; } }
+        else if (ns.secDone != null) { delete ns.secDone; entryChanged = true; }
+      } else {
+        const n = v.reps === '' ? null : Number(v.reps);
+        if (n != null && isFinite(n) && n >= 0) { if (ns.repsDone !== n) { ns.repsDone = n; entryChanged = true; } }
+        else if (ns.repsDone != null) { delete ns.repsDone; entryChanged = true; }
+      }
+      const lv = v.load === '' ? null : parseFloat(v.load);
+      if (lv != null && isFinite(lv) && lv >= 0) {
+        if (!(s.loadOriginal === lv && s.loadUnitOriginal === UNIT_PREFS.mass)) {
+          ns.loadKg = massToCanonical(lv);
+          ns.loadOriginal = lv;
+          ns.loadUnitOriginal = UNIT_PREFS.mass;
+          delete ns.loadDetail;
+          entryChanged = true;
+        }
+      } else if (s.loadKg != null || s.loadOriginal != null) {
+        delete ns.loadKg; delete ns.loadOriginal; delete ns.loadUnitOriginal; delete ns.loadDetail;
+        entryChanged = true;
+      }
+      return ns;
+    });
+    if (entryChanged) { e.editedBy = meUid; e.editedAt = Date.now(); anyChange = true; }
+  });
+  return { exercisesDone: out, anyChange };
+}
+/* Tras guardar en la ficha: se releen los registros del
+   alumno y el detalle abierto se repinta con el registro
+   nuevo (las demás superficies de la ficha se alimentan de
+   la misma lista recargada). */
+async function stuTrainReload(uid, logId) {
+  const logs = await fetchLogs(uid);
+  STU_TRAIN.logs = logs;
+  const log = logs.find(l => l.id === logId);
+  const det = document.querySelector('[data-stu-log-det="' + logId + '"]');
+  if (det && log) { det.innerHTML = stuTrainLogDetailHTML(log, STU_TRAIN.plans); stuTrainWireEdit(det); }
+}
+async function logEditSave() {
+  const ctx = LOGEDIT; if (!ctx) return;
+  const me = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : '';
+  if (!me) return;
+  const btn = $('logedit-save');
+  const vals = logEditCollect();
+  if (btn) { btn.disabled = true; btn.textContent = t('msg.saving'); }
+  try {
+    if (ctx.mode === 'live') {
+      const checks = JSON.parse(JSON.stringify(ctx.liveDoc.checks || {}));
+      const now = Date.now();
+      let any = false;
+      Object.keys(vals).forEach(k => {
+        const parts = k.split(':');
+        const si = Number(parts.pop());
+        const key = parts.join(':');
+        const chk = checks[key];
+        if (!chk || !Array.isArray(chk.sets) || !chk.sets[si]) return;
+        const s = chk.sets[si];
+        const v = vals[k];
+        let ch = false;
+        if (v.timed) {
+          const n = v.reps === '' ? null : Math.floor(Number(v.reps));
+          if (n != null && isFinite(n) && n > 0) { if (s.secDone !== n) { s.secDone = n; ch = true; } }
+          else if (s.secDone != null) { delete s.secDone; ch = true; }
+        } else if (String(s.repsDone == null ? '' : s.repsDone) !== v.reps) { s.repsDone = v.reps; ch = true; }
+        if (String(s.loadVal == null ? '' : s.loadVal) !== v.load) { s.loadVal = v.load; ch = true; }
+        if (ch) { s.by = me; s.at = now; any = true; }
+      });
+      if (any) await updateDoc(doc(db, 'training_live', ctx.uid), { checks, updatedAt: now });
+      logEditClose();
+      if (any) toast(t('train.edit.saved'));
+      return;
+    }
+    const applied = logEditApply(ctx.log, vals, me);
+    if (!applied.anyChange) { logEditClose(); return; }
+    const payload = { exercisesDone: applied.exercisesDone, updatedAt: serverTimestamp() };
+    if (ctx.role === 'student') payload.studentEditAt = serverTimestamp();
+    await updateDoc(doc(db, 'training_logs', ctx.log.id), payload);
+    logEditClose();
+    toast(t('train.edit.saved'));
+    if (ctx.role === 'student') { try { loadMyTraining(); } catch {} }
+    else { try { await stuTrainReload(ctx.uid, ctx.log.id); } catch {} }
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = t('train.edit.save'); }
+    failToast(e);
+  }
+}
+$('logedit-cancel').onclick = () => logEditClose();
+$('logedit-x').onclick = () => logEditClose();
+$('logedit-save').onclick = () => logEditSave();
+$('logedit-modal').addEventListener('click', e => { if (e.target.id === 'logedit-modal') logEditClose(); });
+/* El oyente delegado de la puerta del alumno: sus tarjetas
+   de historial se repintan por muchos caminos y el botón
+   nace en el HTML de dos pintores (trainDayHistHTML y
+   trainDayCompactHistHTML); un solo oyente en el documento
+   lo atiende siempre, sin recablear en cada pintado. */
+document.addEventListener('click', e => {
+  const b = e.target && e.target.closest ? e.target.closest('[data-logedit-open]') : null;
+  if (!b) return;
+  const log = (typeof MY_LOGS !== 'undefined' && Array.isArray(MY_LOGS) ? MY_LOGS : []).find(l => l.id === b.dataset.logeditOpen);
+  if (log) openLogEditSheet({ mode: 'log', role: 'student', uid: log.clientUid, log });
+});
+
 /* El toque en un ejercicio de la línea abre el EDITOR DE
    SIEMPRE de ese ejercicio en ese día del plan de ese alumno
    (la misma ruta de stuQDayEdit: plan fresco, openPlanEditor
@@ -13031,11 +13302,19 @@ function stuTrainLogDetailHTML(log, plans) {
     de: e, mark: e.added === true ? { type: 'add' } : (e.swappedFrom ? { type: 'swap', from: e.swappedFrom } : null)
   }));
   if (!rows.length) return `<div class="wempty">${esc(t('students.trainNoDetail'))}</div>`;
-  return rows.map(({ ex, de, mark }) => {
+  const rowsHtml = rows.map(({ ex, de, mark }) => {
     const done = !!(de && de.done === true);
     const spec = [ex.sets, ex.reps].filter(Boolean).join(' × ');
     return `<div class="train-ex"><span>${esc(trainExName(ex) || ex.name || '')}${spec ? ` <span class="muted">· ${esc(spec)}</span>` : ''}${mark && mark.type === 'swap' ? ` <span class="muted">⇄ ${esc(t('train.custom.swappedFor', { name: mark.from }))}</span>` : ''}${mark && mark.type === 'add' ? ` <span class="muted">＋ ${esc(t('train.custom.addedMark'))}</span>` : ''}${stuTrainSetsLine(de, trainLoadPair(ex))}</span><span class="sx">${done ? `✓ ${esc(t('train.view.exDone'))}${de.rpe ? ` · ${esc(t('train.view.rpe'))} ${esc(String(de.rpe))}` : ''}` : '—'}</span></div>`;
   }).join('');
+  /* AUTH-701: la puerta de edición del entrenador sobre el
+     día ya guardado de su alumno (sin límite de veces; la
+     regla nueva de training_logs la ampara y el editor es
+     el compartido openLogEditSheet). */
+  const editRow = logEditHasSets(log)
+    ? `<div class="stu-train-editrow"><button type="button" class="btn-ghost btn-sm" data-stu-logedit="${esc(log.id)}">${esc(t('train.edit.btn'))}</button></div>`
+    : '';
+  return rowsHtml + editRow;
 }
 function stuTrainDurText(log) {
   return log && typeof log.durationMin === 'number' && isFinite(log.durationMin) && log.durationMin > 0 ? ` · ⏱ ${Math.round(log.durationMin)} min` : '';
@@ -13072,6 +13351,22 @@ function stuTrainWireCurrent(uid) {
     if (!det.innerHTML) det.innerHTML = stuTrainLogDetailHTML(log, STU_TRAIN.plans);
     det.style.display = '';
     STU_TRAIN.open[id] = true;
+    stuTrainWireEdit(det);
+  });
+  stuTrainWireEdit(blk);
+}
+/* AUTH-701: el cableado del botón «Editar» dentro del detalle
+   de un día guardado de la ficha (el detalle se pinta perezoso,
+   así que se cablea al abrirlo y también sobre lo ya pintado). */
+function stuTrainWireEdit(root) {
+  if (!root) return;
+  root.querySelectorAll('[data-stu-logedit]').forEach(b => {
+    if (b.dataset.leWired) return;
+    b.dataset.leWired = '1';
+    b.onclick = () => {
+      const log = (STU_TRAIN.logs || []).find(l => l.id === b.dataset.stuLogedit);
+      if (log) openLogEditSheet({ mode: 'log', role: 'trainer', uid: STU_TRAIN.uid, log });
+    };
   });
 }
 async function loadStudentTraining(uid) {
@@ -32385,6 +32680,21 @@ function tlFuse(data, uid, planId) {
         TL_FUSED[fk] = at;
         if (ds.dot === true && ls.dot !== true) { sessDotMark(ls); changed = true; }
         else if (ds.dot !== true && ls.dot === true) { delete ls.dot; changed = true; }
+        /* AUTH-701: la serie sellada por otra persona también
+           trae sus VALORES ejecutados (reps, carga y segundos):
+           la serie sellada manda en esos tres campos, como
+           manda en su marca — es el canal por el que la
+           edición en vivo del entrenador (su editor sobre este
+           mismo espejo) se refleja en la pantalla del alumno
+           y, al cerrar el día desde este mismo borrador ya
+           fundido, en el registro y sus estadísticas. */
+        const drv = String(ds.repsDone == null ? '' : ds.repsDone);
+        if (String(ls.repsDone == null ? '' : ls.repsDone) !== drv) { ls.repsDone = drv; changed = true; }
+        const dlv = String(ds.loadVal == null ? '' : ds.loadVal);
+        if (String(ls.loadVal == null ? '' : ls.loadVal) !== dlv) { ls.loadVal = dlv; changed = true; }
+        if (typeof ds.secDone === 'number' && isFinite(ds.secDone) && ds.secDone > 0) {
+          if (ls.secDone !== Math.floor(ds.secDone)) { ls.secDone = Math.floor(ds.secDone); changed = true; }
+        } else if (ls.secDone != null) { delete ls.secDone; changed = true; }
       });
     });
     if (changed) {
@@ -45251,7 +45561,7 @@ function trainDayHistHTML(day, log) {
       : '<span class="muted">—</span>'}</div>
     ${setsLine}
   </div>`, mark);
-  }).join('');
+  }).join('') + logEditOwnHTML(log);
 }
 /* ═══ AUTH-406 · EL FLUJO DE LA TARJETA (paso 2 de la
    secuencia aprobada el 2026-11-11; veredicto del flujo 10:17 +
@@ -46483,7 +46793,7 @@ function trainExCompactHTML(ex, di, ei, mode, de, mv) {
   </div>`;
 }
 function trainDayCompactHistHTML(day, log, di) {
-  return trainHistRowsVisible(day, log).map((row, ei) => trainRowWithMark(trainExCompactHTML(row.ex, di, ei, 'read', row.de), row.mark)).join('');
+  return trainHistRowsVisible(day, log).map((row, ei) => trainRowWithMark(trainExCompactHTML(row.ex, di, ei, 'read', row.de), row.mark)).join('') + logEditOwnHTML(log);
 }
 /* ═══ AUTH-566 · LOS BLOQUES DE SESIÓN NACEN PLEGADOS (programa
    «Plegar todo» nº 3, hallazgos de la auditoría sobre
