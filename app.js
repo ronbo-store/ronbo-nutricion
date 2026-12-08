@@ -11255,19 +11255,35 @@ function stuNowCompute(plan, logs, cfg) {
     }
   }
   const pending = items.filter(x => !x.done);
-  if (dayLog && dayLog.status === 'done') return { state: 'done', di };
-  if (!pending.length) return { state: 'done', di };
+  if (dayLog && dayLog.status === 'done') return { state: 'done', di, log: dayLog };
+  if (!pending.length) return { state: 'done', di, log: dayLog };
   if (dayLog) return { state: 'current', di, cur: pending[0], next: pending[1] || null };
   return { state: 'notstarted', di, first: pending[0] };
 }
+/* ═══ AUTH-701 · ADDENDUM «BOTÓN EN LA LÍNEA» (orden de
+   Ronald, 2026-12-08) ═══
+   La línea gris «Día terminado» de la ficha lleva, a la
+   derecha y en la misma banda, el botón «Editar» que abre
+   el MISMO editor de día guardado de la 701 con rol
+   entrenador. El registro viaja en STU_NOW_EDIT, fijado
+   por stuNowHTML en la misma pintura: cero lecturas
+   nuevas. La línea es solo de la ficha (entrenador y
+   administrador sobre el alumno); el alumno nunca la ve
+   y no gana ninguna puerta. */
+let STU_NOW_EDIT = null;   // { uid, log } de la última pintura 'done'
+function stuNowEditBtnHTML(log) {
+  if (!logEditHasSets(log)) return '';
+  return `<button type="button" class="btn-ghost btn-sm stu-now-edit" data-stu-now-edit="${esc(log.id)}">${esc(t('train.edit.btn'))}</button>`;
+}
 function stuNowHTML(uid, plan, logs, cfg) {
   const r = stuNowCompute(plan, logs, cfg);
+  STU_NOW_EDIT = (r.state === 'done' && r.log) ? { uid, log: r.log } : null;
   const row = (tagKey, x) => `<button type="button" class="stu-now-row" data-stu-now="${esc(uid)}" data-stu-now-di="${r.di}" data-stu-now-slot="${x.slot}"><span class="stu-now-tag">${esc(t(tagKey))}</span><span class="stu-now-name">${esc(x.name)}</span><span class="sx" aria-hidden="true">›</span></button>`;
-  const line = txt => `<div class="stu-now-line"><span>${esc(txt)}</span></div>`;
+  const line = (txt, extra) => `<div class="stu-now-line"><span>${esc(txt)}</span>${extra || ''}</div>`;
   let inner = '';
   if (r.state === 'rest') inner = line(t('students.nowRest'));
   else if (r.state === 'skipped') inner = line(t('students.nowSkipped'));
-  else if (r.state === 'done') inner = line(t('students.nowDone'));
+  else if (r.state === 'done') inner = line(t('students.nowDone'), stuNowEditBtnHTML(r.log));
   else if (r.state === 'current') inner = row('students.nowCur', r.cur)
     + (r.next ? row('students.nowNext', r.next) : line(t('students.nowLast')));
   else inner = line(t('students.nowNone')) + row('students.nowNext', r.first);
@@ -11280,6 +11296,11 @@ function stuNowHTML(uid, plan, logs, cfg) {
 function stuNowWire(box) {
   if (!box) return;
   box.querySelectorAll('[data-stu-now]').forEach(b => b.onclick = () => stuNowEdit(b.dataset.stuNow, Number(b.dataset.stuNowDi), Number(b.dataset.stuNowSlot)));
+  box.querySelectorAll('[data-stu-now-edit]').forEach(b => b.onclick = () => {
+    const ctx = STU_NOW_EDIT;
+    if (!ctx || !ctx.log || String(ctx.log.id) !== b.dataset.stuNowEdit) return;
+    openLogEditSheet({ mode: 'log', role: 'trainer', uid: ctx.uid, log: ctx.log });
+  });
 }
 /* ═══ AUTH-634 · LA FILA EN VIVO DE LA FICHA (el espejo
    training_live del alumno) ═══
@@ -11520,13 +11541,18 @@ function stuLiveHTML(uid, d) {
   const diK = d.cur.split(':')[0];
   const curEi = Number(d.cur.split(':')[1]);
   const list = d.list || [];
-  const line = txt => `<div class="stu-now-line"><span>${esc(txt)}</span></div>`;
+  const line = (txt, extra) => `<div class="stu-now-line"><span>${esc(txt)}</span>${extra || ''}</div>`;
   const allDone = list.length > 0 && list.every((it, ei) => { const c = d.checks[diK + ':' + ei]; return !!(c && c.done === true); });
   /* AUTH-701: la puerta de edición en vivo del entrenador —
      abre el editor de repeticiones y peso ejecutado sobre
-     este mismo espejo (todas las entradas con marcas). */
+     este mismo espejo (todas las entradas con marcas).
+     ADDENDUM 701: con todo hecho, el botón vive DENTRO de
+     la línea «Día terminado», a la derecha, con el mismo
+     data-stu-live-edit (su cableado en stuLiveWire no
+     cambia); la rama no terminada conserva la fila. */
   const editRow = `<div class="stu-live-editrow"><button type="button" class="btn-ghost btn-sm" data-stu-live-edit="1">${esc(t('train.edit.btn'))}</button></div>`;
-  if (allDone) return `<div class="stu-now">${line(t('students.nowDone'))}${editRow}</div>`;
+  const editInLine = `<button type="button" class="btn-ghost btn-sm stu-now-edit" data-stu-live-edit="1">${esc(t('train.edit.btn'))}</button>`;
+  if (allDone) return `<div class="stu-now">${line(t('students.nowDone'), editInLine)}</div>`;
   const head = `<div class="stu-now-row stu-live-head"><span class="stu-now-tag">${esc(t('students.nowCur'))}</span><span class="stu-now-name stu-live-name">${esc(stuLiveNameOf(list[curEi]))}</span></div>`;
   const dots = stuLiveDotsHTML(d);
   const band = dots ? `<div class="stu-live-band"><div class="sf-dots">${dots}</div></div>` : '';

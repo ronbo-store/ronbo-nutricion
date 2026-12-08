@@ -8833,6 +8833,7 @@ button.rcard-head.reco-fold-head { width: 100%; box-sizing: border-box; backgrou
 .stu-now-row .sx { flex: none; color: #1d4ed8; font-weight: 800; }
 .stu-now-line { display: flex; align-items: center; gap: 8px; background: #f4f6f8; border: 1px solid #dde3e8; border-radius: 12px; padding: 10px 12px; font-size: 15px; color: #475569; }
 .stu-now-line + .stu-now-row, .stu-now-row + .stu-now-line { margin-top: 8px; }
+.stu-now-line .stu-now-edit { margin-left: auto; flex: none; min-height: 44px; }
 /* ═══ AUTH-634 · LA FILA EN VIVO DE LA FICHA: el nombre
    corto del ejercicio en curso en UNA línea (con elipsis si
    ni así cabe — nunca partido en varias) y la banda oscura
