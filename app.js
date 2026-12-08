@@ -32089,6 +32089,7 @@ function trainChecksPersist(planId) {
   } catch {}
   tlHookPersist(planId);   /* AUTH-634: el espejo en vivo sigue a cada guardado del borrador (su propio try/catch, jamás rompe el guardado) */
   tdHookPersist(planId);   /* AUTH-660: el borrador en servidor sigue al mismo guardado (su propio try/catch, jamás rompe el guardado) */
+  trainAnchorRefresh(planId);   /* PAQUETE 700: el ancla de identidades sigue al mismo guardado (su propio try/catch, jamás rompe el guardado) */
 }
 /* ═══ AUTH-634 · EL ESPEJO DE LA SESIÓN EN CURSO
    (training_live/{uid}) — diseño aprobado por Ronald el
@@ -32283,7 +32284,8 @@ function tdProjection(plan) {
   const empty = !base && !edits && !Object.keys(checks).length && !flow && !chrono && !cardio && !cardio2;
   if (empty) return null;
   const di = tdEffectiveDi(plan, base, checks);
-  return { v: 1, date: todayISO(), planId: plan.id, di, base: base || null, edits: edits || null, checks, flow: flow || null, chrono: chrono || null, cardio: cardio || null, cardio2: cardio2 || null };
+  const anchor = trainAnchorRead(plan.id);   /* PAQUETE 700: el ancla viaja con el borrador — una sesión rescatada en otro aparato reconcilia igual */
+  return { v: 1, date: todayISO(), planId: plan.id, di, base: base || null, edits: edits || null, checks, flow: flow || null, chrono: chrono || null, cardio: cardio || null, cardio2: cardio2 || null, anchor: anchor || null };
 }
 function tdDeleteDraft(uid) {
   try { TD_PUB.lastKey = '__none'; deleteDoc(doc(db, 'training_drafts', uid)).catch(() => { TD_PUB.lastKey = ''; }); } catch {}
@@ -32300,7 +32302,7 @@ function tdPublishNow() {
       return;
     }
     if (tdClosedToday(g.plan.id, proj.di)) { tdDeleteDraft(g.uid); return; }   /* anti-resurrección: un día cerrado no resucita como borrador */
-    const key = JSON.stringify([proj.date, proj.planId, proj.di, proj.base, proj.edits, proj.checks, proj.flow, proj.chrono, proj.cardio, proj.cardio2]);
+    const key = JSON.stringify([proj.date, proj.planId, proj.di, proj.base, proj.edits, proj.checks, proj.flow, proj.chrono, proj.cardio, proj.cardio2, proj.anchor]);
     if (key === TD_PUB.lastKey) return;   /* sin cambio real, no se escribe */
     TD_PUB.lastKey = key;
     setDoc(ref, { ...proj, updatedAt: serverTimestamp() }).catch(() => { TD_PUB.lastKey = ''; });
@@ -32345,6 +32347,10 @@ async function tdRecoverDraft(plan) {
     const put = (key, v) => { try { if (v && typeof v === 'object') localStorage.setItem(key, JSON.stringify(v)); } catch {} };
     put(trainBaseKey(plan.id), d.base);
     put(trainEditsKey(plan.id), d.edits);
+    /* PAQUETE 700: el ancla rescatada manda sobre cualquier
+       resto local (la recuperación solo corre con el local
+       vacío: un ancla local sin marcas no describe nada). */
+    try { if (d.anchor && typeof d.anchor === 'object') localStorage.setItem(trainAnchorKey(plan.id), JSON.stringify(d.anchor)); else localStorage.removeItem(trainAnchorKey(plan.id)); } catch {}
     put(trainChecksKey(plan.id), d.checks && Object.keys(d.checks).length ? d.checks : null);
     put(trainFlowKey(plan.id), d.flow);
     put(trainChronoKey(plan.id), d.chrono);
@@ -32415,6 +32421,294 @@ function tlWatchSync(plan) {
     });
     tlPublishSoon(80);
   } catch {}
+}
+/* ═══ PAQUETE 700 · LA SESIÓN ABIERTA SIGUE AL PLAN
+   (incidente de Alberto, 2026-12-08: su entrenador corrigió
+   el día a mitad de su sesión — quitó una zancada duplicada —
+   y la pantalla del alumno siguió enseñando el duplicado,
+   con su trabajo hecho bajo nombres que ya no correspondían;
+   el arreglo hubo que hacerlo a mano sobre su documento).
+   LA CAUSA: las marcas y el flujo viven por POSICIÓN
+   efectiva («di:ei») y la lista efectiva se recalcula en
+   cada pintado desde el plan. Las ediciones del PROPIO
+   alumno remapean las marcas porque la app conoce la
+   permutación que ella misma hizo (trainSessionReorder, el
+   splice de agregados, trainChecksDropShift); una edición
+   del ENTRENADOR, en cambio, llega solo como un plan nuevo
+   al releer — el contexto (plan|fecha) no cambia, nadie
+   reconcilia y las posiciones se desalínean en silencio.
+   EL ARREGLO, en tres piezas:
+   1. EL ANCLA (trainAnchor*): junto al borrador de marcas
+      se guarda la lista de identidades (ejercicio y
+      variante, con su descriptor) a la que las posiciones
+      corresponden, y la huella del plan que la produjo. Se
+      refresca en trainChecksPersist — el embudo de todo
+      gesto que deja las marcas casadas con la lista
+      vigente — y se niega a refrescarse cuando la huella
+      del plan cambió y nadie ha reconciliado todavía (esa
+      negativa es la que deja la verdad vieja disponible
+      para la reconciliación).
+   2. LA RECONCILIACIÓN (trainSessionReconcile): cuando un
+      plan recién leído trae otra lista para un día con
+      borrador, las marcas y el flujo se remapean POR
+      IDENTIDAD, con cola por identidad (dos entradas del
+      mismo ejercicio conservan su orden de aparición). Lo
+      quitado sin trabajo sale de la pantalla; lo quitado
+      CON trabajo no se pierde ni queda bajo otro nombre:
+      entra como agregado de la sesión — la figura nativa
+      del ejercicio hecho que no está en el plan — con sus
+      marcas en su sitio nuevo. Lo añadido entra en su
+      posición del plan, y el pin sigue a su ejercicio.
+   3. EL VIGÍA DEL PLAN (planWatchSync): con el mismo
+      patrón de vida que el espejo (AUTH-634), la sesión
+      abierta escucha el documento de su plan; al cambiar,
+      el plan en memoria se sustituye, la reconciliación
+      corre y la tarjeta del día se repinta — el arreglo
+      del entrenador se ve en la pantalla del alumno en el
+      acto, sin recargar ni reabrir.
+   El ancla también viaja en el borrador del servidor
+   (AUTH-660): una sesión rescatada en otro aparato
+   reconcilia igual. Sin ancla (borradores anteriores a
+   este paquete) la primera reconciliación fija la base
+   con la lista vigente y el comportamiento es el de
+   siempre. Sin delta de reglas: el alumno ya lee su plan
+   (fetchPlans) y el vigía usa esa misma lectura. ═══ */
+let TRAIN_ANCHOR_OKFP = '';   /* la huella del plan ya reconciliada: solo con ella el refresco del ancla puede pisar un ancla de otra huella */
+function trainAnchorKey(planId) {
+  const uid = auth.currentUser ? auth.currentUser.uid : '';
+  return 'ronbofit-session-anchor-' + uid + '|' + planId + '|' + todayISO();
+}
+function trainExIdent(ex) {
+  if (!ex) return 'n:|';
+  const id = ex.exerciseId ? 'e:' + ex.exerciseId : 'n:' + String(ex.name || '');
+  return id + '|' + (Number.isInteger(ex.variantIndex) ? ex.variantIndex : '');
+}
+function trainDescIdent(d) {
+  if (!d) return 'n:|';
+  const id = d.id ? 'e:' + d.id : 'n:' + String(d.name || '');
+  return id + '|' + (d.v == null ? '' : d.v);
+}
+function trainAnchorDesc(ex) {
+  return { id: ex && ex.exerciseId ? String(ex.exerciseId) : null,
+    v: ex && Number.isInteger(ex.variantIndex) ? ex.variantIndex : null,
+    name: ex ? String(ex.name || '') : '',
+    sets: ex ? String(ex.sets == null ? '' : ex.sets) : '',
+    reps: ex ? String(ex.reps == null ? '' : ex.reps) : '' };
+}
+function trainPlanFp(plan) {
+  try {
+    const s = JSON.stringify(((plan && plan.days) || []).map(d => ((d && d.exercises) || []).map(e => [e && e.exerciseId || '', e && e.name || '', e && Number.isInteger(e.variantIndex) ? e.variantIndex : '', e && e.sets == null ? '' : String(e.sets), e && e.reps == null ? '' : String(e.reps)])));
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(36) + ':' + s.length;
+  } catch { return ''; }
+}
+function trainAnchorRead(planId) {
+  try {
+    const v = JSON.parse(localStorage.getItem(trainAnchorKey(planId)) || 'null');
+    if (!v || typeof v !== 'object' || !v.days || typeof v.days !== 'object') return null;
+    const days = {};
+    Object.keys(v.days).forEach(dk => {
+      if (!/^-?\d+$/.test(dk) || !Array.isArray(v.days[dk])) return;
+      days[dk] = v.days[dk].filter(d => d && typeof d === 'object').map(d => ({
+        id: typeof d.id === 'string' && d.id ? d.id : null,
+        v: Number.isInteger(d.v) ? d.v : null,
+        name: String(d.name || ''), sets: String(d.sets == null ? '' : d.sets), reps: String(d.reps == null ? '' : d.reps) }));
+    });
+    if (!Object.keys(days).length) return null;
+    return { v: 1, planFp: typeof v.planFp === 'string' ? v.planFp : '', days };
+  } catch { return null; }
+}
+function trainAnchorWrite(planId, anchor) {
+  try {
+    if (anchor && anchor.days && Object.keys(anchor.days).length) localStorage.setItem(trainAnchorKey(planId), JSON.stringify(anchor));
+    else localStorage.removeItem(trainAnchorKey(planId));
+  } catch {}
+}
+function trainAnchorForget(planId) { try { localStorage.removeItem(trainAnchorKey(planId)); } catch {} }
+function trainAnchorCurrent(plan, di) {
+  try { return trainEffectiveList(plan, di).map(it => trainAnchorDesc(it.ex)); }
+  catch { return []; }
+}
+/* El refresco del ancla: tras cada guardado del borrador,
+   las claves posicionales corresponden a la lista efectiva
+   vigente y el ancla se reescribe para decir exactamente
+   eso. Sin marcas ni flujo no hay nada que anclar: el ancla
+   muere con el borrador, como él. Y si la huella del plan
+   cambió sin que la reconciliación haya pasado, el refresco
+   se niega: pisar el ancla en ese instante destruiría la
+   única verdad sobre qué ejercicio era cada posición. */
+function trainAnchorRefresh(planId) {
+  try {
+    if (!planId || planId === 'suelta') return;
+    if (TRAIN_CHECKS_CTX !== planId + '|' + todayISO()) return;
+    const plan = tdPlanOf(planId);
+    if (!plan || plan.__loose) return;
+    const dis = new Set();
+    Object.keys(TRAIN_CHECKS || {}).forEach(k => { const d = k.split(':')[0]; if (/^-?\d+$/.test(d)) dis.add(d); });
+    Object.keys(TRAIN_FLOW || {}).forEach(k => { const d = k.split(':')[0]; if (/^-?\d+$/.test(d)) dis.add(d); });
+    if (!dis.size) { trainAnchorForget(planId); return; }
+    const fp = trainPlanFp(plan);
+    const existing = trainAnchorRead(planId);
+    if (existing && existing.planFp && fp && existing.planFp !== fp && TRAIN_ANCHOR_OKFP !== fp) return;
+    const days = {};
+    dis.forEach(dk => { days[dk] = trainAnchorCurrent(plan, Number(dk)); });
+    trainAnchorWrite(planId, { v: 1, planFp: fp, days });
+  } catch {}
+}
+function trainAnchorPruneStale(planId) {
+  try {
+    const uid = auth.currentUser ? auth.currentUser.uid : '';
+    const pre = 'ronbofit-session-anchor-' + uid + '|' + planId + '|';
+    const keep = trainAnchorKey(planId);
+    const drop = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(pre) && k !== keep) drop.push(k); }
+    drop.forEach(k => localStorage.removeItem(k));
+  } catch {}
+}
+/* ¿Tiene esta marca trabajo que no se puede perder? La
+   misma noción que la puerta honesta del quitar: hecho, o
+   alguna serie con datos, o una aproximación con datos. */
+function trainCheckHasWork(chk) {
+  if (!chk) return false;
+  if (chk.done === true) return true;
+  if (Array.isArray(chk.sets) && chk.sets.some(s => trainSetHasData(s))) return true;
+  if (chk.warmup && Array.isArray(chk.warmup.sets) && chk.warmup.sets.some(s => s && (String(s.repsDone == null ? '' : s.repsDone) !== '' || String(s.loadVal == null ? '' : s.loadVal) !== '' || s.dot === true))) return true;
+  return false;
+}
+/* LA RECONCILIACIÓN: corre con el plan recién leído (la
+   carga de la vista o el vigía) antes de pintar. Devuelve
+   true si movió alguna marca. Sin ancla no inventa: fija
+   la base con la lista vigente, como se leyó siempre. */
+function trainSessionReconcile(plan) {
+  let changedAny = false;
+  try {
+    if (!plan || plan.__loose || plan.id === 'suelta') return false;
+    if (TRAIN_CHECKS_CTX !== plan.id + '|' + todayISO()) return false;
+    const anchor = trainAnchorRead(plan.id);
+    if (!anchor) { trainAnchorRefresh(plan.id); return false; }
+    const fp = trainPlanFp(plan);
+    TRAIN_ANCHOR_OKFP = fp;   /* desde aquí, lo que se guarde ya describe la lista reconciliada */
+    const dis = new Set();
+    Object.keys(TRAIN_CHECKS || {}).forEach(k => { const d = k.split(':')[0]; if (/^-?\d+$/.test(d)) dis.add(d); });
+    Object.keys(TRAIN_FLOW || {}).forEach(k => { const d = k.split(':')[0]; if (/^-?\d+$/.test(d)) dis.add(d); });
+    Object.keys(anchor.days || {}).forEach(d => dis.add(d));
+    let anchorDirty = anchor.planFp !== fp;
+    dis.forEach(dk => {
+      const di = Number(dk);
+      const oldDescs = (anchor.days && anchor.days[dk]) || null;
+      const newDescs = trainAnchorCurrent(plan, di);
+      if (!oldDescs) { anchor.days[dk] = newDescs; anchorDirty = true; return; }
+      const oldIds = oldDescs.map(trainDescIdent);
+      const newIds = newDescs.map(trainDescIdent);
+      if (oldIds.join('') === newIds.join('')) {
+        if (JSON.stringify(oldDescs) !== JSON.stringify(newDescs)) { anchor.days[dk] = newDescs; anchorDirty = true; }
+        return;
+      }
+      /* Remapeo por identidad, con cola: la primera entrada
+         libre de cada identidad recibe la primera marca
+         libre de esa identidad — dos entradas del mismo
+         ejercicio conservan su orden de aparición. */
+      const queues = new Map();
+      oldIds.forEach((id, oi) => { if (!queues.has(id)) queues.set(id, []); queues.get(id).push(oi); });
+      const match = new Map();   /* posición nueva -> posición vieja */
+      newIds.forEach((id, ni) => { const q = queues.get(id); if (q && q.length) match.set(ni, q.shift()); });
+      const matchedOld = new Set(match.values());
+      /* Lo quitado CON trabajo no se pierde: entra como
+         agregado de la sesión, al final, en su orden. Lo
+         quitado sin trabajo sale sin dejar rastro, como en
+         el arreglo a mano del incidente. */
+      const orphans = [];
+      oldIds.forEach((id, oi) => {
+        if (matchedOld.has(oi)) return;
+        if (trainCheckHasWork(TRAIN_CHECKS[di + ':' + oi]) || TRAIN_FLOW[di + ':' + oi]) orphans.push(oi);
+      });
+      let finalDescs = newDescs;
+      if (orphans.length) {
+        const ed = trainEditsRead(plan.id) || { swaps: {}, added: [], removed: [] };
+        if (!Array.isArray(ed.added)) ed.added = [];
+        orphans.forEach(oi => {
+          const d = oldDescs[oi];
+          const a = { exerciseId: d.id || null, name: d.name || '', sets: d.sets || '', reps: d.reps || '' };
+          if (d.v != null) a.variantIndex = d.v;
+          ed.added.push(a);
+        });
+        trainEditsWrite(plan.id, ed);
+        finalDescs = trainAnchorCurrent(plan, di);
+        orphans.forEach((oi, k) => { match.set(newDescs.length + k, oi); });
+      }
+      const newChecks = {}, newFlow = {};
+      Object.keys(TRAIN_CHECKS).forEach(k => { const dS = k.split(':')[0]; if (Number(dS) !== di) newChecks[k] = TRAIN_CHECKS[k]; });
+      Object.keys(TRAIN_FLOW).forEach(k => { const dS = k.split(':')[0]; if (Number(dS) !== di) newFlow[k] = TRAIN_FLOW[k]; });
+      match.forEach((oi, ni) => {
+        const ok = di + ':' + oi, nk = di + ':' + ni;
+        if (TRAIN_CHECKS[ok]) newChecks[nk] = TRAIN_CHECKS[ok];
+        if (TRAIN_FLOW[ok]) newFlow[nk] = TRAIN_FLOW[ok];
+      });
+      TRAIN_CHECKS = newChecks;
+      TRAIN_FLOW = newFlow;
+      /* El pin del día sigue a su ejercicio; si su ejercicio
+         salió sin trabajo, el pin se suelta y la vista lo
+         vuelve a fijar en el primer pendiente, como siempre. */
+      try {
+        const tdi = sessTodayDi(plan);
+        if (tdi === di && typeof TRAIN_GUIDE !== 'undefined' && TRAIN_GUIDE && Number.isInteger(TRAIN_GUIDE.pin)) {
+          let np = null;
+          match.forEach((oi, ni) => { if (oi === TRAIN_GUIDE.pin) np = ni; });
+          TRAIN_GUIDE.pin = np;
+        }
+      } catch {}
+      anchor.days[dk] = finalDescs;
+      anchorDirty = true;
+      changedAny = true;
+    });
+    if (changedAny) {
+      trainChecksPersist(plan.id);
+      try { trainFlowPersist(); } catch {}
+    }
+    if (anchorDirty) trainAnchorWrite(plan.id, { v: 1, planFp: fp, days: anchor.days });
+    return changedAny;
+  } catch { return changedAny; }
+}
+/* EL VIGÍA DEL PLAN: nace y muere con el contexto de
+   entrenamiento, como el espejo (AUTH-634). Escucha SOLO
+   el documento del plan activo propio — la misma lectura
+   que fetchPlans ya hace — y ante un cambio sustituye el
+   plan en memoria, reconcilia y repinta la tarjeta del
+   día: el arreglo del entrenador se ve en el acto. Los
+   cambios que no tocan identidades (las correcciones
+   propias de series del Reto, por ejemplo) no remapean
+   nada: la huella manda y la reconciliación lo verifica. */
+let PLAN_WATCH = { key: '', unsub: null };
+function planWatchSync(plan) {
+  try {
+    const uid = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : '';
+    const key = (uid && plan && !plan.__loose && plan.id && plan.id !== 'suelta') ? uid + '|' + plan.id + '|' + todayISO() : '';
+    if (PLAN_WATCH.key === key) return;
+    if (PLAN_WATCH.unsub) { try { PLAN_WATCH.unsub(); } catch {} PLAN_WATCH.unsub = null; }
+    PLAN_WATCH.key = key;
+    if (!key) return;
+    PLAN_WATCH.unsub = onSnapshot(doc(db, 'training_plans', plan.id), {
+      next: snap => { try { planWatchOnSnap(plan.id, snap); } catch {} },
+      error: () => {}
+    });
+  } catch {}
+}
+function planWatchOnSnap(planId, snap) {
+  if (!snap || !snap.exists()) return;
+  const v = snap.data();
+  if (!v || v.isSnapshot === true) return;
+  const fresh = { id: planId, ...v };
+  const cur = tdPlanOf(planId);
+  if (!cur) return;
+  if (trainPlanFp(cur) === trainPlanFp(fresh)) return;
+  if (typeof MY_PLAN !== 'undefined' && MY_PLAN && MY_PLAN.id === planId) MY_PLAN = fresh;
+  if (typeof MY_PLANS_ALL !== 'undefined' && Array.isArray(MY_PLANS_ALL)) {
+    const ix = MY_PLANS_ALL.findIndex(p => p && p.id === planId);
+    if (ix >= 0) MY_PLANS_ALL[ix] = fresh; else MY_PLANS_ALL.push(fresh);
+  }
+  trainSessionReconcile(fresh);
+  try { if (TRAIN_CHECKS_CTX === planId + '|' + todayISO()) trainDayRepaint(); } catch {}
 }
 /* ═══ AUTH-451 · EL ESTADO DEL FLUJO TAMBIÉN ES BORRADOR
    (reporte de Ronald, 2026-11-13 11:59 CST, entrenando en
@@ -51874,12 +52168,15 @@ async function loadMyTraining() {
     TRAIN_CHECKS = trainChecksRead(plan.id);
     TRAIN_CHECKS_CTX = ctx;
     trainChecksPruneStale(plan.id);
+    try { trainAnchorPruneStale(plan.id); } catch {}   /* PAQUETE 700: los anclas de fechas pasadas se podan con las marcas */
     TRAIN_FLOW = {};   /* AUTH-406: el estado del flujo muere con el contexto, como las marcas */
     FLOW_AREA_FOLD = {};   /* AUTH-495: el pliegue de las áreas de series muere con el contexto, como el flujo */
     SESS_EDIT_FOCUS = null;   /* EDITAR ENFOCADO: el foco del editor muere con el contexto, como el pliegue */
     trainFlowRehydrate(plan.id);   /* AUTH-451: …y renace de su propio borrador, como las marcas */
     try { tlWatchSync(plan); } catch {}   /* AUTH-634: el espejo en vivo nace con el contexto — suscripción a las marcas de su entrenador y publicación del borrador restaurado */
+    try { planWatchSync(plan); } catch {}   /* PAQUETE 700: el vigía del plan nace con el contexto, como el espejo — la sesión abierta escucha su plan */
   }
+  try { trainSessionReconcile(plan); } catch {}   /* PAQUETE 700: si el plan cambió bajo la sesión abierta, las marcas se reconcilian por identidad ANTES de pintar — el trabajo queda bajo su ejercicio */
   return trainViewPaint(false);   /* AUTH-580 (P2): la composición y la pintura viven en trainViewPaint — la comparten esta carga completa y el repintado ligero del día */
 }
 /* ═══ AUTH-580 · P2 «EL DÍA EN SU SITIO» (auditoría de repintado
