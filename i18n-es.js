@@ -4030,6 +4030,7 @@ export default {
   'train.d.dayN': 'Día {n}', 'train.d.cntDone': 'Hechos', 'train.d.cntPartial': 'Parciales', 'train.d.cntSkipped': 'Saltados',
   'train.d.restWord': 'Descanso', 'train.d.notYet': 'Aún sin registrar', 'train.d.inCourse': 'En curso · sin cerrar',
   'train.d.setsLabel': 'Series', 'train.d.skippedNote': 'Marcaste este día como saltado.',
+  'train.edit.btn': 'Editar', 'train.edit.title': 'Editar repeticiones y peso', 'train.edit.save': 'Guardar', 'train.edit.saved': 'Registro actualizado', 'train.edit.locked': 'Ya editaste este registro; solo tu entrenador puede cambiarlo.', 'train.edit.secPh': 'segundos', 'train.edit.empty': 'Este alumno aún no tiene series registradas en la sesión.',
   'train.view.rest': 'Descanso', 'train.view.warmup': 'Aproximación', 'train.view.session': 'Sesión',
   'train566.alignLine': 'Días por alinear', 'train566.reqLine': 'Peticiones', 'train566.reqOpen': '{n} abiertas',
   'home567.todayDetail': 'Hoy en detalle', 'home567.mealsOf': '{a} de {b} comidas',
