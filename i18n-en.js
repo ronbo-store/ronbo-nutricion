@@ -3362,6 +3362,7 @@ export default {
   'chat.cardNone': 'Write to your trainer whenever you need to.',
   'chat.cardUnread': '{n} unread',
   'chat.fichaTitle': '💬 Chat',
+  'chat.cardTitle': 'Chat',
   'chat.listChip': 'Unread messages',
   'chat.conversations': '💬 Conversations',
   'chat.convsTitle': '💬 Conversations',

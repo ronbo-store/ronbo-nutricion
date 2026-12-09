@@ -3359,6 +3359,7 @@ export default {
   'chat.cardNone': 'Escríbele a tu entrenador cuando lo necesites.',
   'chat.cardUnread': '{n} sin leer',
   'chat.fichaTitle': '💬 Chat',
+  'chat.cardTitle': 'Chat',
   'chat.listChip': 'Mensajes sin leer',
   'chat.conversations': '💬 Conversaciones',
   'chat.convsTitle': '💬 Conversaciones',

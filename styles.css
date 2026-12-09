@@ -9152,3 +9152,18 @@ body.swap-sheet-open #students-live-strip{display:none !important}
 #logedit-modal .train-set-in { min-height: 44px; }
 #logedit-modal .modal-foot .btn-primary, #logedit-modal .modal-foot .btn-ghost { min-height: 44px; }
 .stu-live-editrow .btn-sm, .stu-train-editrow .btn-sm, .logedit-ownrow .btn-sm { min-height: 44px; }
+
+/* ═══ 706 (2026-12-09): LA TARJETA «CHAT» DE LA PARRILLA DE LA
+   FICHA — cuarta tarjeta de .ficha-doors, a lo ancho de la
+   parrilla bajo las tres de siempre, en su misma familia
+   (.reorg-tile): icono en su círculo, etiqueta y la vista
+   previa del último mensaje en una línea con elipsis (el mismo
+   lenguaje que .chat-row-pv: opacidad .7, y en negrita cuando
+   hay no leídos); la pastilla es la .chat-badge de la hoja.
+   Solo presentación: sin lecturas, sin reglas. ═══ */
+.ficha-doors .reorg-tile-chat { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 12px; text-align: left; }
+.reorg-tile-chat-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.ficha-doors .reorg-tile-chat .reorg-tile-lb { text-align: left; }
+.reorg-tile-pv { max-width: 100%; font-size: 13px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reorg-tile-chat.unread .reorg-tile-pv { opacity: 1; font-weight: 600; }
+.ficha-doors .reorg-tile-chat .chat-badge { flex: none; }
