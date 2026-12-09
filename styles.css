@@ -9152,3 +9152,18 @@ body.swap-sheet-open #students-live-strip{display:none !important}
 #logedit-modal .train-set-in { min-height: 44px; }
 #logedit-modal .modal-foot .btn-primary, #logedit-modal .modal-foot .btn-ghost { min-height: 44px; }
 .stu-live-editrow .btn-sm, .stu-train-editrow .btn-sm, .logedit-ownrow .btn-sm { min-height: 44px; }
+
+/* ===== 704 (2026-12-09): hoja de confirmación de «Eliminar usuario» =====
+   La tarjeta de #deluser-confirm (patrón .modal-backdrop de la
+   casa, z 50: sobre Accesos y sobre la ventana de aprobaciones,
+   desde donde también se lanza el borrado). La clase .modal-card
+   heredada no trae geometría propia; esta tarjeta sí: fondo,
+   radio y aire de modal, y su campo de texto con 16 px para que
+   iOS no haga zoom al enfocarlo en la app instalada. El pie
+   reparte los dos botones a los extremos. */
+.deluser-card { background: #fff; border-radius: 14px; padding: 20px; width: 100%; max-width: 430px; box-sizing: border-box; }
+.deluser-card h2 { font-size: 17px; color: #1f2a44; margin: 0 0 10px; }
+.deluser-card p { font-size: 14px; color: #374151; line-height: 1.5; margin: 0 0 12px; }
+.deluser-card input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 16px; font-family: inherit; color: #1f2a44; }
+#deluser-confirm .modal-foot { justify-content: space-between; }
+#deluser-confirm .modal-foot .btn-ghost { min-height: 44px; padding-left: 18px; padding-right: 18px; }
