@@ -40713,7 +40713,7 @@ function sessPillWire(pill) {
           const [diB, eiB] = key.split(':').map(Number);
           const it = trainEffectiveList(plan, diB)[eiB];
           if (it && !(TRAIN_CHECKS[key] && TRAIN_CHECKS[key].done === true)) {
-            if (!TRAIN_CHECKS[key]) { TRAIN_CHECKS[key] = { rpe: null, sets: trainDefaultSets(it.ex) }; trainChecksPersist(plan.id); }
+            if (!TRAIN_CHECKS[key]) { TRAIN_CHECKS[key] = { rpe: null, sets: trainBirthSets(it.ex) }; trainChecksPersist(plan.id); }
             /* AUTH-449: el «Iniciar» de la píldora reconcilia
                como el de la tarjeta (finaliza el otro en curso
                y fija el foco — su pin de siempre vive ahora en
@@ -43797,7 +43797,7 @@ function sessPanelWire(el, surface) {
         const [diB, eiB] = key.split(':').map(Number);
         const it = trainEffectiveList(plan, diB)[eiB];
         if (it && !(TRAIN_CHECKS[key] && TRAIN_CHECKS[key].done === true)) {
-          if (!TRAIN_CHECKS[key]) { TRAIN_CHECKS[key] = { rpe: null, sets: trainDefaultSets(it.ex) }; trainChecksPersist(plan.id); }
+          if (!TRAIN_CHECKS[key]) { TRAIN_CHECKS[key] = { rpe: null, sets: trainBirthSets(it.ex) }; trainChecksPersist(plan.id); }
           flowStartReconcile(plan, key);
           TRAIN_FLOW[key] = { st: 'open', face: null, acc: (TRAIN_CHECKS[key] && typeof TRAIN_CHECKS[key].activeSec === 'number' && TRAIN_CHECKS[key].activeSec > 0) ? TRAIN_CHECKS[key].activeSec * 1000 : 0, since: Date.now() };
         }
@@ -44701,7 +44701,7 @@ function trainDayStartNow(plan, di) {
      reconciliación que finaliza al otro en curso y fija el
      foco, el toque del cronómetro (ya despierto por el gesto)
      y el reloj abierto desde lo bancado. */
-  if (!TRAIN_CHECKS[key]) TRAIN_CHECKS[key] = { rpe: null, sets: trainDefaultSets(it.ex) };
+  if (!TRAIN_CHECKS[key]) TRAIN_CHECKS[key] = { rpe: null, sets: trainBirthSets(it.ex) };
   flowStartReconcile(plan, key);
   trainChronoTouch(plan.id, trainDayLabelOf(plan, di));
   trainChecksPersist(plan.id);
@@ -45718,6 +45718,87 @@ function trainMethodExpand(ex, base, lv) {
     return out.slice(0, 12);
   }
   return base;
+}
+/* ═══ 702 · LAS SERIES NACEN CON LA ÚLTIMA VEZ PUESTA
+   (orden directa de Ronald, 2026-12-09 11:27 CST, con su
+   captura: al abrir el Jalón al pecho las filas nacían
+   vacías —«Reps Hechas —», «Carga: Sin carga»— aunque la
+   propia tarjeta ya enseñaba «Última vez · 25 nov: 4
+   series · 165 lb máx»; «esto debería traerme mi último
+   peso y repeticiones siempre, para mí y para todas las
+   personas que usen la app»). CAUSA DEL VACÍO, verificada:
+   la siembra de siempre (trainDefaultSets) nace con
+   repsDone '' y la carga solo viaja si hay una fuente
+   expresa en el propio ejercicio (la copia de un día,
+   copySets, o el peso dictado, dictLoad); el historial se
+   leía para ENSEÑAR (la línea «Última vez», los círculos
+   de la 695) pero nunca para SEMBRAR la fila.
+   EL ARREGLO: el nacimiento de la entrada de la sesión
+   (trainBirthSets, la puerta que usan los cinco gestos de
+   abrir/iniciar un ejercicio) siembra y DESPUÉS prellena
+   desde la ÚLTIMA VEZ del ejercicio, leída con el MISMO
+   escaneo de la casa (trainLastTimeSession, la regla de
+   la 682 que ya alimenta la línea y los círculos: la
+   última vez es la del EJERCICIO — la forma en curso
+   primero; si no tiene, la más reciente del ejercicio,
+   con su forma anotada). Serie a serie, por posición:
+   la fila i toma las repeticiones hechas y la carga de
+   la serie i de esa sesión (la carga desde el canónico
+   loadKg a la unidad del visor con fmtMassVal, la
+   conversión de siempre). Si la vez pasada tuvo menos
+   series que las de hoy, se prellenan las que existen y
+   el resto nace vacío; si tuvo más, se prellena hasta el
+   número de hoy.
+   ES UN BORRADOR, NO UNA MARCA: el prellenado escribe
+   repsDone/loadVal — los mismos campos que la persona
+   teclea en el editor — y NO pone dot ni done: la serie
+   cuenta cuando la persona la marca, como hoy
+   (sessSetDone sigue mandando), y el cierre del día solo
+   recoge los ejercicios terminados, como hoy. Lo que la
+   vez pasada no registró no se inventa: una serie sin
+   repsDone guardadas nace sin repeticiones y una sin
+   carga (peso corporal) nace «Sin carga», con sus
+   repeticiones si las trae. Las series POR TIEMPO no se
+   prellenan: su valor es el cronómetro de la propia
+   serie (secDone nace de contar, nunca de un borrador) y
+   su objetivo ya viene de la prescripción. Las series de
+   aproximación quedan FUERA (su bloque y su interruptor
+   no se tocan). Las fuentes expresas mandan: si el
+   ejercicio entró por copia de un día (copySets) o con
+   peso dictado (dictLoad), el nacimiento es el de esas
+   fuentes y el historial no escribe nada. Sin historial
+   con detalle (primera vez, o solo el respaldo legado sin
+   series), el nacimiento es byte a byte el de siempre.
+   SOLO LECTURA del historial: pintar y sembrar no
+   escriben nada fuera del borrador de siempre. ═══ */
+function trainPrefillHistory(ex, sets) {
+  if (!ex || !Array.isArray(sets) || !sets.length) return sets;
+  if (Array.isArray(ex.copySets) && ex.copySets.length) return sets;
+  if (typeof ex.dictLoad === 'number' && ex.dictLoad > 0) return sets;
+  if (typeof MY_LOGS_ALL === 'undefined' || !Array.isArray(MY_LOGS_ALL)) return sets;
+  let ses = null;
+  try { ses = trainLastTimeSession(ex, MY_LOGS_ALL, todayISO()); } catch {}
+  if (!ses || ses.legacy || !Array.isArray(ses.sets)) return sets;
+  const n = Math.min(sets.length, ses.sets.length);
+  for (let i = 0; i < n; i++) {
+    const row = sets[i], hs = ses.sets[i];
+    if (!row || !hs || row.pend === true) continue;
+    if (String(row.repsDone == null ? '' : row.repsDone).trim() === '' && hs.repsDone != null && hs.repsDone !== '') row.repsDone = String(hs.repsDone);
+    if (String(row.loadVal == null ? '' : row.loadVal).trim() === '' && typeof hs.loadKg === 'number' && hs.loadKg > 0) row.loadVal = fmtMassVal(hs.loadKg);
+  }
+  return sets;
+}
+/* EL NACIMIENTO DE LA ENTRADA DE LA SESIÓN: la siembra de
+   siempre (trainDefaultSets, intacta para sus otros
+   llamantes — progDecide la lee como referencia de la
+   carga dictada) más el prellenado de la 702. Lo usan los
+   gestos de abrir/iniciar el ejercicio; la casilla «Hecho»
+   (que nace ya marcada) y la restauración de un día
+   cerrado NO pasan por aquí: no son un nacimiento. */
+function trainBirthSets(ex) {
+  const sets = trainDefaultSets(ex);
+  try { trainPrefillHistory(ex, sets); } catch {}
+  return sets;
 }
 let TRAIN_LIB_CTX = '';        // ctx ya re-pintado tras cargar la biblioteca
 let TRAIN_ALIGN_DISMISSED = false;  // el aviso no insiste en la misma sesión
@@ -47028,7 +47109,7 @@ function trainFlowWire(box, plan) {
     /* INICIAR: crea la entrada EN CURSO de ESE ejercicio (sin
        marca de hecho) y despliega sus series — es además quien
        despierta el cronómetro, como la marca de siempre. */
-    if (!TRAIN_CHECKS[key]) TRAIN_CHECKS[key] = { rpe: null, sets: trainDefaultSets(itF.ex) };
+    if (!TRAIN_CHECKS[key]) TRAIN_CHECKS[key] = { rpe: null, sets: trainBirthSets(itF.ex) };
     /* AUTH-449: arrancar ESTE ejercicio FINALIZA el que
        estuviera en curso (la reconciliación de
        flowStartReconcile: el mismo finalizar del botón) y fija
@@ -52073,7 +52154,7 @@ function trainFloatOpen(plan, logs, di, ei, mode, iso) {
     const key = di + ':' + ei;
     const chk = TRAIN_CHECKS[key];
     const draft = { started: !!chk, done: !!(chk && chk.done === true), rpe: chk ? chk.rpe : null,
-      sets: chk && Array.isArray(chk.sets) && chk.sets.length ? chk.sets.map(s => ({ ...s })) : trainDefaultSets(ex),
+      sets: chk && Array.isArray(chk.sets) && chk.sets.length ? chk.sets.map(s => ({ ...s })) : trainBirthSets(ex),
       warmup: chk && chk.warmup ? tfWarmSnap(chk.warmup) : { on: false, sets: [] } };
     TRAIN_FLOAT = { di, ei, mode, iso, draft, planId: plan.id, ex };
     /* PRECARGA SUGERIDA al abrir (2026-10-30 12:42 CDT): si el
