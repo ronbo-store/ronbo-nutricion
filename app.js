@@ -11068,10 +11068,36 @@ function stuFichaTopHTML(u) {
    renderStudentsBody por los mismos atributos. */
 function stuDoorsGridHTML(u) {
   const tile = (attrs, icon, label) => `<button type="button" class="reorg-tile" ${attrs}><span class="reorg-tile-ic" aria-hidden="true">${icon}</span><span class="reorg-tile-lb">${esc(label)}</span></button>`;
+  /* 706 (orden de Ronald, 2026-12-09): LA TARJETA «CHAT» — el
+     acceso a la conversación con ESTE alumno sube a la pantalla
+     principal de su ficha, como cuarta tarjeta de esta parrilla
+     (a lo ancho, bajo las tres de siempre): ya no hay que bajar
+     hasta la fila «💬 Chat» de la lista de secciones de su ficha
+     completa para abrirla. La tarjeta lee SOLO lo que la ficha
+     ya carga: el hilo de STUDENTS_LAST.chatByUid (el mismo que
+     alimenta la señal 💬 de «Mis alumnos») — vista previa del
+     último mensaje (con el «Tú:» de la casa cuando el último en
+     escribir fue el entrenador, como en la lista de
+     conversaciones) y la pastilla de no leídos (.chat-badge, la
+     de la propia hoja). Sin hilo o sin mensajes, la línea dice
+     el vacío honesto de la casa (chat.noConvs). CERO lecturas
+     nuevas. Su cableado (renderStudentsBody, data-stu-chat) abre
+     la MISMA conversación por el MISMO camino que la fila de
+     «Conversaciones»: CHAT_OPEN_FOR + studentsGoFicha — la hoja
+     que se abre es la de siempre, con su aviso de salud, su
+     Congelar chat y su Borrar hilo intactos. La fila «Chat» de
+     la lista de secciones NO se toca. */
+  const th = (typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && STUDENTS_LAST.chatByUid) ? (STUDENTS_LAST.chatByUid[u.id] || null) : null;
+  const un = th ? (th.unreadTrainer || 0) : 0;
+  const pv = th && th.lastText
+    ? ((th.lastFrom && th.lastFrom !== u.id) ? t('chat.youPrefix') + ' ' : '') + th.lastText
+    : t('chat.noConvs');
+  const chatTile = `<button type="button" class="reorg-tile reorg-tile-chat${un ? ' unread' : ''}" data-stu-chat="${esc(u.id)}"><span class="reorg-tile-ic" aria-hidden="true">💬</span><span class="reorg-tile-chat-main"><span class="reorg-tile-lb">${esc(t('chat.cardTitle'))}</span><span class="reorg-tile-pv">${esc(pv)}</span></span>${un ? `<span class="chat-badge">${un}</span>` : ''}</button>`;
   return `<div class="reorg-grid ficha-doors">`
     + tile(`data-stu-planhub="${esc(u.id)}"`, '🏋️', t('reorg.hubTitle'))
     + tile(`data-plan-progress="${esc(u.id)}"`, '📈', t('students.progressBtn'))
     + tile(`data-stu-bana="${esc(u.id)}"`, '🧬', t('bana.title'))
+    + chatTile
     + `</div>`;
 }
 /* EL BLOQUE «METAS DEL ALUMNO» (añadido de Ronald, 2026-11-24
@@ -15341,6 +15367,13 @@ function renderStudentsBody() {
      cuando aterrizan los estados). */
   fbq('[data-stu-planhub]').forEach(b => b.onclick = () => stuPlanHubOpen(b.dataset.stuPlanhub));
   fbq('[data-plan-progress]').forEach(b => b.onclick = () => stuPlanProgressOpen(b.dataset.planProgress));
+  /* 706: la tarjeta «Chat» de la parrilla abre la conversación
+     con ESTE alumno por el mismo camino que la fila de
+     «Conversaciones»: CHAT_OPEN_FOR + studentsGoFicha — al
+     aterrizar la carga de su ficha completa, chatFichaLoad abre
+     la hoja del chat; el temporizador cubre el aterrizaje
+     tardío, igual que allí. */
+  fbq('[data-stu-chat]').forEach(b => b.onclick = () => { const uid = b.dataset.stuChat; CHAT_OPEN_FOR = uid; studentsGoFicha(uid); setTimeout(() => { if (CHAT_OPEN_FOR === uid) { CHAT_OPEN_FOR = null; try { fichaSheetOpen('chat'); } catch {} } }, 900); });
   /* AUTH-565: las líneas plegadas del detalle abrían la hoja
      propia de su bloque; REORG-FICHA las retiró de la ficha —
      la hoja sigue viva para el bloque de entrenamiento, que se
