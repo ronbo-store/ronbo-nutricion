@@ -7927,25 +7927,84 @@ function apprFloatClose() {
    Flujo de la fila de Accesos (botón rojo «Eliminar usuario», junto
    a «Quitar acceso» pero separado: revocar apaga, eliminar borra).
    DOBLE CONFIRMACIÓN sin atajos: (1) confirmación clara de lo que
-   va a pasar; (2) escribir el nombre o el correo del usuario,
-   exactos, para ejecutar. La ejecución la hace el Worker en
-   POST /admin/delete-user (puerta: token válido + UID del
-   propietario; la cuenta de servicio del proyecto borra la cuenta
-   de Auth y todos los datos en Firestore, y el correo queda
-   libre). La app no borra nada directamente: si el Worker no
-   confirma {ok:true}, no hay éxito que enseñar. Cada eliminación
-   confirmada deja su recibo en la bitácora (auditLog). */
+   va a pasar; (2) escribir el nombre o el correo del usuario en la
+   HOJA PROPIA de la app (#deluser-confirm), nunca con el prompt()
+   nativo: en la app instalada (PWA en iOS) ese diálogo devuelve
+   nulo sin mostrar el campo y el flujo moría en silencio, sin
+   error ni borrado (diagnóstico del 2026-12-09: la bitácora no
+   tenía ni un solo user.deleted). La comparación de lo escrito
+   tolera tildes, mayúsculas y espacios repetidos — el teclado en
+   español convierte «Farias» en «Farías» — pero sigue exigiendo
+   el nombre completo o el correo completo, sin atajos parciales.
+   La ejecución la hace el Worker en POST /admin/delete-user
+   (puerta: token válido + UID del propietario; la cuenta de
+   servicio del proyecto borra la cuenta de Auth y todos los datos
+   en Firestore, y el correo queda libre). La app no borra nada
+   directamente: si el Worker no confirma {ok:true}, no hay éxito
+   que enseñar. TODOS los desenlaces dejan su recibo en la
+   bitácora (auditLog): el éxito (user.deleted) y también los
+   intentos — cancelado (user.deleteCancelled), texto que no
+   coincide (user.deleteMismatch) y rechazo del Worker
+   (user.deleteFailed) — para que un intento nunca más sea
+   invisible. */
+let DELUSER_ASK = null;
+let delUserWired = false;
+function deleteUserTypeAsk(label) {
+  return new Promise(resolve => {
+    const m = $('deluser-confirm');
+    if (!m) { resolve(null); return; }
+    if (DELUSER_ASK) DELUSER_ASK(null);
+    DELUSER_ASK = resolve;
+    deleteUserTypeWire();
+    const txt = $('deluser-confirm-text');
+    if (txt) txt.textContent = t('confirm.deleteUser2', { name: label });
+    const inp = $('deluser-confirm-input');
+    if (inp) inp.value = '';
+    m.style.display = '';
+    setTimeout(() => { try { if (inp) inp.focus(); } catch {} }, 60);
+  });
+}
+function deleteUserTypeClose(val) {
+  const m = $('deluser-confirm');
+  if (m) m.style.display = 'none';
+  const r = DELUSER_ASK;
+  DELUSER_ASK = null;
+  if (r) r(val);
+}
+function deleteUserTypeWire() {
+  if (delUserWired) return;
+  const m = $('deluser-confirm');
+  if (!m) return;
+  delUserWired = true;
+  const ok = $('deluser-confirm-ok');
+  if (ok) ok.onclick = () => { const inp = $('deluser-confirm-input'); deleteUserTypeClose(inp ? inp.value : ''); };
+  const no = $('deluser-confirm-no');
+  if (no) no.onclick = () => deleteUserTypeClose(null);
+  const inp = $('deluser-confirm-input');
+  if (inp) inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); if (ok) ok.click(); }
+    else if (e.key === 'Escape') deleteUserTypeClose(null);
+  });
+  m.addEventListener('click', e => { if (e.target === m) deleteUserTypeClose(null); });
+}
 async function deleteUserFlow(btn) {
   if (!IS_OWNER || ROLE !== 'administrador') return;
   const uid = btn.dataset.deleteUser;
   const u = ADMIN_USERS.find(x => x.id === uid);
   if (!u) return;
   const label = u.name || u.email || uid;
+  const detail = (label + ' · ' + (u.email || '')).trim();
   if (!confirm(t('confirm.deleteUser1', { name: label }))) return;
-  const typed = prompt(t('confirm.deleteUser2', { name: label }), '');
-  if (typed === null) return;
-  const norm = s => String(s || '').trim().toLowerCase();
-  if (norm(typed) !== norm(u.name) && norm(typed) !== norm(u.email)) { toast(t('msg.deleteNameMismatch')); return; }
+  const typed = await deleteUserTypeAsk(label);
+  if (typed === null) { await auditLog('user', 'user.deleteCancelled', uid, detail); return; }
+  const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  /* (el rango de arriba es U+0300–U+036F: las marcas diacríticas
+     combinantes que NFD separa de su letra base) */
+  if (!norm(typed) || (norm(typed) !== norm(u.name) && norm(typed) !== norm(u.email))) {
+    await auditLog('user', 'user.deleteMismatch', uid, detail);
+    toast(t('msg.deleteNameMismatch'));
+    return;
+  }
   const prev = btn.textContent;
   btn.disabled = true; btn.textContent = t('msg.deleting');
   try {
@@ -7955,11 +8014,12 @@ async function deleteUserFlow(btn) {
     const r = await fetch(ep + '/admin/delete-user', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ targetUid: uid, idToken }) });
     const j = await r.json().catch(() => null);
     if (!r.ok || !j || !j.ok) throw new Error('delete-' + r.status);
-    await auditLog('user', 'user.deleted', uid, (label + ' · ' + (u.email || '')).trim());
+    await auditLog('user', 'user.deleted', uid, detail);
     toast(t('msg.deleted'));
     await loadAdmin();
   } catch {
     btn.disabled = false; btn.textContent = prev;
+    await auditLog('user', 'user.deleteFailed', uid, detail);
     toast(t('msg.deleteFailed'));
   }
 }

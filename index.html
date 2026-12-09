@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261208-circulo">
+<link rel="stylesheet" href="styles.css?v=20261209-eliminar">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -3317,6 +3317,27 @@ cuando no hay declaración legible (decisión 5). -->
     </div>
   </div>
 </div>
+
+<!-- ============ ELIMINAR USUARIO — HOJA DE CONFIRMACIÓN (704,
+     2026-12-09): la segunda confirmación del borrado completo se
+     escribe en ESTA hoja propia de la app, nunca en el prompt()
+     nativo del sistema: en la app instalada (iOS) ese diálogo
+     devuelve nulo sin mostrar el campo y el flujo moría en
+     silencio, sin error ni borrado (diagnóstico del 2026-12-09).
+     La pinta y la atiende deleteUserTypeAsk / deleteUserTypeWire
+     en app.js; textos por i18n (confirm.deleteUser2 con el
+     nombre, admin.deleteUser, form.cancel). ============ -->
+<div class="modal-backdrop" id="deluser-confirm" style="display:none">
+  <div class="modal-card deluser-card">
+    <h2 data-i18n="admin.deleteUser">Delete user</h2>
+    <p id="deluser-confirm-text"></p>
+    <input type="text" id="deluser-confirm-input" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="modal-foot">
+      <button type="button" class="btn-ghost btn-delete-user" id="deluser-confirm-ok" data-i18n="admin.deleteUser">Delete user</button>
+      <button type="button" class="btn-ghost" id="deluser-confirm-no" data-i18n="form.cancel">Cancel</button>
+    </div>
+  </div>
+</div>
 <div class="modal-backdrop" id="nav-unsaved" style="display:none">
   <div class="modal-card">
     <h2 data-i18n="nav.unsavedTitle">Unsaved meal</h2>
@@ -3883,7 +3904,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261208-circulo"></script>
+<script type="module" src="app.js?v=20261209-eliminar"></script>
 
 </body>
 </html>
