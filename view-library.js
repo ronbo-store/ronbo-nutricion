@@ -30,7 +30,7 @@
  * libFacetCounted, libFacetBtnFace, libFacetBtnWire,
  * libFacetValueLabel, libThumbSrc, ytThumbOf, libCardOpen,
  * libOpenEditor, libMemPut, libMemDrop, libAssignOpen, coverSync,
- * routinesList, routineScreenOpen, isAutonomousUser), enlaces del SDK (auth, db,
+ * routinesList, routineScreenOpen, equipOpen, isAutonomousUser), enlaces del SDK (auth, db,
  * setDoc, deleteDoc, doc, serverTimestamp) y estado/constantes
  * (ROLE, LANG, LIB, LIB_BY_ID, LIB_OWN, LIB_PENDING, LIB_STATE,
  * LIBADM_WRITE_ENABLED, LIB_CAT_ORDER, LIB_LEVEL_ORDER) —. La
@@ -97,6 +97,10 @@ async function renderLibrary() {
     const fA = $('lib-admin-filters-btn'); if (fA) { const cF = fA.closest('.libcat-filters'); if (cF) cF.style.display = 'none'; }
     await libEnsure();
     libRenderRoutines();
+    /* 655 (D3): la puerta del glosario SÍ se pinta para el
+       alumno autónomo, como el bloque Rutinas: no está en la
+       lista de ocultación de arriba a propósito. */
+    libRenderEquipDoor();
     return;
   }
   const sub = $('lib-role-sub');
@@ -137,9 +141,29 @@ async function renderLibrary() {
   await libEnsure();
   LIBADM_SHOWN = LIB_CHUNK;
   libRenderRoutines();
+  libRenderEquipDoor();
   libRenderTray();
   libAdminRenderList();
   libRenderMine();
+}
+/* 655 · PUERTA «CONOCE TU EQUIPO» (D3): la puerta del glosario
+   vive DENTRO de esta pestaña, bajo el bloque Rutinas, como una
+   línea-puerta de la casa (mismo traje .prog569-line) con la
+   flecha de navegación › — no es un pliegue: su toque abre la
+   pantalla propia del glosario por la puerta del núcleo
+   (equipOpen, que carga la vista partida view-equip.js). La
+   puerta NO se añade a la lista de ocultación del alumno
+   autónomo: la ve quien puede abrir la pestaña, igual que
+   Rutinas. El conteo (119) lo publica la propia vista del
+   glosario en globalThis.__equipCount al cargarse; antes de la
+   primera apertura la línea va sin número. Pintarla no lee
+   nada ni escribe nada. */
+function libRenderEquipDoor() {
+  const box = $('lib-equip-box'); if (!box) return;
+  const n = Number(globalThis.__equipCount || 0);
+  box.innerHTML = `<button type="button" class="prog569-line equip-doorline" data-lib655-equip><span class="p569-tx">🏋️ ${esc(t('equip.title'))}${n ? ' · ' + n : ''}</span><span class="p569-chev" aria-hidden="true">›</span></button>`;
+  const b = box.querySelector('[data-lib655-equip]');
+  if (b) b.onclick = () => equipOpen();
 }
 /* BANDEJA DEL ADMINISTRADOR: los aportes en 'pendiente', con su
    conteo. Aprobar firma la decisión y el ejercicio entra en el
@@ -498,7 +522,7 @@ function libAdminShowMore() {
    (libViewRepaint): la revalidación del catálogo con la sección
    visible y el guardado de una ficha repintan bandeja, lista y
    aportes, como hacían las tres llamadas directas de antes. */
-function libViewRepaint() { libRenderRoutines(); libRenderTray(); libAdminRenderList(); libRenderMine(); }
+function libViewRepaint() { libRenderRoutines(); libRenderEquipDoor(); libRenderTray(); libAdminRenderList(); libRenderMine(); }
 
 /* Únicas exportaciones de la vista: las dos puertas que el núcleo
    conoce (renderLibrary para switchTab y libViewRepaint para la
