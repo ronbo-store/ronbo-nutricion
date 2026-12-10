@@ -9182,3 +9182,16 @@ body.swap-sheet-open #students-live-strip{display:none !important}
 .reorg-tile-pv { max-width: 100%; font-size: 13px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .reorg-tile-chat.unread .reorg-tile-pv { opacity: 1; font-weight: 600; }
 .ficha-doors .reorg-tile-chat .chat-badge { flex: none; }
+
+/* ═══ 710 · EL GRUPO COMO UN EJERCICIO MÁS EN EL EDITOR:
+   la fila de acciones del día pone «Crear grupo» AL LADO de
+   «＋ Añadir ejercicio», al final de la lista (la barra de la
+   653 vive dentro de esta fila, sin su margen propio); el
+   botón de crear obedece a su atributo hidden siempre; y la
+   línea «Última vez» del bloque del grupo se lee como la de
+   la tarjeta de un ejercicio (su misma etiqueta en negrita
+   viene de .train-ex-last-lab). ═══ */
+.pl-day-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.pl-day-actions .pl-grp-bar { margin: 0; }
+.pl-grp-create[hidden] { display: none; }
+.pl-grp-last { margin-top: 8px; font-size: 13px; line-height: 1.45; color: #475569; }

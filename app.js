@@ -66070,12 +66070,13 @@ function planGrpPaint(wrap) {
       const nm = (r.querySelector('.pl-ex-name') || {}).value || '';
       const st = (r.querySelector('.pl-ex-sets') || {}).value || '';
       const rp = (r.querySelector('.pl-ex-reps') || {}).value || '';
-      const spec = [st, rp].filter(x => x && x.trim()).join(' × ');
+      const spec = planGrpSpecText(st, rp);
       return `<div class="pl-grp-item"><span class="pl-grp-badge">${pos + 1}</span><span class="pl-grp-name">${esc(nm)}</span>${spec ? `<span class="pl-grp-spec">${esc(spec)}</span>` : ''}</div>`;
     }).join('');
-    return `<div class="pl-grp-block"><div class="pl-grp-head"><span class="grp-chip">⛓ ${esc(name)}</span><span class="pl-grp-rest">${esc(t('grp.restLine', { s: g.restSeg || 90 }))}</span><button type="button" class="btn-ghost btn-sm pl-grp-unmake" data-grp-unmake="${gi}">${esc(t('grp.unmake'))}</button></div><div class="pl-grp-chain">${chain}</div></div>`;
+    return `<div class="pl-grp-block"><div class="pl-grp-head"><span class="grp-chip">⛓ ${esc(name)}</span><span class="pl-grp-rest">${esc(t('grp.restLine', { s: g.restSeg || 90 }))}</span><button type="button" class="btn-ghost btn-sm pl-grp-unmake" data-grp-unmake="${gi}">${esc(t('grp.unmake'))}</button></div><div class="pl-grp-chain">${chain}</div>${planGrpLastHTML(wrap, rows)}</div>`;
   }).join('');
   if (box) box.innerHTML = blocks;
+  planGrpBarSync(wrap);
   void named;
 }
 function planGrpSig(wrap) {
@@ -66083,6 +66084,124 @@ function planGrpSig(wrap) {
   const named = planGrpNamedRows(wrap);
   const posOf = new Map(named.map((r, i) => [r, i]));
   return (wrap._grpState || []).map(g => (g.rows || []).filter(r => posOf.has(r)).map(r => posOf.get(r)).join(',') + '@' + (g.restSeg || 90)).join('/');
+}
+/* ═══ 710 · EL GRUPO COMO UN EJERCICIO MÁS EN EL EDITOR
+   (orden de Ronald, 2026-12-10): tres piezas sobre lo de la
+   653, sin tocar su flujo de marcado ni su guardado —
+   1) LA ESTRUCTURA DE SERIES CON PALABRAS: la cadena del
+      bloque y la de la confirmación dicen «3 series × 8-12
+      reps», como la línea de un ejercicio suelto; las
+      palabras salen de claves que ya existen
+      (train.histRec.sets y train.lastTime.reps): delta de
+      claves CERO.
+   2) LA «ÚLTIMA VEZ» DEL GRUPO COMO UNIDAD: la última
+      sesión del historial real (training_logs de ese plan
+      y ese día) en la que TODOS los ejercicios del grupo
+      se hicieron con dato; por ejercicio, sus series tal
+      como quedaron («S1 25 lb × 10 · S2 …»). La identidad
+      es la de la 653 llevada al historial: los mismos
+      ejercicios — por exerciseId, o por nombre exacto
+      cuando ninguno trae id (el espejo de
+      trainLastTimeSession) — en el mismo día del mismo
+      plan; si la composición cambia, la línea deja de
+      salir. Sin sesión con detalle: sin línea, como un
+      ejercicio sin historial. La «Última vez» individual
+      de cada ejercicio no se toca ni se mezcla.
+   3) El historial se lee UNA vez por apertura del editor
+      (fetchLogs del dueño del plan, la lectura de siempre
+      de la ficha) y queda en PLAN_GRP_HIST: pintar no lee
+      nada, y sin plan guardado (planId nulo) no hay
+      lectura ni línea. ═══ */
+let PLAN_GRP_HIST = null;   /* { key, logs } — logs de fetchLogs ya filtrados a este plan */
+function planGrpSpecText(st, rp) {
+  const s = String(st || '').trim(), r = String(rp || '').trim();
+  const sw = t('train.histRec.sets').toLowerCase(), rw = t('train.lastTime.reps');
+  if (s && r) return s + ' ' + sw + ' × ' + r + ' ' + rw;
+  if (s) return s + ' ' + sw;
+  if (r) return r + ' ' + rw;
+  return '';
+}
+function planGrpHistKey() { return planCtx ? (planCtx.clientUid + '|' + (planCtx.planId || '')) : ''; }
+function planGrpHistKick() {
+  PLAN_GRP_HIST = null;
+  if (!planCtx || !planCtx.clientUid || !planCtx.planId) return;
+  const key = planGrpHistKey(), pid = planCtx.planId;
+  fetchLogs(planCtx.clientUid).then(logs => {
+    if (!planCtx || planGrpHistKey() !== key) return;   /* el editor ya cambió de plan: esta lectura ya no manda */
+    PLAN_GRP_HIST = { key, logs: (logs || []).filter(l => l && l.planId === pid) };
+    document.querySelectorAll('#pl-days .pl-day').forEach(w => planGrpPaint(w));
+  }).catch(() => {});
+}
+function planGrpRowEx(row) {
+  const inp = row.querySelector('.pl-ex-name');
+  const id = row.dataset && row.dataset.exid ? String(row.dataset.exid) : null;
+  const name = id ? (row.dataset.savedName || (inp ? inp.value : '') || '') : ((inp ? inp.value : '') || '');
+  return { exerciseId: id, name: String(name || '').trim() };
+}
+/* El realizado de UN ejercicio dentro de UN registro: el
+   mismo espejo de identidad de trainLastTimeSession y su
+   mismo filtro de series con dato (AUTH-417: la serie por
+   tiempo con su tiempo hecho ES serie con dato). Sin
+   realizado con detalle devuelve null. */
+function planGrpLogEntryFor(ex, entries) {
+  const id = ex.exerciseId ? String(ex.exerciseId) : null;
+  for (const e of (entries || [])) {
+    if (!e || e.done === false) continue;
+    const match = id ? (e.exerciseId != null && String(e.exerciseId) === id)
+      : (e.exerciseId == null && e.name != null && String(e.name) === ex.name);
+    if (!match) continue;
+    const sets = Array.isArray(e.sets) ? e.sets.filter(s => s && (typeof s.loadKg === 'number' || (s.repsDone != null && s.repsDone !== '') || (typeof s.secDone === 'number' && s.secDone > 0))) : [];
+    if (sets.length) return { sets };
+  }
+  return null;
+}
+function planGrpLastTime(wrap, rows) {
+  if (!PLAN_GRP_HIST || !planCtx || PLAN_GRP_HIST.key !== planGrpHistKey()) return null;
+  const exs = rows.map(planGrpRowEx);
+  if (exs.some(x => !x.exerciseId && !x.name)) return null;
+  const di = planDayIndex(wrap);
+  const logs = PLAN_GRP_HIST.logs.filter(l => l && l.dayIndex === di && Array.isArray(l.exercisesDone));
+  for (const log of logs) {   /* fetchLogs ya viene de la más reciente a la más antigua */
+    const found = exs.map(x => planGrpLogEntryFor(x, log.exercisesDone));
+    if (found.every(Boolean)) return { date: log.date, found };
+  }
+  return null;
+}
+function planGrpSetText(s, i) {
+  const lt = trainLastTimeLoadText(s);
+  const hv = trainSetHistVal(s);
+  const rv = hv != null ? String(hv) : (s.repsDone != null && s.repsDone !== '' ? String(s.repsDone) : '');
+  let out = 'S' + (i + 1);
+  if (lt) out += ' ' + lt;
+  if (rv) out += (lt ? ' × ' : ' ') + rv;
+  return out;
+}
+function planGrpLastHTML(wrap, rows) {
+  const lt = planGrpLastTime(wrap, rows);
+  if (!lt) return '';
+  const segs = lt.found.map((f, k) => {
+    const inp = rows[k].querySelector('.pl-ex-name');
+    const nm = inp ? inp.value.trim() : '';
+    return `${esc(nm)}: ${f.sets.map((s, i) => esc(planGrpSetText(s, i))).join(' · ')}`;
+  });
+  return `<div class="pl-grp-last"><span class="train-ex-last-lab">${t('train.lastTime.card')}</span> · ${esc(histShortDate(lt.date))}: ${segs.join(' — ')}</div>`;
+}
+/* 710: el botón «Crear grupo» solo se ofrece cuando el día
+   tiene al menos 2 ejercicios SUELTOS con nombre que puedan
+   agruparse (los que ya están en un grupo no cuentan); con
+   menos, el botón NO se muestra — la regla de la casa de no
+   enseñar puertas que no llevan a nada. Mientras se está
+   marcando (modo de marcado de la 653) manda ese flujo y
+   esta sincronización no toca el botón. */
+function planGrpLooseCount(wrap) {
+  const grouped = new Set();
+  (wrap._grpState || []).forEach(g => (g.rows || []).forEach(r => grouped.add(r)));
+  return planGrpNamedRows(wrap).filter(r => !grouped.has(r)).length;
+}
+function planGrpBarSync(wrap) {
+  if (!wrap || wrap._grpPick) return;
+  const cr = wrap.querySelector('.pl-grp-create');
+  if (cr) cr.hidden = planGrpLooseCount(wrap) < 2;
 }
 /* La pantalla de confirmación (665 §4.3): nombra y explica lo
    que se va a crear y pregunta SOLO el descanso al final —
@@ -66105,7 +66224,7 @@ function grpCreateOpen(wrap, rows) {
     const nm = (r.querySelector('.pl-ex-name') || {}).value || '';
     const st = (r.querySelector('.pl-ex-sets') || {}).value || '';
     const rp = (r.querySelector('.pl-ex-reps') || {}).value || '';
-    const spec = [st, rp].filter(x => x && x.trim()).join(' × ');
+    const spec = planGrpSpecText(st, rp);
     return `<div class="pl-grp-item"><span class="pl-grp-badge">${pos + 1}</span><span class="pl-grp-name">${esc(nm)}</span>${spec ? `<span class="pl-grp-spec">${esc(spec)}</span>` : ''}</div>`;
   }).join('');
   const lab = $('grp-rest-lab'); if (lab) lab.textContent = t('grp.restEnd');
@@ -66170,9 +66289,8 @@ function planDayRow(day) {
     <p class="progress-hint pl-day-free-note" style="display:none">${t('train.f.dayFreeNote')}</p>
     <div class="pl-day-blocks"></div>
     <div class="pl-exs">${(day.exercises && day.exercises.length ? day.exercises : [{}]).map(planExRow).join('')}</div>
-    <div class="pl-grp-bar"><button type="button" class="btn-ghost btn-sm pl-grp-create">⛓ ${t('grp.create')}</button><span class="pl-grp-pickhint" hidden>${t('grp.pickTitle')} · ${t('grp.pickHint')}</span><button type="button" class="btn-ghost btn-sm pl-grp-confirm" hidden>⛓ ${t('grp.create')}</button><button type="button" class="btn-ghost btn-sm pl-grp-pickx" hidden>✕</button></div>
     <div class="pl-grp-box"></div>
-    <button type="button" class="btn-ghost btn-sm pl-ex-add">${t('train.f.addEx')}</button>
+    <div class="pl-day-actions"><div class="pl-grp-bar"><button type="button" class="btn-ghost btn-sm pl-grp-create">⛓ ${t('grp.create')}</button><span class="pl-grp-pickhint" hidden>${t('grp.pickTitle')} · ${t('grp.pickHint')}</span><button type="button" class="btn-ghost btn-sm pl-grp-confirm" hidden>⛓ ${t('grp.create')}</button><button type="button" class="btn-ghost btn-sm pl-grp-pickx" hidden>✕</button></div><button type="button" class="btn-ghost btn-sm pl-ex-add">${t('train.f.addEx')}</button></div>
     <button type="button" class="btn-ghost pl-day-tpl">${t('edex.saveDayTpl')}</button>
     </div>`;
   wrap._sessionBlocks = Array.isArray(day.sessionBlocks) ? day.sessionBlocks.map(b => ({ ...b })) : [];
@@ -66224,6 +66342,12 @@ function planDayRow(day) {
       grpCreateOpen(wrap, rows);
     };
     const cxB = wrap.querySelector('.pl-grp-pickx'); if (cxB) cxB.onclick = () => planGrpPickExit(wrap);
+    /* 710: la visibilidad del botón «Crear grupo» sigue a las
+       filas: al añadir una fila se repinta (el mismo tick que
+       usa el borrado de filas) y al escribir el nombre de una
+       fila se resincroniza la barra. */
+    const addB = wrap.querySelector('.pl-ex-add'); if (addB) addB.addEventListener('click', () => setTimeout(() => planGrpPaint(wrap), 0));
+    wrap.addEventListener('input', e => { if (e.target && e.target.classList && e.target.classList.contains('pl-ex-name')) planGrpBarSync(wrap); });
     wrap.addEventListener('click', e => {
       const mk = e.target.closest ? e.target.closest('.pl-ex-grpmark') : null;
       if (mk && wrap._grpPick) {
@@ -66486,6 +66610,7 @@ function openPlanEditor(clientUid, plan) {
   const days = plan && plan.days && plan.days.length ? plan.days : [{ label: '', exercises: [{}] }];
   days.forEach(d => daysBox.appendChild(planDayRow(d)));
   planExtrasPaint(clientUid, plan);   /* AUTH-658: los días extra armados de este plan, bajo sus días */
+  planGrpHistKick();   /* 710: la «Última vez» de los grupos — una lectura del historial del dueño del plan por apertura; al llegar, los bloques se repintan solos */
   $('plan-modal').style.display = '';
   planGateRefresh();
   /* AUTH-493: «Empezar en blanco» de la caja de comienzo — baja al
@@ -66552,6 +66677,7 @@ function planCloseEditor() {
   pl594AutoClose();
   $('plan-modal').style.display = 'none';
   planCtx = null; planBaseline = null; planTouched = false;
+  PLAN_GRP_HIST = null;   /* 710: el historial de grupos no sobrevive al editor que lo leyó */
   const svn = $('pl-saved-note'); if (svn) svn.style.display = 'none';
 }
 function planRequestClose() {
