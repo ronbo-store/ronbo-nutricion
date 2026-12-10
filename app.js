@@ -11477,7 +11477,7 @@ function stuLiveWatchSync() {
       if (!STU_LIVEW.unsubs[uid]) {
         try {
           STU_LIVEW.unsubs[uid] = onSnapshot(doc(db, 'training_live', uid), {
-            next: snap => { try { STU_LIVEW.live[uid] = (snap && snap.exists()) ? snap.data() : null; stuLiveStripPaint(); } catch {} },
+            next: snap => { try { STU_LIVEW.live[uid] = (snap && snap.exists()) ? snap.data() : null; stuLiveStripPaint(); tfabPaint(); } catch {} },
             error: () => {}
           });
         } catch {}
@@ -11485,7 +11485,7 @@ function stuLiveWatchSync() {
       if (!STU_LIVEW.logUnsubs[uid]) {
         try {
           STU_LIVEW.logUnsubs[uid] = onSnapshot(query(collection(db, 'training_logs'), where('clientUid', '==', uid), where('date', '==', todayISO())), {
-            next: snap => { try { let st = null; snap.forEach(dd => { const v = trainLogStatus(dd.data()); if (v && v !== 'none') st = v; }); STU_LIVEW.log[uid] = st; stuLiveStripPaint(); } catch {} },
+            next: snap => { try { let st = null; snap.forEach(dd => { const v = trainLogStatus(dd.data()); if (v && v !== 'none') st = v; }); STU_LIVEW.log[uid] = st; stuLiveStripPaint(); tfabPaint(); } catch {} },
             error: () => {}
           });
         } catch {}
@@ -11494,6 +11494,7 @@ function stuLiveWatchSync() {
     Object.keys(STU_LIVEW.unsubs).forEach(uid => { if (!keep[uid]) { try { STU_LIVEW.unsubs[uid](); } catch {} delete STU_LIVEW.unsubs[uid]; delete STU_LIVEW.live[uid]; } });
     Object.keys(STU_LIVEW.logUnsubs).forEach(uid => { if (!keep[uid]) { try { STU_LIVEW.logUnsubs[uid](); } catch {} delete STU_LIVEW.logUnsubs[uid]; delete STU_LIVEW.log[uid]; } });
     stuLiveStripPaint();
+    try { tfabPaint(); } catch {}   /* AUTH-708: la columna flotante sigue al mismo estado vivo */
   } catch {}
 }
 function stuLiveWatchStopAll() {
@@ -11553,6 +11554,244 @@ function stuLiveStripSync() {
     left = Math.max(8, Math.min(left, maxLeft));
     strip.style.left = left + 'px';
   } catch {}
+}
+/* ═══ AUTH-708 · BOTONES FLOTANTES DEL ENTRENADOR ═══
+   Orden directa de Ronald (2026-12-10, chat de WhatsApp) con
+   maqueta aprobada: en la misma columna flotante del botón de
+   Ronbo (#btn-asst-fab), DEBAJO de él y sin tocarlo, el
+   entrenador ve dos avisos con anillo pulsante:
+   · ÁMBAR — un botón por cada REGISTRO NUEVO dirigido a él
+     (users con trainerUid == él) o, si es el administrador, de
+     la bandeja de espera (la visibilidad actual de usuarios
+     nuevos: la misma de «Mis alumnos» y de la bandeja de
+     espera), que aún no ha marcado como visto. Foto de la
+     persona si la tiene; si no, un «+» con la pastilla
+     «NUEVO». Al tocarlo: se abre su ficha (studentsGoFicha,
+     el camino de siempre) y queda marcado como visto EN EL
+     SERVIDOR en ese momento — el botón desaparece y no vuelve
+     en ningún aparato.
+   · VERDE — un botón por cada alumno SUYO con la sesión
+     ACTIVA: la misma noción de sesión en curso de AUTH-634/700
+     que ya pinta la franja de AUTH-666 — el espejo
+     training_live de hoy abierto y el día aún no finalizado
+     (estados 'training'/'last' de stuLiveStateOf; la sesión en
+     pausa sigue activa; al finalizarse/guardarse el día, el
+     espejo muere y el botón desaparece solo). Al tocarlo: la
+     ficha del alumno con su sesión viva enfocada.
+   Solo vista de entrenador/administrador; el alumno no ve
+   nada. Sin sonido ni vibración; cada botón lleva su etiqueta
+   accesible con el nombre.
+   EL MARCADOR DE «VISTO» (por entrenador y por registro) vive
+   en nutrition_progress/{miUid}_seensignups { ownerUid,
+   kind:'seenSignups', coverAt, seen:{uid: ISO} } — la
+   colección de registros por usuario de la casa (el mismo
+   patrón que los registros de la 691): las reglas VIVAS ya
+   dejan a cada usuario aprobado crear, leer y actualizar su
+   documento {uid}_… con ownerUid propio y cualquier kind
+   distinto de compAccess/evaluation → DELTA DE REGLAS CERO
+   (verificado contra el texto vivo c60ef264, ramas create /
+   get / update de nutrition_progress). Nada en el match users.
+   LA MARCA INICIAL: el documento nace (primera pasada de la
+   columna) con coverAt = hora del servidor; un registro solo
+   cuenta como no visto si su createdAt es POSTERIOR a coverAt
+   → todo el censo existente al desplegar queda cubierto y
+   ningún botón ámbar nace por cuentas viejas. Si el documento
+   no se pudiera crear (sin conexión), la sesión usa una
+   cobertura en memoria con la misma regla y nada inunda.
+   VIVO: los registros dirigidos y la bandeja se escuchan con
+   onSnapshot (la infraestructura de siempre: la misma clase
+   de escucha que STU_LIVEW sobre training_live) y el marcador
+   también — el botón ámbar aparece en vivo cuando el registro
+   llega y desaparece en todos los aparatos al marcarse visto;
+   el verde sigue a los vigilantes de AUTH-666 ya armados. */
+let TFAB = { ready: false, myUid: '', isAdmin: false, directed: new Map(), waiting: new Map(), marker: undefined, markerTried: false, sessionCover: 0, firstActive: new Map() };
+function tfabActive() {
+  return (typeof ROLE !== 'undefined') && (ROLE === 'entrenador' || ROLE === 'administrador')
+    && (typeof auth !== 'undefined') && !!auth && !!auth.currentUser;
+}
+function tfabTsMs(v) {
+  if (!v) return null;
+  if (typeof v.toMillis === 'function') { try { return v.toMillis(); } catch {} }
+  if (typeof v === 'number') return v;
+  const ms = Date.parse(String(v)); return isNaN(ms) ? null : ms;
+}
+function tfabUserLite(id, d) {
+  return { id, name: (d && d.name) || '', email: (d && d.email) || '', photoURL: (d && d.photoURL) || '', role: (d && d.role) || 'usuario', isOwner: !!(d && d.isOwner), approved: d ? d.approved : undefined, assignmentStatus: (d && d.assignmentStatus) || '', accountRejected: !!(d && d.accountRejected), purpose: (d && d.purpose) || '', trainerUid: (d && d.trainerUid) || null, createdAtMs: tfabTsMs(d && d.createdAt) };
+}
+/* La bandeja de espera del administrador, con el filtro EXACTO
+   de renderWaitingTray (AUTH-183/372): alumnos aprobados en
+   espera, nunca personal ni el autónomo sin entrenador. */
+function tfabWaitingOk(u) {
+  return !!u && !u.isOwner && u.role !== 'entrenador' && u.role !== 'administrador'
+    && u.approved === true && u.assignmentStatus === 'waiting'
+    && !(typeof selfTrainedOf === 'function' && selfTrainedOf(u));
+}
+function tfabEnsure() {
+  try {
+    if (TFAB.ready || !tfabActive()) return;
+    TFAB.ready = true;
+    TFAB.myUid = auth.currentUser.uid;
+    TFAB.isAdmin = (ROLE === 'administrador');
+    const me = TFAB.myUid;
+    onSnapshot(query(collection(db, 'users'), where('trainerUid', '==', me)), snap => {
+      const m = new Map();
+      snap.forEach(d => m.set(d.id, tfabUserLite(d.id, d.data())));
+      TFAB.directed = m;
+      try { stuLiveEnsure([...m.keys()]); } catch {}
+      tfabPaint();
+    }, () => {});
+    if (TFAB.isAdmin) {
+      onSnapshot(query(collection(db, 'users'), where('assignmentStatus', '==', 'waiting')), snap => {
+        const m = new Map();
+        snap.forEach(d => m.set(d.id, tfabUserLite(d.id, d.data())));
+        TFAB.waiting = m;
+        tfabPaint();
+      }, () => {});
+    }
+    onSnapshot(doc(db, 'nutrition_progress', me + '_seensignups'), snap => {
+      TFAB.marker = (snap && snap.exists()) ? (snap.data() || {}) : null;
+      if (!TFAB.marker && !TFAB.markerTried) { TFAB.markerTried = true; tfabMarkerBirth(); }
+      tfabPaint();
+    }, () => { if (TFAB.marker === undefined) { TFAB.marker = null; TFAB.sessionCover = Date.now(); tfabPaint(); } });
+  } catch {}
+}
+/* Nacimiento del marcador: coverAt = ahora del servidor →
+   todo el censo existente queda «ya visto» de nacimiento. */
+function tfabMarkerBirth() {
+  try {
+    setDoc(doc(db, 'nutrition_progress', TFAB.myUid + '_seensignups'),
+      { ownerUid: TFAB.myUid, kind: 'seenSignups', coverAt: serverTimestamp(), seen: {}, updatedAt: serverTimestamp() },
+      { merge: true }).catch(() => { TFAB.sessionCover = Date.now(); tfabPaint(); });
+  } catch { TFAB.sessionCover = Date.now(); }
+}
+function tfabCoverMs() {
+  if (TFAB.marker && TFAB.marker.coverAt != null) { const ms = tfabTsMs(TFAB.marker.coverAt); if (ms != null) return ms; }
+  if (TFAB.sessionCover) return TFAB.sessionCover;
+  return Infinity;   /* sin cobertura conocida aún: nada se pinta como nuevo (nunca inundar) */
+}
+function tfabUnseen() {
+  const cover = tfabCoverMs();
+  const seen = (TFAB.marker && TFAB.marker.seen) || {};
+  const out = new Map();
+  const consider = u => {
+    if (!u || u.id === TFAB.myUid || seen[u.id]) return;
+    if (u.isOwner || u.role !== 'usuario' || u.accountRejected) return;
+    if (u.createdAtMs == null || u.createdAtMs <= cover) return;
+    out.set(u.id, u);
+  };
+  TFAB.directed.forEach(consider);
+  if (TFAB.isAdmin) TFAB.waiting.forEach(u => { if (tfabWaitingOk(u)) consider(u); });
+  return [...out.values()].sort((a, b) => b.createdAtMs - a.createdAtMs);
+}
+function tfabLive() {
+  const out = [];
+  TFAB.directed.forEach(u => {
+    if (!u || u.id === TFAB.myUid || u.isOwner || u.role !== 'usuario') return;
+    const st = (typeof stuLiveStateFor === 'function') ? stuLiveStateFor(u.id) : 'none';
+    if (st === 'training' || st === 'last') {
+      if (!TFAB.firstActive.has(u.id)) TFAB.firstActive.set(u.id, Date.now());
+      out.push(u);
+    } else TFAB.firstActive.delete(u.id);
+  });
+  const upd = uid => { const w = (typeof STU_LIVEW !== 'undefined' && STU_LIVEW.live) ? STU_LIVEW.live[uid] : null; return (w && w.updatedAt) || 0; };
+  return out.sort((a, b) => ((TFAB.firstActive.get(b.id) || 0) - (TFAB.firstActive.get(a.id) || 0)) || (upd(b.id) - upd(a.id)));
+}
+function tfabBtnHTML(u, kind) {
+  const name = u.name || u.email || '—';
+  const av = u.photoURL
+    ? `<img class="tfab-img" src="${esc(u.photoURL)}" alt="" onerror="this.remove()">`
+    : '';
+  const fb = kind === 'new'
+    ? `<span class="tfab-fb tfab-plus" aria-hidden="true">+</span>`
+    : `<span class="tfab-fb" style="background:${stuTint(u.id)}" aria-hidden="true">${esc(stuInitials(name))}</span>`;
+  const badge = kind === 'new' ? `<span class="tfab-badge">${esc(t('tfab.new'))}</span>` : '';
+  const label = kind === 'new' ? t('tfab.newLabel', { name }) : t('tfab.liveLabel', { name });
+  return `<button type="button" class="tfab-btn ${kind}" data-tfab-${kind}="${esc(u.id)}" aria-label="${esc(label)}" title="${esc(label)}">${av}${fb}${badge}</button>`;
+}
+function tfabPaint() {
+  const col = $('trainer-fab-col'); if (!col) return;
+  if (!tfabActive()) { col.style.display = 'none'; col.innerHTML = ''; return; }
+  const news = tfabUnseen(), lives = tfabLive();
+  if (!news.length && !lives.length) { col.style.display = 'none'; col.innerHTML = ''; return; }
+  col.innerHTML = news.map(u => tfabBtnHTML(u, 'new')).join('') + lives.map(u => tfabBtnHTML(u, 'live')).join('');
+  col.querySelectorAll('[data-tfab-new]').forEach(b => b.onclick = () => tfabTapNew(b.dataset.tfabNew));
+  col.querySelectorAll('[data-tfab-live]').forEach(b => b.onclick = () => tfabTapLive(b.dataset.tfabLive));
+  tfabSync();
+}
+/* Posición: la columna cuelga del disco de Ronbo (debajo de él
+   y de la franja de AUTH-666 cuando ésta se ve), alineada a su
+   derecha, con su altura acotada sobre la barra inferior; el
+   sobrante se desplaza DENTRO de la columna y el disco de
+   Ronbo queda fijo arriba, fuera de ella. Se oculta con los
+   mismos cortes que la franja (hoja de intercambio abierta,
+   disco oculto). En «Mi registro» la misma columna la ocupa la
+   pila de siempre (llamita, cronómetro, ayuda y compartir, a
+   paso de 72 px bajo el disco — entre el disco y el compartir
+   quedan solo 14 px): mientras hay avisos, la pila CEDE su
+   sitio (body.tfab-alerts la pone en visibility:hidden, el
+   patrón de nav-lock, sin mover ni una posición) y la columna
+   se pinta como en la maqueta aprobada; al despejarse los
+   avisos, la pila vuelve tal cual. Solo pasa en la vista de
+   entrenador con avisos: el alumno nunca ve la clase. */
+function tfabYieldStack(on) {
+  try { document.body.classList.toggle('tfab-alerts', !!on); } catch {}
+}
+function tfabSync() {
+  const col = $('trainer-fab-col'); if (!col) return;
+  const fab = $('btn-asst-fab');
+  const hide = () => { col.style.display = 'none'; tfabYieldStack(false); };
+  if (!tfabActive() || !fab || !col.innerHTML) { hide(); return; }
+  if (document.body.classList.contains('swap-sheet-open')) { hide(); return; }
+  const r = fab.getBoundingClientRect();
+  if (!r.width || fab.style.display === 'none') { hide(); return; }
+  const share = $('btn-share-fab');
+  const stackOn = !!(share && share.style.display !== 'none');
+  let top = r.bottom + 8;
+  const strip = $('students-live-strip');
+  if (strip && strip.style.display !== 'none' && strip.innerHTML) {
+    const sr = strip.getBoundingClientRect();
+    if (sr.height) top = Math.max(top, sr.bottom + 8);
+  }
+  col.style.top = top + 'px';
+  col.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+  col.style.maxHeight = Math.max(64, (window.innerHeight - 96) - top) + 'px';
+  col.style.display = '';
+  tfabYieldStack(stackOn);
+}
+async function tfabTapNew(uid) {
+  if (!uid) return;
+  /* Marcar visto EN ESE MOMENTO: primero la pintura optimista,
+     después la escritura en el servidor (merge sobre el mapa
+     seen; si el documento aún no existiera, nace con la
+     cobertura de esta sesión ya fijada en el marcador local). */
+  const at = new Date().toISOString();
+  if (!TFAB.marker) TFAB.marker = { coverAt: TFAB.sessionCover ? new Date(TFAB.sessionCover).toISOString() : at, seen: {} };
+  TFAB.marker.seen = { ...(TFAB.marker.seen || {}), [uid]: at };
+  tfabPaint();
+  try {
+    await setDoc(doc(db, 'nutrition_progress', TFAB.myUid + '_seensignups'),
+      { ownerUid: TFAB.myUid, kind: 'seenSignups', seen: { [uid]: at }, updatedAt: serverTimestamp() },
+      { merge: true });
+  } catch {}
+  studentsGoFicha(uid);
+}
+let TFAB_LIVE_FOR = null;
+function tfabTapLive(uid) {
+  if (!uid) return;
+  TFAB_LIVE_FOR = uid;
+  studentsGoFicha(uid);
+  let tries = 0;
+  const iv = setInterval(() => {
+    tries++;
+    if (TFAB_LIVE_FOR !== uid || tries >= 50) { clearInterval(iv); if (TFAB_LIVE_FOR === uid) TFAB_LIVE_FOR = null; return; }
+    const el = document.querySelector('#stu-now[data-stu-day="' + uid + '"]');
+    if (el && el.innerHTML) {
+      clearInterval(iv); TFAB_LIVE_FOR = null;
+      el.classList.add('tfab-focus');
+      try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {}
+      setTimeout(() => { try { el.classList.remove('tfab-focus'); } catch {} }, 2600);
+    }
+  }, 120);
 }
 function stuLiveWatch(uid, plan, logs, cfg) {
   try {
@@ -28951,6 +29190,7 @@ function asstFabSync(tabName) {
   const off = (typeof AI_CTRL !== 'undefined') && AI_CTRL.known && !AI_CTRL.enabled;
   f.style.display = off ? 'none' : '';
   try { stuLiveStripSync(); } catch {}
+  try { tfabEnsure(); tfabSync(); } catch {}   /* AUTH-708: arranque y posición de la columna flotante del entrenador */
 }
 /* El plan y los registros del alumno: si Entrenamiento ya cargó,
    manda su memoria viva (MY_PLAN/MY_LOGS); si no, se cargan UNA vez
