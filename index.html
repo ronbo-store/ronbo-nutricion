@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261205-equipo">
+<link rel="stylesheet" href="styles.css?v=20261204-metas">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2737,6 +2737,17 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="chat-body"></div>
   </div>
   <!-- /tab-chat -->
+  <!-- EDITAR METAS (656): pantalla propia gemela de #tab-chat —
+       el panel de metas completo (objetivo, fechas, enfoque, cómo
+       se calculó y el editor de números) a un toque, para el
+       propio alumno y, desde su ficha, para su entrenador. -->
+  <div class="tab-pane" id="tab-goals-edit" style="display:none">
+    <button type="button" class="btn-ghost prog-back" id="gmedit-back" data-i18n="chat.back">← Back</button>
+    <h2 style="margin:6px 0 10px"><span data-i18n="gm.editScreenTitle">✏️ Edit goals</span></h2>
+    <p class="progress-hint" id="gmedit-sub" style="margin:0 0 10px"></p>
+    <div id="gmedit-body"></div>
+  </div>
+  <!-- /tab-goals-edit -->
   <div class="tab-pane" id="tab-chats" style="display:none">
     <button type="button" class="btn-ghost prog-back" id="chats-back" data-i18n="chat.back">← Back</button>
     <h2 style="margin:6px 0 10px"><span data-i18n="chat.convsTitle">💬 Conversations</span></h2>
@@ -3930,7 +3941,7 @@ cuando no hay declaración legible (decisión 5). -->
 <div id="toast" class="toast"></div>
 <div id="print-card" aria-hidden="true"></div>
 
-<script type="module" src="app.js?v=20261205-equipo"></script>
+<script type="module" src="app.js?v=20261204-metas"></script>
 
 </body>
 </html>
