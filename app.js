@@ -55930,7 +55930,13 @@ const PLAN21_SESSIONS = [
   { code: 'PA', slots: [
     { pat: 'knee', role: 'compound', cands: [['maquinas', 'E051'], ['mancuernas', 'E058'], ['kb', 'E058'], ['corporal', 'E059']] },
     { pat: 'hingeLight', role: 'isolation', cands: [['corporal', 'E074']] },
-    { pat: 'kneeUni', role: 'compound', cands: [['corporal', 'E059']] },
+    /* AUTH-713: «dayAlt» es la reserva SOLO para la caída
+       del mismo día de plan21Pick: si las zancadas ya
+       salieron hoy como ejercicio principal de rodilla, el
+       puesto unilateral toma el step-up a banco bajo
+       (Principiante, foto y video) en vez de repetirlas.
+       No forma parte de la escalera ni de la rotación. */
+    { pat: 'kneeUni', role: 'compound', cands: [['corporal', 'E059']], dayAlt: [['corporal', 'E218']] },
     { pat: 'calves', role: 'calves', cands: [['maquinas', 'E078'], ['mancuernas', 'E081'], ['corporal', 'E081']] },
     { pat: 'plank', role: 'time', time: 'plank', cands: [['corporal', 'E087']] } ] },
   { code: 'TB', slots: [
@@ -55998,12 +56004,31 @@ function plan21Resolve(slot, fams) {
      (el patrón nunca desaparece por deduplicar);
    – el rol devuelto es SIEMPRE el del patrón del puesto: el
      empuje vertical conserva su tipo y su descanso entre
-     2-3 min sea cual sea el candidato que entre. */
-function plan21Pick(slot, inp, fams, step, wk, used) {
+     2-3 min sea cual sea el candidato que entre.
+   – AUTH-713: dentro de la MISMA sesión un ejercicio nunca
+     se repite como principal. La caída de H10 devolvía el
+     candidato del arranque sin mirar el día, y dos puestos
+     de una sesión cuyas escaleras se estrechan al mismo
+     ejercicio (rodilla y rodilla unilateral en Piernas;
+     remo y jalón vertical a peso corporal en Parte de
+     arriba) lo colocaban dos veces en el mismo día — así
+     nacieron los duplicados de Alberto, Folleto y Susana.
+     Con «dayIds» (lo ya colocado en ESTA sesión) la caída
+     busca primero otro candidato del arranque que no esté
+     en el día (repetir en la semana sí; en el día, no),
+     luego la escalera completa y la reserva «dayAlt» del
+     puesto, y solo al final — si todo lo válido ya está en
+     el día — acepta el del arranque, como siempre. */
+function plan21Pick(slot, inp, fams, step, wk, used, dayIds) {
   const famsHas = f => f === 'corporal' || (fams || []).includes(f);
   const ordered = [...slot.cands.filter(c => famsHas(c[0])), ...slot.cands.filter(c => !famsHas(c[0]))];
-  const valid = [], validOwn = [];
-  for (const c of ordered) {
+  const valid = [], validOwn = [], validAlt = [];
+  /* Un candidato entra si pasa los filtros de siempre (D4,
+     salud, nivel Principiante, foto y video). La escalera
+     puede traer el mismo ejercicio por dos familias (la
+     goblet por mancuernas y por kb): cada lista lo lleva
+     una sola vez. */
+  const admit = (c, own) => {
     let cid = c[1];
     /* D4: la batería solo elige la variante de entrada de
        las flexiones (la variante registrada manda; sin
@@ -56011,16 +56036,21 @@ function plan21Pick(slot, inp, fams, step, wk, used) {
     if (slot.pushup && (step === 'suave' || (inp.tests.pushup && inp.tests.pushup.variant && inp.tests.pushup.variant !== 'std'))) cid = 'E010';
     const centry = LIB_BY_ID[cid] || null;
     if (centry) {
-      if (inp.hp && autoHealthExcludes(centry, inp.hp)) continue;
-      if (autoLevelOf(centry) !== 'principiante') continue;
-      if (!centry.foto_url || !(centry.video_youtube_url || centry.video_url)) continue;
+      if (inp.hp && autoHealthExcludes(centry, inp.hp)) return;
+      if (autoLevelOf(centry) !== 'principiante') return;
+      if (!centry.foto_url || !(centry.video_youtube_url || centry.video_url)) return;
     }
-    /* La escalera puede traer el mismo ejercicio por dos
-       familias (la goblet por mancuernas y por kb): la lista
-       de válidos lo lleva una sola vez. */
-    if (!valid.includes(cid)) valid.push(cid);
-    if (famsHas(c[0]) && !validOwn.includes(cid)) validOwn.push(cid);
-  }
+    if (own) {
+      if (!valid.includes(cid)) valid.push(cid);
+      if (famsHas(c[0]) && !validOwn.includes(cid)) validOwn.push(cid);
+    } else if (!valid.includes(cid) && !validAlt.includes(cid)) validAlt.push(cid);
+  };
+  for (const c of ordered) admit(c, true);
+  /* La reserva «dayAlt» del puesto (AUTH-713) pasa por los
+     mismos filtros pero NO entra en la escalera ni en la
+     rotación: solo la lee la caída del mismo día, para que
+     ningún día sin duplicado cambie por su presencia. */
+  for (const c of (slot.dayAlt || [])) admit(c, false);
   if (!valid.length) return null;
   /* H9: la rotación corre sobre la escalera PROPIA de la
      persona (sus familias; la cola de familias supuestas es
@@ -56031,7 +56061,16 @@ function plan21Pick(slot, inp, fams, step, wk, used) {
   const start = ((wk % pool.length) + pool.length) % pool.length;
   for (let k = 0; k < pool.length; k++) {
     const cid = pool[(start + k) % pool.length];
-    if (!used || !used.has(cid)) return cid;
+    if ((!used || !used.has(cid)) && !(dayIds && dayIds.has(cid))) return cid;
+  }
+  /* AUTH-713: la caída de H10 ya no repite dentro del día —
+     repetir en la semana es aceptable; en el mismo día, no. */
+  if (dayIds) {
+    for (let k = 0; k < pool.length; k++) {
+      const cid = pool[(start + k) % pool.length];
+      if (!dayIds.has(cid)) return cid;
+    }
+    for (const cid of [...valid, ...validAlt]) if (!dayIds.has(cid)) return cid;
   }
   return pool[start];
 }
@@ -56582,14 +56621,16 @@ function plan21SessionDay(code, inp, fams, step, wk, used) {
   const sess = PLAN21_SESSIONS.find(s => s.code === code);
   const sets = 4;   /* AUTH-578: 4 series para todos (la regla fina la aplica plan21SetsV2Ex abajo) */
   const exs = [];
+  const dayIds = new Set();   /* AUTH-713: lo ya colocado en ESTA sesión — un ejercicio no se repite como principal en el mismo día */
   let dropped = false;
   for (const slot of sess.slots) {
     /* AUTH-584: la elección vive en plan21Pick (salud, nivel
        Principiante, foto+video, rotación por semana y
-       deduplicación dentro de la semana vía «used»). El rol
+       deduplicación dentro de la semana vía «used» y, desde
+       AUTH-713, dentro del mismo día vía «dayIds»). El rol
        es siempre el del patrón del puesto. */
     let role = slot.role;
-    let id = plan21Pick(slot, inp, fams, step, wk, used);
+    let id = plan21Pick(slot, inp, fams, step, wk, used, dayIds);
     if (!id) {
       /* La red de seguridad de siempre del puesto de core: la
          plancha lateral como ejercicio de tiempo. */
@@ -56597,6 +56638,7 @@ function plan21SessionDay(code, inp, fams, step, wk, used) {
       else { dropped = true; continue; }
     }
     if (used) used.add(id);
+    dayIds.add(id);
     const e2 = LIB_BY_ID[id] || null;   /* AUTH-643 (S6): «entry» era una variable libre — en producción LIB_BY_ID[id] siempre existe y nunca se evaluaba, pero el sobre 578 moría con ReferenceError; el respaldo correcto es null, como en el resto de la casa */
     let reps, repsMin, repsMax, repsKind;
     if (role === 'time') { const b = plan21TimeBand(id === 'E088' ? 'plankSide' : (slot.time || 'plank'), step); reps = b[0] + '-' + b[1] + ' seg'; repsMin = b[0]; repsMax = b[1]; repsKind = 'time'; }
