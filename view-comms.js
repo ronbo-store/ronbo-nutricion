@@ -473,16 +473,7 @@ function commsRenderTplSelect() {
   sel.innerHTML = keys.map(k => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(commsTplTitle(k))} (${esc(k)})${COMMS.templates[k].enabled === false ? ' — ' + esc(t('comms.tplOff')) : ''}</option>`).join('');
   sel.onchange = () => { COMMS.selTpl = sel.value; commsRenderTplCard(); commsRenderSendPanel(); };
   const add = $('comms-tpl-add');
-  if (add) add.onclick = () => {
-    const key = (prompt(t('comms.keyPrompt')) || '').trim();
-    if (!key) return;
-    if (!/^[a-z][a-zA-Z0-9]{0,31}$/.test(key)) { toast(t('comms.errKey')); return; }
-    if (COMMS.templates[key]) { toast(t('comms.keyExists')); return; }
-    COMMS.templates[key] = { subject: { en: '', es: '' }, body: { en: '', es: '' }, artUrl: '', mediaUrl: '', mediaKind: '', videoUrl: '', trigger: 'manual', enabled: true };
-    COMMS.selTpl = key;
-    commsRenderTplSelect();
-    commsOpenEditor(key);
-  };
+  if (add) add.onclick = () => commsOpenCreator();
   commsRenderTplCard();
 }
 
@@ -538,6 +529,86 @@ function commsRenderOneBox() {
     else if (st) st.textContent = t('mail.sendFailed', { reason: commsReasonText(res) });
     os.disabled = false;
   };
+}
+
+/* 709 (2026-12-10): el formulario de CREACIÓN de plantillas. El
+   botón «＋ Agregar plantilla» pedía la clave con el prompt()
+   nativo y en la app instalada (PWA en iOS) ese diálogo devuelve
+   nulo sin mostrar el campo: el flujo moría en silencio, sin
+   formulario, sin error y sin navegación — el mismo diagnóstico
+   de la 704 para Eliminar usuario. La creación usa ahora una
+   hoja PROPIA de la app en el mismo #comms-editor y con el mismo
+   patrón del editor (que sí funciona): la clave nueva editable
+   arriba y debajo los campos de siempre (asunto ES/EN, cuerpo
+   ES/EN, arte, medio, disparo, activa), con las mismas
+   validaciones del guardado de edición y la misma única vía de
+   escritura (commsSaveTpl). Cancelar no crea nada: la plantilla
+   solo nace al Guardar. Sin textos nuevos: la etiqueta de la
+   clave es la del antiguo prompt (comms.keyPrompt) y los errores
+   de clave se muestran en la línea de error de la hoja
+   (comms.errKey / comms.keyExists), como el editor muestra los
+   suyos. */
+function commsOpenCreator() {
+  const box = $('comms-editor');
+  if (!box || !COMMS.templates) return;
+  box.style.display = '';
+  box.innerHTML = `<div class="panel comms-editor">
+    <h3 class="history-title">${esc(t('comms.addBtn'))}</h3>
+    <label>${esc(t('comms.keyPrompt'))}<input type="text" id="cn-key" value=""></label>
+    <label>${esc(t('comms.subjEn'))}<input type="text" id="cn-subj-en" value=""></label>
+    <label>${esc(t('comms.subjEs'))}<input type="text" id="cn-subj-es" value=""></label>
+    <label>${esc(t('comms.bodyEn'))}<textarea id="cn-body-en" rows="9"></textarea></label>
+    <label>${esc(t('comms.bodyEs'))}<textarea id="cn-body-es" rows="9"></textarea></label>
+    <label>${esc(t('comms.artLabel'))}<input type="text" id="cn-art" value="" placeholder="https://"></label>
+    <label>${esc(t('comms.mediaLabel'))}<input type="text" id="cn-media" value="" placeholder="https://"></label>
+    <label>${esc(t('comms.mediaKindLabel'))}<select id="cn-mkind">
+      <option value="" selected>${esc(t('comms.mediaKindNone'))}</option>
+      <option value="image">${esc(t('comms.mediaKindImage'))}</option>
+      <option value="video">${esc(t('comms.mediaKindVideo'))}</option></select></label>
+    <label>${esc(t('comms.videoLabel'))}<input type="text" id="cn-video" value="" placeholder="https://"></label>
+    <label>${esc(t('comms.triggerLabel'))}<select id="cn-trigger">
+      <option value="manual" selected>${esc(t('comms.triggerManual'))}</option>
+      <option value="sweep-ask">${esc(t('comms.triggerAsk'))}</option>
+      <option value="sweep-auto">${esc(t('comms.triggerAuto'))}</option></select></label>
+    <label class="comms-check"><input type="checkbox" id="cn-enabled" checked> ${esc(t('comms.enabledLabel'))}</label>
+    <p class="progress-hint" id="cn-error" style="display:none"></p>
+    <div class="eval-actions">
+      <button type="button" class="btn-primary btn-sm" id="cn-save">${esc(t('comms.saveBtn'))}</button>
+      <button type="button" class="btn-ghost btn-sm" id="cn-preview">${esc(t('comms.previewBtn'))}</button>
+      <button type="button" class="btn-ghost btn-sm" id="cn-cancel">${esc(t('comms.cancelBtn'))}</button>
+    </div>
+    <div id="cn-preview-box" style="display:none"></div>
+  </div>`;
+  const err = (msg) => { const e = $('cn-error'); if (e) { e.textContent = msg; e.style.display = ''; } };
+  const read = () => ({
+    subject: { en: ($('cn-subj-en').value || '').trim(), es: ($('cn-subj-es').value || '').trim() },
+    body: { en: $('cn-body-en').value || '', es: $('cn-body-es').value || '' },
+    artUrl: ($('cn-art').value || '').trim(), mediaUrl: ($('cn-media').value || '').trim(),
+    mediaKind: $('cn-mkind').value || '', videoUrl: ($('cn-video').value || '').trim(),
+    trigger: $('cn-trigger').value || 'manual', enabled: $('cn-enabled').checked,
+  });
+  $('cn-preview').onclick = () => {
+    const v = read();
+    const pv = $('cn-preview-box');
+    const u = COMMS.users.find(x => !x.isOwner && x.email) || null;
+    const en = commsFillPreview(v, 'en', u, null);
+    pv.style.display = '';
+    pv.innerHTML = `<div class="comms-preview"><b>${esc(en.subject)}</b><pre>${esc(en.body)}</pre></div>`;
+  };
+  $('cn-cancel').onclick = () => { box.style.display = 'none'; box.innerHTML = ''; };
+  $('cn-save').onclick = async () => {
+    const key = ($('cn-key').value || '').trim();
+    if (!/^[a-z][a-zA-Z0-9]{0,31}$/.test(key)) { err(t('comms.errKey')); return; }
+    if (COMMS.templates[key]) { err(t('comms.keyExists')); return; }
+    const v = read();
+    if (!v.subject.en || !v.subject.es || !v.body.en.trim() || !v.body.es.trim()) { err(t('comms.errRequired')); return; }
+    if ([v.subject.en, v.subject.es, v.body.en, v.body.es].some(commsBanned)) { err(t('comms.errBanned')); return; }
+    for (const url of [v.artUrl, v.mediaUrl, v.videoUrl]) { if (url && !url.startsWith('https://')) { err(t('comms.errUrl')); return; } }
+    const ok = await commsSaveTpl(key, v);
+    if (ok) { COMMS.selTpl = key; box.style.display = 'none'; box.innerHTML = ''; renderComms(); }
+    else err(t('comms.saveError'));
+  };
+  const k = $('cn-key'); if (k) { try { k.focus(); } catch {} }
 }
 
 function commsOpenEditor(key) {
