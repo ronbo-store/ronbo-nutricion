@@ -9648,9 +9648,25 @@ function trainerPendUnion(chk, pend, bodyItem, u) {
    ítem dice QUÉ falta; jamás muestra la estimación ni dato alguno.
    estCount = nº de estimaciones (solo se consulta cuando el
    consentimiento está activo: es la forma viva de btFetchEstimates
-   y la que las reglas permiten al staff). */
+   y la que las reglas permiten al staff).
+   PAQUETE 719 (orden de Ronald, 2026-12-12: «Corríglo»): el ítem
+   solo nace si el alumno YA entró al módulo — la evidencia durable
+   de haber estado ante su pantalla es un acto de consentimiento
+   registrado (users.bodyTypeConsent en cualquier estado: aceptado,
+   aceptado con versión anterior o retirado). Sin ese rastro, el
+   alumno nunca vio el módulo: el ítem NO cuenta como pendiente y
+   el «al día» deja de ser inalcanzable por algo que nadie le
+   ofreció (diagnóstico 2026-12-12: 21 de 22 cuentas lo llevaban
+   sin haber entrado jamás). El consentimiento NO se debilita:
+   sigue siendo obligatorio y exacto (btIsActive) para quien entre
+   y para que el análisis exista; quien entró y no completó —
+   consintió sin análisis, o su consentimiento ya no está vigente —
+   conserva su pendiente con su camino visible, como siempre. La
+   vista del PROPIO alumno no cambia: allí el ítem ya nace
+   Complementario (AUTH-2026-11-02-163) y nunca bloquea. */
 function studentsBodyItem(u, estCount) {
   if (!btModuleOn(u)) return null;
+  if (!btOf(u)) return null;
   if (!btIsActive(u)) return { kind: 'body', miss: 'consent', state: 'pendiente', date: null };
   if (estCount != null && estCount === 0) return { kind: 'body', miss: 'analysis', state: 'pendiente', date: null };
   return null;
