@@ -60703,7 +60703,11 @@ function e684Fresh(via, retoId) {
     declConds: new Set(), declNone: false, specOk: false, declMore: false,
     mins: 30, time: '07:30', role: '', roleData: { use: '', modality: '', trainerUid: '', suggest: false, membership: '', formation: '', gym: '', nutriUid: '', nutriChoice: '', nutriSuggest: false },
     photos: {}, photoOpen: false, name: '', email: '', consent: false, moreOpen: false, progOpen: false,
-    outcome: '', built: null, trainerName: '', spoken: false, de: '', err: '' };
+    outcome: '', built: null, trainerName: '', spoken: false, de: '', err: '',
+    /* PAQUETE 716: verificación por WhatsApp — el canal elegido,
+       el código de país y el número (tal como se teclea), y el
+       estado del envío/confirmación del código. */
+    waMode: false, waCc: '1', waNum: '', waState: 'idle', waDone: false, waErr: '' };
 }
 function e684Float() { return $('entry684-float'); }
 function e684Show() { const f = e684Float(); if (f) f.style.display = ''; const x = $('entry684-x'); if (x) x.onclick = () => e684Close(); const b = $('entry684-back'); if (b) b.onclick = () => e684Back(); }
@@ -60963,12 +60967,16 @@ function e684Paint() {
     <label class="wiz-lab">${esc(t('e684.acctEmail'))}</label><input type="email" id="e684-email" class="big-input" autocomplete="email" value="${esc(E684.email)}">
     <label class="wiz-lab">${esc(t('e684.acctPw'))}</label><span class="e684-pwwrap"><input type="password" id="e684-pw" class="big-input" autocomplete="new-password"><button type="button" class="btn-ghost btn-sm" data-e684-eye="e684-pw" aria-label="👁">👁</button></span>
     <label class="wiz-lab">${esc(t('e684.acctPw2'))}</label><span class="e684-pwwrap"><input type="password" id="e684-pw2" class="big-input" autocomplete="new-password"><button type="button" class="btn-ghost btn-sm" data-e684-eye="e684-pw2" aria-label="👁">👁</button></span>
+    <p class="wiz-lab"><b>${esc(t('e684.waTitle'))}</b></p>
+    <label class="consent-check e684-bigcheck"><input type="checkbox" id="e684-wa-on"${E684.waMode ? ' checked' : ''}> <span>${esc(t('e684.waOpt'))}</span></label>
+    ${E684.waMode ? `<label class="wiz-lab">${esc(t('e684.waPhone'))}</label><span class="e684-waphone"><select id="e684-wa-cc" class="big-input e684-wacc">${WA_CC_LIST.map(c => `<option value="${c.cc}"${E684.waCc === c.cc ? ' selected' : ''}>+${c.cc} · ${esc(t(c.k))}</option>`).join('')}</select><input type="tel" id="e684-wa-num" class="big-input" inputmode="tel" autocomplete="tel-national" placeholder="555 123 4567" value="${esc(E684.waNum)}"></span>
+    <p class="wiz-note">${esc(t('e684.waNote'))}</p>` : ''}
     ${isReto ? '' : `<button type="button" class="acct598-fold-line" id="e684-terms-btn" aria-expanded="${E684.declMore ? 'true' : 'false'}"><span>${esc(t('acct598.privacyNotice'))}</span><span class="acct598-chev">›</span></button>
     ${E684.declMore ? `<div class="consent-text">${t('terms.body')}</div>` : ''}
     <label class="consent-check e684-bigcheck"><input type="checkbox" id="e684-consent"${E684.consent ? ' checked' : ''}> <span>${esc(t('terms.accept'))}</span></label>`}
     ${E684.err ? `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(E684.err)}</p>` : ''}
     </div>
-    <div class="wiz-nav"><button type="button" class="btn-ghost" id="e684-back">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary" id="e684-create" ${(!isReto && !E684.consent) || E684.busy ? 'disabled' : ''}>${esc(t('e684.createBtn'))}</button></div>
+    <div class="wiz-nav"><button type="button" class="btn-ghost" id="e684-back">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary" id="e684-create" ${(!isReto && !E684.consent) || E684.busy || (E684.waMode && !waPhoneValid(E684.waCc, E684.waNum)) ? 'disabled' : ''}>${esc(t('e684.createBtn'))}</button></div>
     ${isReto ? '' : `<p class="wiz-note">${esc(t('e684.consentNote'))}</p>`}`;
   } else if (scr === 'incluir') {
     const opt = (v, k) => `<button type="button" class="wiz-card${E684.include === v ? ' sel' : ''}" data-e684-include="${v}"><span class="wiz-card-t">${esc(t(k))}</span></button>`;
@@ -61027,7 +61035,118 @@ function e684MailInternoHTML() {
   <p class="e684-skipbox">${esc(t('e684.mailSpam'))}</p></div>
   <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e684-go">${esc(t('e684.continue'))}</button></div></div>`;
 }
+/* ═══════════ PAQUETE 716 · VERIFICACIÓN POR WHATSAPP ═══════════
+   Al registrarse, la persona puede elegir recibir su código de
+   verificación por WhatsApp (plantilla de AUTENTICACIÓN de Meta
+   desde el número de RONBO FIT) en vez de abrir el enlace del
+   correo. El correo NO cambia: /signup-notify lo envía igual al
+   crear la cuenta y queda como respaldo y como salida si el
+   envío de WhatsApp falla — la pantalla lo dice en simple y
+   ofrece el correo, nunca deja a la persona sin vía.
+   El código lo genera y lo guarda (solo su huella) el Worker
+   (/wa-verify-request y /wa-verify-confirm, con el token de la
+   propia sesión, el patrón de /confirm-verify): caduca igual que
+   el enlace de correo, tiene tope de intentos y de reenvíos por
+   número, y al confirmarse la app escribe {waVerifiedAt} en el
+   PROPIO documento — el espejo exacto de emailConfirmedAt.
+   El Worker nace en seco (WA_DRY="1"): decide y registra sin
+   enviar hasta que Meta desbloquee la conexión de la app. */
+const WA_CC_LIST = [
+  { cc: '1', k: 'e684.ccUS' }, { cc: '52', k: 'e684.ccMX' }, { cc: '58', k: 'e684.ccVE' },
+  { cc: '57', k: 'e684.ccCO' }, { cc: '593', k: 'e684.ccEC' }, { cc: '51', k: 'e684.ccPE' },
+  { cc: '56', k: 'e684.ccCL' }, { cc: '54', k: 'e684.ccAR' }, { cc: '34', k: 'e684.ccES' },
+  { cc: '507', k: 'e684.ccPA' }, { cc: '506', k: 'e684.ccCR' }, { cc: '1809', k: 'e684.ccDO' }
+];
+function waPhoneDigits(s) { return String(s || '').replace(/\D/g, ''); }
+/* Construye el E.164 ('+<cc><número>') o '' si no pasa la
+   validación básica: código de país de la lista cerrada, número
+   nacional de 6 a 12 dígitos y total E.164 de 8 a 15. */
+function waPhoneBuild(cc, num) {
+  const c = waPhoneDigits(cc), n = waPhoneDigits(num);
+  if (!WA_CC_LIST.some(x => x.cc === c)) return '';
+  if (n.length < 6 || n.length > 12) return '';
+  if ((c + n).length < 8 || (c + n).length > 15) return '';
+  return '+' + c + n;
+}
+function waPhoneValid(cc, num) { return waPhoneBuild(cc, num) !== ''; }
+function waPhoneMask(cc, num) {
+  const b = waPhoneBuild(cc, num); if (!b) return '';
+  return '+' + waPhoneDigits(cc) + ' ••• ' + b.slice(-4);
+}
+function e684WaHTML() {
+  const isReto = E684.via === 'reto';
+  const retoName = isReto ? t(CHALX_META[e684RetoOf(E684.retoId).chalKey].nameKey) : '';
+  let status = '';
+  if (E684.waDone) status = `<p class="e684-skipbox">✓ ${esc(t('e684.waDone'))}</p>`;
+  else if (E684.waState === 'sending') status = `<p class="wiz-note">${esc(t('e684.waSending'))}</p>`;
+  else if (E684.waState === 'failed') status = `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(t('e684.waFailed'))}</p>`;
+  else if (E684.waState === 'limited') status = `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(t('e684.waLimited'))}</p>`;
+  else status = `<p class="wiz-note">${esc(t('e684.waSent'))}</p>`;
+  const codeBox = E684.waDone ? '' : `<div class="e684-mailrow"><b>${esc(t('e684.waCodeLab'))}</b>
+  <span class="e684-wacoderow"><input type="text" id="e684-wa-code" class="big-input e684-wacode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"><button type="button" class="btn-primary" id="e684-wa-confirm">${esc(t('e684.waConfirmBtn'))}</button></span>
+  ${E684.waErr ? `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(E684.waErr)}</p>` : ''}</div>`;
+  return `<div class="wiz-welcome"><div class="e684-mailico">💬</div><h3 class="wiz-h">${esc(t('e684.waMailTitle'))}</h3>
+  <p class="wiz-expl">${esc(t('e684.waMailSub', { phone: waPhoneMask(E684.waCc, E684.waNum) }))}</p>
+  <div class="wiz-body">
+  <div class="e684-mailrow"><b>1 · ${esc(t('e684.mailVerifyT'))}</b><p>${esc(t('e684.waMailRow'))}</p></div>
+  ${codeBox}
+  ${isReto ? `<div class="e684-mailrow"><b>2 · ${esc(t('e684.mailActT', { reto: retoName }))}</b><p>${esc(t(E684.retoId === 'plan-21' ? 'e684.mailActB' : 'e684.mailActB2'))}</p></div>` : ''}
+  ${status}
+  ${E684.waDone ? '' : `<div class="wiz-nav"><button type="button" class="btn-ghost" id="e684-wa-resend">${esc(t('e684.waResend'))}</button><button type="button" class="btn-ghost" id="e684-wa-email">${esc(t('e684.waUseEmail'))}</button></div>`}
+  </div>
+  <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e684-go">${esc(t(isReto ? 'e684.viewPlan' : 'e684.continue'))}</button></div></div>`;
+}
+/* Pide (o reenvía) el código al Worker. El Worker decide el
+   envío real o en seco; la app solo refleja el resultado: si el
+   envío falla, la pantalla lo dice y ofrece el correo. */
+async function waVerifyRequest() {
+  if (!E684 || !E684.waMode || E684.waDone) return;
+  E684.waState = 'sending'; E684.waErr = '';
+  if (e684Step() === 'correo') e684Paint();
+  const phone = waPhoneBuild(E684.waCc, E684.waNum);
+  const r = await signupWorkerCall('/wa-verify-request', { phone, lang: LANG }, 25000);
+  if (!E684) return;
+  if (r && r.ok) E684.waState = 'sent';
+  else if (r && r.status === 429) E684.waState = 'limited';
+  else E684.waState = 'failed';
+  if (e684Step() === 'correo') e684Paint();
+}
+async function waVerifyConfirm() {
+  if (!E684 || E684.waDone) return;
+  const code = (($('e684-wa-code') || {}).value || '').replace(/\D/g, '');
+  if (code.length !== 6) { E684.waErr = t('e684.waBadCodeShort'); e684Paint(); return; }
+  E684.waErr = '';
+  const r = await signupWorkerCall('/wa-verify-confirm', { code }, 15000);
+  if (!E684) return;
+  if (r && r.ok) {
+    /* La escritura la hace la app con la sesión del propio
+       usuario (la única vía que el delta de reglas autoriza),
+       como emailConfirmedAt en signupLinkDoor. */
+    const uid = auth.currentUser && auth.currentUser.uid;
+    if (uid) { try { await setDoc(doc(db, 'users', uid), { waVerifiedAt: serverTimestamp() }, { merge: true }); } catch {} }
+    E684.waDone = true; E684.waState = 'sent';
+    toast(t('e684.waDone'));
+  }
+  else if (r && r.status === 410) E684.waErr = t('e684.waExpired');
+  else if (r && r.status === 429) E684.waErr = t('e684.waTooMany');
+  else if (r && r.status === 400) {
+    const n = r.j && typeof r.j.attemptsLeft === 'number' ? r.j.attemptsLeft : null;
+    E684.waErr = n == null ? t('e684.waBadCodePlain') : t('e684.waBadCode', { n });
+  }
+  else E684.waErr = t('e684.waConfirmFail');
+  if (e684Step() === 'correo') e684Paint();
+}
+/* La salida al correo: la confirmación por correo ya salió con
+   el registro (la maquinaria de siempre), así que basta volver
+   a la pantalla clásica — la persona nunca queda sin vía. */
+function waVerifyUseEmail() {
+  if (!E684) return;
+  E684.waMode = false; E684.waErr = '';
+  e684Paint();
+}
+
 function e684MailHTML() {
+  if (E684.waMode) return e684WaHTML();
   const isReto = E684.via === 'reto';
   const retoName = isReto ? t(CHALX_META[e684RetoOf(E684.retoId).chalKey].nameKey) : '';
   return `<div class="wiz-welcome"><div class="e684-mailico">✉️</div><h3 class="wiz-h">${esc(t('e684.mailTitle'))}</h3>
@@ -61411,7 +61530,16 @@ async function e684Create() {
   if (!/.+@.+\..+/.test(E684.email)) { E684.err = t('err.badEmail'); e684Paint(); return; }
   if (pw.length < 6) { E684.err = t('err.weakPw'); e684Paint(); return; }
   if (pw !== pw2) { E684.err = t('err.pwmatch'); e684Paint(); return; }
-  PURPOSE.form = { name: E684.name, email: E684.email, pw, phone: '', gender: E684.sex || '', social: '' };
+  /* PAQUETE 716: si eligió WhatsApp, el número tecleado se lee
+     del formulario, se valida y viaja como el teléfono de la
+     cuenta (el formulario clásico ya lo exigía; el carrusel lo
+     dejaba vacío) — es el número al que irá el código. */
+  const waCcEl = $('e684-wa-cc'), waNumEl = $('e684-wa-num');
+  if (waCcEl) E684.waCc = waCcEl.value;
+  if (waNumEl) E684.waNum = waNumEl.value;
+  const waPhone = E684.waMode ? waPhoneBuild(E684.waCc, E684.waNum) : '';
+  if (E684.waMode && !waPhone) { E684.err = t('e684.waBadPhone'); e684Paint(); return; }
+  PURPOSE.form = { name: E684.name, email: E684.email, pw, phone: waPhone, gender: E684.sex || '', social: '' };
   const pd = E684.via === 'reto' ? { purpose: 'cuenta', use: 'training' } : e684BuildPd();
   if (E684.via === 'reto') { try { sessionStorage.removeItem('rf-link-reto'); sessionStorage.removeItem('rf-reto-stage'); } catch {} }
   E684.busy = true; e684Paint();
@@ -61438,6 +61566,12 @@ async function e684Create() {
   E684.busy = false;
   E684.idx = E684.steps.indexOf('correo');
   e684Paint();
+  /* PAQUETE 716: con la cuenta ya creada y la pantalla de
+     verificación pintada, se pide el código por WhatsApp (el
+     correo de confirmación ya salió por la vía de siempre y
+     queda como respaldo). Sin await: la función repinta sola
+     al resolver, y un fallo deja la salida al correo visible. */
+  if (E684.waMode) { try { waVerifyRequest(); } catch {} }
 }
 function e684Bind(body) {
   const q = s => body.querySelector(s), qa = s => body.querySelectorAll(s);
@@ -61452,6 +61586,18 @@ function e684Bind(body) {
   const tb2 = q('#e684-terms-btn'); if (tb2) tb2.onclick = () => { E684.declMore = !E684.declMore; e684Paint(); };
   const df = q('#e684-decl-fold'); if (df) df.onclick = () => { E684.declMore = !E684.declMore; e684Paint(); };
   const cs = q('#e684-consent'); if (cs) cs.onchange = () => { E684.consent = !!cs.checked; e684Paint(); };
+  /* PAQUETE 716: la opción de WhatsApp y su campo de número en
+     la pantalla de la cuenta, y los botones de la pantalla de
+     verificación por WhatsApp. Al alternar la opción se guardan
+     nombre y correo tecleados antes de repintar (la contraseña
+     no se guarda: se teclea de nuevo, como con el pliegue de
+     términos de la casa). */
+  const won = q('#e684-wa-on'); if (won) won.onchange = () => { const nm = $('e684-name'), em = $('e684-email'); if (nm) E684.name = nm.value.trim(); if (em) E684.email = em.value.trim(); E684.waMode = !!won.checked; e684Paint(); };
+  const wcc = q('#e684-wa-cc'); if (wcc) wcc.onchange = () => { E684.waCc = wcc.value; e684Paint(); };
+  const wnum = q('#e684-wa-num'); if (wnum) wnum.oninput = () => { E684.waNum = wnum.value; const cr2 = q('#e684-create'); if (cr2) cr2.disabled = (E684.via !== 'reto' && !E684.consent) || E684.busy || (E684.waMode && !waPhoneValid(E684.waCc, E684.waNum)); };
+  const wcf = q('#e684-wa-confirm'); if (wcf) wcf.onclick = () => { waVerifyConfirm(); };
+  const wrs = q('#e684-wa-resend'); if (wrs) wrs.onclick = () => { waVerifyRequest(); };
+  const wem = q('#e684-wa-email'); if (wem) wem.onclick = () => { waVerifyUseEmail(); };
   const da = q('#e684-decl-accept'); if (da) da.onchange = () => { E684.consent = !!da.checked; };
   const pc = q('#e684-pal-cb'); if (pc) pc.onchange = () => { E684.palConfirm = !!pc.checked; };
   qa('[data-e684-purpose]').forEach(b => b.onclick = () => {
