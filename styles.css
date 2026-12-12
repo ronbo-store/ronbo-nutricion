@@ -9078,7 +9078,10 @@ body.swap-sheet-open #students-live-strip{display:none !important}
 .e684-askronbo { display: flex; align-items: center; gap: 10px; justify-content: center; margin: 10px 0; }
 .e684-askronbo img { width: 44px; height: 44px; border-radius: 50%; }
 .e684-more, .e684-prog { border: 1px solid var(--border, #ddd); border-radius: 12px; padding: 10px 12px; margin: 8px 0; text-align: left; }
-.e684-sexchip.on { font-weight: 700; }
+/* PAQUETE 717: la marca visible de selección de los chips y
+   tarjetas wiz es la clase «sel» (.wiz-chip.sel / .wiz-card.sel);
+   la antigua regla «.e684-sexchip.on» era un no-op (el chip ya
+   nace en 700) y el pintor del sexo ya emite «sel». */
 /* ═══ 653 · SUPER SERIES Y GRUPOS DE TRABAJO: la marca del
    grupo en la lista y en la ruta guiada, el bloque del grupo
    en el editor de planes con su modo de marcado, y la pantalla

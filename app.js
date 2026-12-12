@@ -60259,14 +60259,14 @@ function r21Paint() {
     </div></div>
     <div class="wiz-nav"><button type="button" class="btn-ghost" id="r21-back">${esc(t('wiz.back'))}</button></div>`;
   } else if (scr === 'proposito') {
-    const cards = ENTRY_PURPOSES.map(k => `<button type="button" class="wiz-card${R21.purposes.includes(k) ? ' on' : ''}" data-r21-purpose="${k}"><span class="wiz-card-t">${esc(t('entry.purp.' + k))}</span></button>`).join('');
+    const cards = ENTRY_PURPOSES.map(k => `<button type="button" class="wiz-card${R21.purposes.includes(k) ? ' sel' : ''}" data-r21-purpose="${k}"><span class="wiz-card-t">${esc(t('entry.purp.' + k))}</span></button>`).join('');
     h += `<div class="entry-mascot"><img class="entry-mascot-img" src="icons/ronbo-mascota.png" alt="Ronbo" loading="lazy" onerror="this.remove()"><div class="entry-bubble"><p>${esc(t('entry.purposeIntro'))}</p><button type="button" class="btn-ghost entry-listen" data-entry-listen="${esc(t('entry.purposeIntro'))}">${esc(t('entry.listen'))}</button></div></div>
     <h3 class="wiz-h">${esc(t('entry.purposeQ'))}</h3><div class="wiz-body"><p class="wiz-expl">${esc(t('entry.purposeSub'))}</p>
     <div class="wiz-cards">${cards}</div></div>
     <div class="wiz-nav"><button type="button" class="btn-ghost" id="r21-back">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary" id="r21-go"${R21.purposes.length ? '' : ' disabled'}>${esc(t('entry.follow'))}</button></div>`;
   } else if (scr === 'tiempo') {
-    const chips = WIZ_DAY_ORDER.map(d => `<button type="button" class="wiz-chip${R21.days.has(d) ? ' on' : ''}" data-r21-day="${d}">${esc(plan21DayName(d))}</button>`).join('');
-    const mins = ENTRY_MINS.map(m => `<button type="button" class="wiz-chip${Number(R21.mins) === m ? ' on' : ''}" data-r21-mins="${m}">${m} ${esc(t('entry.minUnit'))}</button>`).join('');
+    const chips = WIZ_DAY_ORDER.map(d => `<button type="button" class="wiz-chip${R21.days.has(d) ? ' sel' : ''}" data-r21-day="${d}">${esc(plan21DayName(d))}</button>`).join('');
+    const mins = ENTRY_MINS.map(m => `<button type="button" class="wiz-chip${Number(R21.mins) === m ? ' sel' : ''}" data-r21-mins="${m}">${m} ${esc(t('entry.minUnit'))}</button>`).join('');
     h += `<div class="entry-mascot"><img class="entry-mascot-img" src="icons/ronbo-mascota.png" alt="Ronbo" loading="lazy" onerror="this.remove()"><div class="entry-bubble"><p>${esc(t('entry.timeBubble'))}</p></div></div>
     <div class="wiz-body"><h3 class="wiz-h">${esc(t('entry.daysQ'))}</h3><div class="wiz-chips">${chips}</div>
     ${R21.days.size < 4 ? `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(t('plan21.sheetDaysMin'))}</p>` : ''}
@@ -60276,7 +60276,7 @@ function r21Paint() {
     <p class="wiz-note">${esc(t('entry.timeNote'))}</p></div>
     <div class="wiz-nav"><button type="button" class="btn-ghost" id="r21-back">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary" id="r21-go"${(R21.days.size >= 4 && R21.time) ? '' : ' disabled'}>${esc(t('entry.follow'))}</button></div>`;
   } else if (scr === 'salud') {
-    const conds = ENTRY_DECL_CONDS.map(([k]) => `<button type="button" class="wiz-card${R21.declConds.has(k) ? ' on' : ''}" data-r21-cond="${k}"><span class="wiz-card-t">${esc(t('entry.cond.' + k))}</span></button>`).join('');
+    const conds = ENTRY_DECL_CONDS.map(([k]) => `<button type="button" class="wiz-card${R21.declConds.has(k) ? ' sel' : ''}" data-r21-cond="${k}"><span class="wiz-card-t">${esc(t('entry.cond.' + k))}</span></button>`).join('');
     h += `<div class="entry-mascot"><img class="entry-mascot-img" src="icons/ronbo-mascota.png" alt="Ronbo" loading="lazy" onerror="this.remove()"><div class="entry-bubble"><p>${esc(t('entry.declBubble'))}</p><button type="button" class="btn-ghost entry-listen" data-entry-listen="${esc(t('entry.declBubble'))}">${esc(t('entry.listen'))}</button></div></div>
     <h3 class="wiz-h">${esc(t('entry.declTitle'))}</h3><div class="wiz-body">
     <p class="wiz-expl">${esc(t('entry.declConsent'))}</p>
@@ -60284,7 +60284,7 @@ function r21Paint() {
     <button type="button" class="rlink-fold" id="r21-decl-fold" aria-expanded="${R21.declMore ? 'true' : 'false'}"><span class="rlink-fold-t">${esc(t('entry.declFull'))}</span><span class="rlink-fold-a" aria-hidden="true">${R21.declMore ? '▾' : '›'}</span></button>
     ${R21.declMore ? `<div class="r21-terms">${t('terms.body')}</div>` : ''}
     <div class="wiz-cards wiz-cards2">${conds}</div>
-    <button type="button" class="wiz-card${R21.declNone ? ' on' : ''}" id="r21-cond-none"><span class="wiz-card-t">${esc(t('entry.condNone'))}</span></button>
+    <button type="button" class="wiz-card${R21.declNone ? ' sel' : ''}" id="r21-cond-none"><span class="wiz-card-t">${esc(t('entry.condNone'))}</span></button>
     ${R21.declErr ? `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(t('entry.declNeed'))}</p>` : ''}</div>
     <div class="wiz-nav"><button type="button" class="btn-ghost" id="r21-back">${esc(t('wiz.back'))}</button><button type="button" class="btn-primary" id="r21-go">${esc(t('entry.declSave'))}</button></div>`;
   } else if (scr === 'filtro') {
@@ -60344,19 +60344,19 @@ function r21Paint() {
       ${mdbStepperHTML('r21-h', hIn, { unit: 'cm', seed: 170 })}
       <p class="wiz-note">${esc(t('r21.skipHeight'))}</p></div>${r21NavHTML(null, true)}`;
   } else if (scr === 'dias') {
-    const chips = WIZ_DAY_ORDER.map(d => `<button type="button" class="wiz-chip${R21.days.has(d) ? ' on' : ''}" data-r21-day="${d}">${esc(plan21DayName(d))}</button>`).join('');
+    const chips = WIZ_DAY_ORDER.map(d => `<button type="button" class="wiz-chip${R21.days.has(d) ? ' sel' : ''}" data-r21-day="${d}">${esc(plan21DayName(d))}</button>`).join('');
     h += `<h3 class="wiz-h">${esc(t('wiz.daysTitle'))}</h3><div class="wiz-body">
       <p class="wiz-expl">${esc(t('wiz.daysSub'))}</p><div class="wiz-chips">${chips}</div>
       ${R21.days.size < 4 ? `<p class="wiz-note" style="color:#d33;font-weight:700">${esc(t('plan21.sheetDaysMin'))}</p>` : ''}
       <p class="wiz-note">${esc(t('r21.skipDays'))}</p></div>${r21NavHTML(null, R21.days.size < 4)}`;
   } else if (scr === 'equipo') {
-    const cards = WIZ_EQ_FAMS.map(f => `<button type="button" class="wiz-card${R21.eq.has(f) ? ' on' : ''}" data-r21-eq="${f}"><span class="wiz-card-img"><img src="${esc(WIZ_EQ_PHOTO[f])}" alt="" loading="lazy"></span><span class="wiz-card-t">${esc(t('train.auto.eq.' + f))}</span></button>`).join('');
+    const cards = WIZ_EQ_FAMS.map(f => `<button type="button" class="wiz-card${R21.eq.has(f) ? ' sel' : ''}" data-r21-eq="${f}"><span class="wiz-card-img"><img src="${esc(WIZ_EQ_PHOTO[f])}" alt="" loading="lazy"></span><span class="wiz-card-t">${esc(t('train.auto.eq.' + f))}</span></button>`).join('');
     h += `<h3 class="wiz-h">${esc(t('wiz.eqTitle'))}</h3><div class="wiz-body">
       <p class="wiz-expl">${esc(t('wiz.eqSub'))}</p><div class="wiz-cards wiz-cards2">${cards}</div>
       <p class="wiz-note">${esc(t('r21.skipEq'))}</p></div>${r21NavHTML(null, false)}`;
   } else if (scr === 'meta') {
     const objs = [['bajar', '📉'], ['mantener', '⚖️'], ['ganar', '💪']];
-    const cards = objs.map(([k, ic]) => `<button type="button" class="wiz-card${R21.selObj === k ? ' on' : ''}" data-r21-obj="${k}"><span class="wiz-card-ic">${ic}</span><span class="wiz-card-t">${esc(t('gm.obj.' + k))}</span></button>`).join('');
+    const cards = objs.map(([k, ic]) => `<button type="button" class="wiz-card${R21.selObj === k ? ' sel' : ''}" data-r21-obj="${k}"><span class="wiz-card-ic">${ic}</span><span class="wiz-card-t">${esc(t('gm.obj.' + k))}</span></button>`).join('');
     h += `<h3 class="wiz-h">${esc(t('wiz.objTitle'))}</h3><div class="wiz-body">
       <div class="wiz-cards">${cards}</div>
       ${R21.selObj ? `<p class="wiz-expl">${esc(t('gm.objExpl.' + R21.selObj))}</p>` : ''}
@@ -60784,7 +60784,12 @@ function e684PurposeHTML(titleKey) {
   return `<h3 class="wiz-h">${esc(t(titleKey || 'e684.purposeTitle'))}</h3><div class="wiz-body"><p class="wiz-expl">${esc(t('e684.purposeSub'))}</p><div class="wiz-cards">${cards}</div></div>` + e684NavHTML(t('e684.continue'), { disabled: !E684.purposes.length });
 }
 function e684BodyHTML(titleKey, skippable) {
-  const sexBtn = (v, lbl) => `<button type="button" class="wiz-chip e684-sexchip${E684.sex === v ? ' on' : ''}" data-e684-sex="${v}" aria-pressed="${E684.sex === v}">${esc(lbl)}</button>`;
+  /* PAQUETE 717: la marca de selección de la familia wiz es la
+     clase «sel» (la única con regla CSS visible); este selector
+     pintaba «on», sin regla en .wiz-chip, y la elección se
+     guardaba pero NO se veía (defecto de pintado, no de
+     guardado). Lo mismo en los pintores del flujo R21. */
+  const sexBtn = (v, lbl) => `<button type="button" class="wiz-chip e684-sexchip${E684.sex === v ? ' sel' : ''}" data-e684-sex="${v}" aria-pressed="${E684.sex === v}">${esc(lbl)}</button>`;
   return `<h3 class="wiz-h">${esc(t(titleKey))}</h3><div class="wiz-body">
   <p class="wiz-expl">${esc(t('e684.bodySub'))}</p>
   <p class="wiz-lab"><b>${esc(t('e684.bodySexQ'))}</b></p>
