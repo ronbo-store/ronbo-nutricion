@@ -12296,6 +12296,25 @@ async function loadStuDay(uid, u) {
      entrenando ahora, la fila pasa a su variante en vivo;
      sin documento, queda byte a byte como se pintó. */
   stuLiveWatch(uid, state.plan, logs || [], state.cfg);
+  /* PAQUETE 715: la tarjeta del rango saludable en la ficha — se
+     lee lo de siempre (sus pesajes de nutrition_weight y la
+     estatura de su assessment/current, las mismas fuentes que la
+     ficha de cálculo) y se pinta solo si el detalle sigue siendo
+     el de este alumno. SOLO LECTURA: ninguna escritura nueva. */
+  const wtBox = $('stu-wtarget');
+  if (wtBox && wtBox.dataset.stuDay === uid) {
+    let wLast = null, wFat = null, hCm = null;
+    try {
+      const ws = await getDocs(query(collection(db, 'nutrition_weight'), where('ownerUid', '==', uid)));
+      const arr = []; ws.forEach(d => arr.push(d.data())); arr.sort(mpByDateAsc);
+      if (arr.length) { wLast = num(arr[arr.length - 1].weight); wFat = num(arr[arr.length - 1].fat); }
+    } catch {}
+    try { const s = await getDoc(doc(db, 'users', uid, 'assessment', 'current')); if (s.exists()) hCm = num(s.data().heightCm); } catch {}
+    if (typeof STUDENTS_DETAIL !== 'undefined' && STUDENTS_DETAIL === uid) {
+      const wb = $('stu-wtarget');
+      if (wb && wb.dataset.stuDay === uid) wb.innerHTML = wtgCardHTML(wtgModel({ weightKg: wLast, heightCm: hCm, objective: gmFocusEffective(u).objective, fat: wFat }));
+    }
+  }
 }
 /* H-07 (AUTH-2026-11-10-392; auditoría de espacio 2026-11-09 §H-07 (a),
    aprobado por Ronald 2026-11-10): las filas del bloque de planes
@@ -15413,6 +15432,12 @@ function studentsDetailHTML(u) {
      entrenador asignado guarda desde ella: objetivo, enfoque,
      números y fechas — decisión D-656-C del coordinador). */
   h += `<button type="button" class="gm-edit-btn" data-stu-goals-edit="${esc(u.id)}">${esc(t('gm.editBtn'))}</button>`;
+  /* PAQUETE 715: la tarjeta «Cuánto peso bajar o subir» de ESTE
+     alumno, la misma que él ve en sus Medidas — nace vacía y la
+     pinta loadStuDay con sus pesajes y su evaluación (solo
+     lectura), con el uid dueño en data-stu-day como las demás
+     cajas del día. */
+  h += `<div id="stu-wtarget" data-stu-day="${esc(u.id)}"></div>`;
   /* TARJETAS (2026-11-24, maqueta aprobada): las tres puertas de
      la ficha en tarjetas estilo «Progreso». Aquí vivían los
      botones largos: el de «Análisis corporal» suelto bajo la
@@ -70200,6 +70225,86 @@ function renderWeightCard() {
   if (fb) fb.onclick = () => mpWeightSetOpen(!MPW_OPEN);
 }
 
+/* ════════ PAQUETE 715 — «CUÁNTO PESO BAJAR O SUBIR, CON SU
+   FUNDAMENTO» (pedido de Ronald 2026-12-11 21:10 CST, URGENTE) ════════
+   Una sola tarjeta y una sola fórmula para las DOS superficies:
+   la vista del alumno (Progreso → Medidas, dentro de renderWeight)
+   y la ficha del alumno que ven su entrenador y el admin (la pinta
+   loadStuDay en #stu-wtarget). Sin sistema paralelo: el IMC es el
+   de la casa (peso / estatura², el mismo de mrModel) y el objetivo
+   efectivo sale de gmFocusEffective, como en el resto de la app.
+   FÓRMULA (declarada a Ronald): rango saludable de peso para la
+   estatura = [18,5 · h², 24,9 · h²] kg, con h en metros — el rango
+   de IMC saludable de la OMS (18,5–24,9). La cifra que falta es la
+   distancia del peso actual al borde del rango que corresponda;
+   dentro del rango no falta nada. El ritmo orientativo es el
+   gradual y seguro de 0,5–1 % del peso corporal por semana
+   (guía de los CDC), solo como información. La app INFORMA, no
+   diagnostica: la tarjeta cita sus fuentes en pantalla y recomienda
+   consultar a un médico o nutricionista (regla de Ronald
+   2026-12-07). SOLO LECTURA: la tarjeta no escribe nada; si falta
+   la estatura o el peso, pide el dato en vez de inventar la cifra. */
+function wtgModel(inp) {
+  const W = num(inp && inp.weightKg), H = num(inp && inp.heightCm);
+  if (!(W > 0)) return { state: 'no-weight' };
+  if (!(H >= 50 && H <= 250)) return { state: 'no-height' };
+  const h2 = (H / 100) * (H / 100);
+  const lo = 18.5 * h2, hi = 24.9 * h2;
+  const bmi = W / h2;
+  const pos = W < lo ? 'below' : W > hi ? 'above' : 'in';
+  const delta = pos === 'above' ? W - hi : pos === 'below' ? lo - W : 0;
+  let pace = null;
+  if (delta > 0) {
+    pace = { a: Math.max(1, Math.ceil(delta / (0.01 * W))), b: Math.max(1, Math.ceil(delta / (0.005 * W))) };
+    if (pace.b < pace.a) pace.b = pace.a;
+  }
+  return { state: 'ok', W, H, lo, hi, bmi, pos, delta, pace,
+    objective: ['bajar', 'ganar', 'mantener'].includes(inp && inp.objective) ? inp.objective : '',
+    fat: num(inp && inp.fat) > 0 ? num(inp.fat) : null };
+}
+function wtgCardHTML(m) {
+  if (!m) return '';
+  const title = `<div class="wtg-title">${esc(t('wtg.title'))}</div>`;
+  if (m.state === 'no-weight') return `<div class="wtg-card">${title}<p class="wtg-note">${esc(t('wtg.noWeight'))}</p></div>`;
+  if (m.state === 'no-height') return `<div class="wtg-card">${title}<p class="wtg-note">${esc(t('wtg.noHeight'))}</p></div>`;
+  if (m.state !== 'ok') return '';
+  let head;
+  if (m.pos === 'above') head = t('wtg.lose', { x: fmtMass(m.delta) });
+  else if (m.pos === 'below') head = t('wtg.gain', { x: fmtMass(m.delta) });
+  else head = t('wtg.inRange');
+  let focus = '';
+  if (m.pos === 'in' && m.objective === 'bajar') focus = `<p class="wtg-note">${esc(t('wtg.focusLoseIn', { lo: fmtMass(m.lo) }))}</p>`;
+  else if (m.pos === 'in' && m.objective === 'ganar') focus = `<p class="wtg-note">${esc(t('wtg.focusGainIn', { hi: fmtMass(m.hi) }))}</p>`;
+  else if (m.pos === 'above' && m.objective === 'ganar') focus = `<p class="wtg-note">${esc(t('wtg.conflictGain'))}</p>`;
+  else if (m.pos === 'below' && m.objective === 'bajar') focus = `<p class="wtg-note">${esc(t('wtg.conflictLose'))}</p>`;
+  const caveat = m.fat ? t('mr.bmiNoteFatPlain', { f: fmt(m.fat) }) : t('mr.bmiNoteNoFat');
+  return `<div class="wtg-card">${title}
+    <p class="wtg-head">${esc(head)}</p>
+    <p class="wtg-line">${esc(t('wtg.range', { h: fmtMeasureCm(m.H), lo: fmtMass(m.lo), hi: fmtMass(m.hi), now: fmtMass(m.W), bmi: String(Math.round(m.bmi * 10) / 10) }))}</p>
+    ${focus}
+    ${m.pace ? `<p class="wtg-note">${esc(t('wtg.pace', { a: m.pace.a, b: m.pace.b }))}</p>` : ''}
+    <p class="wtg-note">${esc(caveat)}</p>
+    <p class="wtg-src">${esc(t('wtg.src'))}</p>
+    <p class="wtg-rec">${esc(t('wtg.rec'))}</p>
+  </div>`;
+}
+/* La tarjeta del PROPIO alumno: su último pesaje (WEIGHTS, la misma
+   memoria de renderWeight), la estatura de SU evaluación
+   (MY_ASMT) y su objetivo efectivo. Si la evaluación aún está
+   cargando, se pide su carga y la tarjeta nace en el siguiente
+   repintado — nunca declara «falta la estatura» sin saberlo. */
+function wtgSelfHTML() {
+  if (typeof MY_ASMT === 'undefined' || !MY_ASMT) return '';
+  if (MY_ASMT.state === 'loading') {
+    try { loadMyEnergy().then(() => { try { renderWeight(); } catch {} }); } catch {}
+    return '';
+  }
+  if (MY_ASMT.state !== 'ok') return '';
+  const last = WEIGHTS.length ? WEIGHTS[WEIGHTS.length - 1] : null;
+  const fx = (typeof gmFocusEffective === 'function' && typeof UDATA !== 'undefined' && UDATA) ? gmFocusEffective(UDATA) : { objective: '' };
+  return wtgCardHTML(wtgModel({ weightKg: last ? num(last.weight) : null, heightCm: MY_ASMT.doc ? num(MY_ASMT.doc.heightCm) : null, objective: fx.objective, fat: last ? num(last.fat) : null }));
+}
+
 function renderWeight() {
   renderWeightCard();
   const body = $('weightBody');
@@ -70246,6 +70351,7 @@ function renderWeight() {
         <div class="delta ${dCls(dT)}">${t('weight.since', { d: shortDate(first.date), n: data.length, s: data.length > 1 ? 's' : '' })}</div></div>
       ${grasaCard}
     </div>
+    ${wtgSelfHTML()}
     <button type="button" class="prog569-line" id="whist-fold-btn" aria-expanded="${W_HIST_OPEN ? 'true' : 'false'}"><span class="p569-tx">${esc(t('prog569.fullHistory'))} · ${data.length}</span><span class="p569-chev" aria-hidden="true">${W_HIST_OPEN ? '▴' : '▾'}</span></button>
     <div id="whist-fold-body"${W_HIST_OPEN ? '' : ' style="display:none"'}>
     ${weightChartSVG(data)}
