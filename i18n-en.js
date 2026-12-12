@@ -3459,6 +3459,7 @@ export default {
   'e684.remWa': 'WhatsApp',
   'e684.remTrialNote': 'Disabled for now: we are in a trial period.',
   'e684.remTime': 'Reminder time',
+  'e684.remInherit': "That's your training time: your reminder will arrive then. Change it if you'd like a different one.",
   'e684.roleTitle': 'What is your role in RONBO FIT?',
   'e684.roleSub': 'This decides how your account is created. You can change it later in your profile.',
   'e684.roleTrainGroup': 'FOR TRAINING',

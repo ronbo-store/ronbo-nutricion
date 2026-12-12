@@ -3456,6 +3456,7 @@ export default {
   'e684.remWa': 'WhatsApp',
   'e684.remTrialNote': 'Por ahora deshabilitados: estamos en periodo de prueba.',
   'e684.remTime': 'Hora del recordatorio',
+  'e684.remInherit': 'Es tu hora de entrenar: tu aviso llegará a esa hora. Cámbiala si quieres otra.',
   'e684.roleTitle': '¿Cuál es tu rol en RONBO FIT?',
   'e684.roleSub': 'Esto decide cómo se crea tu cuenta. Lo puedes cambiar luego en tu perfil.',
   'e684.roleTrainGroup': 'PARA ENTRENAR',

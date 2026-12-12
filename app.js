@@ -18258,6 +18258,12 @@ function wizOpen(mode) {
     WIZ.idx = first >= 0 ? first + 1 : WIZ.screens.length - 1;
     if (first < 0) WIZ.calcDone = true;
   } else {
+    /* PAQUETE 718 (B1): en automático el asistente SOLO presenta
+       lo que falta — las preguntas ya completas se saltan, como
+       ya hacía el manual al posicionarse. Nadie recorre pantallas
+       sobre datos que ya entregó (auditoría 2026-12-12). */
+    WIZ.screens = ['bienvenida', ...qs.filter(q => !wizQuestionDone(q)), 'cierre'];
+    if (WIZ.screens.length === 2) WIZ.calcDone = true;
     wizMarkSeen();   // salió solo: queda marcado en el acto (D1)
   }
   fl.style.display = '';
@@ -18280,7 +18286,10 @@ function wizSelPaint(attr, val) {
 function wizRender() {
   const bd = $('wiz-body'); if (!bd || !WIZ) return;
   const scr = WIZ.screens[WIZ.idx];
-  const qs = wizQuestions();
+  /* PAQUETE 718: el progreso cuenta las pantallas que ESTA
+     apertura presenta (en manual, todas; en automático, solo
+     las que faltan — la lista sale de las propias pantallas). */
+  const qs = WIZ.screens.slice(1, -1);
   const qi = qs.indexOf(scr);
   let prog = '';
   if (scr === 'bienvenida') prog = `<div class="wiz-bar"><i style="width:0%"></i></div>`;
@@ -18308,7 +18317,7 @@ function wizRender() {
 }
 function wizWelcomeHTML() {
   const name = ((UDATA.name || '').split(' ')[0] || '').trim();
-  const n = wizQuestions().length;
+  const n = WIZ ? WIZ.screens.length - 2 : wizQuestions().length;   /* 718: solo lo que esta apertura va a preguntar */
   return `<div class="wiz-welcome">
     <div class="wiz-coach" aria-hidden="true">🧑🏾‍🏫</div>
     <h3 class="wiz-bigtitle">${esc(t('wiz.welcomeTitle', { name: name || '…' }))}</h3>
@@ -60647,6 +60656,12 @@ function e684MissingList684(inp, reto) {
   const base = r21MissingList(inp || {});
   const miss = [];
   if (base.includes('proposito')) miss.push('proposito');
+  /* PAQUETE 718: la actividad también es faltante detectable —
+     sin categoría válida o sin palBasal en banda, el cálculo no
+     nace; la vía interna la pide como un paso más, solo si falta. */
+  const asmt684 = (inp && inp.assessment) || {};
+  const actCat684 = parseInt(asmt684.activityCategoryId, 10);
+  if (!(Number.isInteger(actCat684) && actCat684 >= 1 && actCat684 <= 6 && num(asmt684.palBasal) >= 1.20 && num(asmt684.palBasal) <= 2.00)) miss.push('actividad');
   if (base.includes('anio') || base.includes('peso') || base.includes('estatura') || !(inp && inp.sex)) miss.push('cuerpo');
   const u = (inp && inp.udata) || {};
   const r = reto || E684_RETOS['plan-21'];
@@ -60663,9 +60678,15 @@ function e684StepsDirecto(role) {
   s.push('fotos', 'cuenta', 'correo', 'fin');
   return s;
 }
-function e684StepsRetoNew() { return ['portada', 'proposito', 'incluir', 'datos', 'cuando', 'recordatorio', 'salud', 'cuenta', 'correo', 'fin']; }
+/* PAQUETE 718 (B1): la vía del reto gana el paso «actividad» —
+   la misma pantalla viva de la vía directa, entre «incluir» y
+   «datos». Sin actividad no hay palBasal, el cálculo de energía
+   no nace y el asistente de base se abría a preguntarlo todo
+   otra vez (auditoría 2026-12-12). e684WriteBody ya la escribe
+   al crear la cuenta; solo faltaba pedirla. */
+function e684StepsRetoNew() { return ['portada', 'proposito', 'incluir', 'actividad', 'datos', 'cuando', 'recordatorio', 'salud', 'cuenta', 'correo', 'fin']; }
 function e684StepsInterno(miss) {
-  const order = ['proposito', 'cuerpo', 'cuando', 'recordatorio', 'salud'];
+  const order = ['proposito', 'actividad', 'cuerpo', 'cuando', 'recordatorio', 'salud'];
   /* PAQUETE 685 (C3): la vía interna también pasa por la pantalla
      «Revisa tu correo» (variante interna: activación + Spam). */
   return ['bienvenidaInt', ...order.filter(k => (miss || []).includes(k)), 'correoInt', 'finInt'];
@@ -60751,6 +60772,8 @@ async function e684OpenInternal(chalKey, retoIdOpt) {
     E684.mins = ENTRY_MINS.includes(Number((inp.udata || {}).entryTrainMins)) ? Number(inp.udata.entryTrainMins) : r.mins;
     E684.time = /^\d{2}:\d{2}$/.test(String((inp.udata || {}).entryTrainTime || '')) ? String(inp.udata.entryTrainTime) : '07:30';
     if (inp.sex) E684.sex = inp.sex;
+    const actSaved684 = parseInt((inp.assessment || {}).activityCategoryId, 10);
+    if (Number.isInteger(actSaved684) && actSaved684 >= 1 && actSaved684 <= 6) E684.act = actSaved684;   /* 718: la actividad guardada entra precargada */
     const miss = e684MissingList684(inp, r);
     E684.miss = miss;
     E684.steps = e684StepsInterno(miss);
@@ -60814,6 +60837,10 @@ function e684WhenHTML(reto) {
 }
 function e684ReminderHTML() {
   const dis = E684_TRIAL;
+  /* PAQUETE 718 (B4): si la hora del aviso es la heredada de
+     entrenar (la persona aún no la ha tocado), la pantalla lo
+     DICE — que no parezca que la hora se pide dos veces. */
+  const remInherit = !E684.remTime && !!E684.time && E684.via !== 'directo';
   return `<h3 class="wiz-h">${esc(t('e684.remTitle'))}</h3><div class="wiz-body">
   <p class="wiz-expl">${esc(t('e684.remSub'))}</p>
   <div class="wiz-cards">
@@ -60824,6 +60851,7 @@ function e684ReminderHTML() {
   ${dis ? `<p class="wiz-note">${esc(t('e684.remTrialNote'))}</p>` : ''}
   <label class="wiz-lab">${esc(t('e684.remTime'))}</label>
   <p class="wiz-expl">🕐 <input type="time" id="e684-remtime" class="big-input wiz-time" value="${esc(E684.remTime || E684.time || '07:00')}"></p>
+  ${remInherit ? `<p class="wiz-note">${esc(t('e684.remInherit'))}</p>` : ''}
   </div>` + e684NavHTML(t('e684.continue'));
 }
 function e684HealthHTML(withAviso) {
@@ -61196,6 +61224,19 @@ async function e684WriteBody(uid) {
     if (typeof MY_ENERGY !== 'undefined') MY_ENERGY = { state: 'ok', sex: E684.sex };
   }
 }
+/* PAQUETE 718: la actividad sola, con la forma viva de
+   e684WriteBody/wizSaveAct — la vía interna la escribe al
+   avanzar su paso; tras escribirla corre el cálculo, para que
+   la energía nazca en el acto y ninguna puerta la repita. */
+async function e684WriteActivity(uid) {
+  if (!E684.act) return;
+  const pal = faPalDefaultFor(E684.act);
+  const payload = { activityCategoryId: E684.act, updatedAt: serverTimestamp(), updatedBy: uid };
+  if (pal != null) { payload.palBasal = pal; payload.palExceptionConfirmed = pal < 1.40; }
+  await setDoc(doc(db, 'users', uid, 'assessment', 'current'), payload, { merge: true });
+  if (typeof MY_ASMT !== 'undefined' && MY_ASMT) MY_ASMT.doc = { ...((MY_ASMT && MY_ASMT.doc) || {}), ...payload };
+  try { await faComputeMine(uid); } catch {}
+}
 async function e684WriteDaysEq(uid) {
   const arr = WIZ_DAY_ORDER.filter(d => E684.days.has(d));
   const fams = e684PlaceFams(E684.place);
@@ -61274,6 +61315,18 @@ async function e684ActivatePlan21(uid) {
     if (typeof UDATA !== 'undefined' && UDATA) { UDATA.consentSeq = seq; UDATA.consentReceiptId = rid; UDATA.acceptedTerms = true; UDATA.termsVersion = TERMS_VERSION; }
   }
   const inp = await plan21FetchInputs(uid);
+  /* PAQUETE 718 (B2): sin equipo declarado, el generador trabaja
+     asumiendo TODAS las familias (plan21Families) — esa asunción
+     se registra como el equipo de la persona, una sola vez y en
+     el origen, para que ninguna pantalla lo pregunte después
+     sobre un plan que ya nació con todo. */
+  if (!Array.isArray((inp.udata || {}).equipFamilies)) {
+    try {
+      await setDoc(doc(db, 'users', uid), { equipFamilies: WIZ_EQ_FAMS.slice() }, { merge: true });
+      if (typeof UDATA !== 'undefined' && UDATA) UDATA.equipFamilies = WIZ_EQ_FAMS.slice();
+      inp.udata = { ...(inp.udata || {}), equipFamilies: WIZ_EQ_FAMS.slice() };
+    } catch {}
+  }
   PLAN21_SHEET = { inp, days: new Set(plan21AvailDays(inp)), fams: new Set(((inp.udata || {}).equipFamilies || [])), showDays: false, showEq: false, more593: false };
   if (E684.via === 'reto') PLAN21_LINK_SKIP_FOOD = true;
   try { await plan21Start(); } finally { PLAN21_LINK_SKIP_FOOD = false; }
@@ -61306,6 +61359,11 @@ async function e684Next() {
   if (scr === 'actividad') {
     if (!E684.act) return;
     if (E684.act === 1) { const pal = faPalDefaultFor(1); if (pal != null && pal < 1.40 && !E684.palConfirm) { toast(t('fa.errConfirm'), true); return; } }
+    /* PAQUETE 718: con sesión (vía interna) la actividad se
+       escribe al avanzar, como los demás datos de esa vía; sin
+       sesión (registro) la escribe e684WriteBody al crear la
+       cuenta, con el cuerpo. */
+    if (uid) { E684.busy = true; try { await e684WriteActivity(uid); } catch (e) { failToast(e); } E684.busy = false; }
     return e684Goto(E684.idx + 1);
   }
   if (scr === 'cuerpo' || scr === 'datos') {
@@ -61409,6 +61467,12 @@ async function e684Create() {
     if (E684.retoId === 'plan-21') { E684.outcome = await e684ActivatePlan21(uid); }
     else E684.outcome = 'active';
     if (!okDecl && E684.outcome === 'active') E684.outcome = 'hold';
+    /* PAQUETE 718 (B3): la cuenta nace de un enlace/QR — la
+       decisión D4 de la 635 la asume principiante; el nivel
+       asumido lo declara el sistema (origen 'auto') al nacer,
+       para que la puerta de nivel no la interrogue en su
+       primera entrada. Editable después en su perfil. */
+    try { await lvlSaveLevel(uid, 'principiante', 'auto'); } catch {}
   }
   E684.busy = false;
   E684.idx = E684.steps.indexOf('correo');
@@ -67798,6 +67862,11 @@ function lvlGateMaybe() {
     if (LVL_GATE_SHOWN) return;
     if (!auth.currentUser) return;
     if (lvlDeclaredOf(typeof UDATA !== 'undefined' ? UDATA : null)) { lvlTrainerNoticeCheck(); return; }
+    /* PAQUETE 718 (B3): la misma asunción D4 en la puerta — si
+       el enlace del reto sigue en esta sesión, la llegada es por
+       enlace: se declara el nivel asumido por el sistema y la
+       pantalla NO sale. */
+    try { if (typeof retoLinkStored === 'function' && retoLinkStored()) { lvlSaveLevel(auth.currentUser.uid, 'principiante', 'auto').catch(() => {}); return; } } catch {}
     LVL_GATE_SHOWN = true;
     if (document.getElementById('lvl-gate')) return;
     const host = document.createElement('div');
