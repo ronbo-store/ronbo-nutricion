@@ -159,6 +159,15 @@ table.detail tr.total td { font-weight: 800; background: #f0fdf4; border-top: 2p
 .wstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px; }
 @media (max-width: 520px) { .wstats { grid-template-columns: 1fr; } }
 .wstat { background: #f8fafc; border-radius: 10px; padding: 12px; text-align: center; }
+/* PAQUETE 715: la tarjeta del rango de peso saludable — la misma en
+   las Medidas del alumno y en su ficha para el entrenador. */
+.wtg-card { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #16a34a; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; text-align: left; }
+.wtg-title { font-weight: 700; margin-bottom: 6px; }
+.wtg-head { font-size: 1.05em; font-weight: 600; margin: 0 0 6px; }
+.wtg-line { color: #334155; margin: 0 0 6px; }
+.wtg-note { color: #475569; font-size: .92em; margin: 0 0 6px; }
+.wtg-src { color: #64748b; font-size: .85em; margin: 0 0 4px; }
+.wtg-rec { color: #64748b; font-size: .85em; margin: 0; }
 .wstat .lbl { font-size: 11px; color: #6b7280; letter-spacing: .4px; }
 .wstat .val { font-size: 24px; font-weight: 800; color: #1f2a44; margin-top: 4px; }
 .wstat .val small { font-size: 13px; font-weight: 600; color: #6b7280; }
