@@ -60903,6 +60903,7 @@ function e684ProgramHTML(retoId) {
 /* ── El pintor único del carrusel ── */
 function e684Paint() {
   const body = $('entry684-body'); if (!body || !E684) return;
+  waArmedProbe(); /* PAQUETE 720: sondea (una vez por sesión) si el canal de WhatsApp está armado */
   const scr = e684Step(); const r = E684.retoId ? e684RetoOf(E684.retoId) : null;
   let h = e684ProgHTML();
   if (scr === 'bienvenida') {
@@ -60967,10 +60968,10 @@ function e684Paint() {
     <label class="wiz-lab">${esc(t('e684.acctEmail'))}</label><input type="email" id="e684-email" class="big-input" autocomplete="email" value="${esc(E684.email)}">
     <label class="wiz-lab">${esc(t('e684.acctPw'))}</label><span class="e684-pwwrap"><input type="password" id="e684-pw" class="big-input" autocomplete="new-password"><button type="button" class="btn-ghost btn-sm" data-e684-eye="e684-pw" aria-label="👁">👁</button></span>
     <label class="wiz-lab">${esc(t('e684.acctPw2'))}</label><span class="e684-pwwrap"><input type="password" id="e684-pw2" class="big-input" autocomplete="new-password"><button type="button" class="btn-ghost btn-sm" data-e684-eye="e684-pw2" aria-label="👁">👁</button></span>
-    <p class="wiz-lab"><b>${esc(t('e684.waTitle'))}</b></p>
+    ${WA_ARMED ? `<p class="wiz-lab"><b>${esc(t('e684.waTitle'))}</b></p>
     <label class="consent-check e684-bigcheck"><input type="checkbox" id="e684-wa-on"${E684.waMode ? ' checked' : ''}> <span>${esc(t('e684.waOpt'))}</span></label>
     ${E684.waMode ? `<label class="wiz-lab">${esc(t('e684.waPhone'))}</label><span class="e684-waphone"><select id="e684-wa-cc" class="big-input e684-wacc">${WA_CC_LIST.map(c => `<option value="${c.cc}"${E684.waCc === c.cc ? ' selected' : ''}>+${c.cc} · ${esc(t(c.k))}</option>`).join('')}</select><input type="tel" id="e684-wa-num" class="big-input" inputmode="tel" autocomplete="tel-national" placeholder="555 123 4567" value="${esc(E684.waNum)}"></span>
-    <p class="wiz-note">${esc(t('e684.waNote'))}</p>` : ''}
+    <p class="wiz-note">${esc(t('e684.waNote'))}</p>` : ''}` : ''}
     ${isReto ? '' : `<button type="button" class="acct598-fold-line" id="e684-terms-btn" aria-expanded="${E684.declMore ? 'true' : 'false'}"><span>${esc(t('acct598.privacyNotice'))}</span><span class="acct598-chev">›</span></button>
     ${E684.declMore ? `<div class="consent-text">${t('terms.body')}</div>` : ''}
     <label class="consent-check e684-bigcheck"><input type="checkbox" id="e684-consent"${E684.consent ? ' checked' : ''}> <span>${esc(t('terms.accept'))}</span></label>`}
@@ -61051,6 +61052,53 @@ function e684MailInternoHTML() {
    PROPIO documento — el espejo exacto de emailConfirmedAt.
    El Worker nace en seco (WA_DRY="1"): decide y registra sin
    enviar hasta que Meta desbloquee la conexión de la app. */
+/* PAQUETE 720 — LA OPCIÓN DE WHATSAPP NO SE OFRECE HASTA QUE
+   WHATSAPP FUNCIONE (orden de Ronald, 2026-12-12: «Ocultar la
+   opción hasta que WhatsApp funcione»). La 716 pintaba la
+   opción «Recibir mi código por WhatsApp» siempre, pero el
+   canal nace EN SECO (WA_DRY="1", sin token) hasta que Meta
+   conecte la app «Ronbo Fit» al portafolio: ofrecerla sería
+   promocionar un servicio que aún no envía. Desde este
+   paquete la opción SOLO se pinta si el canal está ARMADO DE
+   VERDAD, y la señal es el propio Worker: la ruta pública
+   GET /wa-status devuelve waArmed calculado con la MISMA
+   compuerta que decide el envío (wavDry del bloque WAV:
+   WA_DRY="0", WA_TRIAL="0", WA_PHONE_ID y el secreto
+   WA_TOKEN presentes). El día que el canal se arme (los
+   pasos de la 691/716: esas variables, el secreto y
+   redesplegar el Worker), la opción reaparece SOLA, sin
+   tocar la app ni desplegarla. El sondeo corre una vez por
+   sesión, al primer pintado del asistente, y nace CERRADO:
+   sin respuesta, sin Worker o con cualquier error, WA_ARMED
+   queda en falso y la opción no existe — nunca se ofrece lo
+   que no se puede cumplir. Mientras tanto el registro ofrece
+   solo el correo, exactamente como antes de la 716; el resto
+   de la 716 (sus rutas, la pantalla «Revisa tu WhatsApp» y
+   el respaldo por correo) queda intacto para ese día. */
+let WA_ARMED = false;
+let WA_ARMED_TRIED = false;
+async function waArmedProbe() {
+  if (WA_ARMED_TRIED) return;
+  WA_ARMED_TRIED = true;
+  try {
+    const ep = aiEndpoint();
+    if (!ep) return;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => { try { ctl.abort(); } catch {} }, 6000);
+    try {
+      const r = await fetch(ep + '/wa-status', { signal: ctl.signal });
+      if (!r || !r.ok) return;
+      const j = await r.json().catch(() => null);
+      if (j && j.ok === true && j.waArmed === true) {
+        WA_ARMED = true;
+        /* Si la persona ya está en la pantalla de cuenta, la
+           opción aparece en el acto; si aún no llega, la verá
+           al pintar esa pantalla. */
+        if (E684 && e684Step() === 'cuenta') e684Paint();
+      }
+    } finally { clearTimeout(timer); }
+  } catch {}
+}
 const WA_CC_LIST = [
   { cc: '1', k: 'e684.ccUS' }, { cc: '52', k: 'e684.ccMX' }, { cc: '58', k: 'e684.ccVE' },
   { cc: '57', k: 'e684.ccCO' }, { cc: '593', k: 'e684.ccEC' }, { cc: '51', k: 'e684.ccPE' },
