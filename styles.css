@@ -9244,3 +9244,10 @@ body.swap-sheet-open #students-live-strip{display:none !important}
    sitio a la columna — visibility, el patrón de nav-lock: no se
    mueve ni una posición y todo vuelve al despejarse los avisos. */
 body.tfab-alerts .share-fab, body.tfab-alerts .help-fab, body.tfab-alerts .sw-fab, body.tfab-alerts #act-flame { visibility: hidden; }
+
+/* PAQUETE 716: verificación por WhatsApp en el registro — la fila
+   del número (código de país + número) y la fila del código. */
+.e684-waphone{display:flex;gap:8px}
+.e684-wacc{flex:0 0 44%}
+.e684-wacoderow{display:flex;gap:8px;margin-top:6px}
+.e684-wacode{letter-spacing:.35em;text-align:center;font-weight:700}
