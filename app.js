@@ -42287,7 +42287,8 @@ function sessViewSet(v) {
 function sessPillTick() {
   const pill = $('sess-pill'); if (!pill) return;
   const run = sessRunning();
-  if (!run) { pill.style.display = 'none'; const b0 = $('sess-bar'); if (b0) b0.style.display = 'none'; const f0 = $('sess-full'); if (f0) f0.style.display = 'none'; document.body.classList.remove('sess-on', 'sess-view-pill', 'sess-view-bar', 'sess-view-full'); SESS_VIEW = 'pill'; SESS_BORN_FULL = false; SESS_BAR_SIG = ''; SESS_FULL_SIG = ''; try { moveTick(null); } catch {} try { sessAudioStop(); } catch {} SESS_PILL_SIG = ''; return; }
+  if (!run) { pill.style.display = 'none'; const b0 = $('sess-bar'); if (b0) b0.style.display = 'none'; const f0 = $('sess-full'); if (f0) f0.style.display = 'none'; document.body.classList.remove('sess-on', 'sess-view-pill', 'sess-view-bar', 'sess-view-full'); try { stuLiveStripSync(); } catch {} try { tfabSync(); } catch {} try { smsgBubbleSync(); } catch {}   /* AUTH-736: sin sesión, el disco vuelve a su sitio base y sus seguidores se re-miden */
+    SESS_VIEW = 'pill'; SESS_BORN_FULL = false; SESS_BAR_SIG = ''; SESS_FULL_SIG = ''; try { moveTick(null); } catch {} try { sessAudioStop(); } catch {} SESS_PILL_SIG = ''; return; }
   /* AUTH-482 (orden de Ronald, 2026-11-16): EL CUADRITO
      NACE MAXIMIZADO — la primera vez que el latido ve una
      sesión viva (el arranque del cronómetro, o la vuelta a
@@ -42301,6 +42302,8 @@ function sessPillTick() {
   document.body.classList.toggle('sess-view-pill', SESS_VIEW === 'pill');
   document.body.classList.toggle('sess-view-bar', SESS_VIEW === 'bar');
   document.body.classList.toggle('sess-view-full', SESS_VIEW === 'full');
+  /* AUTH-736: al cambiar el estado de la sesión, el disco de Ronbo se mueve a su sitio de ese estado (styles.css) → sus seguidores anclados a su rect (la franja de la 666, la columna de la 708 y la burbuja de la 670) se RE-MIDEN en el mismo latido, como asentó la 733. */
+  try { stuLiveStripSync(); } catch {} try { tfabSync(); } catch {} try { smsgBubbleSync(); } catch {}
   const barEl = $('sess-bar'), fullEl = $('sess-full');
   if (SESS_VIEW === 'bar') {
     pill.style.display = 'none'; if (fullEl) fullEl.style.display = 'none';

@@ -7292,6 +7292,8 @@ body.sess-on .act-flame { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px 
 body.sess-on .sw-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 76px + 44px); }
 body.sess-on .help-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 76px + 44px); }
 body.sess-on .share-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 72px + 76px + 44px); }
+/* AUTH-736: la cima de la pila también sube — el disco de Ronbo cierra la pila en su sitio (la base del estado + 288, como en base); sin esta línea el disco se quedaba en su bottom de siempre y la pila subida lo tapaba / él tapaba la pila. */
+body.sess-on .asst-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 288px + 76px + 44px); }
 body.sess-on #pend-back-chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 278px + 76px + 44px); }
 
 /* ═══ AUTH-464 · EL PANEL AZUL EN TRES ESTADOS: los resguardos
@@ -7311,6 +7313,7 @@ body.sess-on.sess-view-pill .act-flame { bottom: calc(env(safe-area-inset-bottom
 body.sess-on.sess-view-pill .sw-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 76px); }
 body.sess-on.sess-view-pill .help-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 76px); }
 body.sess-on.sess-view-pill .share-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 72px + 76px); }
+body.sess-on.sess-view-pill .asst-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 288px + 76px); }   /* AUTH-736: la cima (base del estado + 288) */
 body.sess-on.sess-view-pill #pend-back-chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 278px + 76px); }
 body.sess-on.sess-view-bar .foot { padding-bottom: 240px; }
 body.sess-on.sess-view-bar #train-content.nav-page-on, body.sess-on.sess-view-bar #progress-content.nav-page-on { padding-bottom: 236px; }
@@ -7318,6 +7321,7 @@ body.sess-on.sess-view-bar .act-flame { bottom: calc(env(safe-area-inset-bottom,
 body.sess-on.sess-view-bar .sw-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 154px + 72px + 76px); }
 body.sess-on.sess-view-bar .help-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 154px + 72px + 72px + 76px); }
 body.sess-on.sess-view-bar .share-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 154px + 72px + 72px + 72px + 76px); }
+body.sess-on.sess-view-bar .asst-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 154px + 288px + 76px); }   /* AUTH-736: la cima (base del estado + 288) */
 body.sess-on.sess-view-bar #pend-back-chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 160px + 76px); }
 
 /* AUTH-464 · LAS PUERTAS DE LA PÍLDORA: 44 px en la esquina
@@ -7584,6 +7588,7 @@ body.sess-on.move-open .act-flame { bottom: calc(env(safe-area-inset-bottom, 0px
 body.sess-on.move-open .sw-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 76px + 257px); }
 body.sess-on.move-open .help-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 76px + 257px); }
 body.sess-on.move-open .share-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 72px + 76px + 257px); }
+body.sess-on.move-open .asst-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 288px + 76px + 257px); }   /* AUTH-736: la cima (base del estado + 288) */
 body.sess-on.move-open #pend-back-chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 278px + 76px + 257px); }
 /* Resguardos ESCUCHANDO (+130; la principal va comprimida) — después de move-open */
 body.sess-on.move-listen .foot { padding-bottom: 488px; }
@@ -7592,6 +7597,7 @@ body.sess-on.move-listen .act-flame { bottom: calc(env(safe-area-inset-bottom, 0
 body.sess-on.move-listen .sw-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 76px + 130px); }
 body.sess-on.move-listen .help-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 76px + 130px); }
 body.sess-on.move-listen .share-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 72px + 76px + 130px); }
+body.sess-on.move-listen .asst-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 288px + 76px + 130px); }   /* AUTH-736: la cima (base del estado + 288) */
 body.sess-on.move-listen #pend-back-chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 278px + 76px + 130px); }
 
 /* ═══ CAMPO «AGARRE» (AUTH-2026-11-13-445) ═══

@@ -55,7 +55,7 @@
  * app.js). La caché de imágenes NO se borra entre versiones: guarda
  * contenido ya visto, con su tope.
  */
-const SW_VERSION = '20261214-chat';
+const SW_VERSION = '20261214-disco';
 
 const CACHE_NAME = 'ronbofit-shell-' + SW_VERSION;
 const IMG_CACHE_NAME = 'ronbofit-img-v1';
@@ -63,12 +63,12 @@ const IMG_CACHE_MAX = 300;
 const SHELL_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261214-chat',
-  './app.js?v=20261214-chat',
-  './i18n-en.js?v=20261214-chat',
-  './i18n-es.js?v=20261214-chat',
-  './view-comms.js?v=20261214-chat',
-  './view-library.js?v=20261214-chat',
+  './styles.css?v=20261214-disco',
+  './app.js?v=20261214-disco',
+  './i18n-en.js?v=20261214-disco',
+  './i18n-es.js?v=20261214-disco',
+  './view-comms.js?v=20261214-disco',
+  './view-library.js?v=20261214-disco',
 
   './manifest.json',
   './icons/icon-192.png',
