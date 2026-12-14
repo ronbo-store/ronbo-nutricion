@@ -3507,6 +3507,7 @@ export default {
   'rlink.copyBtn': '📋 Copiar link',
   'rlink.shareBtn': '↗ Compartir',
   'rlink.copied': 'Link copiado',
+  'exshare.btn': '↗ Compartir este ejercicio',
   'entry.pubSub': 'Reto 21 días · En el gimnasio · Para principiantes · Gratis',
   'entry.welcome': '¡Hola! Soy Ronbo. Te voy a acompañar en este registro para que empieces a disfrutar tu plan de entrenamiento de 21 días: juntos vamos a crear hábito, disciplina y amor por el ejercicio, que es muy saludable para ti.',
   'entry.bullet1': '21 días de entrenamiento organizado, día por día.',
