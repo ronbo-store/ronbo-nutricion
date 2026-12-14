@@ -16306,9 +16306,15 @@ function renderStudentsBody() {
      con ESTE alumno por el mismo camino que la fila de
      «Conversaciones»: CHAT_OPEN_FOR + studentsGoFicha — al
      aterrizar la carga de su ficha completa, chatFichaLoad abre
-     la hoja del chat; el temporizador cubre el aterrizaje
-     tardío, igual que allí. */
-  fbq('[data-stu-chat]').forEach(b => b.onclick = () => { const uid = b.dataset.stuChat; CHAT_OPEN_FOR = uid; studentsGoFicha(uid); setTimeout(() => { if (CHAT_OPEN_FOR === uid) { CHAT_OPEN_FOR = null; try { fichaSheetOpen('chat'); } catch {} } }, 900); });
+     la hoja del chat.
+     735: la orden la consume SOLO chatFichaLoad. El temporizador
+     de 900 ms que vivía aquí (y en la fila de «Conversaciones»)
+     la anulaba antes de que la ficha terminara de cargar (salto
+     de pestaña + loadClients + openClient) y su fichaSheetOpen
+     caía en el vacío — el botón «no hacía nada». Sin
+     temporizador: la hoja se abre cuando la ficha y el bloque
+     ya existen, tarde lo que tarde la carga. */
+  fbq('[data-stu-chat]').forEach(b => b.onclick = () => { const uid = b.dataset.stuChat; CHAT_OPEN_FOR = uid; studentsGoFicha(uid); });
   /* AUTH-565: las líneas plegadas del detalle abrían la hoja
      propia de su bloque; REORG-FICHA las retiró de la ficha —
      la hoja sigue viva para el bloque de entrenamiento, que se
@@ -25636,6 +25642,15 @@ async function chatSyncTrainerIfOwner(sid, thread) {
   return { ...thread, trainerUid: live };
 }
 async function chatFichaLoad(uid) {
+  /* 735: único dueño de la orden CHAT_OPEN_FOR — la consume al
+     final de esta misma función, con la ficha ya pintada y el
+     bloque ya cargado (las dos puertas con temporizador de la
+     647/706 lo anulaban a los 900 ms y la hoja nunca se abría).
+     Si la ficha que termina de cargar es de OTRO alumno, la
+     orden pendiente quedó atrás (el entrenador ya navegó a otra
+     ficha): se retira, para que no abra el chat más tarde sin
+     venir a cuento. */
+  if (CHAT_OPEN_FOR && CHAT_OPEN_FOR !== uid) CHAT_OPEN_FOR = null;
   const host = $('client-chat'); if (!host || !auth.currentUser) return;
   const can = chatFichaCan(uid);
   if (!can.owner && !can.assigned) { host.innerHTML = ''; return; }
@@ -25735,7 +25750,10 @@ function chatsRender() {
   const rows = [];
   if (L && L.clients && L.chatByUid) for (const u of L.clients) { const th = L.chatByUid[u.id]; if (th) rows.push({ uid: u.id, name: (typeof stuName === 'function' ? stuName(u) : (u.name || u.email || '')), thread: th }); }
   body.innerHTML = chatsRowsHTML(rows);
-  body.querySelectorAll('[data-chats-row]').forEach(b => b.onclick = () => { const uid = b.dataset.chatsRow; CHAT_OPEN_FOR = uid; studentsGoFicha(uid); setTimeout(() => { if (CHAT_OPEN_FOR === uid) { CHAT_OPEN_FOR = null; try { fichaSheetOpen('chat'); } catch {} } }, 900); });
+  /* 735: sin temporizador — la orden CHAT_OPEN_FOR la consume
+     solo chatFichaLoad al aterrizar la ficha (ver la tarjeta
+     «Chat» de la ficha en renderStudentsBody). */
+  body.querySelectorAll('[data-chats-row]').forEach(b => b.onclick = () => { const uid = b.dataset.chatsRow; CHAT_OPEN_FOR = uid; studentsGoFicha(uid); });
 }
 
 function chkCardSyncPaint() {
