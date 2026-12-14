@@ -5334,20 +5334,37 @@ let WEIGHTS = []; // [{id, date, weight, fat, muscle, notes}]
    los dos diccionarios, que sigue devolviendo la clave como hoy). */
 const STR = { en: null, es: null };
 let LANG = 'en';
-try { const _l = localStorage.getItem('ronbo-nutri-lang'); if (_l === 'es' || _l === 'en') LANG = _l; } catch (e) {}
-/* UX10-1 (piloto, 2026-10-23): primer arranque SIN elección guardada —
-   la app abre en el idioma del teléfono (navigator.language): español
-   si el teléfono está en español, inglés en cualquier otro caso. La
-   elección manual del selector manda siempre: setLang() la persiste
-   en localStorage y esta detección solo corre cuando no hay nada
-   guardado, así que nunca sobrescribe la elección del usuario. */
-if (LANG === 'en') {
+/* PAQUETE 721 (punto 1): la cadena de mando del idioma al abrir.
+   LANG_SRC registra el ORIGEN de la elección vigente: 'user'
+   (tocada en el selector de ESTE contenedor — manda siempre),
+   'saved' (guardada en localStorage), 'cookie' (espejo en
+   cookie, para los contenedores que pierden localStorage) o
+   'detect' (detección). La cuenta (users.lang) se adopta al
+   entrar SOLO si este contenedor no trae elección manual
+   (langAdoptFromAccount): la elección de español hecha en la
+   página principal manda al abrir la app, también en un
+   contenedor nuevo, y la detección jamás la pisa. */
+let LANG_SRC = 'detect';
+try { const _l = localStorage.getItem('ronbo-nutri-lang'); if (_l === 'es' || _l === 'en') { LANG = _l; LANG_SRC = localStorage.getItem('ronbo-nutri-lang-src') === 'user' ? 'user' : 'saved'; } } catch (e) {}
+if (LANG_SRC === 'detect') {
+  try { const _ck = String(document.cookie || '').match(/(?:^|;\s*)ronbofit-lang=(es|en)/); if (_ck) { LANG = _ck[1]; LANG_SRC = 'cookie'; } } catch (e) {}
+}
+/* UX10-1 (piloto, 2026-10-23) + 721: sin elección guardada, la
+   app abre en el idioma del teléfono recorriendo la LISTA
+   COMPLETA de idiomas del aparato (navigator.languages): si
+   el español aparece EN CUALQUIER POSICIÓN de la lista, la
+   app abre en español — un teléfono configurado en inglés
+   pero con el español entre sus idiomas es, para esta app,
+   un teléfono de alguien que habla español (el caso real del
+   defecto: la elección hecha en la página principal no vivía
+   en el contenedor nuevo y el aparato «en inglés» ganaba).
+   Quien prefiera inglés lo toca una vez en el selector y su
+   elección manual manda siempre: setLang() la persiste y
+   esta detección solo corre cuando no hay nada guardado. */
+if (LANG_SRC === 'detect') {
   try {
-    const _saved = localStorage.getItem('ronbo-nutri-lang');
-    if (!_saved) {
-      const _nav = String((navigator && (navigator.language || (navigator.languages || [])[0])) || '').toLowerCase();
-      if (_nav.startsWith('es')) LANG = 'es';
-    }
+    const _langs = (navigator && navigator.languages && navigator.languages.length) ? navigator.languages : [String((navigator && navigator.language) || '')];
+    if (_langs.some(_n => String(_n || '').toLowerCase().startsWith('es'))) LANG = 'es';
   } catch (e) {}
 }
 async function i18nLoad(l) {
@@ -5448,7 +5465,7 @@ function renderTrackLocal() {
   if (sel && sel.options.length) buildDateSelector(sel.value);
   renderWeight();
 }
-async function setLang(l) {
+async function setLang(l, srcMode) {
   const _target = (l === 'es') ? 'es' : 'en';
   /* AUTH-550: el diccionario del idioma nuevo se carga ANTES de
      voltear LANG (con la precarga del SW llega de la caché); si
@@ -5457,6 +5474,15 @@ async function setLang(l) {
   if (!STR[_target]) { try { await i18nLoad(_target); } catch (e) {} }
   LANG = _target;
   try { localStorage.setItem('ronbo-nutri-lang', LANG); } catch (e) {}
+  /* PAQUETE 721 (punto 1): la elección se espeja en una cookie
+     de un año (los navegadores internos y la limpieza de
+     localStorage no la pierden) y se anota su ORIGEN: 'user'
+     cuando la persona toca el selector (manda siempre, también
+     sobre la cuenta) y 'account' cuando se adopta el idioma de
+     la cuenta al entrar (langAdoptFromAccount). */
+  LANG_SRC = srcMode === 'account' ? 'account' : 'user';
+  try { localStorage.setItem('ronbo-nutri-lang-src', LANG_SRC); } catch (e) {}
+  try { document.cookie = 'ronbofit-lang=' + LANG + '; Max-Age=31536000; Path=/; SameSite=Lax'; } catch (e) {}
   applyI18n();
   /* Las opciones del selector de entrenador del registro se pintan
      una sola vez al cargar el directorio; sin este repintado quedan
@@ -7279,6 +7305,10 @@ async function authStateEntry(user) {
      del destinatario honra. En silencio, idempotente. (Su escritura
      pasa por el envoltorio de la puerta: en provisional queda
      retenida en la cola y sale al confirmar.) */
+  /* PAQUETE 721 (punto 1): primero se adopta el idioma de la
+     cuenta si este contenedor no trae elección manual — la
+     sincronización de abajo ya no puede pisarlo. */
+  await langAdoptFromAccount();
   langSync();
   /* AUTH-2026-11-01-146: barrido de Comunicaciones al abrir la app
      del administrador (detección silenciosa; solo envía solo las
@@ -25733,6 +25763,23 @@ async function trainerApproveNow(uid, name) {
    cambiar su selector y manda sobre lang en la cadena. La
    escritura va por la rama de perfil inofensivo (delta de
    reglas de este paquete: lang admitido, valor cerrado en/es). */
+/* PAQUETE 721 (punto 1): adopción del idioma DE LA CUENTA al
+   entrar. Si en este contenedor la persona nunca tocó el
+   selector (LANG_SRC no es 'user') y su documento guarda un
+   idioma válido distinto del vigente, ese idioma MANDA: se
+   aplica con setLang ANTES de que langSync corra, para que la
+   sincronización encuentre coincidencia y no pise la cuenta
+   con el idioma detectado en un contenedor nuevo (el defecto
+   corregido: elegir español en la página principal y que la
+   app abriera en inglés — y encima lo grabara — al entrar
+   desde otro contenedor). */
+async function langAdoptFromAccount() {
+  try {
+    if (LANG_SRC === 'user') return;
+    const acc = (typeof UDATA !== 'undefined' && UDATA && (UDATA.lang === 'es' || UDATA.lang === 'en')) ? UDATA.lang : '';
+    if (acc && acc !== LANG) await setLang(acc, 'account');
+  } catch {}
+}
 async function langSync() {
   try {
     const me = auth.currentUser && auth.currentUser.uid;
@@ -60708,16 +60755,91 @@ function e684MissingList684(inp, reto) {
   const r = reto || E684_RETOS['plan-21'];
   if (plan21AvailDays(inp).length < r.minDays || !ENTRY_MINS.includes(Number(u.entryTrainMins)) || !/^\d{2}:\d{2}$/.test(String(u.entryTrainTime || ''))) miss.push('cuando');
   const sp = (inp && inp.schedPrefs) || {};
-  if (!(sp.remindersOn && sp.entryReminder && /^\d{2}:\d{2}$/.test(String(sp.entryReminder.time || '')))) miss.push('recordatorio');
+  /* PAQUETE 721 (punto 9): «sin recordatorios» elegido a la
+     vista (canal 'off') también es respuesta completa — no se
+     vuelve a pedir lo que la persona ya desactivó. */
+  if (!(sp.remindersOn && sp.entryReminder && /^\d{2}:\d{2}$/.test(String(sp.entryReminder.time || ''))) && !(sp.entryReminder && sp.entryReminder.channel === 'off')) miss.push('recordatorio');
   if (!(inp && inp.hasDecl)) miss.push('salud');
   return miss;
 }
 /* Listas de pasos por vía (puras: la batería las verifica). */
-function e684StepsDirecto(role) {
-  const s = ['bienvenida', 'proposito', 'actividad', 'cuerpo', 'diasequipo', 'recordatorio', 'rol'];
-  if (role) s.push('rolrama');
-  s.push('fotos', 'cuenta', 'correo', 'fin');
+/* PAQUETE 721: la vía directa nace con SOLO dos pantallas
+   fijas (bienvenida y el Paso 1 «perfil»); la ruta completa se
+   calcula UNA vez al responderse el Paso 1 y no cambia después
+   (punto 4: el total declarado es uno y cierto — antes la lista
+   crecía de 11 a 12 a mitad de camino al responderse el rol).
+   El Paso 1 ordena el flujo (puntos 5, 6, 7, 12 y 14): primero
+   se sabe cómo quiere usar la persona RONBO.FIT y solo después
+   se le pide lo que le toca — las pantallas de alumno (propósito,
+   actividad, cuerpo, días) solo existen en la rama «Para mí»;
+   los días solo si incluyó entrenamiento; las fotos corporales
+   ya NO van en el registro (punto 11: su momento es tardío y
+   complementario, en sus módulos de dentro de la app). */
+function e684StepsDirecto() {
+  const s = ['bienvenida', 'perfil'];
+  if (!E684 || !E684.perfil) return s;
+  if (E684.perfil === 'parami') {
+    if (e684PerfilNeedsBranch()) s.push('perfilrama');
+    s.push('proposito', 'actividad', 'cuerpo');
+    if (E684.incTrain) s.push('diasequipo');
+    s.push('recordatorio', 'cuenta', 'correo', 'fin');
+  } else {
+    s.push('perfilrama', 'cuenta', 'correo', 'fin');
+  }
   return s;
+}
+/* ── PAQUETE 721 · EL PASO 1: «¿Cómo quieres utilizar
+   RONBO.FIT?» (diseño de Ronald, 2026-12-13). Cuatro perfiles
+   — Para mí · Soy entrenador · Soy coach de alimentación ·
+   Gimnasio o negocio; el Administrador queda FUERA del
+   registro público (punto 12). Con «Para mí», la misma
+   pantalla despliega «¿Qué quieres incluir?» con dos casillas
+   (Entrenamiento / Alimentación, una o ambas — sin opción
+   independiente «Los dos») y, por cada servicio marcado, su
+   modo: por mi cuenta o con profesional. Solo se ofrece lo
+   pertinente (puntos 6 y 7). Las respuestas se vuelcan sobre
+   el contrato de siempre (E684.role + E684.roleData) que
+   e684BuildPd y regCreateAccount ya consumen: los mecanismos
+   de selección de profesionales, modalidades e invitaciones
+   no cambian; viven en la pantalla de rama (perfilrama). ── */
+function e684PerfilReady() {
+  if (!E684 || !E684.perfil) return false;
+  if (E684.perfil !== 'parami') return true;
+  if (!E684.incTrain && !E684.incFood) return false;
+  if (E684.incTrain && !E684.modeTrain) return false;
+  if (E684.incFood && !E684.modeFood) return false;
+  return true;
+}
+function e684PerfilNeedsBranch() {
+  return !!E684 && E684.perfil === 'parami' && (E684.modeTrain === 'with' || E684.modeFood === 'with');
+}
+function e684PerfilApplyRole() {
+  if (!E684) return;
+  const P = E684.roleData;
+  if (E684.perfil === 'entrenador') E684.role = 'entrenador';
+  else if (E684.perfil === 'nutricionista') E684.role = 'nutricionista';
+  else if (E684.perfil === 'business') E684.role = 'business';
+  else if (E684.perfil === 'parami') {
+    P.use = E684.incTrain && E684.incFood ? 'both' : E684.incTrain ? 'training' : E684.incFood ? 'meals' : '';
+    E684.role = E684.modeTrain === 'with' ? 'con_entrenador' : (E684.modeFood === 'with' ? 'con_nutricionista' : 'cuenta');
+  }
+}
+function e684PerfilHTML() {
+  const card = (v, icon, tk, sk) => `<button type="button" class="purpose-opt${E684.perfil === v ? ' sel' : ''}" data-perfil="${v}"><span class="purpose-ico">${icon}</span><span class="purpose-opt-main"><span class="purpose-opt-title">${esc(t(tk))}</span><span class="purpose-opt-sub">${esc(t(sk))}</span></span><span class="purpose-check">✓</span></button>`;
+  let h = `<h3 class="wiz-h">${esc(t('e684.profileTitle'))}</h3><div class="wiz-body"><div class="purpose-opts">
+  ${card('parami', '🧍', 'e684.profileForMe', 'e684.profileForMeSub')}
+  ${card('entrenador', '💪', 'purpose.trainer', 'purpose.trainerSub')}
+  ${card('nutricionista', '🩺', 'purpose.nutritionist', 'purpose.nutritionistSub')}
+  ${card('business', '🏢', 'e684.profileBiz', 'e684.profileBizSub')}</div>`;
+  if (E684.perfil === 'parami') {
+    const inc = (v, on, tk) => `<button type="button" class="wiz-card${on ? ' sel' : ''}" data-inc="${v}" aria-pressed="${on}"><span class="wiz-card-t">${on ? '☑' : '☐'} ${esc(t(tk))}</span></button>`;
+    const mode = (attr, v, cur, tk) => `<button type="button" class="wiz-card${cur === v ? ' sel' : ''}" data-${attr}="${v}"><span class="wiz-card-t">${esc(t(tk))}</span></button>`;
+    h += `<p class="purpose-sub"><b>${esc(t('e684.includeTitle'))}</b></p><div class="wiz-cards">${inc('train', E684.incTrain, 'e684.incTrain')}${inc('food', E684.incFood, 'e684.incFood')}</div>`;
+    if (E684.incTrain) h += `<p class="wiz-lab"><b>${esc(t('e684.incTrain'))}</b></p><div class="wiz-cards">${mode('modetrain', 'own', E684.modeTrain, 'e684.modeTrainOwn')}${mode('modetrain', 'with', E684.modeTrain, 'e684.modeTrainWith')}</div>`;
+    if (E684.incFood) h += `<p class="wiz-lab"><b>${esc(t('e684.incFood'))}</b></p><div class="wiz-cards">${mode('modefood', 'own', E684.modeFood, 'e684.modeFoodOwn')}${mode('modefood', 'with', E684.modeFood, 'e684.modeFoodWith')}</div>`;
+    if (!e684PerfilReady()) h += `<p class="wiz-note">${esc(t('e684.profileNeed'))}</p>`;
+  }
+  return h + `</div>` + e684NavHTML(t('e684.continue'), { disabled: !e684PerfilReady() });
 }
 /* PAQUETE 718 (B1): la vía del reto gana el paso «actividad» —
    la misma pantalla viva de la vía directa, entre «incluir» y
@@ -60739,6 +60861,11 @@ function e684Fresh(via, retoId) {
     days: new Set(), place: '', remTime: '', include: 'train', foodMsg: false,
     declConds: new Set(), declNone: false, specOk: false, declMore: false,
     mins: 30, time: '07:30', role: '', roleData: { use: '', modality: '', trainerUid: '', suggest: false, membership: '', formation: '', gym: '', nutriUid: '', nutriChoice: '', nutriSuggest: false },
+    /* PAQUETE 721: el Paso 1 (perfil y servicios) y el canal de
+       recordatorio elegido de verdad (remEmail: el correo nace
+       activado A LA VISTA y se puede desactivar; el estado
+       elegido se guarda tal cual). */
+    perfil: '', incTrain: false, incFood: false, modeTrain: '', modeFood: '', remEmail: true,
     photos: {}, photoOpen: false, name: '', email: '', consent: false, moreOpen: false, progOpen: false,
     outcome: '', built: null, trainerName: '', spoken: false, de: '', err: '',
     /* PAQUETE 716: verificación por WhatsApp — el canal elegido,
@@ -60772,7 +60899,7 @@ function e684Step() { return E684 ? E684.steps[E684.idx] : ''; }
 function e684ProgHTML() {
   if (!E684 || E684.steps.length < 2) return '';
   const scr = e684Step();
-  if (scr === 'bienvenida' || scr === 'portada' || scr === 'bienvenidaInt') return '';
+  if (scr === 'bienvenida' || scr === 'portada' || scr === 'bienvenidaInt' || scr === 'perfil') return '';
   const pct = Math.round(((E684.idx + 1) / E684.steps.length) * 100);
   return `<div class="wiz-bar"><i style="width:${pct}%"></i></div><p class="wiz-stepline">${esc(t('wiz.stepOf', { n: E684.idx + 1, total: E684.steps.length }))}</p>`;
 }
@@ -60784,7 +60911,7 @@ function e684NavHTML(goLabel, opts) {
 function e684OpenDirect() {
   if (auth.currentUser) return;
   E684 = e684Fresh('directo', '');
-  E684.steps = e684StepsDirecto('');
+  E684.steps = e684StepsDirecto();
   e684Show(); e684Paint();
 }
 async function e684OpenReto(retoId, opts) {
@@ -60819,6 +60946,21 @@ async function e684OpenInternal(chalKey, retoIdOpt) {
     if (inp.sex) E684.sex = inp.sex;
     const actSaved684 = parseInt((inp.assessment || {}).activityCategoryId, 10);
     if (Number.isInteger(actSaved684) && actSaved684 >= 1 && actSaved684 <= 6) E684.act = actSaved684;   /* 718: la actividad guardada entra precargada */
+    /* PAQUETE 721 (punto 13): el cuerpo ya sabido entra
+       precargado también (año, estatura y último peso, este en
+       la unidad vigente) — la pantalla de cuerpo de la vía
+       interna solo pide lo que de verdad falta, y su Continuar
+       exige lo fundamental completo como en el registro. */
+    const asmtSaved684 = inp.assessment || {};
+    if (Number(asmtSaved684.birthYear) > 0) E684.year = String(asmtSaved684.birthYear);
+    if (Number(asmtSaved684.heightCm) > 0) E684.height = String(asmtSaved684.heightCm);
+    if (inp.hasWeight && Number(inp.lastWeight) > 0) E684.weight = String(uRound1(massToDisplay(inp.lastWeight)));
+    /* PAQUETE 721 (punto 9): el interruptor del recordatorio
+       entra en el estado GUARDADO de la persona (apagado si lo
+       dejó apagado) — nunca se le voltea su elección al pasar
+       por la pantalla. */
+    const spSaved684 = inp.schedPrefs || {};
+    E684.remEmail = !(spSaved684.remindersOn === false || (spSaved684.entryReminder && spSaved684.entryReminder.channel === 'off'));
     const miss = e684MissingList684(inp, r);
     E684.miss = miss;
     E684.steps = e684StepsInterno(miss);
@@ -60863,7 +61005,7 @@ function e684BodyHTML(titleKey, skippable) {
   <p class="wiz-lab"><b>${esc(t('e684.bodySexQ'))}</b></p>
   <div class="wiz-chips">${sexBtn('female', t('e684.sexF'))}${sexBtn('male', t('e684.sexM'))}</div>
   <p class="wiz-note e684-priv">${esc(tNT('e684.bodyPriv'))}</p>
-  <label class="wiz-lab">${esc(t('wiz.bodyWeight'))}</label>
+  <label class="wiz-lab">${esc(t('wiz.bodyWeight'))} (${esc(UNIT_PREFS.mass)})</label>
   <input type="number" id="e684-w" class="big-input" inputmode="decimal" step="0.5" value="${esc(E684.weight)}" placeholder="70">
   <label class="wiz-lab">${esc(t('wiz.bodyHeight'))}</label>
   <input type="number" id="e684-h" class="big-input" inputmode="numeric" step="1" value="${esc(E684.height)}" placeholder="170">
@@ -60886,22 +61028,27 @@ function e684WhenHTML(reto) {
   </div>` + e684NavHTML(t('e684.continue'), { disabled: !(E684.days.size >= r.minDays && E684.time) });
 }
 function e684ReminderHTML() {
-  const dis = E684_TRIAL;
+  /* PAQUETE 721 (puntos 9 y 10): el correo es un interruptor
+     VISIBLE — la tarjeta dice su estado (Activado/Desactivado),
+     tocarla lo cambia y el estado elegido se guarda tal cual
+     (e684WriteReminder). Los canales que no están disponibles
+     (SMS y WhatsApp en la etapa de prueba) ya NO se exhiben:
+     lo que no está disponible no se muestra, la misma regla
+     de la 720. */
   /* PAQUETE 718 (B4): si la hora del aviso es la heredada de
      entrenar (la persona aún no la ha tocado), la pantalla lo
      DICE — que no parezca que la hora se pide dos veces. */
   const remInherit = !E684.remTime && !!E684.time && E684.via !== 'directo';
+  const on = E684.remEmail !== false;
   return `<h3 class="wiz-h">${esc(t('e684.remTitle'))}</h3><div class="wiz-body">
   <p class="wiz-expl">${esc(t('e684.remSub'))}</p>
   <div class="wiz-cards">
-    <button type="button" class="wiz-card sel" data-e684-remch="email"><span class="wiz-card-t">✉️ ${esc(t('e684.remEmail'))}</span></button>
-    <button type="button" class="wiz-card e684-door${dis ? ' dis' : ''}" data-e684-remch="sms" aria-disabled="${dis}"><span class="wiz-card-t">💬 ${esc(t('e684.remSms'))}</span></button>
-    <button type="button" class="wiz-card e684-door${dis ? ' dis' : ''}" data-e684-remch="wa" aria-disabled="${dis}"><span class="wiz-card-t">🟢 ${esc(t('e684.remWa'))}</span></button>
+    <button type="button" class="wiz-card${on ? ' sel' : ''}" data-e684-remch="email" aria-pressed="${on}"><span class="wiz-card-t">✉️ ${esc(t('e684.remEmail'))} · ${esc(t(on ? 'e684.remStateOn' : 'e684.remStateOff'))}</span></button>
   </div>
-  ${dis ? `<p class="wiz-note">${esc(t('e684.remTrialNote'))}</p>` : ''}
-  <label class="wiz-lab">${esc(t('e684.remTime'))}</label>
+  <p class="wiz-note">${esc(t('e684.remEmailHint'))}</p>
+  ${on ? `<label class="wiz-lab">${esc(t('e684.remTime'))}</label>
   <p class="wiz-expl">🕐 <input type="time" id="e684-remtime" class="big-input wiz-time" value="${esc(E684.remTime || E684.time || '07:00')}"></p>
-  ${remInherit ? `<p class="wiz-note">${esc(t('e684.remInherit'))}</p>` : ''}
+  ${remInherit ? `<p class="wiz-note">${esc(t('e684.remInherit'))}</p>` : ''}` : `<p class="wiz-note">${esc(t('e684.remNoneNote'))}</p>`}
   </div>` + e684NavHTML(t('e684.continue'));
 }
 function e684HealthHTML(withAviso) {
@@ -60975,9 +61122,13 @@ function e684Paint() {
     <div id="e684-palconfirm" style="${E684.act === 1 && def1 != null && def1 < 1.40 ? '' : 'display:none'}"><label class="fa-opt2 wiz-confirm"><input type="checkbox" id="e684-pal-cb"${E684.palConfirm ? ' checked' : ''}> <span>${esc(t('fa.palConfirm'))}</span></label></div>
     </div>` + e684NavHTML(t('e684.continue'), { disabled: !E684.act });
   } else if (scr === 'cuerpo') {
-    h += e684BodyHTML(E684.via === 'reto' ? 'e684.dataTitle' : 'e684.bodyTitle', true);
+    /* PAQUETE 721 (punto 13): el cuerpo ya no se salta — sexo,
+       peso, estatura y año son lo fundamental que la guarda de
+       núcleo de la app exige; su Continuar los requiere
+       completos (e684BodyComplete en e684Next). */
+    h += e684BodyHTML(E684.via === 'reto' ? 'e684.dataTitle' : 'e684.bodyTitle', false);
   } else if (scr === 'datos') {
-    h += e684BodyHTML('e684.dataTitle', true);
+    h += e684BodyHTML('e684.dataTitle', false);
   } else if (scr === 'diasequipo') {
     const names = t('train.auto.wds').split(',');
     const chips = WIZ_DAY_ORDER.map((wd, i) => `<button type="button" class="wiz-chip${E684.days.has(wd) ? ' sel' : ''}" data-e684-day="${wd}">${esc(names[i] || '')}</button>`).join('');
@@ -60987,21 +61138,14 @@ function e684Paint() {
     h += e684WhenHTML(r);
   } else if (scr === 'recordatorio') {
     h += e684ReminderHTML();
-  } else if (scr === 'rol') {
-    const card = (v, icon, tk, sk, group) => `<button type="button" class="purpose-opt${E684.role === v ? ' sel' : ''}" data-e684-role="${v}"><span class="purpose-ico">${icon}</span><span class="purpose-opt-main"><span class="purpose-opt-title">${esc(t(tk))}</span><span class="purpose-opt-sub">${esc(t(sk))}</span></span><span class="purpose-check">✓</span></button>`;
-    h += `<h3 class="wiz-h">${esc(t('e684.roleTitle'))}</h3><div class="wiz-body"><p class="wiz-expl">${esc(t('e684.roleSub'))}</p>
-    <p class="purpose-sub"><b>${esc(t('e684.roleTrainGroup'))}</b></p><div class="purpose-opts">
-    ${card('cuenta', '🏃', 'purpose.own', 'purpose.ownSub')}
-    ${card('con_entrenador', '🤝', 'purpose.withTrainer', 'purpose.withTrainerSub')}
-    ${card('con_nutricionista', '🥗', 'purpose.withNutri', 'purpose.withNutriSub')}</div>
-    <p class="purpose-sub"><b>${esc(t('e684.roleWorkGroup'))}</b></p><div class="purpose-opts">
-    ${card('entrenador', '💪', 'purpose.trainer', 'purpose.trainerSub')}
-    ${card('nutricionista', '🩺', 'purpose.nutritionist', 'purpose.nutritionistSub')}
-    ${card('business', '🏢', 'purpose.business', 'purpose.businessSub')}
-    <button type="button" class="purpose-opt disabled" disabled aria-disabled="true"><span class="purpose-ico">🛡️</span><span class="purpose-opt-main"><span class="purpose-opt-title">${esc(t('purpose.admin'))}</span><span class="purpose-opt-sub">${esc(t('purpose.adminLocked'))}</span></span><span class="purpose-lock">🔒</span></button>
-    </div></div>` + e684NavHTML(t('e684.continue'), { disabled: !E684.role });
-  } else if (scr === 'rolrama') {
-    h += e684BranchHTML();
+  } else if (scr === 'perfil') {
+    /* PAQUETE 721: el Paso 1 sustituye a la antigua pantalla de
+       rol (que repetía su título en la rama, ofrecía servicios
+       no pedidos y mostraba el rol Administrador): ver
+       e684PerfilHTML y el diseño del Paso 1. */
+    h += e684PerfilHTML();
+  } else if (scr === 'perfilrama') {
+    h += e684BranchScreenHTML();
   } else if (scr === 'fotos') {
     const slot = s => { const f = E684.photos[s]; return `<div class="e684-pose"><span>${esc(t('progress.' + s))}</span>${f ? `<span class="e684-pose-ok">✓ ${esc(f.name || '')}</span>` : `<span class="muted">${esc(t('e684.noPhoto'))}</span>`}<label class="btn-ghost btn-sm e684-pose-btn">${esc(t('e684.takeOne'))}<input type="file" accept="image/*" capture="environment" data-e684-photo="${s}" hidden></label></div>`; };
     h += `<h3 class="wiz-h">${esc(t('e684.photosTitle'))}</h3><div class="wiz-body"><p class="wiz-expl">${esc(t('e684.photosSub'))}</p>
@@ -61011,7 +61155,11 @@ function e684Paint() {
     <p class="wiz-note">${esc(t('e684.photosFoot'))}</p></div>` + e684NavHTML(t('e684.continue'), { skip: true });
   } else if (scr === 'cuenta') {
     const isReto = E684.via === 'reto';
-    h += `<p><span class="chal-tag">${esc(t('e684.lastStep'))}</span></p><h3 class="wiz-h">${esc(t('e684.acctTitle'))}</h3><div class="wiz-body">
+    /* PAQUETE 721 (punto 8): fuera el rótulo «ÚLTIMO PASO» de
+       esta pantalla — después de la cuenta aún vienen el correo
+       y el fin; el rótulo solo puede decirse del último paso
+       de verdad, y aquí no se dice de ninguno. */
+    h += `<h3 class="wiz-h">${esc(t('e684.acctTitle'))}</h3><div class="wiz-body">
     <p class="wiz-expl">${esc(t(isReto ? 'e684.acctSubReto' : 'e684.acctSubDirect'))}</p>
     <label class="wiz-lab">${esc(t('e684.acctName'))}</label><input type="text" id="e684-name" class="big-input" autocomplete="name" value="${esc(E684.name)}">
     <label class="wiz-lab">${esc(t('e684.acctEmail'))}</label><input type="email" id="e684-email" class="big-input" autocomplete="email" value="${esc(E684.email)}">
@@ -61258,18 +61406,24 @@ function e684MailHTML() {
 /* La rama del rol (informe §4.1 paso 7): las MISMAS reglas vivas
    de la ventana de propósito — modalidad → lista de esa
    modalidad o «que me lo sugieran»; membresías; formación;
-   nombre del gimnasio; coach de alimentación omisible — pintadas
-   con purposeOptCard y los directorios vivos, y volcadas al
-   mismo objeto pd que regCreateAccount ya consume. */
-function e684BranchHTML() {
+   nombre del gimnasio — pintadas con purposeOptCard y los
+   directorios vivos, y volcadas al mismo objeto pd que
+   regCreateAccount ya consume.
+   PAQUETE 721: la función devuelve SOLO el cuerpo de la rama;
+   el título de la pantalla lo pone e684BranchScreenHTML y es
+   PROPIO de cada rama (punto 5: se acabó el «¿Cuál es tu rol
+   en RONBO FIT?» repetido en dos pasos seguidos). El bloque
+   de coach de alimentación ya no se añade solo a las ramas de
+   entrenamiento (punto 6): lo compone la pantalla únicamente
+   cuando la persona lo pidió en el Paso 1. */
+function e684BranchBodyHTML() {
   const P = E684.roleData, role = E684.role;
   let body = '';
   if (role === 'cuenta') {
     body = `<p class="purpose-sub"><b>${esc(t('purpose.useTitle'))}</b></p><div class="purpose-opts">
     ${purposeOptCard('euse', '🍽️', 'purpose.useMeals', esc(t('purpose.useMealsSub')), { value: 'meals', selected: P.use === 'meals' })}
     ${purposeOptCard('euse', '🏋️', 'purpose.useTraining', esc(t('purpose.useTrainingSub')), { value: 'training', selected: P.use === 'training' })}
-    ${purposeOptCard('euse', '⭐', 'purpose.useBoth', esc(t('purpose.useBothSub')), { value: 'both', selected: P.use === 'both', chip: 'purpose.useFullChip', chipCls: 'purpose-chip-teal' })}</div>
-    ${e684NutriChoiceHTML()}`;
+    ${purposeOptCard('euse', '⭐', 'purpose.useBoth', esc(t('purpose.useBothSub')), { value: 'both', selected: P.use === 'both', chip: 'purpose.useFullChip', chipCls: 'purpose-chip-teal' })}</div>`;
   } else if (role === 'con_entrenador') {
     const modIcons = { presencial: '📍', hibrido: '🔀', virtual: '💻' };
     let listHtml = '';
@@ -61282,7 +61436,7 @@ function e684BranchHTML() {
     body = `<p class="purpose-sub"><b>${esc(t('purpose.trainerTitle'))}</b></p>
     <p class="muted purpose-mod-cap">${esc(t('esc.modality'))}</p>
     <div class="purpose-mod-row">${ESC_MODALITIES.map(m => `<button type="button" class="purpose-mod${m === P.modality ? ' sel' : ''}" data-e684-mod="${m}"><span class="purpose-ico">${modIcons[m]}</span><span class="purpose-mod-label">${esc(escModLabel(m))}</span><span class="purpose-mod-badge">✓</span></button>`).join('')}</div>
-    ${listHtml}${e684NutriChoiceHTML()}`;
+    ${listHtml}`;
   } else if (role === 'entrenador') {
     const membCard = (lvl, icon, chipKey) => purposeOptCard('ememb', icon, 'esc.level.' + lvl, lvl === 'prueba' ? esc(t('purpose.trialDesc', { days: trialDaysOf(), n: membershipQuotaOf('prueba') })) : esc(t('purpose.upTo', { n: membershipQuotaOf(lvl) })), { value: lvl, selected: P.membership === lvl, chip: chipKey, chipCls: chipKey === 'purpose.newChip' ? 'purpose-chip-new' : '' });
     body = `<p class="purpose-sub"><b>${esc(t('purpose.membTitle'))}</b><span class="purpose-chip">${esc(t('purpose.noChargeChip'))}</span></p><div class="purpose-opts">
@@ -61294,7 +61448,7 @@ function e684BranchHTML() {
       const optsN = (typeof NUTRI_REG_DIRECTORY !== 'undefined' ? NUTRI_REG_DIRECTORY : []).filter(tr => !(Array.isArray(tr.modalities) && !tr.modalities.includes(P.modality)));
       const cardsN = optsN.map(tr => purposeOptCard('enutri', '👤', '', '', { value: tr.uid, selected: P.nutriUid === tr.uid, photo: tr.photoUrl || '', rawTitle: tr.name || t('nutri.boxTitle'), rawSub: '' })).join('');
       listHtmlN = `<div class="purpose-opts" style="margin-top:10px">${cardsN || `<p class="purpose-sub">${esc(t('nutri.poolEmpty'))}</p>`}
-      ${purposeOptCard('enutrisuggest', '✨', 'purpose.suggestTitle', esc(t('purpose.suggestSub')), { value: 'suggest', selected: P.suggest })}</div>`;
+      ${purposeOptCard('enutrisuggest', '✨', 'purpose.suggestNutriTitle', esc(t('purpose.suggestNutriSub')), { value: 'suggest', selected: P.suggest })}</div>`;
     }
     body = `<p class="purpose-sub"><b>${esc(t('purpose.nutriTitle'))}</b></p>
     <p class="muted purpose-mod-cap">${esc(t('esc.modality'))}</p>
@@ -61310,25 +61464,53 @@ function e684BranchHTML() {
     body = `<p class="purpose-sub">${esc(t('purpose.bizBody'))}</p>
     <input type="text" id="e684-gym" class="fdbiz-gym" maxlength="80" placeholder="${esc(t('fdbiz.gymPh'))}" value="${esc(P.gym || '')}">`;
   }
-  const ready = e684BranchReady();
-  return `<h3 class="wiz-h">${esc(t('e684.roleTitle'))}</h3><div class="wiz-body">${body}</div>` + e684NavHTML(t('e684.continue'), { disabled: !ready });
+  return body;
 }
-function e684NutriChoiceHTML() {
+/* PAQUETE 721: la pantalla de rama con SU título propio y
+   verdadero por caso (punto 5) y la composición pertinente:
+   el bloque de coach solo aparece si la persona lo pidió en
+   el Paso 1, y entonces es requerido, no omisible (punto 6). */
+function e684BranchScreenHTML() {
+  let title = '', body = e684BranchBodyHTML();
+  if (E684.perfil === 'entrenador') title = t('purpose.trainer');
+  else if (E684.perfil === 'nutricionista') title = t('purpose.nutritionist');
+  else if (E684.perfil === 'business') title = t('e684.branchBizTitle');
+  else if (E684.role === 'con_entrenador') {
+    if (E684.modeFood === 'with') { title = t('e684.branchBothTitle'); body += e684NutriChoiceHTML(true); }
+    else title = t('e684.modeTrainWith');
+  }
+  else if (E684.role === 'con_nutricionista') title = t('e684.modeFoodWith');
+  const ready = e684BranchReady();
+  return `<h3 class="wiz-h">${esc(title)}</h3><div class="wiz-body">${body}</div>` + e684NavHTML(t('e684.continue'), { disabled: !ready });
+}
+function e684NutriChoiceHTML(required) {
   const P = E684.roleData;
   const dir = (typeof NUTRI_REG_DIRECTORY !== 'undefined' ? NUTRI_REG_DIRECTORY : []).filter(x => x && x.uid);
   const cards = dir.map(tr => purposeOptCard('enutri2', '👤', '', '', { value: tr.uid, selected: P.nutriChoice === 'pick' && P.nutriUid === tr.uid, photo: tr.photoUrl || '', rawTitle: tr.name || t('nutri.boxTitle'), rawSub: '' })).join('');
-  return `<div class="purpose-nutri-block"><p class="purpose-sub"><b>${esc(t('purpose.nutriTitle'))}</b><span class="purpose-chip">${esc(t('purpose.nutriOptional'))}</span></p>
+  /* PAQUETE 721 (punto 14): la sugerencia de ESTE bloque es la
+     del coach de alimentación, con sus textos propios — no la
+     del entrenador repetida. Con required (la persona pidió un
+     coach en el Paso 1) el bloque no trae «omitir» ni nace
+     omitido: hay que elegir un coach o pedir la sugerencia. */
+  return `<div class="purpose-nutri-block"><p class="purpose-sub"><b>${esc(t('purpose.nutriTitle'))}</b>${required ? '' : `<span class="purpose-chip">${esc(t('purpose.nutriOptional'))}</span>`}</p>
   ${cards ? '' : `<p class="purpose-sub">${esc(t('nutri.poolEmpty'))}</p>`}
   <div class="purpose-opts">${cards}
-  ${purposeOptCard('enutrisuggest2', '✨', 'purpose.suggestTitle', esc(t('purpose.suggestSub')), { value: 'suggest', selected: P.nutriChoice === 'suggest' })}
-  ${purposeOptCard('enutriskip', '⏭️', 'purpose.nutriSkip', esc(t('purpose.nutriSkipSub')), { value: 'skip', selected: P.nutriChoice === 'skip' || !P.nutriChoice })}
+  ${purposeOptCard('enutrisuggest2', '✨', 'purpose.suggestNutriTitle', esc(t('purpose.suggestNutriSub')), { value: 'suggest', selected: P.nutriChoice === 'suggest' })}
+  ${required ? '' : purposeOptCard('enutriskip', '⏭️', 'purpose.nutriSkip', esc(t('purpose.nutriSkipSub')), { value: 'skip', selected: P.nutriChoice === 'skip' || !P.nutriChoice })}
   </div></div>`;
 }
 function e684BranchReady() {
   const P = E684.roleData;
   switch (E684.role) {
     case 'cuenta': return !!P.use;
-    case 'con_entrenador': return !!(P.trainerUid || P.suggest);
+    case 'con_entrenador': {
+      const base = !!(P.trainerUid || P.suggest);
+      /* PAQUETE 721: si en el Paso 1 pidió también un coach de
+         alimentación, la rama no está completa sin su elección
+         (un coach de la lista o la sugerencia). */
+      if (E684.modeFood === 'with') return base && ((P.nutriChoice === 'pick' && !!P.nutriUid) || P.nutriChoice === 'suggest');
+      return base;
+    }
     case 'entrenador': return !!P.membership;
     case 'con_nutricionista': return !!(P.nutriUid || P.suggest);
     case 'nutricionista': return !!P.membership;
@@ -61370,8 +61552,10 @@ function e684FinDirectoHTML() {
   <p class="wiz-note">${esc(t('e684.voiceNote'))}</p>
   <div class="wiz-body e684-summary">
     <p>✓ ${esc(t('e684.sumAccount'))} · <b>${esc(t('e684.sumCreated'))}</b></p>
-    <p>✓ ${esc(t('e684.sumPurpose'))} · <b>${esc(E684.purposes.map(k => t('e684.purp.' + k)).join(', '))}</b></p>
-    <p>✓ ${esc(t('e684.sumDays'))} · <b>${esc(daysLbl)}</b></p>
+    ${E684.purposes.length ? `<p>✓ ${esc(t('e684.sumPurpose'))} · <b>${esc(E684.purposes.map(k => t('e684.purp.' + k)).join(', '))}</b></p>` : ''}
+    ${E684.days.size ? `<p>✓ ${esc(t('e684.sumDays'))} · <b>${esc(daysLbl)}</b></p>` : ''}
+    ${E684.roleData.membership ? `<p>✓ ${esc(t('purpose.membTitle'))} · <b>${esc(t('esc.level.' + E684.roleData.membership))}</b></p>` : ''}
+    ${E684.role === 'business' && E684.roleData.gym ? `<p>✓ ${esc(t('e684.branchBizTitle'))} · <b>${esc(E684.roleData.gym)}</b></p>` : ''}
   </div>
   <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e684-week">${esc(t('e684.weekBtn'))}</button></div>
   <p class="wiz-note">${esc(t('e684.weekSub'))}</p>
@@ -61471,14 +61655,22 @@ async function e684WriteWhen(uid) {
 }
 async function e684WriteReminder(uid) {
   const time = String(E684.remTime || E684.time || '07:00');
+  /* PAQUETE 721 (punto 9): el estado elegido se guarda TAL
+     CUAL — activado escribe lo de siempre; desactivado escribe
+     remindersOn en falso con el canal 'off' declarado, que la
+     vía interna reconoce como «recordatorio respondido»
+     (e684MissingList684): no es un dato a medio hacer, es la
+     respuesta de la persona. */
+  const on = E684.remEmail !== false;
+  const channel = on ? 'email' : 'off';
   try {
     const ref = schedPrefsRef(); const snap = await getDoc(ref);
     if (snap && snap.exists()) {
-      await setDoc(ref, { remindersOn: true, entryReminder: { channel: 'email', time } }, { merge: true });
+      await setDoc(ref, { remindersOn: on, entryReminder: { channel, time } }, { merge: true });
     } else {
-      await setDoc(ref, { kind: 'schedPrefs', uid, ownerUid: uid, updatedAt: serverTimestamp(), remindersOn: true, entryReminder: { channel: 'email', time }, trainTimes: {} }, { merge: true });
+      await setDoc(ref, { kind: 'schedPrefs', uid, ownerUid: uid, updatedAt: serverTimestamp(), remindersOn: on, entryReminder: { channel, time }, trainTimes: {} }, { merge: true });
     }
-    if (typeof SCHED_PREFS !== 'undefined' && SCHED_PREFS) { SCHED_PREFS.remindersOn = true; SCHED_PREFS.entryReminder = { channel: 'email', time }; }
+    if (typeof SCHED_PREFS !== 'undefined' && SCHED_PREFS) { SCHED_PREFS.remindersOn = on; SCHED_PREFS.entryReminder = { channel, time }; }
   } catch {}
 }
 /* La declaración, con la secuencia blindada de la 678 P0-6:
@@ -61511,7 +61703,12 @@ async function e684ApplyData(uid) {
   try { await e684WriteBody(uid); } catch {}
   if (E684.via === 'directo') { try { await e684WriteDaysEq(uid); } catch {} }
   if (E684.via === 'reto') { try { await e684WriteWhen(uid); } catch {} }
-  try { await e684WriteReminder(uid); } catch {}
+  /* PAQUETE 721 (punto 9): el recordatorio solo se escribe si
+     la pantalla existió en esta ruta — los profesionales del
+     Paso 1 no la ven y no reciben un recordatorio preseleccionado
+     a escondidas; su cuenta nace sin entryReminder, como nace
+     sin métricas de alumno. */
+  if (E684.steps.includes('recordatorio')) { try { await e684WriteReminder(uid); } catch {} }
   for (const s of PROGRESS_SLOTS) { const f = E684.photos[s]; if (f) { try { await uploadProgressPhoto(s, f); } catch {} } }
   try { await faComputeMine(uid); } catch {}
   try { await goalsEngineRun('base'); } catch {}
@@ -61561,6 +61758,22 @@ function e684BodyValid() {
   if (E684.weight) { const w = num(E684.weight), wc = massToCanonical(w); if (!(w > 0) || !(wc >= 20 && wc <= 400)) { toast(t('units.errWeightRange'), true); return false; } }
   return true;
 }
+/* PAQUETE 721 (punto 13): lo FUNDAMENTAL del cuerpo, con la
+   misma definición que la guarda de núcleo completo de la app
+   (wizQuestionDone: cuerpo ⇔ peso + estatura + año presentes,
+   y el dato privado ⇔ sexo). Sin esto completo, el Continuar
+   de «cuerpo»/«datos» no avanza — y esas pantallas ya no
+   traen «Saltar por ahora». Lo complementario (fotos, días
+   extra, recordatorios) sí sigue siendo omisible. */
+function e684BodyComplete() {
+  if (!E684 || !E684.sex) return false;
+  const w = num(E684.weight), wc = massToCanonical(w);
+  if (!(w > 0) || !(wc >= 20 && wc <= 400)) return false;
+  const h = num(E684.height); if (!(h >= 50 && h <= 250)) return false;
+  const by = parseInt(E684.year, 10), maxY = new Date().getFullYear() - 18;
+  if (!Number.isInteger(by) || by < 1900 || by > maxY) return false;
+  return true;
+}
 async function e684Next() {
   if (!E684 || E684.busy) return;
   const scr = e684Step(); const uid = auth.currentUser && auth.currentUser.uid;
@@ -61581,6 +61794,8 @@ async function e684Next() {
   }
   if (scr === 'cuerpo' || scr === 'datos') {
     e684HarvestBody(); if (!e684BodyValid()) return;
+    /* PAQUETE 721 (punto 13): sin lo fundamental no se avanza. */
+    if (!e684BodyComplete()) { toast(t('e684.bodyNeed'), true); return; }
     if (uid) { E684.busy = true; try { await e684WriteBody(uid); } catch (e) { failToast(e); } E684.busy = false; }
     return e684Goto(E684.idx + 1);
   }
@@ -61596,14 +61811,20 @@ async function e684Next() {
     if (uid) { E684.busy = true; try { await e684WriteReminder(uid); } catch {} E684.busy = false; }
     return e684Goto(E684.idx + 1);
   }
-  if (scr === 'rol') {
-    if (!E684.role) return;
+  if (scr === 'perfil') {
+    /* PAQUETE 721: respondido el Paso 1, la ruta del registro
+       se fija UNA vez (e684StepsDirecto la deriva del perfil y
+       de los servicios) y no vuelve a cambiar (punto 4). Los
+       directorios de profesionales se cargan aquí, como antes
+       al salir del rol — ahora también el de coaches. */
+    if (!e684PerfilReady()) return;
+    e684PerfilApplyRole();
     try { await loadTrainerDirectory(); } catch {}
-    E684.steps = e684StepsDirecto(E684.role);
-    E684.idx = E684.steps.indexOf('rolrama');
-    return e684Paint();
+    try { await nutriLoadDirectory(); } catch {}
+    E684.steps = e684StepsDirecto();
+    return e684Goto(E684.idx + 1);
   }
-  if (scr === 'rolrama') {
+  if (scr === 'perfilrama') {
     const g = $('e684-gym'); if (g) E684.roleData.gym = g.value;
     const f = $('e684-formation'); if (f) E684.roleData.formation = f.value;
     if (!e684BranchReady()) return;
@@ -61765,8 +61986,18 @@ function e684Bind(body) {
   });
   qa('[data-e684-place]').forEach(b => b.onclick = () => { E684.place = b.dataset.e684Place; e684Paint(); });
   qa('[data-e684-mins]').forEach(b => b.onclick = () => { E684.mins = Number(b.dataset.e684Mins); e684Paint(); });
-  qa('[data-e684-remch]').forEach(b => b.onclick = () => { if (b.dataset.e684Remch !== 'email' && E684_TRIAL) { toast(t('e684.remTrialNote')); } });
+  /* PAQUETE 721 (punto 9): la tarjeta de correo es el
+     interruptor del recordatorio — tocarla lo activa o lo
+     desactiva y la pantalla repinta su estado a la vista. */
+  qa('[data-e684-remch]').forEach(b => b.onclick = () => { if (b.dataset.e684Remch === 'email') { E684.remEmail = !(E684.remEmail !== false); e684Paint(); } });
   qa('[data-e684-role]').forEach(b => b.onclick = () => { E684.role = b.dataset.e684Role; e684Paint(); });
+  /* PAQUETE 721: los toques del Paso 1 (perfil, casillas de
+     servicios y modos) — cada toque vuelca la respuesta al
+     contrato de rol de siempre y repinta la misma pantalla. */
+  qa('[data-perfil]').forEach(b => b.onclick = () => { E684.perfil = b.dataset.perfil; e684PerfilApplyRole(); e684Paint(); });
+  qa('[data-inc]').forEach(b => b.onclick = () => { const v = b.dataset.inc; if (v === 'train') { E684.incTrain = !E684.incTrain; if (!E684.incTrain) E684.modeTrain = ''; } else if (v === 'food') { E684.incFood = !E684.incFood; if (!E684.incFood) E684.modeFood = ''; } e684PerfilApplyRole(); e684Paint(); });
+  qa('[data-modetrain]').forEach(b => b.onclick = () => { E684.modeTrain = b.dataset.modetrain; e684PerfilApplyRole(); e684Paint(); });
+  qa('[data-modefood]').forEach(b => b.onclick = () => { E684.modeFood = b.dataset.modefood; e684PerfilApplyRole(); e684Paint(); });
   qa('[data-e684-include]').forEach(b => b.onclick = () => { const v = b.dataset.e684Include; if (E684_TRIAL && v !== 'train') { E684.foodMsg = true; E684.include = 'train'; } else { E684.include = v; E684.foodMsg = false; } e684Paint(); });
   qa('[data-e684-cond]').forEach(b => b.onclick = () => { const k = b.dataset.e684Cond; if (E684.declConds.has(k)) E684.declConds.delete(k); else { E684.declConds.add(k); E684.declNone = false; } e684Paint(); });
   const cn = q('#e684-cond-none'); if (cn) cn.onclick = () => { E684.declNone = !E684.declNone; if (E684.declNone) E684.declConds.clear(); e684Paint(); };
@@ -79635,6 +79866,14 @@ async function pwaCopyAppLink(btn) {
 function pwaGuideDismissed() {
   try { return localStorage.getItem('ronbofit-pwa-guide-dismissed') === '1'; } catch (e) { return false; }
 }
+/* PAQUETE 721 (punto 3): ¿es un aparato de bolsillo? Las
+   instrucciones de instalar solo tienen sentido en el móvil
+   y DESPUÉS de conocer la app: en computadora no se ofrecen
+   nunca, y antes de entrar tampoco. */
+function pwaIsMobileDevice() {
+  try { if (window.matchMedia && matchMedia('(pointer: coarse)').matches) return true; } catch (e) {}
+  try { return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ''); } catch (e) { return false; }
+}
 function pwaPaintInstall() {
   const standalone = pwaIsStandalone();
   const hasPrompt = !!pwaDeferredPrompt;
@@ -79653,35 +79892,27 @@ function pwaPaintInstall() {
     el.setAttribute('data-i18n', key);
     el.innerHTML = t(key);
   };
-  /* Pantalla de acceso: botón (Android/Chrome) o guía (iOS), salvo descarte. */
+  /* PAQUETE 721 (punto 3): la caja de instalación de la
+     pantalla de acceso NO se pinta nunca — instalar se ofrece
+     solo tras entrar y conocer la app, desde «Mi perfil» y la
+     tarjeta de instalación, y solo en el móvil. La caja queda
+     en el HTML, siempre oculta, para no tocar sus botones ni
+     sus escuchas (el «Continuar en el navegador» del paquete
+     678 vive ahora en la tarjeta de instalación, que trae su
+     propio paso de salida del navegador interno). */
   const box = document.getElementById('pwa-install-auth');
-  if (box) {
-    const btn = document.getElementById('pwa-install-btn');
-    const guide = document.getElementById('pwa-ios-guide');
-    const copy = document.getElementById('pwa-copy-link');
-    const cont = document.getElementById('pwa-continue-browser');
-    const showBtn = hasPrompt && !webview;
-    const showGuide = !showBtn && iosGuide;
-    const showBox = !standalone && !pwaGuideDismissed() && (showBtn || showGuide);
-    box.style.display = showBox ? '' : 'none';
-    if (btn) btn.style.display = showBox && showBtn ? '' : 'none';
-    if (guide) { paintGuide(guide); guide.style.display = showBox && showGuide ? '' : 'none'; }
-    if (copy) copy.style.display = showBox && showGuide && webview ? '' : 'none';
-    /* Paquete 678 (P0-1): si no se puede instalar (navegador
-       interno o sin prompt), la salida principal es «Continuar en
-       el navegador»: la cuenta y el reto enlazado se conservan y
-       no se repite ningún registro. */
-    if (cont) cont.style.display = showBox && showGuide ? '' : 'none';
-  }
-  /* «Mi perfil»: fila de estado — botón, guía corta o «instalada». */
+  if (box) box.style.display = 'none';
+  /* «Mi perfil»: fila de estado — botón, guía corta o «instalada»,
+     solo en el móvil (o el estado «instalada» en modo standalone). */
+  const mobile = pwaIsMobileDevice();
   const row = document.getElementById('pwa-profile-row');
   if (row) {
     const btn = document.getElementById('pwa-profile-btn');
     const ios = document.getElementById('pwa-profile-ios');
     const done = document.getElementById('pwa-profile-installed');
     const copy = document.getElementById('pwa-profile-copy');
-    const showBtn = !standalone && hasPrompt && !webview;
-    const showGuide = !standalone && !showBtn && iosGuide;
+    const showBtn = mobile && !standalone && hasPrompt && !webview;
+    const showGuide = mobile && !standalone && !showBtn && iosGuide;
     if (btn) btn.style.display = showBtn ? '' : 'none';
     if (ios) { paintGuide(ios); ios.style.display = showGuide ? '' : 'none'; }
     if (copy) copy.style.display = showGuide && webview ? '' : 'none';
@@ -79916,6 +80147,10 @@ function installCardMaybeShow() {
   try {
     if (installCardDismissed) return;
     if (pwaIsStandalone()) return;
+    /* PAQUETE 721 (punto 3): la tarjeta de instalación solo se
+       ofrece en el móvil y con la app ya abierta (nunca en
+       computadora, nunca antes de entrar). */
+    if (!pwaIsMobileDevice()) return;
     /* Nunca sobre el formulario de comida abierto (corrección del
        reporte «Guardar no hace nada», 2026-11-04): esta tarjeta
        (z-index 1300) tapa el modal de comida (z-index 50) y se come
@@ -79928,9 +80163,10 @@ function installCardMaybeShow() {
     installCardPaintVariant();
     const ov = document.getElementById('install-card-overlay');
     if (!ov) return;
-    const av = document.getElementById('auth-view');
+    /* PAQUETE 721 (punto 3): solo con la app abierta — la vista
+       de acceso ya no basta para ofrecer la instalación. */
     const appv = document.getElementById('app-view');
-    const visible = (av && av.style.display !== 'none') || (appv && appv.style.display !== 'none');
+    const visible = !!(appv && appv.style.display !== 'none');
     if (visible) ov.style.display = 'flex';
   } catch (e) { /* el mensaje de instalación nunca rompe la app */ }
 }
