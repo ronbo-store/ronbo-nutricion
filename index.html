@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261213-adminpw">
+<link rel="stylesheet" href="styles.css?v=20261214-carrusel">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -3581,6 +3581,19 @@ cuando no hay declaración legible (decisión 5). -->
   </div>
   <div id="entry684-body"></div>
 </div>
+<!-- PAQUETE 724: el contenedor del carrusel único REDISEÑADO
+     (registro y primera entrada). Lo pinta e724Paint (app.js);
+     el acompañante Ronbo vive en #entry724-comp, por encima del
+     botón Continuar sin tocarlo. -->
+<div class="pend-float pend-consult r10-screen" id="entry724-float" style="display:none" role="dialog">
+  <div class="pend-head">
+    <button type="button" class="pend-back" id="entry724-back">‹ <span data-i18n="r10.backLbl">Back</span></button>
+    <h2><span>RONBO.FIT</span></h2>
+    <button type="button" class="pend-close" id="entry724-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+  </div>
+  <div id="entry724-body"></div>
+  <div id="entry724-comp"></div>
+</div>
 <div class="pend-float pend-consult r10-screen" id="reto21-float" style="display:none" role="dialog">
   <div class="pend-head">
     <button type="button" class="pend-back" id="reto21-back">‹ <span data-i18n="r10.backLbl">Back</span></button>
@@ -4035,7 +4048,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261213-adminpw"></script>
+<script type="module" src="app.js?v=20261214-carrusel"></script>
 
 </body>
 </html>
