@@ -3510,6 +3510,7 @@ export default {
   'rlink.copyBtn': '📋 Copy link',
   'rlink.shareBtn': '↗ Share',
   'rlink.copied': 'Link copied',
+  'exshare.btn': '↗ Share this exercise',
   'entry.pubSub': '21-Day Challenge · At the gym · For beginners · Free',
   'entry.welcome': 'Hi! I\'m Ronbo. I\'ll walk with you through this sign-up so you can start enjoying your 21-day training plan: together we\'ll build habit, discipline and a love of exercise, which is so good for you.',
   'entry.bullet1': '21 days of organized training, day by day.',

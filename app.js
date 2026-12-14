@@ -7567,6 +7567,10 @@ async function authStateEntry(user) {
      entrada una sola vez, antes que cualquier otra ventana: es
      la puerta por la que la persona vino. */
   try { retoLinkApply(); } catch {}
+  /* PAQUETE 705: el enlace de un ejercicio (?ej=) deja a la
+     persona en la Biblioteca con esa ficha abierta, una sola
+     vez. Sin enlace, esta costura no hace nada. */
+  try { ejLinkApply(); } catch {}
   /* ALERTA DE LA VÍSPERA: con la sesión ya cargada (plan y metas en
      memoria tras loadAll), la evaluación de la ventana de mañana
      exigente corre UNA vez, sin lecturas nuevas. */
@@ -26328,6 +26332,18 @@ function captureSignupLinks() {
        Cualquier otro valor se ignora y no se captura nada. */
     const ir = q.get('ir');
     if (ir && ['perms', 'perms-spec', 'perms-bt', 'mytrainer', 'weight'].includes(ir)) { try { sessionStorage.setItem('rf-link-ir', ir); } catch {} captured = true; }
+    /* PAQUETE 705: el enlace de UN ejercicio de la Biblioteca
+       (?ej=<id de la ficha>) se captura con el MISMO patrón: solo
+       la forma de identificador de documento (letras, números,
+       guion y guion bajo, hasta 40 — las fichas de fábrica son
+       E### y los aportes llevan el id automático de Firestore);
+       el enlace lleva SOLO ese id, ningún dato personal.
+       Sobrevive al inicio de sesión en sessionStorage y la
+       sesión lo consume UNA vez tras loadAll (ejLinkApply),
+       abriendo la Biblioteca con esa ficha abierta. Cualquier
+       otro valor se ignora y no se captura nada. */
+    const ej = q.get('ej');
+    if (ej && /^[A-Za-z0-9_-]{1,40}$/.test(ej)) { try { sessionStorage.setItem('rf-link-ej', ej); } catch {} captured = true; }
     /* PIEZA 3 · LAS ENTREGAS: el enlace de los correos de entrega
        (?menu=hoy|semana|lista, con ?sem=AAAA-MM-DD opcional — el
        lunes de la semana entregada) se captura con el MISMO
@@ -50003,6 +50019,37 @@ function irLinkApply() {
     return true;
   } catch { return false; }
 }
+/* PAQUETE 705: enlace de UN ejercicio de la Biblioteca (?ej=).
+   ejLinkTake consume UNA vez el id capturado al arrancar
+   (captureSignupLinks; solo la forma de identificador de
+   documento) y ejLinkApply lo honra tras loadAll: abre la
+   pestaña de la Biblioteca y, sobre ella, la ficha de ESE
+   ejercicio con libCardOpen — la misma apertura de siempre.
+   Si el id no corresponde a ninguna ficha (borrada, de otro
+   catálogo o escrito a mano), la persona cae en la Biblioteca
+   y nada se rompe: sin ficha abierta y sin error. Sin captura,
+   no hace nada y la sesión se comporta byte a byte como
+   siempre. Quien abre el enlace sin cuenta pasa por la puerta
+   normal y, al entrar, la captura de sessionStorage sigue
+   viva: aterriza en el ejercicio sin perder el destino. */
+function ejLinkTake() {
+  try {
+    const raw = sessionStorage.getItem('rf-link-ej');
+    if (!raw) return null;
+    sessionStorage.removeItem('rf-link-ej');
+    return /^[A-Za-z0-9_-]{1,40}$/.test(raw) ? raw : null;
+  } catch { return null; }
+}
+async function ejLinkApply() {
+  const id = ejLinkTake();
+  if (!id) return false;
+  try {
+    switchTab('library');
+    await libEnsure();
+    if (typeof LIB_BY_ID !== 'undefined' && LIB_BY_ID && LIB_BY_ID[id]) { libCardOpen(id); return true; }
+    return false;
+  } catch { return false; }
+}
 function trainWeekdayPairs(days) {
   const pairs = {};
   for (let di = 0; di < (days || []).length; di++) {
@@ -54367,8 +54414,17 @@ function trainCardRender({ ex, mode, sessionHTML, allLogs }) {
     : (!group && !secList.length && !mapHTML)
       ? `<p class="excard-empty">${t('train.card.noMuscles')}</p>`
       : `${mapHTML}${group ? `<div class="excard-sec">${t('train.card.mainMuscle')}</div><div class="excard-chips"><span class="excard-chip excard-chip-main">${esc(group)}</span></div>` : ''}${secList.length ? `<div class="excard-sec">${t('train.card.secondaryMuscles')}</div><div class="excard-chips">${secList.map(s => `<span class="excard-chip excard-chip-sec">${esc(s)}</span>`).join('')}</div>` : ''}`;
+  /* PAQUETE 705: en la ficha abierta DESDE LA BIBLIOTECA
+     (modo 'card'), la fila de compartir ese ejercicio solo:
+     genera el enlace ?ej= de esta ficha (exShareDo). En los
+     modos de sesión ('edit'/'read') la ficha queda byte a
+     byte como siempre: el botón es de la Biblioteca. */
+  const shareRow = (mode === 'card' && entry && ex.exerciseId)
+    ? `<div class="excard-share-row"><button type="button" class="btn-ghost excard-share-btn" data-ex-share="${esc(ex.exerciseId)}">${esc(t('exshare.btn'))}</button></div>`
+    : '';
   body.innerHTML = `${media}
     <div class="excard-head">${group ? `<div class="excard-chips"><span class="excard-chip excard-chip-main">${esc(group)}</span></div>` : ''}${metaLine}</div>
+    ${shareRow}
     ${trainPainCautionHTML(ex)}
     ${gripHTML}
     ${mode === 'edit' ? trainLastTimeHTML(ex, allLogs, (typeof TRAIN_FLOAT !== 'undefined' && TRAIN_FLOAT) ? TRAIN_FLOAT.iso : null) : ''}
@@ -54386,6 +54442,7 @@ function trainCardRender({ ex, mode, sessionHTML, allLogs }) {
   const ph = body.querySelector('[data-tf-photo]');
   if (ph) { ph.onerror = () => { const m = ph.closest('.excard-media'); ph.remove(); if (!video && m) m.remove(); }; ph.onclick = () => showLightbox(ph.dataset.tfPhoto); }
   body.querySelectorAll('[data-excard-video]').forEach(b => b.onclick = () => ytOpenPlayer(b.dataset.excardVideo, trainExName(ex)));
+  body.querySelectorAll('[data-ex-share]').forEach(b => b.onclick = () => { exShareDo(b.dataset.exShare); });
   body.querySelectorAll('[data-excard-tab]').forEach(b => b.onclick = () => {
     body.querySelectorAll('[data-excard-tab]').forEach(x => x.classList.toggle('active', x === b));
     body.querySelectorAll('[data-excard-pane]').forEach(p => { p.style.display = p.dataset.excardPane === b.dataset.excardTab ? '' : 'none'; });
@@ -61463,6 +61520,28 @@ function retoShareWire(root) {
       retoCopyLink(url);
     };
   });
+}
+/* PAQUETE 705: compartir UN ejercicio de la Biblioteca. El
+   enlace es la dirección canónica de la app con ?ej=<id de la
+   ficha> — lleva SOLO el identificador del ejercicio, ningún
+   dato personal — y quien lo abre aterriza en esa ficha
+   (captureSignupLinks + ejLinkApply). El gesto de compartir
+   es el de la casa, el mismo de la tarjeta del reto: la hoja
+   de compartir del sistema con el nombre del ejercicio por
+   título; sin hoja, se copia el enlace (retoCopyLink, con su
+   aviso «Link copiado»). */
+function exShareURL(id) {
+  return 'https://fit.ronbo.store/?ej=' + encodeURIComponent(String(id || ''));
+}
+async function exShareDo(id) {
+  if (!id) return;
+  const entry = (typeof LIB_BY_ID !== 'undefined' && LIB_BY_ID) ? LIB_BY_ID[id] : null;
+  const url = exShareURL(id);
+  if (navigator.share) {
+    try { await navigator.share({ title: entry ? libNameOf(entry) : 'RONBO FIT', url }); } catch {}
+    return;
+  }
+  retoCopyLink(url);
 }
 /* La explicación pública del reto. El hueco del arte se
    presenta con la casa (degradado y trofeo) mientras el reto no

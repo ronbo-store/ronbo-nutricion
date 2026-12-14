@@ -2146,6 +2146,9 @@ body { padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inse
 .excard-play-big { width: 52px; height: 52px; font-size: 19px; }
 .excard-media-lab { font-weight: 600; color: #0f766e; font-size: 14px; }
 .excard-head { margin-bottom: 2px; }
+/* PAQUETE 705: la fila de compartir de la ficha de la Biblioteca */
+.excard-share-row { margin: 8px 0 2px; }
+.excard-share-btn { min-height: 44px; }
 .excard-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
 .excard-chip { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e8efee; color: #47605c; }
 .excard-chip-main { background: #0d9488; color: #fff; }
