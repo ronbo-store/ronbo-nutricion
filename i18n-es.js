@@ -4676,7 +4676,7 @@ export default {
   'gate.introNoConsent': 'Tu consentimiento no está vigente.',
   'gate.introRenewHist': 'Si lo deseas, puedes renovarlo ahora: lee el aviso de privacidad y acéptalo. La renovación queda registrada con su fecha y la versión del aviso; tu retirada anterior se conserva en el registro.',
   'gate.introRenewPlain': 'Si lo deseas, puedes renovarlo ahora: lee el aviso de privacidad y acéptalo. La renovación queda registrada con su fecha y la versión del aviso.',
-  'gate.provVerifying': 'Mostrando tus datos guardados · Verificando tu cuenta…',
+  'gate.provVerifying': 'Mostrando tus datos guardados · Verificando tu cuenta…', 'wait.verifying': 'Estamos verificando tu cuenta…', 'wait.preparing': 'Preparando tu espacio…', 'wait.library': 'Cargando la biblioteca…', 'wait.challenges': 'Cargando tus retos…', 'wait.progress': 'Cargando tu progreso…', 'wait.chat': 'Cargando tu conversación…', 'wait.firstTime': 'Esto está tardando un poco porque es tu primera vez: estamos preparando tu espacio. La próxima vez entrarás directo.', 'wait.tapHint': 'Toca a Ronbo mientras esperas: hará una repetición por toque.',
   'gate.provOffline': 'Sin conexión · Por ahora solo puedes ver tus datos.',
   'gate.provBlock': 'Esta sección se abre en cuanto tu cuenta quede verificada.',
   'priv.recentLogin': 'Tus datos se eliminaron, pero Google necesita un inicio de sesión reciente para borrar la cuenta en sí: cierra sesión, vuelve a entrar y repite la eliminación. Si te atascas, pide ayuda a tu entrenador.',

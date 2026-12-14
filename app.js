@@ -282,6 +282,167 @@ function gateShowChip(mode) {
 function gateHideChip() {
   const chip = $('gate-prov-chip'); if (chip) chip.style.display = 'none';
 }
+/* ════════════════════════════════════════════════════════════════
+   PAQUETE 737 «RONBO EN LAS ESPERAS» — el componente único de
+   espera de toda la app (auditoría de esperas del 2026-12-12,
+   principio de Ronald: primero eliminar o acortar cada espera;
+   solo la inevitable se acompaña, y la acompaña RONBO — una
+   FAMILIA de animaciones que rota, nunca la misma dos veces
+   seguidas para la misma persona, porque un solo bucle repetido
+   cansa). Piezas:
+   · waitPick(ctx): elige la animación del contexto sin repetir
+     la última que esta persona vio (la marca vive en el aparato,
+     localStorage 'rfWaitLast737'; sin almacenamiento, rota en
+     memoria de la sesión).
+   · waitHTML(ctx, opts): el HTML de la caja (animación + línea
+     corta). Para pintados síncronos que ya enseñan una línea de
+     carga (Recetas, Retos, el mapa, la cámara, el carrusel).
+   · waitArm(root): arma la caja ya pintada — a los ~3,5 s, si la
+     espera sigue viva, sale el mensaje sincero de la PRIMERA VEZ
+     (wait.firstTime), una sola vez por persona y contexto (marca
+     localStorage 'rfWaitFirst737'); en el contexto 'camara' cablea
+     además la micro-interacción: tocar a Ronbo le hace hacer una
+     repetición (salto + contador), sin bloquear ninguna salida.
+   · waitBegin(el, opts) / handle.end(): la espera DIFERIDA para
+     los tramos de promesas (puerta, Inicio, Biblioteca, Progreso,
+     chat, escáner): no pinta nada antes de ~650 ms — la espera
+     corta ni se anuncia, como manda la auditoría.
+   El componente NUNCA se pinta sobre alertas de salud ni sobre
+   errores: solo lo invocan los caminos de carga, y cada camino
+   de error repinta su propio aviso como siempre.
+   Los activos viven en el repo de assets, carpeta esperas/
+   (nombre nuevo por símbolo, como manda su LEEME): la familia
+   v1 es expectante (la animación de espera del personaje),
+   músculos (pulso sobre el arte fijo) y dormido (respiración
+   lenta sobre el arte fijo, SOLO para esperas muy largas).
+   Huecos declarados en el informe: no existe aún Ronbo con su
+   plato/batido (el contexto 'come' usa expectante) ni Ronbo de
+   cuerpo entero haciendo sentadillas o estirando — producción
+   del pipeline del personaje, no de este paquete; la familia es
+   una lista: el activo nuevo entra sin tocar el mecanismo. */
+const WAIT_ASSET_BASE = 'https://ronbo-store.github.io/ronbo-nutri-assets/esperas/';
+const WAIT_FAMILY = {
+  general: ['espera-expectante.webp', 'espera-musculos.webp'],
+  entrena: ['espera-musculos.webp', 'espera-expectante.webp'],
+  come: ['espera-expectante.webp'],
+  camara: ['espera-dormido.webp', 'espera-expectante.webp'],
+  larga: ['espera-dormido.webp', 'espera-expectante.webp']
+};
+const WAIT_DELAY_MS = 650;
+const WAIT_LONG_MS = 3500;
+let WAIT_LAST_MEM = '';
+function waitLastGet() {
+  try { return localStorage.getItem('rfWaitLast737') || WAIT_LAST_MEM || ''; } catch { return WAIT_LAST_MEM || ''; }
+}
+function waitLastSet(name) {
+  WAIT_LAST_MEM = name;
+  try { localStorage.setItem('rfWaitLast737', name); } catch {}
+}
+function waitPick(ctx) {
+  const pool = WAIT_FAMILY[ctx] || WAIT_FAMILY.general;
+  const last = waitLastGet();
+  let pick = pool[0];
+  if (pool.length > 1) {
+    const i = pool.indexOf(last);
+    pick = pool[(i + 1) % pool.length];
+    if (pick === last) pick = pool.find(p => p !== last) || pool[0];
+  }
+  waitLastSet(pick);
+  return pick;
+}
+function waitPickURL(ctx) { return WAIT_ASSET_BASE + waitPick(ctx); }
+function waitFirstMap() {
+  try { return JSON.parse(localStorage.getItem('rfWaitFirst737') || '{}') || {}; } catch { return {}; }
+}
+function waitFirstPending(ctx) { return !waitFirstMap()[ctx]; }
+function waitFirstConsume(ctx) {
+  try { const m = waitFirstMap(); m[ctx] = 1; localStorage.setItem('rfWaitFirst737', JSON.stringify(m)); } catch {}
+}
+function waitHTML(ctx, opts) {
+  opts = opts || {};
+  const txt = opts.textKey ? t(opts.textKey) : (opts.text || t('train.loading'));
+  const micro = ctx === 'camara'
+    ? `<p class="wait-tap">${esc(t('wait.tapHint'))}</p><span class="wait-reps" hidden></span>` : '';
+  return `<div class="wait-box" data-wait-ctx="${esc(ctx)}"><img class="wait-anim" src="${esc(waitPickURL(ctx))}" alt="" draggable="false"><p class="wait-txt">${esc(txt)}</p><p class="wait-first" hidden></p>${micro}</div>`;
+}
+function waitArm(root) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll('.wait-box:not([data-wait-armed])').forEach(box => {
+    box.dataset.waitArmed = '1';
+    const ctx = box.getAttribute('data-wait-ctx') || 'general';
+    const first = box.querySelector('.wait-first');
+    if (first) {
+      setTimeout(() => {
+        if (!box.isConnected || !waitFirstPending(ctx)) return;
+        waitFirstConsume(ctx);
+        first.textContent = t('wait.firstTime');
+        first.hidden = false;
+      }, WAIT_LONG_MS);
+    }
+    if (ctx === 'camara') {
+      const img = box.querySelector('.wait-anim');
+      const reps = box.querySelector('.wait-reps');
+      let n = 0;
+      if (img) img.addEventListener('pointerdown', () => {
+        n++;
+        img.classList.remove('wait-hop'); void img.offsetWidth; img.classList.add('wait-hop');
+        if (reps) { reps.textContent = '× ' + n; reps.hidden = false; }
+      });
+    }
+  });
+}
+function waitBegin(el, opts) {
+  opts = opts || {};
+  const ctx = opts.ctx || 'general';
+  let ended = false, painted = false;
+  const timer = setTimeout(() => {
+    if (ended || !el || !el.isConnected) return;
+    el.innerHTML = waitHTML(ctx, opts);
+    painted = true;
+    waitArm(el);
+  }, WAIT_DELAY_MS);
+  return {
+    end() {
+      ended = true;
+      clearTimeout(timer);
+      if (painted && el && el.isConnected && el.querySelector && el.querySelector('.wait-box')) el.innerHTML = '';
+      painted = false;
+    }
+  };
+}
+/* La espera de la PUERTA (A2 de la auditoría): vive en la tarjeta
+   de acceso (#auth-wait) y cubre desde el toque en «Entrar» (o la
+   restauración de sesión en frío) hasta que la puerta decide. Un
+   solo asa compartida: comenzar dos veces no duplica. */
+let WAIT_DOOR = null;
+function waitDoorBegin() {
+  if (WAIT_DOOR) return;
+  const el = $('auth-wait'); if (!el) return;
+  WAIT_DOOR = waitBegin(el, { ctx: 'general', textKey: 'wait.verifying' });
+}
+function waitDoorEnd() {
+  if (WAIT_DOOR) { try { WAIT_DOOR.end(); } catch {} WAIT_DOOR = null; }
+}
+/* La espera de INICIO (A3): la cola de entrada la abre antes de
+   loadAll y loadAll la cierra en su primera pintura (comidas +
+   pesajes), no al final de la cadena. */
+let WAIT_HOME = null;
+function waitHomeBegin() {
+  if (WAIT_HOME) return;
+  const el = $('home-wait'); if (!el) return;
+  WAIT_HOME = waitBegin(el, { ctx: 'general', textKey: 'wait.preparing' });
+}
+function waitHomePainted() {
+  if (WAIT_HOME) { try { WAIT_HOME.end(); } catch {} WAIT_HOME = null; }
+}
+/* El velo del arranque frío (A1): lo pinta el propio index.html
+   (HTML estático, antes de que app.js exista); app.js lo apaga en
+   cuanto el módulo arranca y la pantalla de acceso queda cableada.
+   Si el módulo nunca arranca, el velo se queda diciendo la verdad
+   («Cargando…») en vez de un formulario inerte y mudo. */
+function bootWaitHide() {
+  const v = $('boot-wait'); if (v) v.style.display = 'none';
+}
 /* ── El motor de confirmación de la entrada provisional ── */
 function gateStartConfirm(user) {
   confirmUserDocFromServer(user.uid)
@@ -3998,7 +4159,10 @@ async function libmapLoad() {
      puerta de verdad sigue siendo el Worker. */
   if (!libmapAccess().ok) { body.innerHTML = libmapNeedHTML(null); return; }
   const seq = ++LIBMAP_SEQ;
-  body.innerHTML = `<div class="wempty">${esc(t('libmap.loading'))}</div>`;
+  /* 737 (A10): la doble espera del mapa se acompaña con Ronbo;
+     el defecto de la puerta es otro paquete y no se toca. */
+  body.innerHTML = waitHTML('general', { textKey: 'libmap.loading' });
+  waitArm(body);
   try {
     const data = await libmapCall();
     if (seq !== LIBMAP_SEQ) return;
@@ -7000,9 +7164,13 @@ $('form-login').addEventListener('submit', async e => {
   pkAbortConditional();
   showAuthError('');
   $('auth-error').classList.remove('show');
+  /* 737 (A2): el tramo del propio inicio de sesión también es
+     puerta — la espera de Ronbo lo cubre desde el toque. */
+  try { waitDoorBegin(); } catch {}
   try {
     await signInWithEmailAndPassword(auth, $('login-email').value.trim(), $('login-password').value);
   } catch {
+    try { waitDoorEnd(); } catch {}
     showAuthError(t('err.badCreds'));
     /* La contraseña falló y el formulario sigue en pantalla: la
        sugerencia de la clave se re-arma con un reto fresco. */
@@ -7141,6 +7309,10 @@ function applyRoleTabs() {
    entrada tras crear la cuenta, cuando Firebase ya no vuelve a
    disparar el listener (suppressAuthCheck lo había consumido). */
 async function authStateEntry(user) {
+  /* 737: el módulo ya arrancó y la pantalla de acceso está
+     cableada — el velo del arranque frío se apaga aquí, en la
+     primera reacción de sesión, sea la que sea. */
+  try { bootWaitHide(); } catch {}
   if (!user) {
     /* L-5 (AUTH-554): sin sesión, la puerta nueva vuelve a su
        estado de reposo — la cola conservada queda en el
@@ -7182,11 +7354,19 @@ async function authStateEntry(user) {
        se re-arma con un reto fresco (sugerencia automática o botón,
        según el soporte real del navegador). */
     try { pkInitLoginAccess(); } catch {}
+    /* 737: sin sesión no hay puerta que esperar — si un intento
+       fallido dejó la espera de la puerta abierta, se cierra. */
+    try { waitDoorEnd(); } catch {}
     return;
   }
   if (suppressAuthCheck) return;
   UDATA = {};
   IS_OWNER = false;
+  /* 737 (A2): desde aquí hasta que la puerta decide, la tarjeta
+     de acceso enseña la espera de Ronbo si el tramo se alarga —
+     la primera vez en este teléfono paga la verificación completa
+     contra el servidor y ya no la paga a ciegas. */
+  try { waitDoorBegin(); } catch {}
   try {
     /* L-5 «PUERTA QUE PINTA PRIMERO» (AUTH-2026-11-22-554): la
        primera lectura es la vista LOCAL del propio documento
@@ -7230,7 +7410,7 @@ async function authStateEntry(user) {
       gateStartConfirm(user);
     } else if (fast && !fast.fromCache) {
       const enteredFast = await doorEnterOrExit(user, { data: fast.data, confirmed: true });
-      if (!enteredFast) return;
+      if (!enteredFast) { try { waitDoorEnd(); } catch {} return; }
     } else {
       /* AUTH-141: la puerta evalúa aprobación y consentimiento SOLO
          sobre el estado confirmado contra el servidor
@@ -7247,7 +7427,7 @@ async function authStateEntry(user) {
       }
       const pick = doorDataPick(conf, cached);
       const entered = await doorEnterOrExit(user, pick);
-      if (!entered) return;
+      if (!entered) { try { waitDoorEnd(); } catch {} return; }
     }
     GOALS = { ...(UDATA.goals || {}) }; // sin goals en el doc = sin metas (no hay repliegue a valores de la casa)
     /* MÓDULO NUTRICIONISTA (desarrollo 2026-11-02): la sucesión de
@@ -7256,6 +7436,7 @@ async function authStateEntry(user) {
        lectura; si carga después, nutriBoot la aplica al llegar. */
     try { nutriApplyPlanGoals(); } catch {}
   } catch (e) {
+    try { waitDoorEnd(); } catch {}
     await signOut(auth);
     showAuthError(t(errCauseKey(e)));
     return;
@@ -7269,6 +7450,9 @@ async function authStateEntry(user) {
      decisión (nunca en modo standalone, nunca si ya se cerró en
      esta carga) vive en installCardMaybeShow. */
   setTimeout(() => { try { installCardMaybeShow(); } catch (e) {} }, 400);
+  /* 737: la vista de acceso se va — cualquier resto de la espera
+     de la puerta muere con ella. */
+  try { waitDoorEnd(); } catch {}
   $('auth-view').style.display = 'none';
   $('app-view').style.display = '';
   /* ADMIN-TODOS (2026-11-03, decisión de Ronald): la barra ya es
@@ -7293,9 +7477,28 @@ async function authStateEntry(user) {
      'clients' van ahora a 'students' (rolePendItems). */
   applyRoleTabs();
   switchTab('track');
+  /* 737: la puerta ya decidió — su espera se cierra; la de Inicio
+     (A3) cubre hasta la primera pintura de loadAll. */
+  try { waitDoorEnd(); } catch {}
+  try { waitHomeBegin(); } catch {}
   await loadAll();
   try { lvlGateMaybe(); } catch {}   /* AUTH-635: la pantalla única de declaración de nivel, si falta */
   try { mascotSelfHintMaybe(); } catch {}   /* Paquete 678 (P1-7): la mascota ofrece elegir entrenador, solo en uso activo */
+  /* 737 (A4, ELIMINAR la espera): con la entrada ya servida, la
+     Biblioteca se PRECARGA en segundo plano — su manifiesto es
+     lectura inevitable de las superficies de entrenamiento, así
+     que su primera apertura deja de pagar la descarga entera.
+     Solo con la app visible y la cuenta ya confirmada; el
+     resultado queda en la caché de la sesión (libEnsure es
+     idempotente y comparte su promesa). */
+  setTimeout(() => {
+    try {
+      if (document.visibilityState !== 'visible') return;
+      if (typeof GATE !== 'undefined' && GATE && GATE.state === 'provisional') return;
+      viewLoad('library');
+      libEnsure();
+    } catch {}
+  }, 3000);
   /* D1/D2 (puntos 19–20): un borrador de análisis en texto que quedó
      esperando se restaura y se ofrece — sin llamar a la IA otra vez. */
   try { aiDraftRestore(); } catch {}
@@ -24005,6 +24208,10 @@ async function loadAll() {
   await Promise.all([mealsP, weightsP]);
   buildDateSelector();
   renderWeight();
+  /* 737 (A3): Inicio ya pintó lo suyo — la espera de la entrada
+     se cierra aquí, no al final de la cadena de arranque. En las
+     recargas posteriores no hay asa y esto no hace nada. */
+  try { waitHomePainted(); } catch {}
   const pendP = ucWith('otros', (async () => { await loadPendings(); renderPrivacy(); })()).catch(() => {});
   await Promise.all([healthP, energyP, trainingP, pendP]);
   /* El primer renderPendings() (dentro de loadPendings) corre ANTES
@@ -25571,7 +25778,12 @@ async function chatRender() {
   const body = $('chat-body'); if (!body) return;
   const back = $('chat-back'); if (back && !back.dataset.wired) { back.dataset.wired = '1'; back.onclick = () => { chatUnsub(); switchTab('track'); }; }
   chatGuideMaybeAuto();
+  /* 737 (A7): el cuerpo del chat ya no nace vacío y mudo en su
+     primera apertura — la espera diferida cubre la descarga. */
+  let chatWaitH = null;
+  if (!CHAT.loaded) { try { chatWaitH = waitBegin(body, { ctx: 'general', textKey: 'wait.chat' }); } catch {} }
   if (!CHAT.loaded) await chatLoadOwn().catch(() => {});
+  if (chatWaitH) { try { chatWaitH.end(); } catch {} }
   chatPaint();
   chatUnsub();
   if (!auth.currentUser) return;
@@ -28780,8 +28992,13 @@ async function scanStart() {
     if (scanDetector) { scanLoopOn = true; scanTick(); return; }
     scanStop();
   }
-  /* Respaldo ZXing: abre su propia cámara sobre el mismo <video>. */
+  /* Respaldo ZXing: abre su propia cámara sobre el mismo <video>.
+     737 (A12): la descarga diferida de la librería (~395 KB) ya no
+     pasa muda — la espera de Ronbo la acompaña si se alarga. */
+  let scanWaitH = null;
+  try { if (!window.ZXingBrowser) { const sw = $('scan-wait'); if (sw) scanWaitH = waitBegin(sw, { ctx: 'camara', textKey: 'scan.point' }); } } catch {}
   const okLib = await scanLoadZxing();
+  if (scanWaitH) { try { scanWaitH.end(); } catch {} }
   const R = okLib && window.ZXingBrowser && window.ZXingBrowser.BrowserMultiFormatReader;
   if (!R) { scanNoCamera(); return; }
   try {
@@ -29147,7 +29364,10 @@ async function recipesPaint() {
     } catch {}
   }
   if (!RECIPES_UI.list) {
-    listEl.innerHTML = `<p class="progress-hint">${esc(t('recipes.loading'))}</p>`;
+    /* 737 (A5): la línea muerta «Cargando recetas…» se convierte
+       en la caja de espera de Ronbo (contexto de comida). */
+    listEl.innerHTML = waitHTML('come', { textKey: 'recipes.loading' });
+    waitArm(listEl);
     try {
       const me = auth.currentUser && auth.currentUser.uid;
       /* La carga usa SOLO consultas probables ante las reglas
@@ -64542,7 +64762,9 @@ async function e684FetchFresh(uid) {
   inp.specOk = (typeof specIsActive === 'function') ? specIsActive(inp.udata) : false;
   return inp;
 }
-function e684PaintLoading() { const b = $('entry684-body'); if (b) b.innerHTML = `<p class="wiz-note" style="text-align:center;padding:26px 0">${esc(t('train.loading'))}</p>`; }
+/* 737 (A13): el carrusel interno lee y ACTIVA el plan enseñando
+   a Ronbo entrenando, no la línea muerta de siempre. */
+function e684PaintLoading() { const b = $('entry684-body'); if (b) { b.innerHTML = waitHTML('entrena', { textKey: 'train.loading' }); waitArm(b); } }
 function e684Back() {
   if (!E684 || E684.busy) return;
   if (E684.idx > 0) { E684.idx--; e684Paint(); }
@@ -66825,12 +67047,24 @@ function libEnsure() {
   if (LIB_STATE === 'ok') return Promise.resolve();
   if (LIB_STATE === 'loading' && LIB_PROMISE) return LIB_PROMISE;
   LIB_STATE = 'loading';
+  /* 737 (A4): si la lista de la Biblioteca está en pantalla y
+     vacía, la carga se acompaña con Ronbo (diferida: la carga
+     corta ni se anuncia). El asa se cierra al asentarse la
+     promesa compartida; la lista pintada después la sobrescribe. */
+  let waitH = null;
+  try {
+    const listEl = $('lib-admin-list');
+    if (listEl && !listEl.children.length && !(listEl.textContent || '').trim()) {
+      waitH = waitBegin(listEl, { ctx: 'general', textKey: 'wait.library' });
+    }
+  } catch {}
   LIB_PROMISE = (async () => {
     try {
       await libFetchClassDocs();
       LIB_STATE = LIB.length ? 'ok' : 'unavailable';
       if (LIB_STATE === 'ok') LIB_LOADED_AT = Date.now();
     } catch { LIB = []; LIB_BY_ID = {}; LIB_OWN = []; LIB_PENDING = []; LIB_STATE = 'unavailable'; }
+    if (waitH) { try { waitH.end(); } catch {} }
     libRenderNotice();
   })();
   return LIB_PROMISE;
@@ -76194,7 +76428,13 @@ let PROGRESS_LOADING = null;
 async function ensureProgressLoaded() {
   if (PROGRESS_LOADED || !auth.currentUser) return;
   if (!PROGRESS_LOADING) {
-    PROGRESS_LOADING = (async () => { try { await ucWith('progreso', loadProgress()); } catch {} finally { PROGRESS_LOADING = null; } })();
+    /* 737 (A6): la primera apertura de Progreso descarga su
+       historial entero — la página ya no nace vacía y muda: la
+       espera diferida de Ronbo vive en su propio hueco y
+       loadProgress la sobrescribe al pintar. */
+    let waitH = null;
+    try { const pw = $('progress-wait'); if (pw) waitH = waitBegin(pw, { ctx: 'general', textKey: 'wait.progress' }); } catch {}
+    PROGRESS_LOADING = (async () => { try { await ucWith('progreso', loadProgress()); } catch {} finally { PROGRESS_LOADING = null; if (waitH) { try { waitH.end(); } catch {} } } })();
   }
   await PROGRESS_LOADING;
 }
@@ -91223,7 +91463,9 @@ function chalRenderPaint() {
   const body = $('chal-body'); if (!body) return;
   if (!auth.currentUser) { body.innerHTML = ''; return; }
   if (CHAL.loadError) { body.innerHTML = `<div class="wempty">${esc(t('chal.loadError'))}</div>`; return; }
-  if (!CHAL.loaded) { body.innerHTML = `<div class="wempty">${esc(t('train.loading'))}</div>`; return; }
+  /* 737 (A9): la primera carga de Retos se acompaña con Ronbo
+     (antes tomaba prestada la línea muerta de «tu plan»). */
+  if (!CHAL.loaded) { body.innerHTML = waitHTML('general', { textKey: 'wait.challenges' }); waitArm(body); return; }
   /* AUTH-547: la pestaña pinta SOLO el reto activo.
      AUTH-586 (punto 4): el cuadrito de compartir de AUTH-572 ya
      no se pinta como caja suelta debajo: va INTEGRADO dentro
@@ -99034,7 +99276,9 @@ function airPaint() {
   const title = $('mp-air-title');
   if (title) title.textContent = '📷 ' + (AIR.name ? t('air.titleFor', { name: AIR.name }) : t('air.title'));
   if (AIR.stage === 'busy') {
-    body.innerHTML = `<div class="air-busy"><div class="air-spin" aria-hidden="true"></div><p class="air-busy-t">${esc(t('air.analyzing'))}</p><p class="muted">${esc(t('air.privacy'))}</p></div>`;
+    /* 737 (A14): el anillo genérico del informe deja paso a
+       Ronbo — la misma familia de las esperas, en círculo. */
+    body.innerHTML = `<div class="air-busy"><img class="air-ronbo" src="${esc(waitPickURL('come'))}" alt=""><p class="air-busy-t">${esc(t('air.analyzing'))}</p><p class="muted">${esc(t('air.privacy'))}</p></div>`;
     return;
   }
   if (AIR.stage === 'unreadable') {
@@ -99737,7 +99981,11 @@ function fitCamPaint(back) {
     return;
   }
   if (R.phase === 'camload') {
-    body.innerHTML = head + `<p class="progress-hint">📷 ${esc(t('fit.cam.loading'))}</p>`;
+    /* 737 (A11): la descarga más pesada de la app (el modelo de
+       postura) ya no pasa muda — Ronbo la acompaña y se le puede
+       tocar para que haga repeticiones mientras tanto. */
+    body.innerHTML = head + `<p class="progress-hint">📷 ${esc(t('fit.cam.loading'))}</p>` + waitHTML('camara', { textKey: 'fit.cam.loading' });
+    waitArm(body);
     return;
   }
   if (R.phase === 'camerr') {
