@@ -14627,7 +14627,7 @@ function smsgClose() {
    alumno) y la entrega flotante en la app del alumno (en su
    propio idioma). Lo que el entrenador aprueba en la previa es
    literalmente lo que el alumno recibe. */
-const SMSG_MASCOT = 'https://ronbo-store.github.io/ronbo-nutri-assets/coach-virtual-avatar-comico.webp';
+const SMSG_MASCOT = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/ronbo-asistente.png';
 function smsgBubbleHTML(text, fromText) {
   return `<div class="smsg-bubble-box">
     <img class="smsg-bubble-img" src="${SMSG_MASCOT}" alt="" onerror="this.style.display='none'">
@@ -28012,7 +28012,7 @@ function aiWireFailExtras() {
    aviso queda como siempre. URLs del repo de activos (la caché
    de imágenes del SW guarda por URL). */
 const AI_FACE_THINKING = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/expectante-animada.webp';
-const AI_FACE_CAP = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/guino.webp';
+const AI_FACE_CAP = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/ronbo-asistente.png';
 const AI_FACE_DOWN = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/cansado.webp';
 function aiFaceRow(htmlText, faceUrl) {
   return `<p class="progress-hint ai-face-row"><img class="ai-face" src="${faceUrl}" alt="" onerror="this.remove()"><span>${htmlText}</span></p>`;
@@ -30057,7 +30057,7 @@ let ASST_DATA = { loaded: false, loading: null, plan: null, logs: [], meta: null
    porque la caché de imágenes del SW (AUTH-238) guarda por URL
    y un reemplazo en la misma dirección no llegaría a los
    teléfonos que ya guardaron la anterior. */
-const ASST_AVATAR_URL = 'https://ronbo-store.github.io/ronbo-nutri-assets/coach-virtual-avatar-comico.webp';
+const ASST_AVATAR_URL = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/ronbo-asistente.png';
 const ASST_AVATAR_SVG = '<svg viewBox="0 0 48 48" width="17" height="17" fill="none" aria-hidden="true"><circle cx="24" cy="19" r="8.5" fill="#fff" opacity=".95"/><path d="M10 40c1.5-7 7-10.5 14-10.5S36.5 33 38 40" fill="#fff" opacity=".95"/><path d="M12.5 20a11.5 11.5 0 0 1 23 0" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="8.5" y="19" width="5" height="9" rx="2.5" fill="#fff"/><rect x="34.5" y="19" width="5" height="9" rx="2.5" fill="#fff"/><path d="M36.5 28v3a5 5 0 0 1-5 5H27" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="25" cy="36" r="2" fill="#fff"/></svg>';
 const ASST_AVATAR_MINI = `<img class="asst-av-img" src="${ASST_AVATAR_URL}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display=''"><span class="asst-av-fb" style="display:none">${ASST_AVATAR_SVG}</span>`;
 /* AUTH-2026-11-05-265 (propuesta 1 de la cola de la mascota): las
@@ -30070,7 +30070,7 @@ const ASST_AVATAR_MINI = `<img class="asst-av-img" src="${ASST_AVATAR_URL}" alt=
    guiño en el aviso de membresía y la frustración DEL COACH sobre
    sí mismo cuando algo le falla a él — nunca hacia el alumno. */
 const ASST_FACE_THINKING = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/expectante-animada.webp';
-const ASST_FACE_MEMBERSHIP = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/guino.webp';
+const ASST_FACE_MEMBERSHIP = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/ronbo-asistente.png';
 const ASST_FACE_ERROR = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/frustracion.webp';
 /* Visibilidad del disco: EN TODAS PARTES (orden de Ronald, chat
    RONBO.NUTRI 2026-11-09 00:02 CST): la mascota es la única puerta
@@ -56683,7 +56683,7 @@ function mascotSelfHintMaybe() {
     if (!host || document.getElementById('self-hint')) return;
     const el = document.createElement('div');
     el.id = 'self-hint'; el.className = 'self-hint';
-    el.innerHTML = `<img class="self-hint-img" src="icons/ronbo-mascota.png" alt="Ronbo" loading="lazy" onerror="this.remove()">
+    el.innerHTML = `<img class="self-hint-img" src="https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/ronbo-asistente.png" alt="Ronbo" loading="lazy" onerror="this.remove()">
       <p class="self-hint-tx">${esc(t('selfhint.text'))}</p>
       <div class="self-hint-btns"><button type="button" class="btn-primary btn-sm" id="self-hint-go">${esc(t('esc.chooseTrainerBtn'))}</button><button type="button" class="btn-ghost btn-sm" id="self-hint-no">${esc(t('selfhint.dismiss'))}</button></div>`;
     host.insertBefore(el, host.firstChild);
@@ -62254,8 +62254,8 @@ async function plan21SetsEnsure(plan, logs) {
        al crear la cuenta — el mismo campo que langAdoptFromAccount
        ya escribe al entrar; después manda el ajuste del perfil.
    ════════════════════════════════════════════════════════════════ */
-const E724_FACE = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/guino.webp';
-const E724_WORLD = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/mundo-conexiones.webp';
+const E724_FACE = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/ronbo-asistente.png';
+const E724_WORLD = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/mundo-conexiones-transparente.webp';
 const E724_HELP_URL = 'https://ayuda.ronbo.store/como-funciona';
 /* Precios establecidos por Ronald (2026-12-14): todos .99, sin
    redondos. Trimestral = precio normal; anual = 10 meses. */
@@ -62682,12 +62682,13 @@ function e724EmpezarHTML(role) {
   ${e724NavHTML()}`;
 }
 
-/* ── 7 · Hagamos un plan a tu medida: qué te gustaría lograr
+/* ── 7 · Hablemos de tus metas: qué quieres lograr
    (las 4 tarjetas aprobadas sobre los propósitos vivos; hasta
    3, el primero manda en el objetivo derivado) ── */
 function e724PropositoHTML() {
   const card = (k, icon, key) => e724Card('purp', k, t(key), '', { icon, selected: E724.purposes.includes(k), check: true });
   return `${e724Title(t('e724.purpTitle'), t('e724.purpSub'))}
+  <p class="wiz-expl"><b>${esc(t('e724.purpQ'))}</b></p>
   <div class="e724-cards">
     ${card('weight', '📉', 'e724.purp.weight')}
     ${card('muscle', '💪', 'e724.purp.muscle')}
