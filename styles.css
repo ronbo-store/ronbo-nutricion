@@ -9080,6 +9080,32 @@ body.swap-sheet-open #students-live-strip{display:none !important}
 .e684-skipbox { background: #eef6f3; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
 .e684-pwwrap { display: flex; gap: 6px; align-items: center; }
 .e684-pwwrap input { flex: 1; }
+/* PAQUETE 722 (punto 1): LOS CAMPOS DE MARCA. La clase
+   .big-input se usaba en el registro y el asistente SIN
+   ninguna regla en esta hoja: los campos salían con el
+   estilo pelado del navegador. La regla nace con el lenguaje
+   visual de la casa — la tarjeta (.wiz-card: borde 2px
+   #E7E1D3, radio 14, fondo blanco) y el acento de la tarjeta
+   marcada (#0D9488) para el foco, con su halo. Campos
+   grandes y que se noten: 56px de alto, letra 17. */
+.big-input { width: 100%; box-sizing: border-box; min-height: 56px; padding: 13px 16px; border: 2px solid #E7E1D3; border-radius: 14px; background: #fff; font: inherit; font-size: 17px; font-weight: 600; color: #111827; }
+.big-input::placeholder { color: #94a3b8; font-weight: 500; }
+.big-input:focus { outline: none; border-color: #0D9488; box-shadow: 0 0 0 1px #0D9488 inset, 0 0 0 4px rgba(13,148,136,.16); }
+select.big-input { appearance: none; -webkit-appearance: none; padding-right: 42px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%230D9488' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; background-size: 18px; }
+.big-input.wiz-time { width: auto; min-width: 170px; }
+.e684-wacoderow .big-input { flex: 1 1 auto; min-width: 0; width: auto; }
+/* PAQUETE 722 (puntos 3, 4 y 5): la fila del campo con su
+   selector de unidad al lado (los chips de la casa, a la
+   altura del campo) y la fila de los tres selectores del
+   nacimiento (el año un poco más ancho). */
+.fld-unit { display: flex; gap: 8px; align-items: stretch; }
+.fld-unit .big-input { flex: 1 1 auto; min-width: 0; width: auto; }
+.fld-uchip { min-height: 56px; padding: 12px 18px; flex: 0 0 auto; }
+.fld-uchips { display: flex; gap: 8px; margin-top: 8px; }
+.fld-uchips .fld-uchip { min-height: 52px; }
+.fld-dob { display: flex; gap: 8px; }
+.fld-dob .big-input { flex: 1 1 0; min-width: 0; width: auto; }
+.fld-dob .fld-y { flex-grow: 1.35; }
 .e684-mailico { font-size: 44px; text-align: center; }
 .e684-mailrow { border: 1px solid var(--border, #ddd); border-radius: 12px; padding: 10px 12px; margin: 8px 0; text-align: left; }
 .e684-summary { text-align: left; }

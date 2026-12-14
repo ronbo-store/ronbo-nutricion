@@ -18323,6 +18323,13 @@ function wizOpen(mode) {
     days: new Set(Array.isArray(UDATA.availDays) ? UDATA.availDays.filter(x => WIZ_DAY_ORDER.includes(x)) : []),
     eq: new Set(Array.isArray(UDATA.equipFamilies) ? UDATA.equipFamilies.filter(x => WIZ_EQ_FAMS.includes(x)) : []),
     wTouched: false,
+    /* PAQUETE 722: el nacimiento por selectores (bDay/bMonth/
+       bYear — el año se deriva al guardar), la unidad de
+       estatura elegida en el campo (hUnit: 'cm'|'in', nace de
+       la preferencia) y los valores canónicos de relevo cuando
+       la persona cambia de unidad a mitad de pantalla (para
+       no perder lo tecleado al repintar). */
+    bDay: '', bMonth: '', bYear: '', hUnit: UNIT_PREFS.height === 'ft-in' ? 'in' : 'cm', hOverrideCm: null, wOverrideKg: null,
   };
   if (WIZ.mode === 'manual') {
     const first = qs.findIndex(q => !wizQuestionDone(q));
@@ -18379,7 +18386,11 @@ function wizRender() {
   else if (scr === 'cierre') body = wizDoneHTML();
   let nav = '';
   if (scr === 'bienvenida') nav = `<div class="wiz-nav"><button type="button" class="btn alt" id="wiz-later">${esc(t('wiz.later'))}</button><button type="button" class="btn" id="wiz-go">${esc(t('wiz.start'))}</button></div>`;
-  else if (scr !== 'cierre') nav = `<div class="wiz-nav"><button type="button" class="btn ghost" id="wiz-back">← ${esc(t('wiz.back'))}</button><button type="button" class="btn alt" id="wiz-later">${esc(t('wiz.later'))}</button><button type="button" class="btn" id="wiz-go">${esc(t('wiz.next'))}</button></div>`;
+  /* PAQUETE 722 (punto 2): la pantalla «cuerpo» NO trae
+     «Ahora no» — es la única sin salida de salto, como el
+     registro desde la 721: lo fundamental no se salta en
+     ninguna ruta. Las demás pantallas lo conservan. */
+  else if (scr !== 'cierre') nav = `<div class="wiz-nav"><button type="button" class="btn ghost" id="wiz-back">← ${esc(t('wiz.back'))}</button>${scr === 'cuerpo' ? '' : `<button type="button" class="btn alt" id="wiz-later">${esc(t('wiz.later'))}</button>`}<button type="button" class="btn" id="wiz-go">${esc(t('wiz.next'))}</button></div>`;
   bd.innerHTML = prog + body + nav;
   const later = $('wiz-later'); if (later) later.onclick = () => { if (scr === 'bienvenida') wizClose(); else wizSkip(); };
   const go = $('wiz-go'); if (go) go.onclick = () => wizNext();
@@ -18440,18 +18451,31 @@ function wizActHTML() {
 }
 function wizBodyHTML() {
   const d = (MY_ASMT && MY_ASMT.doc) || {};
-  const maxY = new Date().getFullYear() - 18;
   const last = baseLastWeight();
-  const wVal = last ? String(massToDisplay(last.weight)) : '';
+  /* PAQUETE 722 (puntos 3, 4 y 5): el nacimiento pasa a los
+     tres selectores (el año conocido entra preseleccionado);
+     la estatura admite decimales y trae su selector cm/in en
+     el campo; el peso trae su selector kg/lb (que mueve la
+     preferencia de siempre, UNIT_PREFS). Los valores de
+     relevo (wOverrideKg/hOverrideCm) conservan lo tecleado
+     cuando cambiar de unidad repinta la pantalla. */
+  const wKg = WIZ.wOverrideKg != null ? WIZ.wOverrideKg : (last ? last.weight : null);
+  const wVal = wKg != null ? String(uRound1(massToDisplay(wKg))) : '';
   const wIn = `<input type="number" id="wiz-w" inputmode="decimal" step="0.5" min="${massToDisplay(20)}" max="${massToDisplay(400)}" value="${esc(wVal)}" placeholder="${esc(t('base.phWeight'))}">`;
-  const hIn = `<input type="number" id="wiz-h" inputmode="numeric" step="1" min="50" max="250" value="${d.heightCm != null ? esc(String(d.heightCm)) : ''}" placeholder="170">`;
+  const hCm = WIZ.hOverrideCm != null ? WIZ.hOverrideCm : (d.heightCm != null ? num(d.heightCm) : null);
+  const hVal = hCm != null ? String(uRound1(heightFromCanonicalIn(hCm, WIZ.hUnit))) : '';
+  const hIn = `<input type="number" id="wiz-h" inputmode="decimal" step="0.1" value="${esc(hVal)}" placeholder="${WIZ.hUnit === 'in' ? '67' : '170'}">`;
+  const bs722 = { bDay: WIZ.bDay, bMonth: WIZ.bMonth, bYear: WIZ.bYear || (d.birthYear ? String(d.birthYear) : '') };
+  const uChipW = (kind, u, cur) => `<button type="button" class="wiz-chip fld-uchip${cur === u ? ' sel' : ''}" data-wiz-${kind}="${u}" aria-pressed="${cur === u}">${u}</button>`;
   return `<h3 class="wiz-h">${esc(t('wiz.bodyTitle'))}</h3>
-    <label class="wiz-lab">${esc(t('wiz.bodyYear'))}</label>
-    <select id="wiz-by" class="big-input wiz-select">${mdbYearOptions(d.birthYear || null, maxY, 1900)}</select>
+    <label class="wiz-lab">${esc(t('form.dob'))}</label>
+    <div class="fld-dob">${birthSelectsHTML('wiz', bs722)}</div>
     <label class="wiz-lab">${esc(t('wiz.bodyHeight'))}</label>
-    ${mdbStepperHTML('wiz-h', hIn, { unit: 'cm', seed: 170 })}
+    ${mdbStepperHTML('wiz-h', hIn, { unit: WIZ.hUnit, seed: WIZ.hUnit === 'in' ? 67 : 170 })}
+    <div class="fld-uchips">${uChipW('hunit', 'cm', WIZ.hUnit)}${uChipW('hunit', 'in', WIZ.hUnit)}</div>
     <label class="wiz-lab">${esc(t('wiz.bodyWeight'))}</label>
     ${mdbStepperHTML('wiz-w', wIn, { unit: UNIT_PREFS.mass, seed: massToDisplay(70) })}
+    <div class="fld-uchips">${uChipW('wunit', 'kg', UNIT_PREFS.mass)}${uChipW('wunit', 'lb', UNIT_PREFS.mass)}</div>
     <p class="wiz-note">${esc(t('wiz.bodyNote'))}</p>`;
 }
 function wizPrivHTML() {
@@ -18559,6 +18583,27 @@ function wizWireScreen(scr) {
   if (scr === 'cuerpo') {
     mdbStepperWire(bd);
     const w = $('wiz-w'); if (w) w.addEventListener('input', () => { WIZ.wTouched = true; });
+    /* PAQUETE 722: los selectores del nacimiento vuelcan al
+       estado al cambiar; los de unidad convierten lo tecleado
+       a canónico, guardan el relevo y repintan — el peso
+       mueve la preferencia de siempre (saveMyUnits) y la
+       estatura solo su unidad de campo (WIZ.hUnit). */
+    const bdD = $('wiz-bd'); if (bdD) bdD.onchange = () => { WIZ.bDay = bdD.value; };
+    const bdM = $('wiz-bm'); if (bdM) bdM.onchange = () => { WIZ.bMonth = bdM.value; };
+    const bdY = $('wiz-byr'); if (bdY) bdY.onchange = () => { WIZ.bYear = bdY.value; };
+    bd.querySelectorAll('[data-wiz-hunit]').forEach(b => b.onclick = () => {
+      const nu = b.getAttribute('data-wiz-hunit'); if (nu === WIZ.hUnit) return;
+      const hEl = $('wiz-h'); const cur = hEl ? String(hEl.value || '').trim() : '';
+      WIZ.hOverrideCm = cur === '' ? null : heightToCanonicalIn(num(cur), WIZ.hUnit);
+      WIZ.hUnit = nu; wizRender();
+    });
+    bd.querySelectorAll('[data-wiz-wunit]').forEach(b => b.onclick = async () => {
+      const nu = b.getAttribute('data-wiz-wunit'); if (nu === UNIT_PREFS.mass) return;
+      const wEl = $('wiz-w'); const cur = wEl ? String(wEl.value || '').trim() : '';
+      WIZ.wOverrideKg = cur === '' ? null : massToCanonical(num(cur));
+      try { await saveMyUnits({ ...UNIT_PREFS, mass: nu }); } catch {}
+      wizRender();
+    });
   }
   if (scr === 'privado') {
     bd.querySelectorAll('[data-wiz-sex]').forEach(b => b.onclick = () => {
@@ -18652,35 +18697,33 @@ async function wizSaveAct() {
 }
 async function wizSaveBody() {
   const uid = auth.currentUser.uid;
-  const byEl = $('wiz-by'), hEl = $('wiz-h');
-  const payload = { updatedAt: serverTimestamp(), updatedBy: uid };
-  if (byEl && byEl.value) {
-    const by = parseInt(byEl.value, 10), maxY = new Date().getFullYear() - 18;
-    if (!Number.isInteger(by) || by < 1900 || by > maxY) { toast(t('fa.errBy', { max: maxY }), true); return false; }
-    payload.birthYear = by;
-  }
-  if (hEl && hEl.value.trim() !== '') {
-    const h = num(hEl.value);
-    if (!(h >= 50 && h <= 250)) { toast(t('fa.errH'), true); return false; }
-    payload.heightCm = h;
-  }
+  /* PAQUETE 722 (puntos 2, 3, 4 y 5): «Tu cuerpo» del
+     asistente ya no se salta (su pantalla no trae «Ahora no»)
+     y su Continuar exige el núcleo COMPLETO, como el
+     registro desde la 721: la fecha de nacimiento completa
+     (el año se DERIVA de ella y se guarda como siempre), la
+     estatura en su unidad de campo convertida a cm
+     canónicos, y un peso válido en el campo. El registro de
+     peso nuevo sigue naciendo solo si la persona lo tocó
+     (wTouched) — lo precargado no se re-registra. */
+  const bdEl = $('wiz-bd'), bmEl = $('wiz-bm'), byEl = $('wiz-byr'), hEl = $('wiz-h'), wEl = $('wiz-w');
+  if (!birthPartsOk(parseInt(bdEl && bdEl.value, 10), parseInt(bmEl && bmEl.value, 10), parseInt(byEl && byEl.value, 10))) { toast(t('e684.bDateErr'), true); return false; }
+  const by = parseInt(byEl.value, 10);
+  const hCanon = hEl ? heightToCanonicalIn(num(hEl.value), WIZ.hUnit) : 0;
+  if (!(hCanon >= 50 && hCanon <= 250)) { toast(t('fa.errH'), true); return false; }
+  const wDisp = wEl ? num(wEl.value) : 0;
+  const wCanon = massToCanonical(wDisp);
+  if (!(wDisp > 0) || !(wCanon >= 20 && wCanon <= 400)) { toast(t('units.errWeightRange'), true); return false; }
+  const payload = { updatedAt: serverTimestamp(), updatedBy: uid, birthYear: by, heightCm: uRound1(hCanon) };
   let wData = null;
   if (WIZ.wTouched) {
-    const wEl = $('wiz-w');
-    const wDisp = wEl ? num(wEl.value) : 0;
-    const wCanon = massToCanonical(wDisp);
-    if (!(wDisp > 0) || !(wCanon >= 20 && wCanon <= 400)) { toast(t('units.errWeightRange'), true); return false; }
     const date = todayISO();
     wData = { ownerUid: uid, date, weight: wCanon, weightOriginal: wDisp, weightUnitOriginal: UNIT_PREFS.mass, fat: 0, muscle: 0, water: 0, visceral: 0, notes: '', updatedAt: serverTimestamp() };
   }
-  const hasBase = Object.keys(payload).length > 2;
-  if (!hasBase && !wData) return true;
   WIZ.busy = true;
   try {
-    if (hasBase) {
-      await setDoc(doc(db, 'users', uid, 'assessment', 'current'), payload, { merge: true });
-      MY_ASMT.doc = { ...((MY_ASMT && MY_ASMT.doc) || {}), ...payload };
-    }
+    await setDoc(doc(db, 'users', uid, 'assessment', 'current'), payload, { merge: true });
+    MY_ASMT.doc = { ...((MY_ASMT && MY_ASMT.doc) || {}), ...payload };
     if (wData) {
       await setDoc(doc(db, 'nutrition_weight', uid + '_' + wData.date), wData);
       const rec = { id: uid + '_' + wData.date, date: wData.date, weight: wData.weight, weightOriginal: wData.weightOriginal, weightUnitOriginal: wData.weightUnitOriginal, fat: 0, muscle: 0, water: 0, visceral: 0, notes: '' };
@@ -18688,7 +18731,7 @@ async function wizSaveBody() {
       if (ex >= 0) WEIGHTS[ex] = rec; else WEIGHTS.push(rec);
       WEIGHTS.sort((a, b) => a.date < b.date ? -1 : 1);
     }
-    if (hasBase) await faComputeMine(uid);
+    await faComputeMine(uid);
   } catch (e) { failToast(e); WIZ.busy = false; return false; }
   WIZ.busy = false; return true;
 }
@@ -60866,6 +60909,15 @@ function e684Fresh(via, retoId) {
        activado A LA VISTA y se puede desactivar; el estado
        elegido se guarda tal cual). */
     perfil: '', incTrain: false, incFood: false, modeTrain: '', modeFood: '', remEmail: true, weightPreload: null,
+    /* PAQUETE 722: la unidad ELEGIDA en el campo de peso
+       (wUnit: 'kg'|'lb') y en el de estatura (hUnit: 'cm'|'in')
+       — nacen de la preferencia vigente de la persona
+       (UNIT_PREFS) y mandan en su campo; el nacimiento por
+       selectores (bDay/bMonth/bYear; el año se deriva a
+       E684.year); y las precargas internas con su unidad, para
+       que la corrección de deriva de la 721 siga exacta. */
+    weightPreloadUnit: null, wUnit: UNIT_PREFS.mass === 'lb' ? 'lb' : 'kg', hUnit: UNIT_PREFS.height === 'ft-in' ? 'in' : 'cm',
+    bDay: '', bMonth: '', bYear: '', heightPreloadCm: null,
     photos: {}, photoOpen: false, name: '', email: '', consent: false, moreOpen: false, progOpen: false,
     outcome: '', built: null, trainerName: '', spoken: false, de: '', err: '',
     /* PAQUETE 716: verificación por WhatsApp — el canal elegido,
@@ -60952,9 +61004,17 @@ async function e684OpenInternal(chalKey, retoIdOpt) {
        interna solo pide lo que de verdad falta, y su Continuar
        exige lo fundamental completo como en el registro. */
     const asmtSaved684 = inp.assessment || {};
-    if (Number(asmtSaved684.birthYear) > 0) E684.year = String(asmtSaved684.birthYear);
-    if (Number(asmtSaved684.heightCm) > 0) E684.height = String(asmtSaved684.heightCm);
-    if (inp.hasWeight && Number(inp.lastWeight) > 0) { E684.weight = String(uRound1(massToDisplay(inp.lastWeight))); E684.weightPreload = E684.weight; }
+    if (Number(asmtSaved684.birthYear) > 0) { E684.year = String(asmtSaved684.birthYear); E684.bYear = E684.year; }
+    /* PAQUETE 722: la estatura precargada entra CONVERTIDA a la
+       unidad elegida del campo (si la persona usa pulgadas, el
+       campo muestra pulgadas, no el número en cm) y su cm
+       canónico queda de respaldo (heightPreloadCm) para que la
+       ida y vuelta de unidades no mueva el dato guardado. El
+       año conocido preselecciona el selector de año; el día y
+       el mes se completan en la pantalla (la fecha completa
+       es el dato que la 722 pide). */
+    if (Number(asmtSaved684.heightCm) > 0) { E684.heightPreloadCm = Number(asmtSaved684.heightCm); E684.height = E684.hUnit === 'in' ? String(uRound1(E684.heightPreloadCm / UNIT_IN_CM)) : String(E684.heightPreloadCm); }
+    if (inp.hasWeight && Number(inp.lastWeight) > 0) { E684.weight = String(uRound1(massToDisplay(inp.lastWeight))); E684.weightPreload = E684.weight; E684.weightPreloadUnit = E684.wUnit; }
     /* PAQUETE 721 (punto 9): el interruptor del recordatorio
        entra en el estado GUARDADO de la persona (apagado si lo
        dejó apagado) — nunca se le voltea su elección al pasar
@@ -61000,17 +61060,28 @@ function e684BodyHTML(titleKey, skippable) {
      guardaba pero NO se veía (defecto de pintado, no de
      guardado). Lo mismo en los pintores del flujo R21. */
   const sexBtn = (v, lbl) => `<button type="button" class="wiz-chip e684-sexchip${E684.sex === v ? ' sel' : ''}" data-e684-sex="${v}" aria-pressed="${E684.sex === v}">${esc(lbl)}</button>`;
+  /* PAQUETE 722 (puntos 3, 4 y 5): el peso y la estatura
+     traen su SELECTOR DE UNIDAD en el propio campo (chips de
+     la casa junto al campo, con la marca «sel» de la 717) —
+     lb/kg y cm/pulgadas, arrancando en la unidad vigente de
+     la persona; la estatura admite decimales. El rótulo ya no
+     lleva la unidad entre paréntesis: la unidad vive en el
+     selector, elegible. Y el nacimiento deja de escribirse:
+     tres selectores numéricos (día/mes/año en el orden del
+     idioma) y el año se deriva de la fecha. Los campos son
+     los de marca de la 722 (.big-input por fin con regla). */
+  const uChip = (kind, u) => { const cur = kind === 'wunit' ? E684.wUnit : E684.hUnit; return `<button type="button" class="wiz-chip fld-uchip${cur === u ? ' sel' : ''}" data-e684-${kind}="${u}" aria-pressed="${cur === u}">${u}</button>`; };
   return `<h3 class="wiz-h">${esc(t(titleKey))}</h3><div class="wiz-body">
   <p class="wiz-expl">${esc(t('e684.bodySub'))}</p>
   <p class="wiz-lab"><b>${esc(t('e684.bodySexQ'))}</b></p>
   <div class="wiz-chips">${sexBtn('female', t('e684.sexF'))}${sexBtn('male', t('e684.sexM'))}</div>
   <p class="wiz-note e684-priv">${esc(tNT('e684.bodyPriv'))}</p>
-  <label class="wiz-lab">${esc(t('wiz.bodyWeight'))} (${esc(UNIT_PREFS.mass)})</label>
-  <input type="number" id="e684-w" class="big-input" inputmode="decimal" step="0.5" value="${esc(E684.weight)}" placeholder="70">
+  <label class="wiz-lab">${esc(t('wiz.bodyWeight'))}</label>
+  <div class="fld-unit"><input type="number" id="e684-w" class="big-input" inputmode="decimal" step="0.5" value="${esc(E684.weight)}" placeholder="${E684.wUnit === 'lb' ? '154' : '70'}">${uChip('wunit', 'kg')}${uChip('wunit', 'lb')}</div>
   <label class="wiz-lab">${esc(t('wiz.bodyHeight'))}</label>
-  <input type="number" id="e684-h" class="big-input" inputmode="numeric" step="1" value="${esc(E684.height)}" placeholder="170">
-  <label class="wiz-lab">${esc(t('wiz.bodyYear'))}</label>
-  <input type="number" id="e684-by" class="big-input" inputmode="numeric" step="1" value="${esc(E684.year)}" placeholder="1992">
+  <div class="fld-unit"><input type="number" id="e684-h" class="big-input" inputmode="decimal" step="0.1" value="${esc(E684.height)}" placeholder="${E684.hUnit === 'in' ? '67' : '170'}">${uChip('hunit', 'cm')}${uChip('hunit', 'in')}</div>
+  <label class="wiz-lab">${esc(t('form.dob'))}</label>
+  <div class="fld-dob">${birthSelectsHTML('e684', E684)}</div>
   </div>` + e684NavHTML(t('e684.continue'), { skip: !!skippable });
 }
 function e684WhenHTML(reto) {
@@ -61608,9 +61679,24 @@ async function e684WriteBody(uid) {
   let has = false;
   if (E684.act) { const pal = faPalDefaultFor(E684.act); payload.activityCategoryId = E684.act; if (pal != null) { payload.palBasal = pal; payload.palExceptionConfirmed = pal < 1.40; } has = true; }
   const by = parseInt(E684.year, 10); if (Number.isInteger(by) && by >= 1900) { payload.birthYear = by; has = true; }
-  const h = Math.round(num(E684.height)); if (h >= 50 && h <= 250) { payload.heightCm = h; has = true; }
+  /* PAQUETE 722 (punto 4): la estatura entra en la unidad
+     elegida en el campo (cm o pulgadas, con decimales) y se
+     guarda en cm canónicos con la conversión exacta
+     (1 in = 2,54 cm), a un decimal como el resto de la app —
+     los enteros de siempre quedan idénticos. En la vía
+     interna, si el valor mostrado ES la precarga (la persona
+     no editó el número; a lo sumo cambió la unidad de vista),
+     se conserva el cm guardado EXACTO: la ida y vuelta por
+     pulgadas no le mueve ni un décimo al dato. */
+  let hExact722 = heightToCanonicalIn(num(E684.height), E684.hUnit);
+  if (E684.via === 'interno' && E684.heightPreloadCm != null && hExact722 > 0 && Math.abs(hExact722 - E684.heightPreloadCm) <= 0.2) hExact722 = E684.heightPreloadCm;
+  const h = uRound1(hExact722); if (h >= 50 && h <= 250) { payload.heightCm = h; has = true; }
   if (has) { await setDoc(doc(db, 'users', uid, 'assessment', 'current'), payload, { merge: true }); if (typeof MY_ASMT !== 'undefined' && MY_ASMT) MY_ASMT.doc = { ...((MY_ASMT && MY_ASMT.doc) || {}), ...payload }; }
-  const wDisp = num(E684.weight), wCanon = massToCanonical(wDisp);
+  /* PAQUETE 722 (punto 3): el peso se convierte desde la
+     unidad ELEGIDA EN EL CAMPO (E684.wUnit), no desde la
+     preferencia global — y el registro guarda esa unidad
+     como su weightUnitOriginal, el contrato de siempre. */
+  const wDisp = num(E684.weight), wCanon = massToCanonicalIn(wDisp, E684.wUnit);
   /* VERIFICACIÓN 721 (punto 4): en la vía interna, el peso que
      entra PRECARGADO desde el historial y la persona NO tocó no
      se vuelve a guardar: la precarga pinta el último peso en la
@@ -61619,15 +61705,32 @@ async function e684WriteBody(uid) {
      hasta 0,05 kg medida en la verificación). El dato ya vive
      en el historial; solo se escribe cuando la persona lo edita
      (o en las rutas donde lo teclea nuevo: directo y reto). */
-  const wIntocado = E684.via === 'interno' && E684.weightPreload != null && String(E684.weight) === E684.weightPreload;
+  /* PAQUETE 722 (punto 3): la precarga se juzga por la PAREJA
+     (texto, unidad): cambiar solo el selector no es editar el
+     peso — el manejador del selector arrastra la precarga a la
+     nueva unidad y esta comparación sigue reconociéndola como
+     intacta. La corrección de deriva de la 721 queda entera. */
+  const wIntocado = E684.via === 'interno' && E684.weightPreload != null && String(E684.weight) === E684.weightPreload && E684.wUnit === E684.weightPreloadUnit;
   if (!wIntocado && wDisp > 0 && wCanon >= 20 && wCanon <= 400) {
     const date = todayISO();
-    await setDoc(doc(db, 'nutrition_weight', uid + '_' + date), { ownerUid: uid, date, weight: wCanon, weightOriginal: wDisp, weightUnitOriginal: UNIT_PREFS.mass, fat: 0, muscle: 0, water: 0, visceral: 0, notes: '', updatedAt: serverTimestamp() });
+    await setDoc(doc(db, 'nutrition_weight', uid + '_' + date), { ownerUid: uid, date, weight: wCanon, weightOriginal: wDisp, weightUnitOriginal: E684.wUnit, fat: 0, muscle: 0, water: 0, visceral: 0, notes: '', updatedAt: serverTimestamp() });
   }
   if (E684.sex) {
     const data = { sexForCalc: E684.sex, purposeVersion: FA_PURPOSE_VERSION, updatedAt: serverTimestamp(), providedAt: serverTimestamp() };
     await setDoc(doc(db, 'users', uid, 'energyPrivate', 'sex'), data, { merge: true });
     if (typeof MY_ENERGY !== 'undefined') MY_ENERGY = { state: 'ok', sex: E684.sex };
+  }
+  /* PAQUETE 722 (puntos 3 y 4): la unidad elegida en el campo
+     queda como LA PREFERENCIA de la persona (saveMyUnits, el
+     camino de siempre — la de estatura se guarda en su valor
+     de preferencia 'ft-in' cuando el campo va en pulgadas),
+     para que todo lo demás la siga desde UNIT_PREFS y no
+     existan dos controles en conflicto. Es best-effort: los
+     valores canónicos ya quedaron guardados arriba y el
+     registro del peso lleva su unidad propia anotada. */
+  const hPref722 = E684.hUnit === 'in' ? 'ft-in' : 'cm';
+  if (E684.wUnit !== UNIT_PREFS.mass || hPref722 !== UNIT_PREFS.height) {
+    try { await saveMyUnits({ ...UNIT_PREFS, mass: E684.wUnit, height: hPref722 }); } catch {}
   }
 }
 /* PAQUETE 718: la actividad sola, con la forma viva de
@@ -61757,14 +61860,63 @@ async function e684ActivatePlan21(uid) {
   return outcome;
 }
 
+/* PAQUETE 722 (puntos 3 y 4): conversiones EXPLÍCITAS por la
+   unidad elegida EN EL CAMPO — no leen UNIT_PREFS (que sigue
+   mandando en el resto de la app): en su campo manda la
+   persona. Factores exactos de siempre (los de UNIT_LB_KG /
+   UNIT_IN_CM): 1 lb = 0,45359237 kg · 1 in = 2,54 cm. El
+   guardado canónico no cambia: kilogramos y centímetros. */
+function massToCanonicalIn(v, unit) { return unit === 'lb' ? num(v) * UNIT_LB_KG : num(v); }
+function heightToCanonicalIn(v, unit) { return unit === 'in' ? num(v) * UNIT_IN_CM : num(v); }
+function massFromCanonicalIn(kg, unit) { return unit === 'lb' ? num(kg) / UNIT_LB_KG : num(kg); }
+function heightFromCanonicalIn(cm, unit) { return unit === 'in' ? num(cm) / UNIT_IN_CM : num(cm); }
+/* PAQUETE 722 (punto 5): la fecha de nacimiento COMPLETA es
+   válida cuando sus tres partes están elegidas, la fecha
+   existe en el calendario (con bisiestos) y el año derivado
+   cae en el rango de siempre: 1900…(año actual − 18) — el
+   mismo rango que validaban e684BodyValid y la guarda. */
+function birthPartsOk(d, m, y) {
+  if (!Number.isInteger(d) || !Number.isInteger(m) || !Number.isInteger(y)) return false;
+  if (m < 1 || m > 12 || d < 1 || y < 1900 || y > new Date().getFullYear() - 18) return false;
+  const dim = [31, (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+  return d <= dim;
+}
+function e684BirthOk() { return birthPartsOk(parseInt(E684.bDay, 10), parseInt(E684.bMonth, 10), parseInt(E684.bYear, 10)); }
+/* Los tres selectores del nacimiento (día/mes/año, numéricos
+   — nada de escribir), en el orden del idioma RESUELTO por la
+   cadena de la 721 (LANG llega fijado desde la primera
+   pintura; esta pieza no reabre esa cadena, solo la lee):
+   ES día/mes/año · EN mes/día/año. idp = prefijo de ids
+   ('e684' | 'wiz'); st trae {bDay, bMonth, bYear}. */
+function birthSelectsHTML(idp, st) {
+  const maxY = new Date().getFullYear() - 18;
+  const opts = (from, to, step, cur, lbl) => { let h = `<option value="">${esc(lbl)}</option>`; for (let v = from; step > 0 ? v <= to : v >= to; v += step) h += `<option value="${v}"${String(cur || '') === String(v) ? ' selected' : ''}>${v}</option>`; return h; };
+  const day = `<select id="${idp}-bd" class="big-input" aria-label="${esc(t('e684.bDay'))}">${opts(1, 31, 1, st.bDay, t('e684.bDay'))}</select>`;
+  const mon = `<select id="${idp}-bm" class="big-input" aria-label="${esc(t('e684.bMonth'))}">${opts(1, 12, 1, st.bMonth, t('e684.bMonth'))}</select>`;
+  const yer = `<select id="${idp}-byr" class="big-input fld-y" aria-label="${esc(t('e684.bYear'))}">${opts(maxY, 1900, -1, st.bYear, t('e684.bYear'))}</select>`;
+  return (typeof LANG !== 'undefined' && LANG === 'en') ? mon + day + yer : day + mon + yer;
+}
 function e684HarvestBody() {
-  const w = $('e684-w'), h = $('e684-h'), by = $('e684-by');
-  if (w) E684.weight = w.value; if (h) E684.height = h.value; if (by) E684.year = by.value;
+  const w = $('e684-w'), h = $('e684-h');
+  if (w) E684.weight = w.value; if (h) E684.height = h.value;
+  /* PAQUETE 722 (punto 5): el nacimiento se cosecha de sus
+     tres selectores y el año se DERIVA de la fecha elegida:
+     E684.year sigue siendo el espejo que consumen la guarda
+     de núcleo, la evaluación y e684WriteBody
+     (payload.birthYear) — ningún contrato cambia. */
+  const bd = $('e684-bd'), bm = $('e684-bm'), byr = $('e684-byr');
+  if (bd) E684.bDay = bd.value; if (bm) E684.bMonth = bm.value; if (byr) { E684.bYear = byr.value; E684.year = byr.value; }
 }
 function e684BodyValid() {
-  if (E684.year) { const by = parseInt(E684.year, 10), maxY = new Date().getFullYear() - 18; if (!Number.isInteger(by) || by < 1900 || by > maxY) { toast(t('fa.errBy', { max: maxY }), true); return false; } }
-  if (E684.height) { const h = num(E684.height); if (!(h >= 50 && h <= 250)) { toast(t('fa.errH'), true); return false; } }
-  if (E684.weight) { const w = num(E684.weight), wc = massToCanonical(w); if (!(w > 0) || !(wc >= 20 && wc <= 400)) { toast(t('units.errWeightRange'), true); return false; } }
+  /* PAQUETE 722 (punto 5): tocado el nacimiento (o con el año
+     derivado ya en el estado), la fecha debe estar COMPLETA y
+     ser una fecha real; el año derivado conserva su rango. */
+  if (E684.bDay || E684.bMonth || E684.bYear || E684.year) { if (!e684BirthOk()) { toast(t('e684.bDateErr'), true); return false; } }
+  /* PAQUETE 722 (puntos 3 y 4): los rangos se validan sobre el
+     valor CANÓNICO (kg/cm) convertido desde la unidad elegida
+     en el campo — los mismos 50–250 cm y 20–400 kg de siempre. */
+  if (E684.height) { const hc = heightToCanonicalIn(num(E684.height), E684.hUnit); if (!(hc >= 50 && hc <= 250)) { toast(t('fa.errH'), true); return false; } }
+  if (E684.weight) { const w = num(E684.weight), wc = massToCanonicalIn(w, E684.wUnit); if (!(w > 0) || !(wc >= 20 && wc <= 400)) { toast(t('units.errWeightRange'), true); return false; } }
   return true;
 }
 /* PAQUETE 721 (punto 13): lo FUNDAMENTAL del cuerpo, con la
@@ -61776,11 +61928,17 @@ function e684BodyValid() {
    extra, recordatorios) sí sigue siendo omisible. */
 function e684BodyComplete() {
   if (!E684 || !E684.sex) return false;
-  const w = num(E684.weight), wc = massToCanonical(w);
+  /* PAQUETE 722 (puntos 3 y 4): peso y estatura se juzgan en
+     canónico, convertidos desde la unidad elegida en el campo. */
+  const w = num(E684.weight), wc = massToCanonicalIn(w, E684.wUnit);
   if (!(w > 0) || !(wc >= 20 && wc <= 400)) return false;
-  const h = num(E684.height); if (!(h >= 50 && h <= 250)) return false;
-  const by = parseInt(E684.year, 10), maxY = new Date().getFullYear() - 18;
-  if (!Number.isInteger(by) || by < 1900 || by > maxY) return false;
+  const hc = heightToCanonicalIn(num(E684.height), E684.hUnit); if (!(hc >= 50 && hc <= 250)) return false;
+  /* PAQUETE 722 (punto 5): lo fundamental del nacimiento es
+     ahora la FECHA COMPLETA — el año que esta guarda siempre
+     exigió se deriva de ella y su rango va dentro de
+     e684BirthOk. La guarda sigue sin Saltar en cuerpo/datos
+     en todas las rutas (el pintor no lo ofrece). */
+  if (!e684BirthOk()) return false;
   return true;
 }
 async function e684Next() {
@@ -61974,6 +62132,33 @@ function e684Bind(body) {
   qa('[data-e684-act]').forEach(b => b.onclick = () => { E684.act = Number(b.dataset.e684Act); e684Paint(); });
   qa('[data-e684-focus]').forEach(b => b.onclick = () => { E684.focus = b.dataset.e684Focus; e684Paint(); });
   qa('[data-e684-sex]').forEach(b => b.onclick = () => { E684.sex = b.dataset.e684Sex; e684Paint(); });
+  /* PAQUETE 722 (puntos 3 y 4): los selectores de unidad del
+     cuerpo. Al cambiar, el número MOSTRADO se convierte a la
+     nueva unidad (el dato no cambia, solo su lectura) y la
+     pantalla repinta con la «sel» en la elegida. Si el campo
+     conservaba la precarga interna intacta, la precarga
+     SIGUE a la conversión: cambiar de unidad no es editar el
+     peso, y la corrección de deriva de la 721 queda intacta. */
+  qa('[data-e684-wunit]').forEach(b => b.onclick = () => {
+    const nu = b.dataset.e684Wunit; if (nu === E684.wUnit) return;
+    const wEl = $('e684-w'); const cur = wEl ? wEl.value : E684.weight;
+    const intacto = E684.weightPreload != null && String(cur) === E684.weightPreload && E684.wUnit === E684.weightPreloadUnit;
+    E684.weight = String(cur || '').trim() === '' ? '' : String(uRound1(massFromCanonicalIn(massToCanonicalIn(num(cur), E684.wUnit), nu)));
+    if (intacto) { E684.weightPreload = E684.weight; E684.weightPreloadUnit = nu; }
+    E684.wUnit = nu; e684Paint();
+  });
+  qa('[data-e684-hunit]').forEach(b => b.onclick = () => {
+    const nu = b.dataset.e684Hunit; if (nu === E684.hUnit) return;
+    const hEl = $('e684-h'); const cur = hEl ? hEl.value : E684.height;
+    E684.height = String(cur || '').trim() === '' ? '' : String(uRound1(heightFromCanonicalIn(heightToCanonicalIn(num(cur), E684.hUnit), nu)));
+    E684.hUnit = nu; e684Paint();
+  });
+  /* PAQUETE 722 (punto 5): los tres selectores del nacimiento
+     vuelcan su valor al estado al cambiar (sin repintar; el
+     año derivado se cosecha también al avanzar). */
+  const bd722 = q('#e684-bd'); if (bd722) bd722.onchange = () => { E684.bDay = bd722.value; };
+  const bm722 = q('#e684-bm'); if (bm722) bm722.onchange = () => { E684.bMonth = bm722.value; };
+  const by722 = q('#e684-byr'); if (by722) by722.onchange = () => { E684.bYear = by722.value; E684.year = by722.value; };
   qa('[data-e684-day]').forEach(b => b.onclick = () => {
     /* PAQUETE 685 (C4): alternar EN EL SITIO, sin repintar (la
        clase viva de cada pantalla: «sel» en días-y-equipo, «on»
