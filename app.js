@@ -42640,6 +42640,7 @@ function sessViewSet(v) {
 }
 function sessPillTick() {
   const pill = $('sess-pill'); if (!pill) return;
+  try { saveqApplyPending(); } catch {}   /* 711: si un guardado de rutina aprobado espera y su día ya consta cerrado, se aplica en este latido */
   const run = sessRunning();
   if (!run) { pill.style.display = 'none'; const b0 = $('sess-bar'); if (b0) b0.style.display = 'none'; const f0 = $('sess-full'); if (f0) f0.style.display = 'none'; document.body.classList.remove('sess-on', 'sess-view-pill', 'sess-view-bar', 'sess-view-full'); try { stuLiveStripSync(); } catch {} try { tfabSync(); } catch {} try { smsgBubbleSync(); } catch {}   /* AUTH-736: sin sesión, el disco vuelve a su sitio base y sus seguidores se re-miden */
     SESS_VIEW = 'pill'; SESS_BORN_FULL = false; SESS_BAR_SIG = ''; SESS_FULL_SIG = ''; try { moveTick(null); } catch {} try { sessAudioStop(); } catch {} SESS_PILL_SIG = ''; return; }
@@ -45435,7 +45436,17 @@ function sessFullSync(run) {
        (sessCelebWarnHTML, AUTH-627); resuelto el cardio,
        la celebración de siempre. Línea de composición
        declarada en el informe del paquete teleprompter. */
-    const celebBlk = endPending ? (endWarn ? sessCelebWarnHTML() : sessTpHTML(dc)) : sessCelebHTML();
+    /* 711: la pregunta «Guardar la rutina de hoy» manda
+       sobre la celebración — mientras espera respuesta, su
+       bloque ocupa la ranura de la celebración y ni el
+       título de completado, ni el anuncio de progresión, ni
+       la pregunta de cardio/el cierre se pintan; al
+       responder, la composición vuelve a ser la de siempre.
+       Con el cardio final pendiente no hay celebración que
+       adelantar: la pregunta espera a que se resuelva. */
+    const saveqMode = endPending ? null : saveqEval(dc);
+    const saveqPending = !!saveqMode && SESS_SAVEQ === '';
+    const celebBlk = saveqPending ? saveqQuestionHTML(saveqMode) : (endPending ? (endWarn ? sessCelebWarnHTML() : sessTpHTML(dc)) : sessCelebHTML());
     /* LA VOZ DEL BOCADILLO (paquete «voz de la mascota»,
        2026-12-04): al entrar el aviso de los 30 s o la
        celebración en la composición, la mascota dice el
@@ -45443,8 +45454,10 @@ function sessFullSync(run) {
        (mascotSay lleva la marca y las reglas de
        convivencia); el teleprompter no es un bocadillo y
        no gana voz aquí. */
-    if (endPending && endWarn) { try { mascotSay('warn30|' + dc.plan.id + '|' + todayISO() + '|' + eT, t('sess.celebWarn30')); } catch {} }
-    else if (!endPending) { try { mascotSay('daydone|' + dc.plan.id + '|' + todayISO(), t('sess.dayDone')); } catch {} }
+    if (!saveqPending) {
+      if (endPending && endWarn) { try { mascotSay('warn30|' + dc.plan.id + '|' + todayISO() + '|' + eT, t('sess.celebWarn30')); } catch {} }
+      else if (!endPending) { try { mascotSay('daydone|' + dc.plan.id + '|' + todayISO(), t('sess.dayDone')); } catch {} }
+    }
     /* VISTA EN UNA PANTALLA · L3: título y resumen del cierre
        en UNA línea («🎉 Día completado · 2 de 2 · 00:00:11»);
        el resumen conserva su clase y su reloj (la copia de
@@ -45452,9 +45465,9 @@ function sessFullSync(run) {
        con el cardio pendiente, la línea del resumen queda
        como estaba — ahí no hay título que fundir. */
     const doneSumIn = `${esc(t('sess.dayDoneSum', { n: doneD, m: totD }))} · <span class="sf-done-clock">00:00:00</span>`;
-    const doneTitle = endPending ? '' : `<div class="sf-done-title">🎉 ${esc(t('sess.dayDone'))} · <span class="sf-done-sum">${doneSumIn}</span></div>`;
-    const doneBlk = `<div class="sf-done">${doneTitle}${endPending ? `<div class="sf-done-sum">${doneSumIn}</div>` : ''}${celebBlk}${progAnn}${doneInner}</div>`;
-    sig = ['fdone', dc.di, totalD, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, SESS_DONE_FORM ? 'F' : 'f', 'K' + (SESS_DONE_CARDIO || '-') + (cardioValid ? 'V' : 'v'), 'CE' + sessCStageSig(dc.plan.id, eT) + '/' + (SESS_CSTAGE_END_DONE || '-'), 'P' + pctD, 'CC' + (endPending ? (endWarn ? 'W' : 'P') : 'R'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'PG' + progCloseKeys(dc).join(','), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l')].join('|');   /* VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */   /* CC: la puerta de la ranura tras el cardio — pendiente con teleprompter (P) / ventana del aviso de 30 s (W) / resuelta con celebración (R): entrar en los últimos 30 s o resolver el cardio repinta una vez */   /* AUTH-540 */   /* CAND-523: la etapa final (su punto, su máquina, sus minutos y la fase de su cuenta) entra en la firma · AUTH-526: el % fino también — cuando la etapa se marca hecha, la barra repinta a su valor */
+    const doneTitle = saveqPending ? '' : (endPending ? '' : `<div class="sf-done-title">🎉 ${esc(t('sess.dayDone'))} · <span class="sf-done-sum">${doneSumIn}</span></div>`);
+    const doneBlk = `<div class="sf-done">${doneTitle}${endPending || saveqPending ? `<div class="sf-done-sum">${doneSumIn}</div>` : ''}${celebBlk}${saveqPending ? '' : progAnn}${saveqPending ? '' : doneInner}</div>`;
+    sig = ['fdone', dc.di, totalD, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, SESS_DONE_FORM ? 'F' : 'f', 'K' + (SESS_DONE_CARDIO || '-') + (cardioValid ? 'V' : 'v'), 'CE' + sessCStageSig(dc.plan.id, eT) + '/' + (SESS_CSTAGE_END_DONE || '-'), 'P' + pctD, 'CC' + (endPending ? (endWarn ? 'W' : 'P') : 'R'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'PG' + progCloseKeys(dc).join(','), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l'), 'SQ' + (saveqPending ? 'Q' : (saveqMode ? SESS_SAVEQ : '-'))].join('|');   /* VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */   /* SQ (711): la pregunta de guardar la rutina — pendiente (Q) o ya respondida — repinta el bloque al cambiar */   /* CC: la puerta de la ranura tras el cardio — pendiente con teleprompter (P) / ventana del aviso de 30 s (W) / resuelta con celebración (R): entrar en los últimos 30 s o resolver el cardio repinta una vez */   /* AUTH-540 */   /* CAND-523: la etapa final (su punto, su máquina, sus minutos y la fase de su cuenta) entra en la firma · AUTH-526: el % fino también — cuando la etapa se marca hecha, la barra repinta a su valor */
     if (!SESS_FULL_SIG.startsWith('fdone')) sessDayDoneHook(dc);   /* AUTH-507: la celebración se engancha a la ENTRADA en el estado, no a cada latido */
     html = `<div class="sf-col"><div class="sf-body">${headDone}${clockBlk}${franjaDone}${msgBlk}${sessReflHTML()}${doneBlk}</div>${minBtn}</div>`;
   } else if (sessCStageWarmT(run.planId)) {
@@ -46124,6 +46137,28 @@ function sessPanelWire(el, surface) {
           sessDoneCardioSheetOpen(planY, SESS_DONE_CARDIO_T);
         } catch {}
       }
+      try { sessPillTick(); } catch {}
+      return;
+    }
+    const sqno = ev.target.closest ? ev.target.closest('[data-saveq-no]') : null;
+    if (sqno) {
+      /* 711 · NO A «GUARDAR LA RUTINA DE HOY»: el plan
+         queda como estaba y la celebración sigue su curso
+         normal en el siguiente latido. */
+      SESS_SAVEQ = 'no';
+      try { sessPillTick(); } catch {}
+      return;
+    }
+    const sqyes = ev.target.closest ? ev.target.closest('[data-saveq-yes]') : null;
+    if (sqyes) {
+      /* 711 · SÍ: con plan propio, el guardado queda
+         pendiente y se aplica cuando el día conste cerrado
+         (saveqApplyPending); con plan de entrenador, la
+         rutina viaja como sugerencia por el chat de la
+         casa (saveqAnswerYes). */
+      let dcQ = null;
+      try { dcQ = sessDayCompleteState(sessRunning()); } catch {}
+      if (dcQ && dcQ.plan) { try { saveqAnswerYes(dcQ); } catch {} }
       try { sessPillTick(); } catch {}
       return;
     }
@@ -46832,6 +46867,207 @@ function sessTpTick() {
 let SESS_DONE_CARDIO = '';
 let SESS_DONE_CARDIO_KEY = '';
 let SESS_DONE_CARDIO_T = '';
+/* ═══ 711 · «GUARDAR LA RUTINA DE HOY» (orden directa de
+   Ronald, 2026-12-10; registro PAQUETE-711-GUARDAR-RUTINA-HOY.md):
+   al completarse el día, ANTES de la celebración (la ranura
+   de sessCelebHTML en la rama fdone de sessFullSync), la app
+   pregunta si la rutina de hoy — tal como quedó ejecutada —
+   se guarda. SOLO pregunta cuando lo ejecutado DIFIERE del
+   plan (saveqDiffers) y según el alcance (saveqScope):
+   · plan propio → «¿Deseas guardar permanentemente esta
+     rutina de hoy?» Sí/No. El Sí NO escribe en el momento:
+     deja el guardado PENDIENTE y lo aplica saveqApplyPending
+     cuando el día ya consta cerrado y guardado — después de
+     trainCloseConfirm, que así escribe el registro con sus
+     marcas de cambio intactas (historial sin cambios) — por
+     la vía canónica de guardado de planes (§6.4: instantánea
+     previa + setDoc de days con merge, la de execWeekApply).
+   · plan de entrenador (autoría ajena) o alumno CON
+     entrenador asignado → no puede guardar en el plan: se
+     ofrece ENVIAR la rutina de hoy como sugerencia por el
+     chat de la casa (chatSendCore, el hilo propio
+     alumno↔entrenador de la 647); el plan no cambia. Sin
+     canal de chat (sin entrenador vinculado) no hay pregunta.
+   · retos (genSource.kind de CHAL_REALIGN_KINDS), el día
+     suelto y los planes ajenos → la pregunta no existe.
+   LA DIFERENCIA se mide contra lo PRESENTADO al nacer el
+   día (trainDefaultSetsHist: el esquema del plan con la
+   precarga de la última vez de la 702): aceptar lo
+   presentado y marcar, sin tocar nada, no pregunta nunca —
+   sin falsos positivos. El calentamiento (warmupSets) no
+   cuenta: vive aparte y nunca entra en la rutina, como en
+   el registro. Si la persona no responde, la pregunta sigue
+   ahí al volver al panel y nada se guarda sin su Sí; el
+   estado de la respuesta vive en memoria, como
+   SESS_DONE_CARDIO. ═══ */
+let SESS_SAVEQ = '';
+let SESS_SAVEQ_KEY = '';
+const SAVEQ_LS_KEY = 'ronbofit-saveq711';
+function saveqIdent(ex) { return ex && ex.exerciseId ? 'id:' + ex.exerciseId : 'nm:' + String((ex && ex.name) || '').trim().toLowerCase(); }
+function saveqNum(v) { const s = String(v == null ? '' : v).trim(); if (!s) return null; const n = Number(s); return isFinite(n) ? n : null; }
+function saveqRepsEq(a, b) { const na = saveqNum(a), nb = saveqNum(b); if (na != null && nb != null) return na === nb; return String(a == null ? '' : a).trim() === String(b == null ? '' : b).trim(); }
+function saveqScope(plan) {
+  if (!plan || plan.__loose || plan.isSnapshot) return null;
+  const kind = plan.genSource && plan.genSource.kind;
+  if (kind && typeof CHAL_REALIGN_KINDS !== 'undefined' && CHAL_REALIGN_KINDS.includes(kind)) return null;
+  const me = (typeof auth !== 'undefined' && auth && auth.currentUser) ? auth.currentUser.uid : '';
+  if (!me || plan.clientUid !== me) return null;
+  const trainerUid = chatMyTrainerUid();
+  if ((plan.createdBy && plan.createdBy !== me) || trainerUid) return trainerUid ? 'trainer' : null;
+  return 'own';
+}
+function saveqWorkedSets(c) { return (c && Array.isArray(c.sets)) ? c.sets.filter(s => s && s.pend !== true) : []; }
+function saveqDiffers(plan, di, checks) {
+  const day = (plan.days || [])[di]; if (!day) return false;
+  const base = day.exercises || [];
+  const eff = trainEffectiveList(plan, di);
+  if (eff.length !== base.length) return true;
+  for (let i = 0; i < eff.length; i++) { if (saveqIdent(eff[i].ex) !== saveqIdent(base[i])) return true; }
+  for (let i = 0; i < eff.length; i++) {
+    const worked = saveqWorkedSets((checks || {})[di + ':' + i]);
+    if (!worked.length) continue;
+    const presented = trainDefaultSetsHist(eff[i].ex);
+    if (worked.length !== presented.length) return true;
+    for (let si = 0; si < worked.length; si++) {
+      const w = worked[si], p = presented[si] || {};
+      const wr = String(w.repsDone == null ? '' : w.repsDone).trim();
+      if (wr !== '') {
+        const br = String(p.repsDone == null ? '' : p.repsDone).trim() || String(p.repsPlanned == null ? '' : p.repsPlanned).trim();
+        if (!saveqRepsEq(wr, br)) return true;
+      }
+      const wl = String(w.loadVal == null ? '' : w.loadVal).trim();
+      if (wl !== '') {
+        const nw = saveqNum(wl), nb = saveqNum(p.loadVal);
+        if (nw == null || nb == null || Math.abs(nw - nb) > 0.001) return true;
+      }
+    }
+  }
+  return false;
+}
+function saveqEval(dc) {
+  const plan = dc && dc.plan, di = dc ? dc.di : -1;
+  if (!plan || di == null || di < 0) return null;
+  const k = plan.id + '|' + todayISO() + '|' + di;
+  if (SESS_SAVEQ_KEY !== k) { SESS_SAVEQ_KEY = k; SESS_SAVEQ = ''; }
+  const mode = saveqScope(plan);
+  if (!mode) return null;
+  return saveqDiffers(plan, di, dc.checks || {}) ? mode : null;
+}
+function saveqQuestionHTML(mode) {
+  const q = mode === 'trainer' ? t('saveq.qTrainer') : t('saveq.qOwn');
+  const yes = mode === 'trainer' ? t('saveq.send') : t('train.start.yes');
+  return `<div class="sf-done-cardio"><div class="sf-done-q">${esc(q)}</div><div class="sf-btnrow"><button type="button" class="sf-btn ini" data-saveq-yes="1">${esc(yes)}</button><button type="button" class="sf-btn fin" data-saveq-no="1">${esc(t('train.start.no'))}</button></div></div>`;
+}
+/* El esquema ejecutado de un ejercicio (series · reps ·
+   carga), con la convención del registro: filas no
+   pendientes; reps uniformes o rango mín–máx; la carga solo
+   manda si es UNA sola en todas las series con dato. */
+function saveqSchemeOf(ex, c) {
+  const worked = saveqWorkedSets(c);
+  const out = { nSets: worked.length || (Number(ex && ex.sets) || 0), repsTxt: '', loadNum: null };
+  if (!worked.length) return out;
+  const reps = worked.map(s => String(s.repsDone == null ? '' : s.repsDone).trim()).filter(x => x !== '');
+  if (reps.length) {
+    const nums = reps.map(saveqNum);
+    if (nums.every(n => n != null)) { const mn = Math.min.apply(null, nums), mx = Math.max.apply(null, nums); out.repsTxt = mn === mx ? String(mn) : mn + '-' + mx; }
+    else if (reps.every(r => r === reps[0])) out.repsTxt = reps[0];
+  }
+  const loads = worked.map(s => saveqNum(s.loadVal)).filter(n => n != null);
+  if (loads.length && loads.every(n => Math.abs(n - loads[0]) <= 0.001)) out.loadNum = loads[0];
+  return out;
+}
+function saveqBuildDays(plan, di, checks) {
+  const srcDays = plan.days || [];
+  if (!srcDays[di]) return null;
+  const days = JSON.parse(JSON.stringify(srcDays));
+  const eff = trainEffectiveList(plan, di);
+  days[di].exercises = eff.map((it, i) => {
+    const ex = it.ex || {};
+    let out;
+    if (it.kind === 'plan' && srcDays[di].exercises && srcDays[di].exercises[it.slot]) {
+      out = JSON.parse(JSON.stringify(srcDays[di].exercises[it.slot]));
+    } else {
+      out = {};
+      if (ex.exerciseId) out.exerciseId = ex.exerciseId;
+      if (ex.name) out.name = ex.name;
+      if (ex.sets != null && ex.sets !== '') out.sets = ex.sets;
+      if (ex.reps != null && ex.reps !== '') out.reps = ex.reps;
+      if (Number.isInteger(ex.variantIndex)) out.variantIndex = ex.variantIndex;
+      if (ex.method) out.method = ex.method;
+      if (typeof ex.dictLoad === 'number' && ex.dictLoad > 0) { out.dictLoad = ex.dictLoad; out.dictLoadUnit = ex.dictLoadUnit === 'lb' ? 'lb' : 'kg'; }
+      if (ex.note) out.note = ex.note;
+    }
+    const c = (checks || {})[di + ':' + i];
+    const worked = saveqWorkedSets(c);
+    if (worked.length) {
+      const sch = saveqSchemeOf(ex, c);
+      out.sets = String(worked.length);
+      if (sch.repsTxt) out.reps = sch.repsTxt;
+      if (sch.loadNum != null) { out.dictLoad = uRound1(sch.loadNum); out.dictLoadUnit = UNIT_PREFS.mass; }
+    }
+    return out;
+  });
+  return days;
+}
+function saveqSuggestionText(plan, di, checks) {
+  const day = (plan.days || [])[di] || {};
+  const label = day.label || t('planb.dayLabel', { n: di + 1 });
+  const lines = [t('saveq.suggHead', { day: label })];
+  trainEffectiveList(plan, di).forEach((it, i) => {
+    const ex = it.ex || {};
+    const nm = trainExName(ex) || ex.name || '';
+    if (!nm) return;
+    const sch = saveqSchemeOf(ex, (checks || {})[di + ':' + i]);
+    let line = '• ' + nm;
+    if (sch.nSets) line += ' — ' + sch.nSets + ' × ' + (sch.repsTxt || ex.reps || '');
+    if (sch.loadNum != null) line += ' · ' + sch.loadNum + ' ' + UNIT_PREFS.mass;
+    lines.push(line);
+  });
+  return lines.join('\n');
+}
+async function saveqAnswerYes(dc) {
+  const mode = saveqScope(dc.plan);
+  if (!mode) { SESS_SAVEQ = 'no'; try { sessPillTick(); } catch {} return; }
+  if (mode === 'own') {
+    const days = saveqBuildDays(dc.plan, dc.di, dc.checks || {});
+    if (days) { try { localStorage.setItem(SAVEQ_LS_KEY, JSON.stringify({ planId: dc.plan.id, date: todayISO(), di: dc.di, days })); } catch {} }
+    SESS_SAVEQ = 'yes';
+    try { saveqApplyPending(); } catch {}
+  } else {
+    let sent = false;
+    try { sent = await chatSendCore(auth.currentUser.uid, chatMyTrainerUid(), (typeof CHAT !== 'undefined' && CHAT && CHAT.loaded) ? CHAT.thread : null, saveqSuggestionText(dc.plan, dc.di, dc.checks || {}), true); }
+    catch (e) { try { failToast(e); } catch {} }
+    if (sent) { SESS_SAVEQ = 'sent'; try { toast(t('saveq.sentToast')); } catch {} }
+  }
+  try { sessPillTick(); } catch {}
+}
+let SAVEQ_APPLYING = false;
+async function saveqApplyPending() {
+  if (SAVEQ_APPLYING) return;
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem(SAVEQ_LS_KEY) || 'null'); } catch {}
+  if (!p || !p.planId || !Array.isArray(p.days)) return;
+  const logged = (typeof TRAIN_CLOSED_MARK !== 'undefined' && TRAIN_CLOSED_MARK[trainCloseKey(p.planId, p.di)])
+    || (typeof MY_LOGS !== 'undefined' && Array.isArray(MY_LOGS) && MY_LOGS.some(l => l && l.planId === p.planId && l.date === p.date && Number(l.dayIndex) === Number(p.di)));
+  if (!logged) {
+    if (p.date && p.date < todayISO()) { try { localStorage.removeItem(SAVEQ_LS_KEY); } catch {} }
+    return;
+  }
+  SAVEQ_APPLYING = true;
+  try {
+    const ref = doc(db, 'training_plans', p.planId);
+    const prev = await getDoc(ref);
+    if (prev.exists()) {
+      await addDoc(collection(db, 'training_plans'), { ...prev.data(), isSnapshot: true, sourcePlanId: p.planId, snapshotAt: serverTimestamp(), active: false });
+      await setDoc(ref, { days: p.days, updatedAt: serverTimestamp() }, { merge: true });
+      if (typeof MY_PLAN !== 'undefined' && MY_PLAN && MY_PLAN.id === p.planId) MY_PLAN['days'] = p['days'];
+    }
+    try { localStorage.removeItem(SAVEQ_LS_KEY); } catch {}
+    try { toast(t('saveq.savedToast')); } catch {}
+    try { loadMyTraining(); } catch {}
+  } catch (e) { /* queda pendiente: el siguiente latido lo reintenta */ }
+  SAVEQ_APPLYING = false;
+}
 /* ¿El borrador de cardio de hoy contiene alguna entrada
    válida? (la puerta 2b del plan: el calentamiento hecho o
    cualquier añadido con máquina y minutos — la vista de
