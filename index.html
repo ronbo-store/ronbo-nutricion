@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261204-ventana">
+<link rel="stylesheet" href="styles.css?v=20261204-qr">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -329,6 +329,29 @@
        únicamente con la pestaña «Mi registro» activa. Su
        cableado vive en la cola de renderWeightCard. -->
   <button type="button" class="weight-log-line" id="weight-log-line" style="display:none"><span class="wll-ico" aria-hidden="true">⚖️</span><span class="wll-txt" data-i18n="wcard.log">Log my weight</span><span class="wll-chev" aria-hidden="true">›</span></button>
+
+  <!-- Bloque del código QR de registro (QR-REGISTRO, orden
+       expresa de Ronald 2026-12-04): vive en el flujo común de
+       #app-view, tras la línea de peso, y como la tarjeta de
+       metas se muestra SOLO en Inicio (qrRegCardSync en app.js,
+       gancho en switchTab) — para TODA cuenta y rol que ve
+       Inicio. A diferencia de la regla de la casa de nacer
+       plegado, este bloque nace DESPLEGADO y permanece visible:
+       es la orden literal de Ronald y prima sobre la regla. El
+       QR es una imagen servida de la app (assets/qr-registro.png,
+       patrón de assets de la 679) que codifica
+       https://fit.ronbo.store/?registro=1 — el enlace profundo
+       que abre DIRECTO el formulario de registro (el parámetro
+       ?registro=1 lo captura captureSignupLinks y lo consume
+       registroLinkApply al mostrarse la puerta sin sesión). La
+       línea invita a quien ya tiene cuenta a MOSTRAR el código
+       a otra persona para que se registre. Sin caras ni la
+       palabra prohibida. -->
+  <div class="qrreg-card" id="qrreg-card" style="display:none">
+    <p class="qrreg-txt" data-i18n="qrreg.invite">Show this code to anyone you want to invite: scanning it takes them straight to sign-up.</p>
+    <img class="qrreg-img" src="assets/qr-registro.png" data-i18n-alt="qrreg.alt" alt="Sign-up QR code">
+    <p class="qrreg-url">fit.ronbo.store</p>
+  </div>
 
   <!-- Botón redondo flotante del cronómetro deportivo (arriba a la
        derecha, familia de la llamita): sustituye a la pastilla de la
@@ -4078,7 +4101,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261204-ventana"></script>
+<script type="module" src="app.js?v=20261204-qr"></script>
 
 </body>
 </html>

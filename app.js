@@ -7172,6 +7172,9 @@ async function authStateEntry(user) {
     /* AUTH-549: con el enlace del reto en la URL, la portada del
        carrusel se ve SIN cuenta, sobre la pantalla de acceso. */
     try { retoCoverMaybeShow(); } catch {}
+    /* QR-REGISTRO: la puerta sin sesión consume el enlace del
+       código QR de registro y abre directo el formulario. */
+    try { registroLinkApply(); } catch {}
     $('auth-view').style.display = '';
     $('app-view').style.display = 'none';
     $('actions-dock').style.display = 'none';
@@ -25945,6 +25948,15 @@ function captureSignupLinks() {
        sección donde sube sus fotos. Solo se acepta el valor exacto
        «1»; cualquier otro valor se ignora y no se captura nada. */
     if (q.get('fotos') === '1') { try { sessionStorage.setItem('rf-link-fotos', '1'); } catch {} captured = true; }
+    /* QR-REGISTRO (orden de Ronald 2026-12-04): el enlace del
+       código QR de registro (?registro=1) se captura con el MISMO
+       patrón — solo el valor exacto «1» — y sobrevive en
+       sessionStorage hasta que la pantalla de acceso SIN sesión
+       lo consume una sola vez (registroLinkApply) abriendo
+       directo el formulario de registro. Sin este parámetro NO
+       existía forma de caer directo en el registro: la puerta
+       abría siempre en «Entrar». */
+    if (q.get('registro') === '1') { try { sessionStorage.setItem('rf-link-registro', '1'); } catch {} captured = true; }
     /* D5 (punto 106): el enlace del aviso de la base (?base=peso|
        datos|privado|objetivo) se captura con el MISMO patrón: solo
        el conjunto cerrado de pasos; sobrevive al inicio de sesión
@@ -26024,6 +26036,22 @@ function signupStoredLink(kind) {
 function signupClearLink(kind) {
   try { sessionStorage.removeItem('rf-link-' + kind); } catch {}
 }
+function registroLinkApply() {
+  /* QR-REGISTRO: si el enlace del código QR (?registro=1) espera
+     en sessionStorage, la pantalla de acceso abre DIRECTA en el
+     formulario de registro — el mismo gesto que tocar la pestaña
+     «Crear cuenta», con su carga del directorio de entrenadores —
+     y el enlace se consume: no vuelve a saltar en esta pestaña.
+     Solo lo invoca la rama SIN sesión al mostrar la puerta; con
+     sesión abierta la puerta de enlaces lo descarta en silencio
+     (quien escanea ya tiene cuenta: cae en la app, como debe). */
+  try {
+    if (sessionStorage.getItem('rf-link-registro') !== '1') return;
+    sessionStorage.removeItem('rf-link-registro');
+    const tb = $('tab-register');
+    if (tb) tb.click();
+  } catch {}
+}
 function signupPaintConfirmHint() {
   /* AUTH-070: aviso PERSISTENTE en la pantalla de acceso cuando un
      enlace de confirmación espera sesión: sin sesión la puerta no
@@ -26047,6 +26075,9 @@ async function signupLinkDoor(user) {
   try {
     if (!user) return out;
     captureSignupLinks();
+    /* QR-REGISTRO: con sesión abierta, el enlace del QR de
+       registro se descarta — la persona ya tiene cuenta. */
+    try { sessionStorage.removeItem('rf-link-registro'); } catch {}
     const cl = signupStoredLink('confirm');
     if (cl) {
       if (cl.uid !== user.uid) { toast(t('signup.confirmWrong'), true); signupClearLink('confirm'); }
@@ -73782,6 +73813,7 @@ function switchTab(name) {
   try { asstFabSync(name); } catch {}
   try { goalsCardSync(name); } catch {}
   try { weightCardSync(name); } catch {}
+  try { qrRegCardSync(name); } catch {}
   const __navY = NAV_PILL_SCROLL[name];
   if (typeof __navY === 'number' && __navY > 0) { try { window.scrollTo(0, __navY); } catch {} }
   /* AUTH-595: al salir de «Mi perfil», sus pantallas propias se
@@ -75379,6 +75411,18 @@ function weightChartSVG(data) {
    plegado en cada arranque, como los demás pliegues de la
    casa (AUTH-452). */
 function weightCardSync(tabName) { const c = $('weight-log-line'); if (c) c.style.display = (tabName === 'track') ? '' : 'none'; }
+/* QR-REGISTRO (orden de Ronald 2026-12-04): el bloque del código
+   QR de registro (#qrreg-card) vive en el flujo común de
+   #app-view, junto a la tarjeta de metas y la línea de peso, y
+   como ellas se muestra SOLO en Inicio — pero, a diferencia de
+   los bloques que nacen plegados, este nace DESPLEGADO y
+   permanece visible: es orden expresa de Ronald («visible
+   permanentemente en el home para todos») y prima sobre la
+   regla de la casa de nacer plegado. No lleva estado ni se
+   pliega: es una imagen servida de la app (assets/qr-registro.png,
+   que codifica https://fit.ronbo.store/?registro=1) con su línea
+   de invitación a MOSTRARLO a otra persona. */
+function qrRegCardSync(tabName) { const c = $('qrreg-card'); if (c) c.style.display = (tabName === 'track') ? '' : 'none'; }
 let MPW_OPEN = false;
 /* AUTH-569 (programa «Plegar todo» nº 7): en Medidas, la gráfica y la
    tabla completa de pesajes viven tras la línea «Historial completo»;
