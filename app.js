@@ -5904,9 +5904,12 @@ $('tab-login').onclick = () => {
 $('tab-register').onclick = () => {
   /* PAQUETE 684 (§7): «Crear cuenta» abre el CARRUSEL de entrada;
      el formulario de 2 pasos deja de ser la entrada (sus
-     validaciones viven ahora en los pasos del carrusel). */
+     validaciones viven ahora en los pasos del carrusel).
+     PAQUETE 724: la entrada pasa al carrusel REDISEÑADO
+     (e724OpenDirect abre en la Bienvenida, la primera pantalla
+     aprobada, con el selector de idioma del ADDENDUM 1). */
   loadTrainerDirectory();
-  e684OpenDirect();
+  e724OpenDirect();
 };
 /* Directorio de entrenadores para el registro: documento único
    trainer_directory/current { trainers: [{uid, name}] } que el
@@ -6789,6 +6792,11 @@ async function regCreateAccount(pd, opts684) {
       trainerUid: trainerChoice || null,
       assignmentStatus: trainerChoice ? 'assigned' : 'waiting',
       ...purposeData,
+      /* PAQUETE 724 (conciliación 2): el registro multi-rol del
+         rediseño viaja en el lote de nacimiento (la creación de
+         users no es lista blanca de campos; ver el informe de
+         diseño §5 — delta de reglas CERO). */
+      ...(pd.extraBirth && typeof pd.extraBirth === 'object' ? pd.extraBirth : {}),
       /* Sin goals al nacer (decisión de Ronald, 2026-10-20): las metas
          las fija el entrenador; la cuenta nueva no trae ninguna. */
       acceptedTerms: true, termsVersion: TERMS_VERSION, termsAcceptedAt: serverTimestamp(),
@@ -7356,6 +7364,10 @@ async function authStateEntry(user) {
      propósito se le pide UNA sola vez al entrar (sin bloquear). */
   try { purposeMaybeAsk(); } catch {}
   try { wizMaybeAutoOpen(); } catch {}
+  /* PAQUETE 724: el Carrusel 2 se ofrece en la primera entrada
+     de las cuentas nacidas con el rediseño (si el asistente de
+     base abrió su ventana, esta oferta cede y espera). */
+  try { if (!(typeof WIZ !== 'undefined' && WIZ)) e724C2MaybeOpen(); } catch {}
   /* L-5 (AUTH-554): con la sesión CONFIRMADA, la cola de
      escrituras conservada de una vida provisional anterior se
      libera aquí (en provisional, gateFlush no hace nada y la
@@ -60123,7 +60135,7 @@ function r21ViewAct(act) {
     R21V = null; if (R21) r21Paint(); return; }
   if (act === 'start') { R21V = null; r21Open('retos'); return; }
   if (act === 'elegir') { /* AUTH-687: la entrada desde la página del programa es el carrusel de la 684. */
-    R21V = null; try { r21Close(); } catch {} try { e684OpenInternal('plan21'); } catch {} return; }
+    R21V = null; try { r21Close(); } catch {} try { e724OpenInternal('plan21'); } catch {} return; }
   if (act === 'myplan') {
     R21V = null;
     try { r21Close(); } catch {}
@@ -60502,14 +60514,10 @@ function retoCoverMaybeShow() {
      portada con la estructura única (Elegir / Saber más) en el
      contenedor del carrusel de entrada. */
   if (!lk || !e684RetoOf(lk.id)) return;
-  E684 = e684Fresh('reto', lk.id);
-  E684.de = lk.de || '';
-  if (lk.id === 'plan-21' && lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && E684) E684.de = uid; }); } catch {} }
-  E684.steps = e684StepsRetoNew();
-  const r = e684RetoOf(lk.id);
-  E684.mins = r.mins;
-  if (r.daily) { for (const d of WIZ_DAY_ORDER) E684.days.add(d); }
-  e684Show(); e684Paint();
+  /* PAQUETE 724: la portada del reto pasa al carrusel
+     rediseñado (la cuenta nace DENTRO del reto). */
+  e724OpenReto(lk.id, { de: lk.de || '' });
+  if (lk.id === 'plan-21' && lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && E724) E724.de = uid; }); } catch {} }
 }
 async function retoLinkApply() {
   if (!auth.currentUser) return;
@@ -60525,7 +60533,7 @@ async function retoLinkApply() {
   /* PAQUETE 684 (§2.1/§4.4): con la sesión abierta la app DETECTA
      a la persona — sin portada de venta ni pregunta — y entra al
      chequeo fresco del reto en el carrusel único (cualquier reto). */
-  if (e684RetoOf(lk.id)) { e684OpenInternal(e684RetoOf(lk.id).chalKey, lk.id); return; }
+  if (e684RetoOf(lk.id)) { e724OpenInternal(e684RetoOf(lk.id).chalKey, lk.id); return; }
   let stage = null;
   try { stage = sessionStorage.getItem('rf-reto-stage'); if (stage) sessionStorage.removeItem('rf-reto-stage'); } catch {}
   r21Open('link', { skipCover: stage === 'datos', de: lk.de || '' });
@@ -61260,6 +61268,1560 @@ async function plan21SetsEnsure(plan, logs) {
    las formas que la app ya escribe hoy; sin campos raíz nuevos
    en users/{uid} y sin colecciones nuevas.
    ════════════════════════════════════════════════════════════════ */
+/* ════════════════════════════════════════════════════════════════
+   PAQUETE 724 — CARRUSEL ÚNICO REDISEÑADO (registro y primera
+   entrada), aprobado por Ronald el 2026-12-14 («Doy por aprobado
+   el proceso de registro y sus ramas por ahora; ejecútalos»).
+   Especificación: diseno-carrusel-unico-2026-12-13/NOTAS-DICTADO.md
+   y las maquetas de maqueta-722/ (rama-para-mi 21 · rama-entrenador
+   13 · rama-coach 13 · ruta-reto 8 · ruta-reto-registrados 5).
+
+   Arquitectura: módulo NUEVO (E724) con flotante propio
+   (#entry724-float). No duplica contratos: conduce el estado
+   sombra E684 y los escritores vivos (e684Write*, e684SaveDecl,
+   e684ApplyData, e684ActivatePlan21, regCreateAccount) para que
+   cada dato nazca con la forma que la app ya escribe hoy.
+   Delta de reglas: CERO (informe de diseño §5: la creación de
+   users no es lista blanca y los campos nuevos del paquete —
+   purposeRoles y familia — viajan en el lote de nacimiento;
+   ninguna fusión posterior necesita campos raíz nuevos).
+
+   Conciliaciones aplicadas (informe de diseño §3):
+   1 · UNA aceptación combinada de salud en todas las rutas: su
+       estado alimenta specOk y consent a la vez en e684SaveDecl;
+       la ruta directa gana la aceptación que en vivo le faltaba.
+   2 · Paso 1 multiselección (hasta 3 roles; Gimnasio = puerta
+       falsa «Muy pronto»): el rol primario conduce el contrato
+       vivo de la 721 y los roles completos viajan en el
+       nacimiento (pd.extraBirth). El profesional no completa
+       métricas personales salvo que «Para mí» sea también suyo.
+   3 · Obligatorios: aceptación de salud, correo y fecha de
+       nacimiento COMPLETA. El peso NO es obligatorio: su
+       ausencia nace como alerta permanente en rojo («te falta
+       el peso»), derivada del dato, hasta que se registre.
+   4 · La promesa: «unos 3 minutos».
+   5 · Bifurcación al confirmar el correo: con reto, la cuenta
+       nace DENTRO del reto (sin segunda inscripción); sin reto,
+       alumno independiente. El Carrusel 2 es el mismo.
+   6 · Cobros NO activados: precios incorporados como estructura
+       visible e informativa según la maqueta, nada elegible
+       salvo la Prueba gratuita; sin Stripe (espera la cuenta
+       bancaria de la LLC).
+   ADDENDUM 1 (2026-12-14): selector de idioma EN la Bienvenida,
+       sin pantalla nueva: usa el setLang vivo (la app entera se
+       relee al instante) y la elección se guarda en users.lang
+       al crear la cuenta — el mismo campo que langAdoptFromAccount
+       ya escribe al entrar; después manda el ajuste del perfil.
+   ════════════════════════════════════════════════════════════════ */
+const E724_FACE = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/guino.webp';
+const E724_WORLD = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/mundo-conexiones.webp';
+const E724_HELP_URL = 'https://ayuda.ronbo.store/como-funciona';
+/* Precios establecidos por Ronald (2026-12-14): todos .99, sin
+   redondos. Trimestral = precio normal; anual = 10 meses. */
+const E724_PRICES = {
+  student: {
+    autonomo: { mensual: 9.99, trimestral: 29.99, anual: 99.99 },
+    conPro: { mensual: 29.99, trimestral: 89.97, anual: 299.99, pro: 20.99, house: 9 },
+    socio: 4.99
+  },
+  pro: {
+    basico: { mensual: 8.99, trimestral: 26.99, anual: 89.99, quota: 5 },
+    premium: { mensual: 18.99, trimestral: 56.99, anual: 189.99, quota: 10 },
+    elite: { mensual: 38.99, trimestral: 116.99, anual: 389.99, quota: 30 }
+  }
+};
+const E724_PERIODS = ['mensual', 'trimestral', 'anual'];
+let E724 = null;
+let E724_C2_OFFERED = false;
+
+function e724Fresh(via, retoId) {
+  return {
+    via, retoId: retoId || '', de: '', steps: [], idx: 0, busy: false, err: '',
+    roles: [],                       /* 'parami' | 'entrenador' | 'coach' (orden de marcado) */
+    incTrain: false, incFood: false, modeTrain: '', modeFood: '',   /* '' | 'con' | 'solo' */
+    trainerPick: null, coachPick: null,        /* {uid, name, modality, viaCode} */
+    trainerSuggest: false, coachSuggest: false, socioCodeT: '', socioCodeC: '', socioMsg: '',
+    plan: 'prueba', period: 'mensual',
+    pool: {},                        /* {entrenador: bool, coach: bool} */
+    memb: {},                        /* {entrenador: 'prueba', coach: 'prueba'} */
+    modalities: { entrenador: new Set(), coach: new Set() },
+    start: {},                       /* {entrenador: 'clientes'|'rutina', coach: 'clientes'|'menus'} */
+    purposes: [], exp: '', focus: '', strengthOk: false,
+    act: 0, palConfirm: false,
+    sex: '', weight: '', height: '', bDay: '', bMonth: '', bYear: '',
+    wUnit: (typeof UNIT_PREFS !== 'undefined' && UNIT_PREFS.mass === 'lb') ? 'lb' : 'kg',
+    hUnit: (typeof UNIT_PREFS !== 'undefined' && UNIT_PREFS.height === 'ft-in') ? 'in' : 'cm',
+    days: new Set(), time: '18:00', place: '', mins: 30,
+    declConds: new Set(), declNone: false, healthOk: false, declTextOpen: false, termsOpen: false,
+    name: '', email: '', consent: false, remOn: true, remTime: '18:00',
+    tipsOff: {}, outcome: '', built: null, needEntry: false, createdUid: '', trainerName: '',
+    planFrom: '', moreOpen: false, progOpen: false,
+    shadow: null, miss: [], inp: null,
+    c2: { photoDone: false, photoUrl: '', certForm: '', measures: {}, certs: { entrenador: [], coach: [] },
+          pro: { entrenador: { name: '', spec: '', years: '', head: '' }, coach: { name: '', spec: '', years: '', head: '' } },
+          recorrido: '' },
+    qT: '', qC: ''
+  };
+}
+function e724Primary() {
+  if (!E724) return 'parami';
+  if (E724.roles.includes('parami')) return 'parami';
+  return E724.roles[0] || 'parami';
+}
+function e724Has(role) { return !!E724 && E724.roles.includes(role); }
+/* ── Rutas (listas de pantallas) ── */
+function e724StepsC2() {
+  const s = [];
+  if (e724Has('parami') || E724.via === 'reto') {
+    s.push('c2bien', 'c2fotos', 'c2medidas', 'c2destino', 'c2listo', 'resultados');
+  }
+  for (const r of ['entrenador', 'coach']) {
+    if (e724Has(r)) s.push('c2bienP:' + r, 'c2datosP:' + r, 'c2certsP:' + r, 'c2listoP:' + r, 'c2recorridoP:' + r);
+  }
+  if (!s.length) s.push('c2bien', 'c2listo');
+  return s;
+}
+function e724StepsDirecto() {
+  const s = ['bienvenida', 'uso'];
+  if (e724Has('parami')) {
+    s.push('incluir');
+    if (E724.modeTrain === 'con') s.push('busqT');
+    if (E724.modeFood === 'con') s.push('busqC');
+    s.push('plan');
+  }
+  if (e724Has('entrenador')) s.push('poolT', 'planT', 'trabajasT', 'empezarT');
+  if (e724Has('coach')) s.push('poolC', 'planC', 'trabajasC', 'empezarC');
+  if (e724Has('parami')) s.push('proposito', 'experiencia', 'actividad', 'cuerpo', 'cuando', 'salud');
+  s.push('cuenta', 'correo', 'fin');
+  return s.concat(e724StepsC2());
+}
+function e724StepsRetoNew() {
+  return ['portada', 'intro', 'actividad', 'cuerpo', 'cuando', 'salud', 'cuenta', 'correo', 'finreto']
+    .concat(e724StepsC2()).concat(['planreto']);
+}
+function e724StepsInterno(miss) {
+  const map = { proposito: 'proposito', actividad: 'actividad', cuerpo: 'cuerpo', cuando: 'cuando', recordatorio: 'recordatorioInt', salud: 'salud' };
+  const mid = ['proposito', 'actividad', 'cuerpo', 'cuando', 'recordatorio', 'salud'].filter(k => (miss || []).includes(k)).map(k => map[k]);
+  const s = ['portadaInt', 'faltan'].concat(mid);
+  const verified = !!(auth.currentUser && auth.currentUser.emailVerified);
+  if (!verified) s.push('correoInt');
+  s.push('finInt', 'planreto');
+  return s;
+}
+/* ── Flotante propio ── */
+function e724Float() { return $('entry724-float'); }
+function e724Show() {
+  const f = e724Float(); if (f) f.style.display = '';
+  const x = $('entry724-x'); if (x) x.onclick = () => e724Leave();
+  const b = $('entry724-back'); if (b) b.onclick = () => e724Back();
+}
+function e724Close() {
+  const f = e724Float(); if (f) f.style.display = 'none';
+  const comp = $('entry724-comp'); if (comp) comp.innerHTML = '';
+  E724 = null;
+}
+async function e724Leave() {
+  /* Como la salida de la 685 (e684Leave): si la cuenta acaba de
+     nacer, primero se completa la entrada de la app y después
+     se cierra el flotante. */
+  if (E724 && E724.needEntry && typeof auth !== 'undefined' && auth && auth.currentUser) {
+    E724.needEntry = false;
+    try { await authStateEntry(auth.currentUser); } catch {}
+  }
+  e724Close();
+}
+function e724Step() { return E724 ? (E724.steps[E724.idx] || '') : ''; }
+function e724StepBase() { return e724Step().split(':')[0]; }
+function e724StepRole() { const p = e724Step().split(':'); return p[1] || ''; }
+function e724Goto(i) {
+  if (!E724) return;
+  E724.idx = Math.max(0, Math.min(i, E724.steps.length - 1));
+  E724.err = '';
+  e724Paint();
+  const b = $('entry724-body'); if (b) b.scrollTop = 0;
+}
+function e724Back() {
+  if (!E724) return;
+  e724Harvest();
+  if (E724.idx > 0) e724Goto(E724.idx - 1);
+}
+/* ── El acompañante Ronbo: flota abajo a la derecha, POR ENCIMA
+   del botón Continuar sin tocarlo; guiña y señala; su burbuja
+   lleva el texto de la pantalla, APARECE y DESAPARECE (nunca
+   permanente) y su ✕ la cierra en esa pantalla. ── */
+function e724CompanionHTML() {
+  const scr = e724StepBase();
+  const key = 'e724.tip.' + scr;
+  const txt = t(key);
+  if (!txt || txt === key) return '';
+  const off = !!E724.tipsOff[scr];
+  return `<div class="e724-ronbo" aria-hidden="false">
+    ${off ? '' : `<div class="e724-bubble" id="e724-bubble"><button type="button" class="e724-bubble-x" id="e724-bubble-x" aria-label="${esc(t('client.close'))}">✕</button><p>${esc(txt)}</p></div>`}
+    <img class="e724-ronbo-img" src="${E724_FACE}" alt="Ronbo" loading="lazy" onerror="this.remove()">
+  </div>`;
+}
+function e724CompanionWire() {
+  const comp = $('entry724-comp'); if (!comp) return;
+  comp.innerHTML = e724CompanionHTML();
+  const bx = $('e724-bubble-x');
+  if (bx) bx.onclick = () => { E724.tipsOff[e724StepBase()] = true; e724CompanionWire(); };
+  const bub = $('e724-bubble');
+  if (bub) {
+    setTimeout(() => { const b2 = $('e724-bubble'); if (b2) b2.classList.add('show'); }, 650);
+    setTimeout(() => { const b3 = $('e724-bubble'); if (b3) b3.classList.remove('show'); }, 8000);
+  }
+}
+/* ── Pintor único ── */
+function e724ProgHTML() {
+  if (!E724 || E724.steps.length < 2) return '';
+  const scr = e724StepBase();
+  if (['bienvenida', 'portada', 'portadaInt'].includes(scr)) return '';
+  const pct = Math.round(((E724.idx + 1) / E724.steps.length) * 100);
+  return `<div class="wiz-bar"><i style="width:${pct}%"></i></div><p class="wiz-stepline">${esc(t('wiz.stepOf', { n: E724.idx + 1, total: E724.steps.length }))}</p>`;
+}
+function e724NavHTML(goLabel, opts) {
+  const o = opts || {};
+  return `<div class="wiz-nav">${o.skip ? `<button type="button" class="btn-ghost" id="e724-skip">${esc(t('e684.skipNow'))}</button>` : ''}<button type="button" class="btn-primary" id="e724-go">${esc(goLabel || t('e724.continue'))}</button></div>`;
+}
+function e724Paint() {
+  if (!E724) return;
+  const body = $('entry724-body'); if (!body) return;
+  const scr = e724StepBase();
+  let html = e724ProgHTML();
+  html += e724ScreenHTML(scr);
+  if (E724.err) html += `<p class="e724-err" role="alert">${esc(E724.err)}</p>`;
+  body.innerHTML = html;
+  e724Bind(body);
+  e724CompanionWire();
+  const bk = $('entry724-back');
+  if (bk) bk.style.visibility = (E724.idx > 0 && !['fin', 'finreto', 'finInt'].includes(scr)) ? '' : 'hidden';
+}
+function e724PaintLoading() {
+  const body = $('entry724-body'); if (!body) return;
+  body.innerHTML = `<div class="wiz-welcome"><p class="wiz-expl">${esc(t('app.loading'))}</p></div>`;
+}
+
+/* ── Tarjetas y piezas compartidas ── */
+function e724Card(kind, value, title, sub, opts) {
+  const o = opts || {};
+  const sel = !!o.selected;
+  return `<button type="button" class="e724-card${sel ? ' sel' : ''}${o.disabled ? ' dis' : ''}" data-e724-card="${kind}" data-e724-val="${esc(value)}" aria-pressed="${sel}"${o.disabled ? ' aria-disabled="true"' : ''}>
+    ${o.photo ? `<img class="e724-card-photo" src="${esc(o.photo)}" alt="" loading="lazy" onerror="this.remove()">` : (o.icon ? `<span class="e724-card-ico" aria-hidden="true">${o.icon}</span>` : '')}
+    <span class="e724-card-tx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${o.chip ? `<span class="e724-chip ${o.chipCls || ''}">${esc(o.chip)}</span>` : ''}</span>
+    ${o.check ? `<span class="e724-card-check" aria-hidden="true">${sel ? '✓' : ''}</span>` : ''}
+  </button>`;
+}
+function e724Title(txt, sub) {
+  return `<h3 class="wiz-h">${esc(txt)}</h3>${sub ? `<p class="wiz-expl">${esc(sub)}</p>` : ''}`;
+}
+function e724ScreenHTML(scr) {
+  switch (scr) {
+    case 'bienvenida': return e724BienvenidaHTML();
+    case 'uso': return e724UsoHTML();
+    case 'incluir': return e724IncluirHTML();
+    case 'busqT': return e724SearchHTML('T');
+    case 'busqC': return e724SearchHTML('C');
+    case 'plan': return e724PlanHTML();
+    case 'poolT': return e724PoolHTML('entrenador');
+    case 'poolC': return e724PoolHTML('coach');
+    case 'planT': return e724PlanProHTML('entrenador');
+    case 'planC': return e724PlanProHTML('coach');
+    case 'trabajasT': return e724TrabajasHTML('entrenador');
+    case 'trabajasC': return e724TrabajasHTML('coach');
+    case 'empezarT': return e724EmpezarHTML('entrenador');
+    case 'empezarC': return e724EmpezarHTML('coach');
+    case 'proposito': return e724PropositoHTML();
+    case 'experiencia': return e724ExperienciaHTML();
+    case 'actividad': return e724ActividadHTML();
+    case 'cuerpo': return e724CuerpoHTML();
+    case 'cuando': return e724CuandoHTML();
+    case 'salud': return e724SaludHTML();
+    case 'cuenta': return e724CuentaHTML();
+    case 'correo': return e724CorreoHTML();
+    case 'fin': return e724FinHTML();
+    case 'portada': return e724CoverHTML(E724.retoId, false);
+    case 'portadaInt': return e724CoverHTML(E724.retoId, true);
+    case 'intro': return e724IntroRetoHTML();
+    case 'finreto': return e724FinRetoHTML();
+    case 'faltan': return e724FaltanHTML();
+    case 'recordatorioInt': return e724RecordatorioHTML(true);
+    case 'correoInt': return e724CorreoIntHTML();
+    case 'finInt': return e724FinRetoHTML();
+    case 'planreto': return e724PlanRetoHTML();
+    case 'c2bien': return e724C2BienHTML();
+    case 'c2fotos': return e724C2FotosHTML();
+    case 'c2medidas': return e724C2MedidasHTML();
+    case 'c2destino': return e724C2DestinoHTML();
+    case 'c2listo': return e724C2ListoHTML();
+    case 'resultados': return e724ResultadosHTML();
+    case 'c2bienP': return e724C2BienPHTML(e724StepRole());
+    case 'c2datosP': return e724C2DatosPHTML(e724StepRole());
+    case 'c2certsP': return e724C2CertsPHTML(e724StepRole());
+    case 'c2listoP': return e724C2ListoPHTML(e724StepRole());
+    case 'c2recorridoP': return e724C2RecorridoPHTML(e724StepRole());
+    default: return `<div class="wiz-welcome"><p class="wiz-expl">${esc(t('app.loading'))}</p></div>`;
+  }
+}
+/* ── 1 · Bienvenida (con el selector de idioma del ADDENDUM 1,
+   SIN pantalla nueva: el selector vive en esta pantalla) ── */
+function e724BienvenidaHTML() {
+  const lang = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
+  const chip = (l, lbl) => `<button type="button" class="e724-langchip${lang === l ? ' sel' : ''}" data-e724-lang="${l}" aria-pressed="${lang === l}">${lbl}</button>`;
+  return `<div class="wiz-welcome">
+    <img class="e724-hero" src="${E724_FACE}" alt="Ronbo" loading="lazy" onerror="this.remove()">
+    <h3 class="wiz-bigtitle">${esc(t('e724.welcomeTitle'))}</h3>
+    <p class="wiz-body">${esc(t('e724.welcomeBody'))}</p>
+    <div class="e724-langbox">
+      <p class="e724-langlbl">${esc(t('e724.langLabel'))}</p>
+      <div class="e724-langrow">${chip('es', 'Español')}${chip('en', 'English')}</div>
+      <p class="wiz-note">${esc(t('e724.langNote'))}</p>
+    </div>
+    ${e724NavHTML(t('e724.start'))}
+    <div class="wiz-nav"><button type="button" class="btn-ghost" id="e724-haveacct">${esc(t('e684.haveAccount'))}</button></div>
+  </div>`;
+}
+/* ── 2 · Paso 1: ¿Cómo vas a usar Ronbo Fit? (multiselección
+   hasta 3; Gimnasio = puerta falsa «Muy pronto») ── */
+function e724UsoHTML() {
+  const card = (role, icon, titleKey) => e724Card('role', role, t(titleKey), '', { icon, selected: E724.roles.includes(role), check: true });
+  return `${e724Title(t('e724.useTitle'), t('e724.useSub'))}
+  <div class="e724-cards">
+    ${card('parami', '🙋', 'e724.roleMe')}
+    ${card('entrenador', '🏋️', 'e724.roleTrainer')}
+    ${card('coach', '🥗', 'e724.roleCoach')}
+    <div class="e724-card dis" aria-disabled="true"><span class="e724-card-ico" aria-hidden="true">🏢</span>
+      <span class="e724-card-tx"><b>${esc(t('e724.roleGym'))}</b></span>
+      <span class="e724-chip e724-chip-soon">${esc(t('e724.soon'))}</span></div>
+  </div>
+  ${e724NavHTML()}`;
+}
+/* ── 3 · ¿Qué quieres incluir? (solo «Para mí»): cada servicio
+   despliega su pregunta; «con…» habilita su búsqueda ── */
+function e724IncluirHTML() {
+  const modeRow = (kind, cur, conKey, soloKey) => `<div class="e724-moderow">
+    <button type="button" class="e724-modechip${cur === 'con' ? ' sel' : ''}" data-e724-mode="${kind}:con" aria-pressed="${cur === 'con'}">${esc(t(conKey))}</button>
+    <button type="button" class="e724-modechip${cur === 'solo' ? ' sel' : ''}" data-e724-mode="${kind}:solo" aria-pressed="${cur === 'solo'}">${esc(t(soloKey))}</button></div>`;
+  let h = `${e724Title(t('e724.includeTitle'))}<div class="e724-cards">`;
+  h += e724Card('inc', 'train', t('e724.incTrain'), '', { icon: '🏋️', selected: E724.incTrain, check: true });
+  if (E724.incTrain) h += `<div class="e724-subq"><p><b>${esc(t('e724.trainQ'))}</b></p>${modeRow('train', E724.modeTrain, 'e724.withTrainer', 'e724.onMyOwn')}</div>`;
+  h += e724Card('inc', 'food', t('e724.incFood'), '', { icon: '🍽️', selected: E724.incFood, check: true });
+  if (E724.incFood) h += `<div class="e724-subq"><p><b>${esc(t('e724.foodQ'))}</b></p>${modeRow('food', E724.modeFood, 'e724.withCoach', 'e724.onMyOwn')}</div>`;
+  h += `</div><p class="wiz-note">${esc(t('e724.includeNote'))}</p>${e724NavHTML()}`;
+  return h;
+}
+/* ── 4/5 · Búsquedas condicionales (entrenador / coach): por
+   nombre con sugerencias en vivo, o por código de socio (la
+   administración lo asigna y lo publica en el directorio).
+   NUNCA aparecen en la ruta de reto. ── */
+function e724DirList(kind) {
+  if (kind === 'T') return (typeof REG_DIRECTORY !== 'undefined' && Array.isArray(REG_DIRECTORY)) ? REG_DIRECTORY : [];
+  return (typeof NUTRI_REG_DIRECTORY !== 'undefined' && Array.isArray(NUTRI_REG_DIRECTORY)) ? NUTRI_REG_DIRECTORY : [];
+}
+function e724SearchHTML(kind) {
+  const isT = kind === 'T';
+  const pick = isT ? E724.trainerPick : E724.coachPick;
+  const q = isT ? E724.qT : E724.qC;
+  const code = isT ? E724.socioCodeT : E724.socioCodeC;
+  const dir = e724DirList(kind).filter(x => x && x.available !== false);
+  const ql = String(q || '').trim().toLowerCase();
+  const hits = ql ? dir.filter(x => String(x.name || '').toLowerCase().includes(ql)).slice(0, 6) : [];
+  const hitCards = hits.map(x => e724Card('pick' + kind, x.uid, x.name || t(isT ? 'esc.currentTrainer' : 'nutri.boxTitle'), e724DirSub(x), { photo: x.photoUrl || '', selected: !!pick && pick.uid === x.uid })).join('');
+  return `${e724Title(t(isT ? 'e724.searchTTitle' : 'e724.searchCTitle'))}
+  ${pick ? `<div class="e724-pickbox"><p><b>${esc(t('e724.yourPick'))}</b> ${esc(pick.name || '')}${pick.viaCode ? ` · ${esc(t('e724.byCode'))}` : ''}</p>
+    <button type="button" class="btn-ghost" id="e724-changepick">${esc(t('e724.change'))}</button></div>` : `
+  <label class="wiz-lab" for="e724-q">${esc(t(isT ? 'e724.searchTName' : 'e724.searchCName'))}</label>
+  <input type="text" id="e724-q" class="big-input" autocomplete="off" value="${esc(q)}" placeholder="${esc(t('e724.searchPh'))}">
+  <div class="e724-cards">${hitCards || (ql ? `<p class="wiz-note">${esc(t('e724.searchNone'))}</p>` : '')}</div>
+  <label class="wiz-lab" for="e724-code">${esc(t('e724.socioCodeQ'))}</label>
+  <div class="e724-coderow"><input type="text" id="e724-code" class="big-input" autocomplete="off" value="${esc(code)}" placeholder="${esc(t('e724.socioCodePh'))}">
+  <button type="button" class="btn-ghost" id="e724-applycode">${esc(t('e724.applyCode'))}</button></div>
+  <p class="wiz-note">${esc(t(isT ? 'e724.socioCodeNoteT' : 'e724.socioCodeNoteC'))}</p>
+  ${E724.socioMsg ? `<p class="wiz-note e724-sociomsg">${esc(E724.socioMsg)}</p>` : ''}
+  <div class="e724-cards">${e724Card('solo' + kind, 'solo', t(isT ? 'e724.trainSolo' : 'e724.foodSolo'), t('e724.soloSub'), { icon: '🙋', selected: (isT ? E724.modeTrain : E724.modeFood) === 'solo' })}</div>`}
+  ${e724NavHTML()}`;
+}
+function e724DirSub(x) {
+  const mods = Array.isArray(x.modalities) ? x.modalities.map(m => { try { return escModLabel(m); } catch { return m; } }).join(' · ') : '';
+  return mods;
+}
+/* ── 6 · Tu plan (alumno): precios ESTABLECIDOS incorporados
+   como estructura; en modo de prueba nada se cobra y solo la
+   Prueba gratuita es elegible (conciliación 6) ── */
+function e724Price(n) { return '$' + Number(n).toFixed(2); }
+function e724PlanHTML() {
+  const per = E724.period;
+  const chips = E724_PERIODS.map(p => `<button type="button" class="e724-modechip${per === p ? ' sel' : ''}" data-e724-period="${p}" aria-pressed="${per === p}">${esc(t('e724.period.' + p))}</button>`).join('');
+  const P = E724_PRICES.student;
+  const withPro = (E724.modeTrain === 'con' || E724.modeFood === 'con');
+  const priceLine = (o) => per === 'mensual' ? `${e724Price(o.mensual)}${esc(t('e724.perMonth'))}` : per === 'trimestral' ? `${e724Price(o.trimestral)}${esc(t('e724.perQuarter'))}` : `${e724Price(o.anual)}${esc(t('e724.perYear'))}`;
+  return `${e724Title(t('e724.planTitle'), t('e724.planSubTrial'))}
+  <div class="e724-moderow">${chips}</div>
+  <div class="e724-cards">
+    ${e724Card('plan', 'prueba', t('e724.planTrial'), t('e724.planTrialSub'), { icon: '🧪', selected: E724.plan === 'prueba', check: true })}
+    <div class="e724-pricecard" aria-disabled="true"><span class="e724-card-tx"><b>${esc(t('e724.planAuto'))} · ${priceLine(P.autonomo)}</b><small>${esc(t('e724.planAutoSub'))}</small><small>${esc(t('e724.planAutoAlt'))}</small></span></div>
+    <div class="e724-pricecard" aria-disabled="true"><span class="e724-card-tx"><b>${esc(t('e724.planWithPro'))} · ${priceLine(P.conPro)}</b><small>${esc(t('e724.planSplit', { pro: e724Price(P.conPro.pro), house: e724Price(P.conPro.house) }))}</small><small>${esc(t('e724.planProAlt'))}</small><small>${esc(t('e724.planSocioLine', { price: e724Price(P.socio) }))}</small></span></div>
+  </div>
+  <p class="wiz-note">${esc(t('e724.planRetosNote'))}</p>
+  ${e724NavHTML()}`;
+}
+/* ── Pool (ramas profesionales, ANTES del plan): aparecer o no
+   en la lista pública; el mundo que gira es el asset producido
+   para el paquete (personas ejercitándose, líneas que se
+   encienden); la ayuda lleva a la página explicativa ── */
+function e724PoolHTML(role) {
+  const isT = role === 'entrenador';
+  const cur = E724.pool[role];
+  return `${e724Title(t(isT ? 'e724.poolTTitle' : 'e724.poolCTitle'))}
+  <img class="e724-world" src="${E724_WORLD}" alt="" loading="lazy" onerror="this.remove()">
+  <p class="wiz-expl"><b>${esc(t('e724.poolWorld'))}</b></p>
+  <div class="e724-cards">
+    ${e724Card('pool', role + ':si', t('e724.poolYes'), t(isT ? 'e724.poolYesSubT' : 'e724.poolYesSubC'), { icon: '🌍', selected: cur === true, check: true })}
+    ${e724Card('pool', role + ':no', t('e724.poolNo'), t('e724.poolNoSub'), { icon: '🙋', selected: cur === false, check: true })}
+  </div>
+  <p class="wiz-note">${esc(t(isT ? 'e724.poolProfileNoteT' : 'e724.poolProfileNoteC'))}</p>
+  <div class="e724-mech">
+    <p>${esc(t(isT ? 'e724.mechT1' : 'e724.mechC1'))}</p>
+    <p>${esc(t('e724.mech2'))}</p>
+    <p>${esc(t('e724.mech3'))}</p>
+    <p><b>${esc(t('e724.mechPay', { price: e724Price(E724_PRICES.student.conPro.mensual), pro: e724Price(E724_PRICES.student.conPro.pro) }))}</b></p>
+  </div>
+  <div class="wiz-nav"><a class="btn-ghost e724-helplink" href="${E724_HELP_URL}" target="_blank" rel="noopener">${esc(t('e724.helpHow'))}</a></div>
+  ${e724NavHTML()}`;
+}
+/* ── Plan profesional: se muestran TODOS con su precio y
+   «Aún no disponible»; solo la Prueba se elige; la 4ª tarjeta
+   es Socio (teal, solo por admisión, no elegible) ── */
+function e724PlanProHTML(role) {
+  const per = E724.period;
+  const chips = E724_PERIODS.map(p => `<button type="button" class="e724-modechip${per === p ? ' sel' : ''}" data-e724-period="${p}" aria-pressed="${per === p}">${esc(t('e724.period.' + p))}</button>`).join('');
+  const P = E724_PRICES.pro;
+  const lvl = (k, icon) => `<div class="e724-pricecard" aria-disabled="true"><span class="e724-card-tx"><b>${esc(t('esc.level.' + k))} · ${e724Price(P[k][per])}${esc(t(per === 'mensual' ? 'e724.perMonth' : per === 'trimestral' ? 'e724.perQuarter' : 'e724.perYear'))}</b><small>${esc(t('e724.upToStudents', { n: P[k].quota }))} · ${esc(t('e724.notYet'))}</small><small>${esc(t('e724.proAlt.' + k))}</small></span></div>`;
+  return `${e724Title(t('e724.planProTitle'), t('e724.planProSub'))}
+  <div class="e724-moderow">${chips}</div>
+  <div class="e724-cards">
+    ${e724Card('memb:' + role, 'prueba', t('e724.planTrial'), t('e724.planTrialSub'), { icon: '🧪', selected: (E724.memb[role] || 'prueba') === 'prueba', check: true })}
+    ${lvl('basico')}${lvl('premium')}${lvl('elite')}
+    <div class="e724-pricecard e724-socio" aria-disabled="true"><span class="e724-card-tx"><b>${esc(t('e724.socioTitle'))}</b><small>${esc(t('e724.socioSub', { n: 10 }))}</small><small>${esc(t('e724.socioLine', { price: e724Price(E724_PRICES.student.socio) }))}</small></span></div>
+  </div>
+  ${e724NavHTML()}`;
+}
+/* ── ¿Cómo trabajas?: una o las dos modalidades (la cantidad
+   de alumnos la trae el plan elegido, como quedó en la maqueta) ── */
+function e724TrabajasHTML(role) {
+  const set = E724.modalities[role];
+  const card = (m, icon, key) => e724Card('mod:' + role, m, t(key), '', { icon, selected: set.has(m), check: true });
+  return `${e724Title(t('e724.workTitle'), t('e724.workSub'))}
+  <div class="e724-cards">${card('presencial', '📍', 'e724.modPresencial')}${card('virtual', '💻', 'e724.modVirtual')}</div>
+  <p class="wiz-note">${esc(t('e724.workNote'))}</p>
+  ${e724NavHTML()}`;
+}
+/* ── ¿Por dónde quieres empezar? (destino al entrar) ── */
+function e724EmpezarHTML(role) {
+  const isT = role === 'entrenador';
+  const cur = E724.start[role] || '';
+  return `${e724Title(t('e724.startTitle'))}
+  <div class="e724-cards">
+    ${e724Card('start:' + role, 'clientes', t('e724.startClients'), t('e724.startClientsSub'), { icon: '👥', selected: cur === 'clientes' })}
+    ${isT ? e724Card('start:' + role, 'rutina', t('e724.startRoutine'), t('e724.startRoutineSub'), { icon: '📋', selected: cur === 'rutina' })
+          : e724Card('start:' + role, 'menus', t('e724.startMenu'), t('e724.startMenuSub'), { icon: '🍽️', selected: cur === 'menus' })}
+  </div>
+  ${e724NavHTML()}`;
+}
+
+/* ── 7 · Hagamos un plan a tu medida: qué te gustaría lograr
+   (las 4 tarjetas aprobadas sobre los propósitos vivos; hasta
+   3, el primero manda en el objetivo derivado) ── */
+function e724PropositoHTML() {
+  const card = (k, icon, key) => e724Card('purp', k, t(key), '', { icon, selected: E724.purposes.includes(k), check: true });
+  return `${e724Title(t('e724.purpTitle'), t('e724.purpSub'))}
+  <div class="e724-cards">
+    ${card('weight', '📉', 'e724.purp.weight')}
+    ${card('muscle', '💪', 'e724.purp.muscle')}
+    ${card('health', '🌿', 'e724.purp.health')}
+    ${card('sport', '🏆', 'e724.purp.sport')}
+  </div>
+  ${e724NavHTML()}`;
+}
+/* ── 8 · Tu experiencia y tu enfoque (pantalla nueva): el
+   enfoque Recomposición escribe el enfoque vivo de Metas; los
+   demás quedan en el registro de nacimiento (purposeFocus) ── */
+function e724ExperienciaHTML() {
+  const exp = (k, icon, key) => e724Card('exp', k, t(key), '', { icon, selected: E724.exp === k });
+  const foc = (k, icon, key, subKey) => e724Card('focus', k, t(key), t(subKey), { icon, selected: E724.focus === k });
+  const obj = e724DeriveObj();
+  return `${e724Title(t('e724.expTitle'))}
+  <p class="wiz-expl"><b>${esc(t('e724.expQ'))}</b></p>
+  <div class="e724-cards">
+    ${exp('beginner', '🌱', 'e724.exp.beginner')}
+    ${exp('intermediate', '🔥', 'e724.exp.intermediate')}
+    ${exp('advanced', '🏆', 'e724.exp.advanced')}
+  </div>
+  <p class="wiz-expl"><b>${esc(t('e724.focusQ'))}</b></p>
+  <div class="e724-cards">
+    ${foc('fuerza', '🏋️', 'e724.focus.fuerza', 'e724.focus.fuerzaSub')}
+    ${foc('cardio', '🏃', 'e724.focus.cardio', 'e724.focus.cardioSub')}
+    ${foc('movilidad', '🧘', 'e724.focus.movilidad', 'e724.focus.movilidadSub')}
+    ${foc('recomposicion', '🔄', 'e724.focus.recomp', 'e724.focus.recompSub')}
+  </div>
+  ${E724.focus === 'recomposicion' && obj === 'bajar' ? `<label class="consent-check"><input type="checkbox" id="e724-strength"${E724.strengthOk ? ' checked' : ''}><span>${esc(t('gfocus.strengthLabel'))}</span></label>` : ''}
+  ${e724NavHTML()}`;
+}
+function e724DeriveObj() {
+  const p = (E724.purposes || [])[0] || '';
+  return p === 'weight' ? 'bajar' : p === 'muscle' ? 'ganar' : 'mantener';
+}
+/* ── 9 · ¿Cómo es tu actividad normalmente?: las SEIS
+   categorías vivas (contrato de cálculo intacto) con su
+   explicación breve; la categoría 1 conserva su confirmación ── */
+function e724ActividadHTML() {
+  const icons = { 1: '🛌', 2: '🪑', 3: '🚶', 4: '🏃', 5: '🏗️', 6: '🔥' };
+  const cards = [1, 2, 3, 4, 5, 6].map(c => e724Card('act', String(c), t('fa.actShort' + c), '', { icon: icons[c], selected: E724.act === c })).join('');
+  const def1 = (typeof faPalDefaultFor === 'function') ? faPalDefaultFor(1) : null;
+  return `${e724Title(t('e724.actTitle'))}
+  <div class="e724-cards">${cards}</div>
+  ${E724.act ? `<p class="wiz-expl">${esc(mdbActExplText(E724.act))}</p>` : ''}
+  ${E724.act === 1 && def1 != null && def1 < 1.40 ? `<label class="consent-check"><input type="checkbox" id="e724-palcb"${E724.palConfirm ? ' checked' : ''}><span>${esc(t('fa.palConfirm'))}</span></label>` : ''}
+  ${e724NavHTML()}`;
+}
+/* ── 10 · Tu cuerpo: sexo, estatura y fecha de nacimiento
+   COMPLETA obligatorios (*); el PESO no (conciliación 3): sin
+   peso nace la alerta permanente en rojo ── */
+function e724CuerpoHTML() {
+  const sexChip = (v, key) => `<button type="button" class="e724-sexchip${E724.sex === v ? ' sel' : ''}" data-e724-sex="${v}" aria-pressed="${E724.sex === v}">${esc(t(key))}</button>`;
+  const uChip = (kind, u) => `<button type="button" class="e724-uchip${(kind === 'w' ? E724.wUnit : E724.hUnit) === u ? ' sel' : ''}" data-e724-u="${kind}:${u}" aria-pressed="${(kind === 'w' ? E724.wUnit : E724.hUnit) === u}">${u}</button>`;
+  return `${e724Title(t('e724.bodyTitle'))}
+  <label class="wiz-lab">${esc(t('e724.sexQ'))} *</label>
+  <div class="e724-sexrow">${sexChip('male', 'e724.sexM')}${sexChip('female', 'e724.sexF')}</div>
+  <label class="wiz-lab" for="e724-w">${esc(t('e724.weightQ'))}</label>
+  <div class="e724-fieldrow"><input type="number" id="e724-w" class="big-input" inputmode="decimal" step="0.5" value="${esc(E724.weight)}" placeholder="${esc(t('e724.weightPh'))}"><span class="e724-uchips">${uChip('w', 'lb')}${uChip('w', 'kg')}</span></div>
+  <p class="e724-rednote">${esc(t('e724.weightAlert'))}</p>
+  <label class="wiz-lab" for="e724-h">${esc(t('e724.heightQ'))} *</label>
+  <div class="e724-fieldrow"><input type="number" id="e724-h" class="big-input" inputmode="decimal" step="0.1" value="${esc(E724.height)}" placeholder="${E724.hUnit === 'in' ? '69.5' : '176'}"><span class="e724-uchips">${uChip('h', 'in')}${uChip('h', 'cm')}</span></div>
+  <label class="wiz-lab">${esc(t('form.dob'))} *</label>
+  <div class="e724-birth">${birthSelectsHTML('e724', E724)}</div>
+  ${e724NavHTML()}`;
+}
+/* ── 11 · Días, hora y equipo (en reto: también los minutos) ── */
+function e724CuandoHTML() {
+  const isReto = E724.via === 'reto' || E724.via === 'interno';
+  const days = (typeof WIZ_DAY_ORDER !== 'undefined' ? WIZ_DAY_ORDER : [1, 2, 3, 4, 5, 6, 0]).map(d => `<button type="button" class="e724-daychip${E724.days.has(d) ? ' sel' : ''}" data-e724-day="${d}" aria-pressed="${E724.days.has(d)}">${esc(plan21DayName(d))}</button>`).join('');
+  const place = (k, icon, key) => e724Card('place', k, t(key), '', { icon, selected: E724.place === k });
+  return `${e724Title(t('e724.whenTitle'))}
+  <label class="wiz-lab">${esc(t('e724.daysQ'))}</label>
+  <div class="e724-dayrow">${days}</div>
+  <label class="wiz-lab" for="e724-time">${esc(t('e724.timeQ'))}</label>
+  <input type="time" id="e724-time" class="big-input" value="${esc(E724.time || '18:00')}">
+  <p class="wiz-note">${esc(t('e724.timeNote'))}</p>
+  ${isReto ? `<label class="wiz-lab">${esc(t('e724.minsQ'))}</label><div class="e724-moderow">${(typeof ENTRY_MINS !== 'undefined' ? ENTRY_MINS : [20, 30, 45, 60]).map(m => `<button type="button" class="e724-modechip${Number(E724.mins) === m ? ' sel' : ''}" data-e724-mins="${m}" aria-pressed="${Number(E724.mins) === m}">${m} ${esc(t('entry.minUnit'))}</button>`).join('')}</div>` : `
+  <label class="wiz-lab">${esc(t('e724.placeQ'))}</label>
+  <div class="e724-cards">${place('gym', '🏋️', 'e724.placeGym')}${place('homeEq', '🏠', 'e724.placeHomeEq')}${place('homeNo', '🧍', 'e724.placeHomeNo')}</div>`}
+  ${e724NavHTML()}`;
+}
+/* ── 12 · Declaración de salud: UNA SOLA aceptación combinada
+   (conciliación 1) que cubre el consentimiento de uso y la
+   declaración; obligatoria para avanzar; el texto completo
+   nace plegado en una línea (regla de la casa) ── */
+function e724SaludHTML() {
+  const conds = ENTRY_DECL_CONDS.map(([k]) => `<button type="button" class="wiz-card${E724.declConds.has(k) ? ' sel' : ''}" data-e724-cond="${k}" aria-pressed="${E724.declConds.has(k)}"><span class="wiz-card-t">${esc(t('entry.cond.' + k))}</span></button>`).join('');
+  return `${e724Title(t('e724.healthTitle'), t('e724.healthSub'))}
+  <div class="wiz-cards wiz-cards2">${conds}</div>
+  <button type="button" class="wiz-card${E724.declNone ? ' sel' : ''}" id="e724-cond-none" aria-pressed="${E724.declNone}"><span class="wiz-card-t">${esc(t('entry.condNone'))}</span></button>
+  <button type="button" class="rlink-fold" id="e724-decl-fold" aria-expanded="${E724.declTextOpen}"><span class="rlink-fold-t">${esc(t('entry.declFull'))}</span><span class="rlink-fold-a" aria-hidden="true">${E724.declTextOpen ? '▾' : '›'}</span></button>
+  ${E724.declTextOpen ? `<div class="r21-terms">${t('terms.body')}</div>` : ''}
+  <label class="consent-check e724-bigcheck"><input type="checkbox" id="e724-health-ok"${E724.healthOk ? ' checked' : ''}><span>${esc(t('e724.healthAccept'))}</span></label>
+  <p class="e724-rednote">${esc(t('e724.healthMust'))}</p>
+  <p class="wiz-note">${esc(t('e724.healthProNote'))}</p>
+  ${e724NavHTML()}`;
+}
+/* ── 13 · Crea tu cuenta (como quedó en la 722; el correo es
+   obligatorio: ahí llega la confirmación) ── */
+function e724CuentaHTML() {
+  return `${e724Title(t('e724.accountTitle'))}
+  <label class="wiz-lab" for="e724-name">${esc(t('form.fullname'))}</label>
+  <input type="text" id="e724-name" class="big-input" autocomplete="name" value="${esc(E724.name)}" placeholder="${esc(t('e724.namePh'))}">
+  <label class="wiz-lab" for="e724-email">${esc(t('e724.emailQ'))}</label>
+  <input type="email" id="e724-email" class="big-input" autocomplete="email" value="${esc(E724.email)}" placeholder="tucorreo@ejemplo.com">
+  <label class="wiz-lab" for="e724-pw">${esc(t('form.password'))}</label>
+  <input type="password" id="e724-pw" class="big-input" autocomplete="new-password" placeholder="••••••••••">
+  <label class="wiz-lab" for="e724-pw2">${esc(t('e724.pw2'))}</label>
+  <input type="password" id="e724-pw2" class="big-input" autocomplete="new-password" placeholder="••••••••••">
+  <button type="button" class="acct598-fold-line" id="e724-terms-fold" aria-expanded="${E724.termsOpen}"><span>${esc(t('acct598.privacyNotice'))}</span><span class="acct598-chev">›</span></button>
+  ${E724.termsOpen ? `<div class="consent-text">${t('terms.body')}</div>` : ''}
+  <label class="consent-check"><input type="checkbox" id="e724-terms"${E724.consent ? ' checked' : ''}><span>${esc(t('e724.termsText'))}</span></label>
+  ${e724NavHTML(E724.busy ? t('e724.creating') : t('e724.createBtn'), {})}
+  ${E724.busy ? `<p class="wiz-note">${esc(t('e724.creating'))}</p>` : ''}`;
+}
+/* ── 14 · Revisa tu correo (+ la tarjeta del recordatorio
+   debajo, solo en las rutas de alumno: los profesionales no
+   la ven, como en la maqueta) ── */
+function e724CorreoHTML() {
+  const isReto = E724.via === 'reto';
+  const retoName = isReto ? t(CHALX_META[e684RetoOf(E724.retoId).chalKey].nameKey) : '';
+  return `<div class="wiz-welcome"><div class="e684-mailico">✉️</div>
+  ${e724Title(t('e684.mailTitle'), t('e684.mailSub', { email: E724.email }))}
+  <div class="wiz-body">
+    <div class="e684-mailrow"><b>1 · ${esc(t('e684.mailVerifyT'))}</b><p>${esc(t('e684.mailVerifyB'))}</p></div>
+    ${isReto ? `<div class="e684-mailrow"><b>2 · ${esc(t('e684.mailActT', { reto: retoName }))}</b><p>${esc(t(E724.retoId === 'plan-21' ? 'e684.mailActB' : 'e684.mailActB2'))}</p></div>` : ''}
+    <p class="e684-skipbox">${esc(t('e684.mailSpam'))}</p>
+  </div>
+  ${e724Has('parami') || isReto ? e724RecordatorioHTML(false) : ''}
+  ${e724NavHTML(t(isReto ? 'e684.viewPlan' : 'e724.continue'))}</div>`;
+}
+function e724RecordatorioHTML(standalone) {
+  return `<div class="e724-remcard">
+    <p><b>${esc(t('e724.remTitle'))}</b></p>
+    <div class="e724-remrow">
+      <button type="button" class="e724-switch${E724.remOn ? ' on' : ''}" id="e724-remsw" role="switch" aria-checked="${E724.remOn}"><span class="e724-knob"></span></button>
+      ${E724.remOn ? `<span>${esc(t('e724.remYes'))}</span><input type="time" id="e724-remtime" class="big-input e724-remtime" value="${esc(E724.remTime || '18:00')}">` : `<span>${esc(t('e724.remNo'))}</span>`}
+    </div>
+  </div>${standalone ? e724NavHTML() : ''}`;
+}
+/* ── 15 · Fin del Carrusel 1: Ronbo celebrando EN GRANDE
+   (rotación por fecha de la casa, nunca el mismo modelo) ── */
+function e724FinHTML() {
+  const first = String(E724.name || '').split(' ')[0] || '';
+  return `<div class="wiz-welcome">
+  <div class="e684-celebwrap"><div class="sf-celeb-confetti" aria-hidden="true">${sessCelebConfetti(todayISO())}</div><img class="e684-celeb" src="${SESS_CELEB_URLS[sessCelebIdxFor(todayISO())]}" alt="Ronbo" onerror="this.remove()"></div>
+  <h3 class="wiz-bigtitle">${esc(t('e724.finTitle', { name: first }))}</h3>
+  <p class="wiz-expl">${esc(t('e724.finBody'))}</p>
+  ${e724NavHTML(t('e724.finBtn'))}</div>`;
+}
+
+/* ── Ruta de reto · la portada (la misma página para quien
+   llega por el enlace y para quien ya está dentro) ── */
+function e724CoverHTML(retoId, interno) {
+  const r = e684RetoOf(retoId); if (!r) return '';
+  const meta = CHALX_META[r.chalKey];
+  const more = E724.moreOpen ? `<div class="e684-more"><p><b>${esc(t('e684.moreWhat'))}</b></p><p>${esc(t('e684.more.' + retoId))}</p><p><b>${esc(t('e684.moreNeeds'))}</b></p><p>${esc(t('e684.moreNeedsBody'))}</p></div>` : '';
+  const prog = E724.progOpen ? `<div class="e684-prog">${e684ProgramHTML(retoId)}</div>` : '';
+  return `<div class="rlink-brand"><span class="rlink-logo">RONBO.FIT</span><span class="rlink-slogan">${esc(t('auth.subtitle'))}</span></div>
+  <img class="e684-cover-img" src="${esc(meta.img)}" alt="" loading="lazy" onerror="this.remove()">
+  <p><span class="chal-tag">${esc(t('e684.seal', { d: r.days }))}</span></p>
+  <h3 class="wiz-h rlink-title">${esc(t(meta.nameKey))}</h3>
+  <p class="wiz-expl">${esc(t(meta.descKey))}</p>
+  <p class="e724-freetag">${esc(t('e724.retoFree'))}</p>
+  <div class="wiz-nav"><button type="button" class="btn-ghost r21-big" id="e724-prog">${esc(t('e724.viewProgram'))}</button></div>
+  ${prog}
+  <div class="wiz-nav"><button type="button" class="btn-ghost" id="e724-more">${esc(t(E724.moreOpen ? 'e684.less' : 'e684.moreBtn'))}</button></div>
+  ${more}
+  <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e724-go">${esc(t('e724.joinReto'))}</button></div>
+  ${interno ? '' : `<div class="wiz-nav"><button type="button" class="btn-ghost" id="e724-haveacct">${esc(t('e684.haveAccount'))}</button></div>`}
+  <p class="wiz-note">${esc(t('e684.freeNote'))}</p>`;
+}
+/* ── Ruta de reto · el registro con el reto (resumen de lo que
+   trae este registro: es el mismo, con el reto ya puesto) ── */
+function e724IntroRetoHTML() {
+  const row = (icon, key, subKey) => `<div class="e724-card dis"><span class="e724-card-ico" aria-hidden="true">${icon}</span><span class="e724-card-tx"><b>${esc(t(key))}</b><small>${esc(t(subKey))}</small></span><span class="e724-card-check" aria-hidden="true">✓</span></div>`;
+  return `${e724Title(t('e724.introRetoTitle'))}
+  <div class="e724-cards">
+    ${row('🎯', 'e724.introR1', 'e724.introR1Sub')}
+    ${row('📅', 'e724.introR2', 'e724.introR2Sub')}
+    ${row('❤️', 'e724.introR3', 'e724.introR3Sub')}
+    ${row('🏋️', 'e724.introR4', 'e724.introR4Sub')}
+  </div>
+  ${e724NavHTML()}`;
+}
+/* ── Ya estás en tu reto (el traspaso): la cuenta nace DENTRO
+   del reto; confirmar el correo ES entrar ── */
+function e724FinRetoHTML() {
+  const interno = E724.via === 'interno';
+  const r = e684RetoOf(E724.retoId);
+  const name = r ? t(CHALX_META[r.chalKey].nameKey) : '';
+  return `<div class="wiz-welcome">
+  <div class="r21-done">✓</div>
+  <h3 class="wiz-bigtitle">${esc(t('e724.inRetoTitle', { reto: name }))}</h3>
+  <p class="wiz-expl">${esc(t(interno ? 'e724.inRetoBodyInt' : 'e724.inRetoBody'))}</p>
+  ${E724.trainerName ? `<div class="e724-trainercard"><b>${esc(t('e724.retoTrainer', { name: E724.trainerName }))}</b><p>${esc(t('e724.retoStartNote'))}</p></div>` : ''}
+  ${E724.outcome === 'hold' ? `<p class="wiz-note">${esc(t('e724.holdNote'))}</p>` : ''}
+  ${e724NavHTML(t('e724.continue'))}</div>`;
+}
+/* ── Ya registrado · solo lo que te falta (nada se pide dos
+   veces: lo que ya está, se enseña dado por hecho) ── */
+function e724FaltanHTML() {
+  const miss = E724.miss || [];
+  const rows = [
+    ['salud', 'e724.missHealth', 'e724.missHealthOk'],
+    ['cuando', 'e724.missDays', 'e724.missDaysOk'],
+    ['actividad', 'e724.missAct', 'e724.missActOk'],
+    ['cuerpo', 'e724.missBody', 'e724.missBodyOk'],
+    ['proposito', 'e724.missPurp', 'e724.missPurpOk'],
+    ['recordatorio', 'e724.missRem', 'e724.missRemOk']
+  ].map(([k, key, okKey]) => {
+    const falta = miss.includes(k);
+    return `<div class="e724-card${falta ? '' : ' sel'}"><span class="e724-card-tx"><b>${esc(t(key))}</b><small>${esc(t(falta ? 'e724.missAsk' : okKey))}</small></span><span class="e724-card-check" aria-hidden="true">${falta ? '' : '✓'}</span></div>`;
+  }).join('');
+  return `${e724Title(t('e724.faltanTitle'), miss.length ? t('e724.faltanSub') : t('e724.faltanNone'))}
+  <div class="e724-cards">${rows}</div>
+  ${e724NavHTML(miss.length ? t('e724.continue') : t('e724.joinReto'))}`;
+}
+function e724CorreoIntHTML() {
+  return `<div class="wiz-welcome"><div class="e684-mailico">✉️</div>
+  ${e724Title(t('e684.mailTitle'), t('e684.mailSub', { email: (auth.currentUser && auth.currentUser.email) || E724.email }))}
+  <div class="wiz-body">
+    <div class="e684-mailrow"><b>1 · ${esc(t('e684.mailVerifyT'))}</b><p>${esc(t('e684.mailVerifyB'))}</p></div>
+    <div class="e684-mailrow"><b>2 · ${esc(t('e724.mailActIntT'))}</b><p>${esc(t('e724.mailActIntB'))}</p></div>
+    <p class="e684-skipbox">${esc(t('e684.mailSpam'))}</p>
+  </div>
+  ${e724NavHTML(t('e724.continue'))}</div>`;
+}
+/* ── Tu plan del reto: la sesión 1, lista para Iniciar ── */
+function e724PlanRetoHTML() {
+  const r = e684RetoOf(E724.retoId);
+  const name = r ? t(CHALX_META[r.chalKey].nameKey) : '';
+  const sess = (E724.built && E724.built.sessions && E724.built.sessions[0]) || null;
+  return `${e724Title(t('e724.planRetoTitle'))}
+  <div class="e724-trainercard"><b>${esc(t('e724.planRetoHead', { reto: name, n: r ? r.days : '' }))}</b>
+  <p>${esc(sess && sess.title ? sess.title : t('e724.planRetoFirst'))}</p></div>
+  ${sess && Array.isArray(sess.exercises) ? sess.exercises.slice(0, 5).map(x => `<div class="e724-card dis"><span class="e724-card-tx"><b>${esc(x.name || '')}</b>${x.sets ? `<small>${esc(String(x.sets))}</small>` : ''}</span></div>`).join('') : ''}
+  <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e724-start">${esc(t('e724.startBtn'))}</button></div>
+  <div class="wiz-nav"><button type="button" class="btn-ghost" id="e724-gohome">${esc(t('e684.goHome'))}</button></div>`;
+}
+/* ═══ CARRUSEL 2 · «Para mí» ═══ */
+function e724C2BienHTML() {
+  return `<div class="wiz-welcome">
+  <img class="e724-hero" src="${E724_FACE}" alt="Ronbo" loading="lazy" onerror="this.remove()">
+  ${e724Title(t('e724.c2Title'), t('e724.c2Body'))}
+  <div class="e724-photocard">
+    ${E724.c2.photoUrl ? `<img class="e724-photo-prev" src="${esc(E724.c2.photoUrl)}" alt="">` : `<span class="e724-photo-ph" aria-hidden="true">👤</span>`}
+    <span class="e724-card-tx"><b>${esc(t('e724.c2PhotoT'))}</b><small>${esc(t('e724.c2PhotoSub'))}</small></span>
+    <button type="button" class="btn-ghost" id="e724-c2-photo">${esc(t('e724.choose'))}</button>
+    <input type="file" id="e724-c2-photo-file" accept="image/*" hidden>
+  </div>
+  </div>
+  ${e724NavHTML(t('e724.continue'), { skip: true })}`;
+}
+function e724C2FotosHTML() {
+  const slot = (s, key) => {
+    const f = E724.c2['file_' + s];
+    return `<div class="e724-slot">
+      ${f ? `<img class="e724-slot-prev" src="${f}" alt="">` : `<span class="e724-slot-ph" aria-hidden="true">🧍</span>`}
+      <p>${esc(t(key))}</p>
+      <button type="button" class="btn-ghost" data-e724-slot="${s}">${esc(f ? t('e724.change') : t('e724.choose'))}</button>
+      <input type="file" id="e724-file-${s}" accept="image/*" hidden>
+    </div>`;
+  };
+  return `${e724Title(t('e724.c2FotosTitle'))}
+  <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e724-analyze">${esc(t('e724.c2FotosBtn'))}</button></div>
+  <div class="e724-slots">${slot('front', 'e724.slotFront')}${slot('side', 'e724.slotSide')}${slot('back', 'e724.slotBack')}</div>
+  <p class="wiz-note">${esc(t('e724.c2FotosPriv'))}</p>
+  ${e724NavHTML(t('e724.continue'), { skip: true })}`;
+}
+function e724C2MedidasHTML() {
+  const one = (id, key) => `<div class="e724-mrow"><label for="e724-m-${id}">${esc(t(key))}</label><input type="number" id="e724-m-${id}" class="big-input" inputmode="decimal" step="0.1" value="${esc(E724.c2.measures[id] || '')}"></div>`;
+  const pair = (base, key) => `<div class="e724-mrow"><label>${esc(t(key))}</label><span class="e724-mpair"><span class="e724-mside">I</span><input type="number" id="e724-m-${base}I" class="big-input" inputmode="decimal" step="0.1" value="${esc(E724.c2.measures[base + 'I'] || '')}"><span class="e724-mside">D</span><input type="number" id="e724-m-${base}D" class="big-input" inputmode="decimal" step="0.1" value="${esc(E724.c2.measures[base + 'D'] || '')}"></span></div>`;
+  return `${e724Title(t('e724.c2MedTitle'), t('e724.c2MedSub'))}
+  ${pair('brazo', 'e724.m.brazo')}
+  ${one('pecho', 'e724.m.pecho')}
+  ${one('cintura', 'e724.m.cintura')}
+  ${one('cadera', 'e724.m.cadera')}
+  ${pair('muslo', 'e724.m.muslo')}
+  ${pair('pantorrilla', 'e724.m.pantorrilla')}
+  ${e724NavHTML(t('e724.continue'), { skip: true })}`;
+}
+function e724C2DestinoHTML() {
+  const reto = E724.via === 'reto';
+  const card = (on, key, subKey) => `<div class="e724-card${on ? ' sel' : ' dis'}"><span class="e724-card-tx"><b>${esc(t(key))}</b><small>${esc(t(subKey))}</small></span>${on ? '<span class="e724-card-check" aria-hidden="true">✓</span>' : ''}</div>`;
+  return `${e724Title(t('e724.destTitle'), t('e724.destSub'))}
+  <div class="e724-cards">
+    ${card(reto, 'e724.destReto', 'e724.destRetoSub')}
+    ${card(!reto, 'e724.destSolo', 'e724.destSoloSub')}
+  </div>
+  ${e724NavHTML()}`;
+}
+function e724MissingNames() {
+  const out = [];
+  const uid = auth.currentUser && auth.currentUser.uid;
+  if (e724Has('parami') || E724.via === 'reto') {
+    const hasW = (typeof baseLastWeight === 'function') ? !!baseLastWeight() : !!num(E724.weight);
+    if (!hasW) out.push({ key: 'e724.missWeightName', red: true });
+    const m = E724.c2.measures || {};
+    if (!Object.keys(m).some(k => num(m[k]) > 0) && !(typeof EVALS !== 'undefined' && EVALS[todayISO()] && EVALS[todayISO()].measures && Object.keys(EVALS[todayISO()].measures).length)) out.push({ key: 'e724.missMeasuresName' });
+    if (!E724.c2.photoDone && !((typeof UDATA !== 'undefined' && UDATA) || {}).photoURL) out.push({ key: 'e724.missPhotoName' });
+  }
+  return out;
+}
+function e724C2ListoHTML() {
+  const miss = e724MissingNames();
+  return `<div class="wiz-welcome">
+  <div class="r21-done">✓</div>
+  <h3 class="wiz-bigtitle">${esc(t('e724.c2DoneTitle'))}</h3>
+  <p class="wiz-expl">${esc(t('e724.c2DoneBody'))}</p>
+  ${miss.length ? `<div class="e724-missbox"><p><b>${esc(t('e724.c2MissingHead'))}</b></p>${miss.map(m => `<p class="${m.red ? 'e724-rednote' : ''}">${esc(t(m.key))}</p>`).join('')}</div>` : `<p class="wiz-note">${esc(t('e724.c2AllDone'))}</p>`}
+  <div class="e724-card dis"><span class="e724-card-ico" aria-hidden="true">🗺️</span><span class="e724-card-tx"><b>${esc(t('e724.tourT'))}</b><small>${esc(t('e724.tourSub'))}</small></span></div>
+  <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e724-results">${esc(t('e724.resultsBtn'))}</button></div>
+  <p class="wiz-note">${esc(t('e724.resultsSub'))}</p></div>`;
+}
+function e724ResultadosHTML() {
+  let card = '';
+  try {
+    const inp = (E724.inp) || {};
+    const a = (inp.assessment) || ((typeof MY_ASMT !== 'undefined' && MY_ASMT && MY_ASMT.doc) || {});
+    const last = (typeof baseLastWeight === 'function') ? baseLastWeight() : null;
+    const m = wtgModel({ weightKg: last ? last.weight : massToCanonicalIn(num(E724.weight), E724.wUnit), heightCm: num(a.heightCm) || heightToCanonicalIn(num(E724.height), E724.hUnit), objective: e724DeriveObj() });
+    card = wtgCardHTML(m);
+    if (m.state === 'no-weight') card = `<div class="e724-missbox"><p class="e724-rednote">${esc(t('e724.missWeightName'))}</p><p>${esc(t('e724.resultsNoW'))}</p></div>`;
+  } catch { card = ''; }
+  return `${e724Title(t('e724.resultsTitle'))}
+  ${card}
+  <div class="e724-mech"><p>${esc(t('e724.resultsRec1'))}</p><p>${esc(t('e724.resultsRec2'))}</p><p>${esc(t('e724.resultsRec3'))}</p></div>
+  <p class="wiz-note">${esc(t('e724.healthProNote'))}</p>
+  <div class="wiz-nav"><button type="button" class="btn-ghost r21-big" id="e724-verplan">${esc(t('e724.viewPlan'))}</button></div>
+  ${e724NavHTML(t('e724.finishBtn'))}`;
+}
+/* ═══ CARRUSEL 2 · ramas profesionales ═══ */
+function e724C2BienPHTML(role) {
+  const isT = role === 'entrenador';
+  return `<div class="wiz-welcome">
+  ${e724Title(t(isT ? 'e724.c2BienTT' : 'e724.c2BienTC'), t(isT ? 'e724.c2BienBodyT' : 'e724.c2BienBodyC'))}
+  <button type="button" class="e724-bigphoto" id="e724-c2-photo" aria-label="${esc(t('e724.c2PhotoT'))}">
+    ${E724.c2.photoUrl ? `<img src="${esc(E724.c2.photoUrl)}" alt="">` : `<span aria-hidden="true">👤</span><span class="e724-bigphoto-plus" aria-hidden="true">+</span>`}
+  </button>
+  <input type="file" id="e724-c2-photo-file" accept="image/*" hidden>
+  <p><b>${esc(t('e724.c2PhotoTap'))}</b></p>
+  <p class="wiz-note">${esc(t('e724.c2SkipNote'))}</p>
+  </div>
+  ${e724NavHTML(t('e724.continue'), { skip: true })}`;
+}
+function e724C2DatosPHTML(role) {
+  const P = E724.c2.pro[role];
+  const isT = role === 'entrenador';
+  const fld = (id, key, val, ph) => `<label class="wiz-lab" for="e724-pro-${id}">${esc(t(key))}</label><input type="text" id="e724-pro-${id}" class="big-input" value="${esc(val)}" placeholder="${esc(t(ph))}">`;
+  return `${e724Title(t('e724.c2DatosTitle'))}
+  <div class="e724-photocard">
+    ${E724.c2.photoUrl ? `<img class="e724-photo-prev" src="${esc(E724.c2.photoUrl)}" alt="">` : `<span class="e724-photo-ph" aria-hidden="true">👤</span>`}
+    <span class="e724-card-tx"><b>${esc(t('e724.c2PhotoT'))}</b></span>
+    <button type="button" class="btn-ghost" id="e724-c2-photo">${esc(t('e724.choose'))}</button>
+    <input type="file" id="e724-c2-photo-file" accept="image/*" hidden>
+  </div>
+  ${fld('name', 'e724.proName', P.name, isT ? 'e724.proNamePhT' : 'e724.proNamePhC')}
+  ${fld('spec', 'e724.proSpec', P.spec, isT ? 'e724.proSpecPhT' : 'e724.proSpecPhC')}
+  ${fld('years', 'e724.proYears', P.years, 'e724.proYearsPh')}
+  ${fld('head', 'e724.proHead', P.head, isT ? 'e724.proHeadPhT' : 'e724.proHeadPhC')}
+  ${e724NavHTML(t('e724.continue'), { skip: true })}`;
+}
+function e724C2CertsPHTML(role) {
+  const certs = E724.c2.certs[role] || [];
+  const list = certs.map((c, i) => `<div class="e724-card sel"><span class="e724-card-tx"><b>${esc(c.name)}</b><small>${esc(c.meta)} · ${esc(t('e724.certAdded'))}</small></span><button type="button" class="e724-certdel" data-e724-certdel="${role}:${i}" aria-label="${esc(t('client.close'))}">✕</button></div>`).join('');
+  return `${e724Title(t('e724.certsTitle'), t(role === 'entrenador' ? 'e724.certsSubT' : 'e724.certsSubC'))}
+  <div class="e724-cards">${list}</div>
+  ${E724.c2.certForm === role ? `
+  <label class="wiz-lab" for="e724-cert-name">${esc(t('e724.certName'))}</label>
+  <input type="text" id="e724-cert-name" class="big-input" maxlength="90" placeholder="${esc(t(role === 'entrenador' ? 'e724.certNamePhT' : 'e724.certNamePhC'))}">
+  <label class="wiz-lab" for="e724-cert-meta">${esc(t('e724.certMeta'))}</label>
+  <input type="text" id="e724-cert-meta" class="big-input" maxlength="90" placeholder="${esc(t('e724.certMetaPh'))}">
+  <div class="wiz-nav"><button type="button" class="btn-primary" id="e724-cert-add">${esc(t('e724.certSave'))}</button></div>` : `
+  <div class="wiz-nav"><button type="button" class="btn-ghost r21-big" id="e724-cert-open">${esc(t('e724.certAdd'))}</button></div>`}
+  ${e724NavHTML(t('e724.continue'), { skip: true })}`;
+}
+function e724C2ListoPHTML(role) {
+  const P = E724.c2.pro[role];
+  const miss = [];
+  if (!P.name) miss.push('e724.missProName');
+  if (!E724.c2.photoDone && !((typeof UDATA !== 'undefined' && UDATA) || {}).photoURL) miss.push('e724.missPhotoName');
+  return `<div class="wiz-welcome">
+  <div class="r21-done">✓</div>
+  <h3 class="wiz-bigtitle">${esc(t('e724.c2DonePTitle'))}</h3>
+  <p class="wiz-expl">${esc(t('e724.c2DonePBody'))}</p>
+  ${miss.length ? `<div class="e724-missbox"><p><b>${esc(t('e724.c2MissingHead'))}</b></p>${miss.map(k => `<p>${esc(t(k))}</p>`).join('')}</div>` : `<p class="wiz-note">${esc(t('e724.c2AllDone'))}</p>`}
+  <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e724-tour">${esc(t('e724.tourT'))}</button></div>
+  <p class="wiz-note">${esc(t(role === 'entrenador' ? 'e724.tourSubT' : 'e724.tourSubC'))}</p></div>`;
+}
+function e724C2RecorridoPHTML(role) {
+  const isT = role === 'entrenador';
+  const items = isT ? ['e724.tourT1', 'e724.tourT2', 'e724.tourT3'] : ['e724.tourC1', 'e724.tourC2', 'e724.tourC3', 'e724.tourC4'];
+  return `${e724Title(t(isT ? 'e724.tourTitleT' : 'e724.tourTitleC'), t('e724.tourIntro'))}
+  <div class="e724-tourlist">${items.map(k => `<p><span class="e724-tourdot" aria-hidden="true"></span>${esc(t(k))}</p>`).join('')}</div>
+  <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e724-tour-start">${esc(t('e724.tourStart'))}</button></div>
+  ${e724NavHTML(t('e724.finishBtn'), {})}`;
+}
+
+/* ═══ Cosecha de campos visibles al estado ═══ */
+function e724Harvest() {
+  if (!E724) return;
+  const g = id => { const el = $(id); return el ? el.value : null; };
+  const scr = e724StepBase();
+  if (scr === 'cuerpo') {
+    const w = g('e724-w'), h = g('e724-h');
+    if (w != null) E724.weight = w; if (h != null) E724.height = h;
+    const bd = g('e724-bd'), bm = g('e724-bm'), byr = g('e724-byr');
+    if (bd != null) E724.bDay = bd; if (bm != null) E724.bMonth = bm; if (byr != null) E724.bYear = byr;
+  }
+  if (scr === 'cuando') { const tm = g('e724-time'); if (tm) E724.time = tm; }
+  if (scr === 'cuenta') {
+    const n = g('e724-name'), e = g('e724-email');
+    if (n != null) E724.name = n.trim(); if (e != null) E724.email = e.trim();
+  }
+  if (scr === 'correo' || scr === 'recordatorioInt') { const rt = g('e724-remtime'); if (rt) E724.remTime = rt; }
+  if (scr === 'busqT') { const q = g('e724-q'), c = g('e724-code'); if (q != null) E724.qT = q; if (c != null) E724.socioCodeT = c; }
+  if (scr === 'busqC') { const q = g('e724-q'), c = g('e724-code'); if (q != null) E724.qC = q; if (c != null) E724.socioCodeC = c; }
+  if (scr === 'c2medidas') {
+    for (const id of ['brazoI', 'brazoD', 'musloI', 'musloD', 'pantorrillaI', 'pantorrillaD', 'pecho', 'cintura', 'cadera']) {
+      const v = g('e724-m-' + id); if (v != null && String(v).trim() !== '') E724.c2.measures[id] = String(v).trim(); else if (v != null) delete E724.c2.measures[id];
+    }
+  }
+  if (scr === 'c2datosP') {
+    const role = e724StepRole(); const P = E724.c2.pro[role];
+    const n = g('e724-pro-name'), s = g('e724-pro-spec'), y = g('e724-pro-years'), hd = g('e724-pro-head');
+    if (n != null) P.name = n.trim(); if (s != null) P.spec = s.trim(); if (y != null) P.years = y.trim(); if (hd != null) P.head = hd.trim();
+  }
+}
+/* ═══ Cableado ═══ */
+function e724Bind(body) {
+  const q = s => body.querySelector(s), qa = s => body.querySelectorAll(s);
+  const go = q('#e724-go'); if (go) go.onclick = () => e724Next();
+  const sk = q('#e724-skip'); if (sk) sk.onclick = () => { e724Goto(E724.idx + 1); };
+  const ha = q('#e724-haveacct'); if (ha) ha.onclick = () => { e724Close(); const tb = $('tab-login'); if (tb) { try { tb.click(); } catch {} } };
+  qa('[data-e724-lang]').forEach(b => b.onclick = () => {
+    const l = b.dataset.e724Lang;
+    try { setLang(l); } catch {}
+    setTimeout(() => { if (E724) e724Paint(); }, 60);
+  });
+  qa('[data-e724-card]').forEach(b => b.onclick = () => e724CardTap(b.dataset.e724Card, b.dataset.e724Val));
+  qa('[data-e724-mode]').forEach(b => b.onclick = () => {
+    const [kind, mode] = b.dataset.e724Mode.split(':');
+    if (kind === 'train') E724.modeTrain = mode; else E724.modeFood = mode;
+    e724Paint();
+  });
+  qa('[data-e724-period]').forEach(b => b.onclick = () => { E724.period = b.dataset.e724Period; e724Paint(); });
+  qa('[data-e724-sex]').forEach(b => b.onclick = () => { E724.sex = b.dataset.e724Sex; e724Paint(); });
+  qa('[data-e724-u]').forEach(b => b.onclick = () => {
+    const [kind, u] = b.dataset.e724U.split(':');
+    e724Harvest();
+    if (kind === 'w' && E724.wUnit !== u) { const kg = massToCanonicalIn(num(E724.weight), E724.wUnit); E724.wUnit = u; if (kg > 0) E724.weight = String(uRound1(massFromCanonicalIn(kg, u))); }
+    if (kind === 'h' && E724.hUnit !== u) { const cm = heightToCanonicalIn(num(E724.height), E724.hUnit); E724.hUnit = u; if (cm > 0) E724.height = String(uRound1(heightFromCanonicalIn(cm, u))); }
+    e724Paint();
+  });
+  qa('[data-e724-day]').forEach(b => b.onclick = () => { const d = Number(b.dataset.e724Day); if (E724.days.has(d)) E724.days.delete(d); else E724.days.add(d); e724Paint(); });
+  qa('[data-e724-mins]').forEach(b => b.onclick = () => { E724.mins = Number(b.dataset.e724Mins); e724Paint(); });
+  qa('[data-e724-cond]').forEach(b => b.onclick = () => { const k = b.dataset.e724Cond; if (E724.declConds.has(k)) E724.declConds.delete(k); else { E724.declConds.add(k); E724.declNone = false; } e724Paint(); });
+  const cn = q('#e724-cond-none'); if (cn) cn.onclick = () => { E724.declNone = true; E724.declConds.clear(); e724Paint(); };
+  const df = q('#e724-decl-fold'); if (df) df.onclick = () => { E724.declTextOpen = !E724.declTextOpen; e724Paint(); };
+  const tf = q('#e724-terms-fold'); if (tf) tf.onclick = () => { E724.termsOpen = !E724.termsOpen; e724Paint(); };
+  const hok = q('#e724-health-ok'); if (hok) hok.onchange = () => { E724.healthOk = !!hok.checked; };
+  const sok = q('#e724-strength'); if (sok) sok.onchange = () => { E724.strengthOk = !!sok.checked; e724Paint(); };
+  const pok = q('#e724-palcb'); if (pok) pok.onchange = () => { E724.palConfirm = !!pok.checked; };
+  const tok = q('#e724-terms'); if (tok) tok.onchange = () => { E724.consent = !!tok.checked; };
+  const qinp = q('#e724-q');
+  if (qinp) qinp.oninput = () => {
+    const kind = e724StepBase() === 'busqT' ? 'T' : 'C';
+    if (kind === 'T') E724.qT = qinp.value; else E724.qC = qinp.value;
+    const hits = body.querySelector('.e724-cards');
+    /* Solo se repinta la lista de sugerencias: el campo conserva el foco. */
+    const dir = e724DirList(kind).filter(x => x && x.available !== false);
+    const ql = qinp.value.trim().toLowerCase();
+    const found = ql ? dir.filter(x => String(x.name || '').toLowerCase().includes(ql)).slice(0, 6) : [];
+    const pick = kind === 'T' ? E724.trainerPick : E724.coachPick;
+    if (hits) {
+      hits.innerHTML = found.map(x => e724Card('pick' + kind, x.uid, x.name || '', e724DirSub(x), { photo: x.photoUrl || '', selected: !!pick && pick.uid === x.uid })).join('') || (ql ? `<p class="wiz-note">${esc(t('e724.searchNone'))}</p>` : '');
+      hits.querySelectorAll('[data-e724-card]').forEach(b2 => b2.onclick = () => e724CardTap(b2.dataset.e724Card, b2.dataset.e724Val));
+    }
+  };
+  const ac = q('#e724-applycode'); if (ac) ac.onclick = () => e724ApplyCode(e724StepBase() === 'busqT' ? 'T' : 'C');
+  const cp = q('#e724-changepick'); if (cp) cp.onclick = () => { if (e724StepBase() === 'busqT') { E724.trainerPick = null; E724.trainerSuggest = false; } else { E724.coachPick = null; E724.coachSuggest = false; } e724Paint(); };
+  const rsw = q('#e724-remsw'); if (rsw) rsw.onclick = () => { e724Harvest(); E724.remOn = !E724.remOn; e724Paint(); };
+  const mo = q('#e724-more'); if (mo) mo.onclick = () => { E724.moreOpen = !E724.moreOpen; e724Paint(); };
+  const pg = q('#e724-prog'); if (pg) pg.onclick = () => { E724.progOpen = !E724.progOpen; e724Paint(); };
+  const st = q('#e724-start'); if (st) st.onclick = () => { e724Leave(); try { navOpenPage('challenges'); } catch {} try { r21ProgramOpen({}); } catch {} };
+  const gh = q('#e724-gohome'); if (gh) gh.onclick = () => e724Leave();
+  const rs = q('#e724-results'); if (rs) rs.onclick = () => e724Goto(E724.idx + 1);
+  const vp = q('#e724-verplan'); if (vp) vp.onclick = () => { E724.planFrom = 'resultados'; E724.steps.splice(E724.idx + 1, 0, 'plan'); e724Goto(E724.idx + 1); };
+  const an = q('#e724-analyze'); if (an) an.onclick = () => e724Next();
+  const tour = q('#e724-tour'); if (tour) tour.onclick = () => e724Goto(E724.idx + 1);
+  const ts = q('#e724-tour-start'); if (ts) ts.onclick = () => { toast(t('e724.tourStartToast')); };
+  const cph = q('#e724-c2-photo'); if (cph) cph.onclick = () => { const f = $('e724-c2-photo-file'); if (f) f.click(); };
+  const cpf = q('#e724-c2-photo-file'); if (cpf) cpf.onchange = () => { const f = cpf.files && cpf.files[0]; if (f) e724SaveProfilePhoto(f); };
+  qa('[data-e724-slot]').forEach(b => b.onclick = () => { const f = $('e724-file-' + b.dataset.e724Slot); if (f) f.click(); });
+  for (const s of ['front', 'side', 'back']) {
+    const fi = q('#e724-file-' + s);
+    if (fi) fi.onchange = () => {
+      const f = fi.files && fi.files[0]; if (!f) return;
+      E724.c2['blob_' + s] = f;
+      try { E724.c2['file_' + s] = URL.createObjectURL(f); } catch {}
+      e724Paint();
+    };
+  }
+  const co = q('#e724-cert-open'); if (co) co.onclick = () => { E724.c2.certForm = e724StepRole(); e724Paint(); };
+  const ca = q('#e724-cert-add'); if (ca) ca.onclick = () => {
+    const role = e724StepRole();
+    const n = ($('e724-cert-name') || {}).value || '', m = ($('e724-cert-meta') || {}).value || '';
+    if (!n.trim()) { E724.err = t('e724.certNameReq'); e724Paint(); return; }
+    (E724.c2.certs[role] = E724.c2.certs[role] || []).push({ name: n.trim(), meta: m.trim() });
+    E724.c2.certForm = '';
+    e724Paint();
+  };
+  qa('[data-e724-certdel]').forEach(b => b.onclick = () => {
+    const [role, i] = b.dataset.e724Certdel.split(':');
+    (E724.c2.certs[role] || []).splice(Number(i), 1);
+    e724Paint();
+  });
+}
+function e724CardTap(kind, val) {
+  if (!E724) return;
+  e724Harvest();
+  if (kind === 'role') {
+    const i = E724.roles.indexOf(val);
+    if (i >= 0) E724.roles.splice(i, 1);
+    else if (E724.roles.length < 3) E724.roles.push(val);
+    e724Paint(); return;
+  }
+  if (kind === 'inc') {
+    if (val === 'train') { E724.incTrain = !E724.incTrain; if (!E724.incTrain) E724.modeTrain = ''; }
+    else { E724.incFood = !E724.incFood; if (!E724.incFood) E724.modeFood = ''; }
+    e724Paint(); return;
+  }
+  if (kind === 'pickT' || kind === 'pickC') {
+    const dir = e724DirList(kind === 'pickT' ? 'T' : 'C');
+    const x = dir.find(d => d.uid === val);
+    const pick = { uid: val, name: x ? (x.name || '') : '', modality: (x && Array.isArray(x.modalities) && x.modalities[0]) || 'virtual', viaCode: false };
+    if (kind === 'pickT') { E724.trainerPick = pick; E724.trainerSuggest = false; } else { E724.coachPick = pick; E724.coachSuggest = false; }
+    e724Paint(); return;
+  }
+  if (kind === 'soloT' || kind === 'soloC') {
+    if (kind === 'soloT') { E724.trainerPick = null; E724.trainerSuggest = false; E724.modeTrain = 'solo'; }
+    else { E724.coachPick = null; E724.coachSuggest = false; E724.modeFood = 'solo'; }
+    e724Paint(); return;
+  }
+  if (kind === 'plan') { E724.plan = 'prueba'; e724Paint(); return; }
+  if (kind === 'pool') { const [role, v] = val.split(':'); E724.pool[role] = (v === 'si'); e724Paint(); return; }
+  if (kind.startsWith('memb:')) { E724.memb[kind.slice(5)] = 'prueba'; e724Paint(); return; }
+  if (kind.startsWith('mod:')) { const role = kind.slice(4); const set = E724.modalities[role]; if (set.has(val)) set.delete(val); else set.add(val); e724Paint(); return; }
+  if (kind.startsWith('start:')) { E724.start[kind.slice(6)] = val; e724Paint(); return; }
+  if (kind === 'purp') {
+    const i = E724.purposes.indexOf(val);
+    if (i >= 0) E724.purposes.splice(i, 1);
+    else if (E724.purposes.length < 3) E724.purposes.push(val);
+    e724Paint(); return;
+  }
+  if (kind === 'exp') { E724.exp = val; e724Paint(); return; }
+  if (kind === 'focus') { E724.focus = val; e724Paint(); return; }
+  if (kind === 'act') { E724.act = Number(val); e724Paint(); return; }
+  if (kind === 'place') { E724.place = val; e724Paint(); return; }
+}
+/* El código de socio identifica al profesional: la
+   administración lo asigna y lo publica en su entrada del
+   directorio; aquí se resuelve contra ese directorio. */
+function e724ApplyCode(kind) {
+  const isT = kind === 'T';
+  e724Harvest();
+  const code = String(isT ? E724.socioCodeT : E724.socioCodeC).trim();
+  if (!code) { E724.socioMsg = t('e724.socioCodeEmpty'); e724Paint(); return; }
+  const dir = e724DirList(kind);
+  const hit = dir.find(x => x && String(x.socioCode || '').trim().toLowerCase() === code.toLowerCase());
+  if (hit) {
+    const pick = { uid: hit.uid, name: hit.name || '', modality: (Array.isArray(hit.modalities) && hit.modalities[0]) || 'virtual', viaCode: true };
+    if (isT) { E724.trainerPick = pick; E724.trainerSuggest = false; } else { E724.coachPick = pick; E724.coachSuggest = false; }
+    E724.socioMsg = '';
+  } else if (!dir.some(x => x && x.socioCode)) {
+    /* El directorio aún no publica códigos: el código queda
+       registrado con la cuenta y la administración lo verifica. */
+    if (isT) E724.trainerSuggest = true; else E724.coachSuggest = true;
+    E724.socioMsg = t('e724.socioCodePending');
+  } else {
+    E724.socioMsg = t('e724.socioCodeBad');
+  }
+  e724Paint();
+}
+
+/* ═══ El estado sombra: los escritores vivos leen el global
+   E684; la 724 instala su sombra sincronizada, ejecuta y
+   restaura. Así cada dato nace con la forma viva exacta. ═══ */
+function e724ShadowSync() {
+  const via = E724.via === 'reto' ? 'reto' : E724.via === 'interno' ? 'interno' : 'directo';
+  const S = e684Fresh(via, E724.retoId);
+  S.purposes = [...E724.purposes]; S.act = E724.act; S.palConfirm = E724.palConfirm;
+  S.sex = E724.sex; S.weight = E724.weight; S.height = E724.height;
+  S.bDay = E724.bDay; S.bMonth = E724.bMonth; S.bYear = E724.bYear; S.year = E724.bYear;
+  S.wUnit = E724.wUnit; S.hUnit = E724.hUnit;
+  S.days = new Set(E724.days); S.time = E724.time; S.mins = E724.mins; S.place = E724.place;
+  S.declConds = new Set(E724.declConds); S.declNone = E724.declNone;
+  /* LA aceptación combinada alimenta las dos banderas vivas. */
+  S.specOk = !!E724.healthOk; S.consent = !!E724.healthOk;
+  S.remEmail = !!E724.remOn; S.remTime = E724.remTime;
+  S.name = E724.name; S.email = E724.email;
+  const prim = e724Primary();
+  if (E724.via === 'reto' || E724.via === 'interno') { S.role = 'cuenta'; }
+  else if (prim === 'entrenador') { S.role = 'entrenador'; S.roleData.membership = E724.memb.entrenador || 'prueba'; }
+  else if (prim === 'coach') { S.role = 'nutricionista'; S.roleData.membership = E724.memb.coach || 'prueba'; S.roleData.formation = ''; }
+  else {
+    const wantT = E724.modeTrain === 'con', wantC = E724.modeFood === 'con';
+    if (wantT && (E724.trainerPick || E724.trainerSuggest)) {
+      S.role = 'con_entrenador';
+      S.roleData.modality = (E724.trainerPick && E724.trainerPick.modality) || 'virtual';
+      if (E724.trainerSuggest || !E724.trainerPick) S.roleData.suggest = true; else S.roleData.trainerUid = E724.trainerPick.uid;
+      if (wantC) {
+        if (E724.coachSuggest || !E724.coachPick) S.roleData.nutriChoice = 'suggest';
+        else { S.roleData.nutriChoice = 'pick'; S.roleData.nutriUid = E724.coachPick.uid; }
+      }
+    } else if (wantC && (E724.coachPick || E724.coachSuggest)) {
+      S.role = 'con_nutricionista';
+      S.roleData.modality = (E724.coachPick && E724.coachPick.modality) || 'virtual';
+      if (E724.coachSuggest || !E724.coachPick) S.roleData.suggest = true; else S.roleData.nutriUid = E724.coachPick.uid;
+    } else {
+      S.role = 'cuenta';
+      S.roleData.use = (E724.incTrain && E724.incFood) ? 'both' : E724.incFood ? 'meals' : 'training';
+    }
+  }
+  /* e684ApplyData escribe el recordatorio solo si la pantalla
+     existió en la ruta: en la 724 vive en la pantalla de correo
+     de las rutas de alumno. */
+  S.steps = (E724.via !== 'interno' && (e724Has('parami') || E724.via === 'reto')) ? ['recordatorio'] : [];
+  if (E724.inp) S.inp = E724.inp;
+  E724.shadow = S;
+  return S;
+}
+/* Vuelca los campos mutables de la 724 en la sombra existente
+   (la vía interna la crea al abrir, con sus precargas e inp:
+   esos NO se tocan; lo que la persona edita en las pantallas
+   de la 724 manda en los escritores). */
+function e724ShadowPush() {
+  const S = E724.shadow; if (!S) return;
+  S.purposes = [...E724.purposes]; S.act = E724.act; S.palConfirm = E724.palConfirm;
+  S.sex = E724.sex; S.weight = E724.weight; S.height = E724.height;
+  S.bDay = E724.bDay; S.bMonth = E724.bMonth; S.bYear = E724.bYear; S.year = E724.bYear;
+  S.days = new Set(E724.days); S.time = E724.time; S.mins = E724.mins; S.place = E724.place;
+  S.declConds = new Set(E724.declConds); S.declNone = E724.declNone;
+  S.specOk = !!E724.healthOk; S.consent = !!E724.healthOk;
+  S.remEmail = !!E724.remOn; S.remTime = E724.remTime;
+}
+async function e724WithShadow(fn) {
+  const prev = (typeof E684 !== 'undefined') ? E684 : null;
+  if (!E724.shadow) e724ShadowSync(); else e724ShadowPush();
+  E684 = E724.shadow;
+  try { return await fn(); } finally { E684 = prev; }
+}
+/* ═══ Avance pantalla a pantalla ═══ */
+function e724RebuildSteps() {
+  const cur = e724Step();
+  E724.steps = E724.via === 'reto' ? e724StepsRetoNew() : e724StepsDirecto();
+  const i = E724.steps.indexOf(cur);
+  if (i >= 0) E724.idx = i;
+}
+async function e724Next() {
+  if (!E724 || E724.busy) return;
+  const scr = e724StepBase();
+  e724Harvest();
+  E724.err = '';
+  const uid = auth.currentUser && auth.currentUser.uid;
+  const fail = key => { E724.err = t(key); e724Paint(); };
+  if (scr === 'uso') {
+    if (!E724.roles.length) return fail('e724.useNeed');
+    e724RebuildSteps();
+    try { await loadTrainerDirectory(); } catch {}
+    try { await nutriLoadDirectory(); } catch {}
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'incluir') {
+    if (!E724.incTrain && !E724.incFood) return fail('e724.includeNeed');
+    if (E724.incTrain && !E724.modeTrain) return fail('e724.modeNeed');
+    if (E724.incFood && !E724.modeFood) return fail('e724.modeNeed');
+    e724RebuildSteps();
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'busqT' || scr === 'busqC') {
+    const isT = scr === 'busqT';
+    const pick = isT ? E724.trainerPick : E724.coachPick;
+    const mode = isT ? E724.modeTrain : E724.modeFood;
+    if (mode === 'solo') { e724RebuildSteps(); return e724Goto(E724.idx); }
+    if (!pick) {
+      /* Buscó y no eligió a nadie: queda «que me lo sugieran». */
+      if (isT) E724.trainerSuggest = true; else E724.coachSuggest = true;
+    }
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'poolT' || scr === 'poolC') {
+    const role = scr === 'poolT' ? 'entrenador' : 'coach';
+    if (E724.pool[role] == null) return fail('e724.poolNeed');
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'trabajasT' || scr === 'trabajasC') {
+    const role = scr === 'trabajasT' ? 'entrenador' : 'coach';
+    if (!E724.modalities[role].size) return fail('e724.workNeed');
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'empezarT' || scr === 'empezarC') {
+    const role = scr === 'empezarT' ? 'entrenador' : 'coach';
+    if (!E724.start[role]) return fail('e724.startNeed');
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'proposito') {
+    if (!E724.purposes.length) return fail('e724.purpNeed');
+    if (uid && E724.via === 'interno') { E724.busy = true; await e724WithShadow(async () => { try { await e684WriteProposito(uid); } catch (e) { failToast(e); } }); E724.busy = false; }
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'experiencia') {
+    if (!E724.exp) return fail('e724.expNeed');
+    if (!E724.focus) return fail('e724.focusNeed');
+    if (E724.focus === 'recomposicion' && e724DeriveObj() === 'bajar' && !E724.strengthOk) return fail('e724.strengthNeed');
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'actividad') {
+    if (!E724.act) return fail('e724.actNeed');
+    if (E724.act === 1) { const pal = faPalDefaultFor(1); if (pal != null && pal < 1.40 && !E724.palConfirm) { toast(t('fa.errConfirm'), true); return; } }
+    if (uid && E724.via === 'interno') { E724.busy = true; await e724WithShadow(async () => { try { await e684WriteActivity(uid); } catch (e) { failToast(e); } }); E724.busy = false; }
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'cuerpo') {
+    if (!E724.sex) return fail('e724.sexNeed');
+    const hc = heightToCanonicalIn(num(E724.height), E724.hUnit);
+    if (!(hc >= 50 && hc <= 250)) return fail('fa.errH');
+    if (E724.weight) { const wc = massToCanonicalIn(num(E724.weight), E724.wUnit); if (!(wc >= 20 && wc <= 400)) return fail('units.errWeightRange'); }
+    if (!birthPartsOk(parseInt(E724.bDay, 10), parseInt(E724.bMonth, 10), parseInt(E724.bYear, 10))) return fail('e684.bDateErr');
+    if (uid && E724.via === 'interno') {
+      /* La vía interna conserva la guarda viva de lo fundamental
+         (la pantalla solo existe si falta algo fundamental). */
+      let ok = false;
+      E724.busy = true;
+      await e724WithShadow(async () => { ok = e684BodyValid() && e684BodyComplete(); if (ok) { try { await e684WriteBody(uid); } catch (e) { failToast(e); ok = false; } } });
+      E724.busy = false;
+      if (!ok) { toast(t('e684.bodyNeed'), true); return; }
+    }
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'cuando') {
+    const r = e684RetoOf(E724.retoId) || E684_RETOS['plan-21'];
+    if (E724.via === 'directo') {
+      if (!E724.days.size) return fail('e724.daysNeed');
+      if (!E724.place) return fail('e724.placeNeed');
+    } else {
+      if (E724.days.size < r.minDays || !E724.time) return fail('e724.daysNeed');
+    }
+    if (uid && E724.via === 'interno') { E724.busy = true; await e724WithShadow(async () => { try { await e684WriteWhen(uid); } catch (e) { failToast(e); } }); E724.busy = false; }
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'salud') {
+    if (!E724.declNone && !E724.declConds.size) return fail('entry.declNeed');
+    if (!E724.healthOk) return fail('e724.healthMust');
+    if (uid && E724.via === 'interno') {
+      E724.busy = true;
+      let ok = false;
+      await e724WithShadow(async () => { ok = await e684SaveDecl(uid); });
+      E724.busy = false;
+      if (!ok) { E724.err = (E724.shadow && E724.shadow.err) || t('health.needSpec'); e724Paint(); return; }
+    }
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'cuenta') return e724Create();
+  if (scr === 'correo') {
+    /* El recordatorio elegido en esta misma pantalla se guarda
+       tal cual quedó (la cuenta ya nació con la preselección). */
+    if (uid) { await e724WithShadow(async () => { try { await e684WriteReminder(uid); } catch {} }); }
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'recordatorioInt') {
+    if (uid) { E724.busy = true; await e724WithShadow(async () => { try { await e684WriteReminder(uid); } catch {} }); E724.busy = false; }
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'faltan') {
+    if (!(E724.miss || []).length) return e724ActivateInternal();
+    const first = E724.steps.findIndex(s => !['portadaInt', 'faltan'].includes(s.split(':')[0]) && s !== 'correoInt' && s !== 'finInt' && s !== 'planreto');
+    return e724Goto(first >= 0 ? first : E724.idx + 1);
+  }
+  if (scr === 'correoInt') return e724ActivateInternal();
+  if (scr === 'fin') return e724Goto(E724.idx + 1);
+  if (scr === 'finreto' || scr === 'finInt') return e724Goto(E724.idx + 1);
+  if (scr === 'plan') {
+    if (E724.planFrom === 'resultados') {
+      /* La pantalla de plan se insertó sobre «resultados»:
+         al salir se retira y el paso actual vuelve a serlo. */
+      E724.steps.splice(E724.idx, 1);
+      E724.planFrom = '';
+      return e724Goto(E724.idx);
+    }
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'c2fotos') {
+    if (uid) {
+      E724.busy = true; e724Paint();
+      for (const s of ['front', 'side', 'back']) { const f = E724.c2['blob_' + s]; if (f) { try { await uploadProgressPhoto(s, f); } catch {} } }
+      E724.busy = false;
+    }
+    return e724Goto(E724.idx + 1);
+  }
+  if (scr === 'c2medidas') { await e724SaveMeasures(); return e724Goto(E724.idx + 1); }
+  if (scr === 'c2datosP') { await e724SaveProData(e724StepRole()); return e724Goto(E724.idx + 1); }
+  if (scr === 'c2certsP') { await e724SaveCerts(e724StepRole()); return e724Goto(E724.idx + 1); }
+  if (scr === 'resultados') { e724MarkC2Done(); return e724Leave(); }
+  if (scr === 'c2recorridoP') { e724MarkC2Done(); return e724Leave(); }
+  return e724Goto(E724.idx + 1);
+}
+/* ═══ Creación de la cuenta (espejo de e684Create, con el
+   contrato migrado de la conciliación 2) ═══ */
+function e724ExtraBirth() {
+  const prim = e724Primary();
+  return {
+    purposeRoles: [...E724.roles],
+    purposePlan: 'prueba',
+    purposePeriod: E724.period,
+    purposeStart: (prim === 'entrenador' || prim === 'coach') ? (E724.start[prim] || '') : '',
+    purposePool: { entrenador: E724.pool.entrenador == null ? null : !!E724.pool.entrenador, coach: E724.pool.coach == null ? null : !!E724.pool.coach },
+    purposeFocus: E724.focus || '',
+    purposeExp: E724.exp || '',
+    purposeSocioCode: (E724.trainerPick && E724.trainerPick.viaCode) ? String(E724.socioCodeT || '').trim() : ((E724.coachPick && E724.coachPick.viaCode) ? String(E724.socioCodeC || '').trim() : ''),
+    purposeVia: E724.via,
+    purposeReto: E724.retoId || ''
+  };
+}
+async function e724Create() {
+  if (!E724 || E724.busy) return;
+  e724Harvest();
+  const pw = ($('e724-pw') || {}).value || '', pw2 = ($('e724-pw2') || {}).value || '';
+  const fail = key => { E724.err = t(key); e724Paint(); };
+  if (!E724.name) return fail('e684.nameReq');
+  if (!/.+@.+\..+/.test(E724.email)) return fail('err.badEmail');
+  if (pw.length < 6) return fail('err.weakPw');
+  if (pw !== pw2) return fail('err.pwmatch');
+  if (!E724.consent) return fail('e724.termsNeed');
+  PURPOSE.form = { name: E724.name, email: E724.email, pw, phone: '', gender: E724.sex || '', social: '' };
+  e724ShadowSync();
+  let pd;
+  await e724WithShadow(async () => { pd = E724.via === 'reto' ? { purpose: 'cuenta', use: 'training' } : e684BuildPd(); });
+  pd.extraBirth = e724ExtraBirth();
+  if (E724.via === 'reto') { try { sessionStorage.removeItem('rf-link-reto'); sessionStorage.removeItem('rf-reto-stage'); } catch {} }
+  E724.busy = true; e724Paint();
+  let uid = '';
+  try { uid = await regCreateAccount(pd, { carousel: true }); }
+  catch (e) { E724.busy = false; const re = $('reg-error'); E724.err = (re && re.textContent) || t('err.createFail'); e724Paint(); return; }
+  if (!uid) { E724.busy = false; E724.err = t('err.createFail'); e724Paint(); return; }
+  E724.createdUid = uid;
+  E724.needEntry = true;
+  /* ADDENDUM 1: la elección de idioma de la Bienvenida se
+     guarda en la cuenta (users.lang, el campo vivo). */
+  try { await setDoc(doc(db, 'users', uid), { lang: (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es' }, { merge: true }); } catch {}
+  await e724WithShadow(async () => { await e684ApplyData(uid); });
+  /* El nivel declarado en «Tu experiencia» entra por el
+     escritor vivo de nivel, como declaración de la persona. */
+  if (E724.exp) {
+    const lvl = { beginner: 'principiante', intermediate: 'intermedio', advanced: 'avanzado' }[E724.exp];
+    if (lvl) { try { await lvlSaveLevel(uid, lvl, 'declared'); } catch {} }
+  }
+  /* El enfoque Recomposición escribe el enfoque vivo de Metas
+     con su escritor de la casa (con la confirmación de fuerza
+     ya recogida en su pantalla). */
+  if (E724.focus === 'recomposicion') {
+    try {
+      const prev = (typeof gmFocusOf === 'function' && typeof UDATA !== 'undefined' && UDATA) ? gmFocusOf(UDATA) : null;
+      await gmFocusWrite({ focus: 'recomposicion', status: 'active', strengthConfirmed: E724.strengthOk ? new Date().toISOString() : null, competition: null, decidedBy: uid, decidedAt: new Date().toISOString() }, { kind: 'focus', date: null, foundedValue: prev ? prev.focus : 'general', chosenValue: 'recomposicion', gate: 'direct' });
+    } catch {}
+  }
+  if (E724.via === 'directo') {
+    try { wizMarkSeen(); } catch {}
+    /* CONCILIACIÓN 1: la ruta directa guarda AHORA su
+       declaración y su consentimiento específico con la
+       aceptación combinada — la aceptación que en vivo le
+       faltaba a esta ruta. */
+    if (e724Has('parami')) { await e724WithShadow(async () => { await e684SaveDecl(uid); }); }
+    if (E724.shadow && E724.shadow.role === 'con_entrenador' && E724.trainerPick && !E724.trainerPick.suggest) E724.trainerName = E724.trainerPick.name || '';
+    await e724SecondaryPro(uid);
+  }
+  if (E724.via === 'reto') {
+    let okDecl = true;
+    await e724WithShadow(async () => { okDecl = await e684SaveDecl(uid); });
+    if (E724.retoId === 'plan-21') { await e724WithShadow(async () => { E724.outcome = await e684ActivatePlan21(uid); E724.built = E724.shadow.built; }); }
+    else E724.outcome = 'active';
+    if (!okDecl && E724.outcome === 'active') E724.outcome = 'hold';
+    try { await lvlSaveLevel(uid, 'principiante', 'auto'); } catch {}
+    if (E724.trainerPick) E724.trainerName = E724.trainerPick.name || '';
+  }
+  E724.busy = false;
+  const ci = E724.steps.indexOf('correo');
+  if (ci >= 0) E724.idx = ci;
+  e724Paint();
+}
+/* Los roles profesionales SECUNDARIOS (el primario ya viajó
+   por regCreateAccount): su solicitud de membresía nace por la
+   misma maquinaria viva, en sus propias colecciones; su rol
+   completo ya quedó en el registro de nacimiento. */
+async function e724SecondaryPro(uid) {
+  const prim = e724Primary();
+  if (e724Has('entrenador') && prim !== 'entrenador') {
+    try {
+      await setDoc(doc(db, 'memberships', uid), { level: null, status: 'sin_membresia', source: 'gratis', requestedLevel: null, requestedAt: null, decidedBy: null, decidedAt: null, startedAt: null, currentPeriodEnd: null, priceSnapshot: null });
+      await setDoc(doc(db, 'memberships', uid), { status: 'pendiente', requestedLevel: E724.memb.entrenador || 'prueba', requestedAt: serverTimestamp(), level: null, source: 'gratis' }, { merge: true });
+    } catch {}
+  }
+  if (e724Has('coach') && prim !== 'coach') {
+    try {
+      await setDoc(doc(db, 'nutritionist_profiles', uid), { displayName: E724.name, bio: '', specialties: [], languages: [], modalities: [...(E724.modalities.coach || [])].length ? [...E724.modalities.coach] : ['virtual'], formation: '', status: 'pendiente', activeClients: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      await setDoc(doc(db, 'nutritionist_memberships', uid), { level: null, status: 'sin_membresia', source: 'gratis', requestedLevel: null, requestedAt: null, decidedBy: null, decidedAt: null, startedAt: null, currentPeriodEnd: null, priceSnapshot: null });
+      await setDoc(doc(db, 'nutritionist_memberships', uid), { status: 'pendiente', requestedLevel: E724.memb.coach || 'prueba', requestedAt: serverTimestamp(), level: null, source: 'gratis' }, { merge: true });
+    } catch {}
+  }
+}
+/* ═══ Vía interna (ya registrado): activación ═══ */
+async function e724ActivateInternal() {
+  if (!E724 || E724.busy) return;
+  const uid = auth.currentUser && auth.currentUser.uid; if (!uid) return;
+  E724.busy = true; e724PaintLoading();
+  try {
+    if (E724.retoId === 'plan-21') { await e724WithShadow(async () => { E724.outcome = await e684ActivatePlan21(uid); E724.built = E724.shadow.built; }); }
+    else E724.outcome = 'active';
+  } catch { E724.outcome = 'hold'; }
+  E724.busy = false;
+  const fi = E724.steps.indexOf('finInt');
+  if (fi >= 0) E724.idx = fi;
+  e724Paint();
+}
+/* ═══ Carrusel 2: guardados ═══ */
+async function e724SaveProfilePhoto(file) {
+  const uid = auth.currentUser && auth.currentUser.uid; if (!uid) return;
+  try {
+    toast(t('msg.uploading'));
+    const url = await compressAvatar(file);
+    if (url.length > 400000) { toast(t('msg.tooBig'), true); return; }
+    await setDoc(doc(db, 'users', uid), { photoURL: url }, { merge: true });
+    if (typeof UDATA !== 'undefined' && UDATA) UDATA.photoURL = url;
+    try { setAvatar(url); } catch {}
+    E724.c2.photoUrl = url; E724.c2.photoDone = true;
+    toast(t('msg.avatarSaved'));
+  } catch { toast(t('msg.uploadFail'), true); }
+  e724Paint();
+}
+async function e724SaveMeasures() {
+  const uid = auth.currentUser && auth.currentUser.uid; if (!uid) return;
+  e724Harvest();
+  const src = E724.c2.measures || {};
+  const measures = {};
+  for (const k of ['cintura', 'cadera', 'pecho']) { const v = num(src[k]); if (v > 0) measures[k] = v; }
+  /* Pares I/D: la media alimenta la clave única de la casa y
+     cada lado queda en su propia clave, en el mismo documento
+     de evaluación de siempre — sin registros duplicados. */
+  for (const [base, single] of [['brazo', 'brazos'], ['muslo', 'muslos'], ['pantorrilla', 'pantorrillas']]) {
+    const i = num(src[base + 'I']), d = num(src[base + 'D']);
+    if (i > 0) measures[base + 'I'] = i;
+    if (d > 0) measures[base + 'D'] = d;
+    const sides = [i, d].filter(v => v > 0);
+    if (sides.length) measures[single] = uRound1(sides.reduce((a, b) => a + b, 0) / sides.length);
+  }
+  if (!Object.keys(measures).length) return;
+  try {
+    const S = todayISO();
+    await setDoc(doc(db, 'nutrition_progress', uid + '_' + S + '_eval'), { kind: 'evaluation', uid, ownerUid: uid, date: S, measures, updatedAt: serverTimestamp() }, { merge: true });
+    if (typeof EVALS !== 'undefined') EVALS[S] = Object.assign({}, EVALS[S] || {}, { measures: Object.assign({}, (EVALS[S] || {}).measures || {}, measures) });
+    toast(t('eval.savedOk'));
+  } catch { toast(t('msg.uploadFail'), true); }
+}
+async function e724SaveProData(role) {
+  const uid = auth.currentUser && auth.currentUser.uid; if (!uid) return;
+  e724Harvest();
+  const P = E724.c2.pro[role];
+  const patch = {};
+  if (P.name) patch.displayName = P.name;
+  if (P.spec) patch.specialties = P.spec.split(/[·,]/).map(s => s.trim()).filter(Boolean).slice(0, 8);
+  const yrs = parseInt(P.years, 10); if (Number.isInteger(yrs) && yrs >= 0 && yrs <= 80) patch.experienceYears = yrs;
+  if (P.head) patch.headline = P.head;
+  if (E724.c2.photoUrl) patch.photoUrl = E724.c2.photoUrl;
+  if (!Object.keys(patch).length) return;
+  patch.updatedAt = serverTimestamp();
+  /* El perfil del entrenador lo crea la casa al aprobar el alta:
+     el guardado entra cuando el documento existe (fusión); el
+     del coach admite creación propia. Nunca bloquea el carrusel. */
+  try { await setDoc(doc(db, role === 'entrenador' ? 'trainer_profiles' : 'nutritionist_profiles', uid), patch, { merge: true }); } catch {}
+}
+async function e724SaveCerts(role) {
+  const uid = auth.currentUser && auth.currentUser.uid; if (!uid) return;
+  const certs = (E724.c2.certs[role] || []).filter(c => c && c.name);
+  if (!certs.length) return;
+  if (role === 'entrenador') {
+    const list = certs.map(c => ({ name: c.name, meta: c.meta || '' })).slice(0, 12);
+    try { await setDoc(doc(db, 'trainer_profiles', uid), { certifications: list, updatedAt: serverTimestamp() }, { merge: true }); } catch {}
+  } else {
+    /* La actualización propia del coach no admite certifications:
+       sus certificaciones viajan en su formation (declarado). */
+    const txt = certs.map(c => c.meta ? `${c.name} — ${c.meta}` : c.name).join('\n');
+    try {
+      const snap = await getDoc(doc(db, 'nutritionist_profiles', uid));
+      const prev = snap.exists() ? String((snap.data() || {}).formation || '') : '';
+      await setDoc(doc(db, 'nutritionist_profiles', uid), { formation: prev ? prev + '\n' + txt : txt, updatedAt: serverTimestamp() }, { merge: true });
+    } catch {}
+  }
+}
+function e724MarkC2Done() {
+  const uid = auth.currentUser && auth.currentUser.uid; if (!uid) return;
+  try { localStorage.setItem('e724-c2-done-' + uid, todayISO()); } catch {}
+}
+/* ═══ Aperturas ═══ */
+function e724OpenDirect() {
+  if (auth.currentUser) return;
+  E724 = e724Fresh('directo', '');
+  E724.steps = ['bienvenida', 'uso'];
+  e724Show(); e724Paint();
+}
+async function e724OpenReto(retoId, opts) {
+  const r = e684RetoOf(retoId); if (!r) return;
+  if (auth.currentUser) { await e724OpenInternal(r.chalKey, retoId); return; }
+  E724 = e724Fresh('reto', retoId);
+  E724.de = (opts && opts.de) || '';
+  E724.roles = ['parami'];
+  E724.steps = e724StepsRetoNew();
+  E724.mins = r.mins;
+  if (r.daily) { for (const d of WIZ_DAY_ORDER) E724.days.add(d); }
+  e724Show(); e724Paint();
+}
+async function e724OpenInternal(chalKey, retoIdOpt) {
+  if (!auth.currentUser) return;
+  const retoId = retoIdOpt || Object.keys(E684_RETOS).find(k => E684_RETOS[k].chalKey === chalKey) || 'plan-21';
+  const r = e684RetoOf(retoId); if (!r) return;
+  const uid = auth.currentUser.uid;
+  if (chalKey === 'plan21') {
+    try { const st = await chalPlan21State(uid); if (st && st.state !== 'none') { try { navOpenPage('challenges'); } catch {} r21ProgramOpen({}); return; } } catch {}
+  }
+  E724 = e724Fresh('interno', retoId);
+  E724.roles = ['parami'];
+  E724.steps = ['portadaInt'];
+  e724Show(); e724Paint();
+  const S = e684Fresh('interno', retoId);
+  E724.shadow = S;
+  try {
+    const inp = await e684FetchFresh(uid);
+    E724.inp = inp; S.inp = inp;
+    S.purposes = [...(((inp.udata || {}).entryPurposes) || [])].filter(k => ENTRY_PURPOSES.includes(k)).slice(0, 3);
+    E724.purposes = [...S.purposes];
+    S.days = new Set(plan21AvailDays(inp)); E724.days = new Set(S.days);
+    S.mins = ENTRY_MINS.includes(Number((inp.udata || {}).entryTrainMins)) ? Number(inp.udata.entryTrainMins) : r.mins;
+    E724.mins = S.mins;
+    S.time = /^\d{2}:\d{2}$/.test(String((inp.udata || {}).entryTrainTime || '')) ? String(inp.udata.entryTrainTime) : '07:30';
+    E724.time = S.time;
+    if (inp.sex) { S.sex = inp.sex; E724.sex = inp.sex; }
+    const actS = parseInt((inp.assessment || {}).activityCategoryId, 10);
+    if (Number.isInteger(actS) && actS >= 1 && actS <= 6) { S.act = actS; E724.act = actS; }
+    const aS = inp.assessment || {};
+    if (Number(aS.birthYear) > 0) { S.year = String(aS.birthYear); S.bYear = S.year; E724.bYear = S.year; }
+    if (Number(aS.heightCm) > 0) { S.heightPreloadCm = Number(aS.heightCm); S.height = S.hUnit === 'in' ? String(uRound1(S.heightPreloadCm / UNIT_IN_CM)) : String(S.heightPreloadCm); E724.hUnit = S.hUnit; E724.height = S.height; }
+    if (inp.hasWeight && Number(inp.lastWeight) > 0) { S.weight = String(uRound1(massToDisplay(inp.lastWeight))); S.weightPreload = S.weight; S.weightPreloadUnit = S.wUnit; E724.wUnit = S.wUnit; E724.weight = S.weight; }
+    const spS = inp.schedPrefs || {};
+    S.remEmail = !(spS.remindersOn === false || (spS.entryReminder && spS.entryReminder.channel === 'off'));
+    E724.remOn = S.remEmail;
+    const miss = e684MissingList684(inp, r);
+    E724.miss = miss;
+    E724.steps = e724StepsInterno(miss);
+  } catch { E724.miss = []; E724.steps = ['portadaInt', 'faltan', 'finInt', 'planreto']; }
+  E724.idx = 0;
+  e724Paint();
+}
+/* El Carrusel 2 se ofrece en la primera entrada de las cuentas
+   nacidas con la 724 (purposeRoles en su documento) mientras
+   quede algo por personalizar; su estado se deriva de los
+   datos, sin campos nuevos en users. */
+function e724C2MaybeOpen() {
+  if (E724_C2_OFFERED || E724) return;
+  E724_C2_OFFERED = true;
+  const u = auth.currentUser; if (!u) return;
+  const ud = (typeof UDATA !== 'undefined' && UDATA) || {};
+  if (!Array.isArray(ud.purposeRoles) || !ud.purposeRoles.length) return;
+  try { if (localStorage.getItem('e724-c2-done-' + u.uid)) return; } catch {}
+  E724 = e724Fresh('c2', '');
+  E724.roles = ud.purposeRoles.filter(r => ['parami', 'entrenador', 'coach'].includes(r));
+  if (!E724.roles.length) { E724 = null; return; }
+  const missMe = e724MissingNames();
+  /* El perfil profesional no se deriva del documento users:
+     a las cuentas con rol profesional se les ofrece su C2 una
+     vez (saltable; la marca de hecho lo apaga al completarlo). */
+  const missPro = E724.roles.some(r => r !== 'parami');
+  if (!missMe.length && !missPro) { e724MarkC2Done(); E724 = null; return; }
+  E724.steps = e724StepsC2();
+  e724Show(); e724Paint();
+}
+
 /* Interruptor ÚNICO del periodo de prueba (informe §4.3/§4.6):
    con la prueba activa, la alimentación de los retos y los
    canales SMS/WhatsApp del recordatorio se ven pero no se
@@ -87851,7 +89413,7 @@ function chalActDispatch(el) {
   else if (act === 'actions') chalItemActionsOpen(id);
   else if (act === 'p21week') { CHAL593_WEEK_OPEN = !CHAL593_WEEK_OPEN; chalRenderPaint(); }
   else if (act === 'chalx-toggle') { const k = el.dataset.chalxKey; if (k) { CHALX_OPEN[k] = !CHALX_OPEN[k]; chalRenderPaint(); } }
-  else if (act === 'e684-elegir') { const k = el.dataset.chalxKey; if (k) { try { e684OpenInternal(k); } catch {} } }
+  else if (act === 'e684-elegir') { const k = el.dataset.chalxKey; if (k) { try { e724OpenInternal(k); } catch {} } }
   else if (act === 'chalx-edit') { if (el.dataset.chalxKey) chalxEditOpen(el.dataset.chalxKey); }
   else if (act === 'chalx-qr') { const k = el.dataset.chalxKey; if (k) { try { chalQrOpen(k); } catch {} } }
   else if (act === 'table') {
