@@ -9215,6 +9215,12 @@ select.big-input { appearance: none; -webkit-appearance: none; padding-right: 42
 .deluser-card input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 16px; font-family: inherit; color: #1f2a44; }
 #deluser-confirm .modal-foot { justify-content: space-between; }
 #deluser-confirm .modal-foot .btn-ghost { min-height: 44px; padding-left: 18px; padding-right: 18px; }
+/* 722: rótulo y error del campo de contraseña del administrador y
+   hueco para el ojito .pw-eye dentro de la tarjeta. */
+.deluser-pwlab { display: block; font-size: 14px; font-weight: 600; color: #1f2a44; margin: 0 0 6px; }
+.deluser-card .pw-wrap input { padding-right: 38px; }
+.deluser-err { color: #b91c1c; font-weight: 600; margin: 10px 0 0; }
+#deluser-confirm-ok:disabled { opacity: .45; cursor: not-allowed; }
 
 /* ═══ 706 (2026-12-09): LA TARJETA «CHAT» DE LA PARRILLA DE LA
    FICHA — cuarta tarjeta de .ficha-doors, a lo ancho de la

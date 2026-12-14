@@ -4,6 +4,7 @@ import {
   getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   signInWithCustomToken,
   signOut, onAuthStateChanged, sendPasswordResetEmail, deleteUser,
+  EmailAuthProvider, reauthenticateWithCredential,
 } from "firebase/auth";
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, CACHE_SIZE_UNLIMITED,
@@ -7956,66 +7957,94 @@ function apprFloatClose() {
 /* ============ ELIMINAR USUARIO — BORRADO COMPLETO (solo dueño) ============
    Flujo de la fila de Accesos (botón rojo «Eliminar usuario», junto
    a «Quitar acceso» pero separado: revocar apaga, eliminar borra).
-   DOBLE CONFIRMACIÓN sin atajos: (1) confirmación clara de lo que
-   va a pasar; (2) escribir el nombre o el correo del usuario en la
-   HOJA PROPIA de la app (#deluser-confirm), nunca con el prompt()
-   nativo: en la app instalada (PWA en iOS) ese diálogo devuelve
-   nulo sin mostrar el campo y el flujo moría en silencio, sin
-   error ni borrado (diagnóstico del 2026-12-09: la bitácora no
-   tenía ni un solo user.deleted). La comparación de lo escrito
-   tolera tildes, mayúsculas y espacios repetidos — el teclado en
-   español convierte «Farias» en «Farías» — pero sigue exigiendo
-   el nombre completo o el correo completo, sin atajos parciales.
-   La ejecución la hace el Worker en POST /admin/delete-user
-   (puerta: token válido + UID del propietario; la cuenta de
-   servicio del proyecto borra la cuenta de Auth y todos los datos
-   en Firestore, y el correo queda libre). La app no borra nada
-   directamente: si el Worker no confirma {ok:true}, no hay éxito
-   que enseñar. TODOS los desenlaces dejan su recibo en la
-   bitácora (auditLog): el éxito (user.deleted) y también los
-   intentos — cancelado (user.deleteCancelled), texto que no
-   coincide (user.deleteMismatch) y rechazo del Worker
-   (user.deleteFailed) — para que un intento nunca más sea
-   invisible. */
+   CONFIRMACIÓN ÚNICA CON CONTRASEÑA DEL ADMINISTRADOR (paquete 722,
+   diseño de Ronald 2026-12-13): una sola hoja propia de la app
+   (#deluser-confirm) que muestra a quién se va a eliminar (nombre y
+   correo, solo lectura, con el aviso completo de siempre) y pide LA
+   CONTRASEÑA PROPIA del administrador en sesión como código de
+   confirmación. Sustituye a la doble confirmación anterior (confirm()
+   + escribir el nombre o el correo del usuario, AUTH-2026-12-09):
+   Ronald la encontró pesada y pidió «solo una confirmación y un
+   código que es mi contraseña para entrar como administrador».
+   La contraseña se comprueba de verdad contra Firebase Auth
+   (reauthenticateWithCredential con EmailAuthProvider) ANTES de
+   llamar al Worker: si no coincide, el error se enseña DENTRO de la
+   hoja, no se borra nada y el intento queda en la bitácora
+   (user.deletePwMismatch); cancelar también deja recibo
+   (user.deleteCancelled). La ejecución la sigue haciendo el Worker
+   en POST /admin/delete-user (puerta: token válido + UID del
+   propietario; la cuenta de servicio borra la cuenta de Auth y todos
+   los datos en Firestore, y el correo queda libre). La app no borra
+   nada directamente: si el Worker no confirma {ok:true}, no hay
+   éxito que enseñar (user.deleted / user.deleteFailed). */
 let DELUSER_ASK = null;
+let DELUSER_TRYPW = null;
 let delUserWired = false;
-function deleteUserTypeAsk(label) {
+function deleteUserPwAsk(label, detail, tryPw) {
   return new Promise(resolve => {
     const m = $('deluser-confirm');
-    if (!m) { resolve(null); return; }
-    if (DELUSER_ASK) DELUSER_ASK(null);
+    if (!m) { resolve(false); return; }
+    if (DELUSER_ASK) DELUSER_ASK(false);
     DELUSER_ASK = resolve;
-    deleteUserTypeWire();
+    DELUSER_TRYPW = tryPw;
+    deleteUserPwWire();
     const txt = $('deluser-confirm-text');
-    if (txt) txt.textContent = t('confirm.deleteUser2', { name: label });
+    if (txt) txt.textContent = t('confirm.deleteUser1', { name: detail });
     const inp = $('deluser-confirm-input');
-    if (inp) inp.value = '';
+    if (inp) { inp.value = ''; inp.disabled = false; }
+    const err = $('deluser-confirm-err');
+    if (err) { err.style.display = 'none'; err.textContent = ''; }
+    const ok = $('deluser-confirm-ok');
+    if (ok) ok.disabled = true;
+    const no = $('deluser-confirm-no');
+    if (no) no.disabled = false;
     m.style.display = '';
     setTimeout(() => { try { if (inp) inp.focus(); } catch {} }, 60);
   });
 }
-function deleteUserTypeClose(val) {
+function deleteUserPwClose(val) {
   const m = $('deluser-confirm');
   if (m) m.style.display = 'none';
+  const inp = $('deluser-confirm-input');
+  if (inp) inp.value = '';
   const r = DELUSER_ASK;
   DELUSER_ASK = null;
+  DELUSER_TRYPW = null;
   if (r) r(val);
 }
-function deleteUserTypeWire() {
+function deleteUserPwWire() {
   if (delUserWired) return;
   const m = $('deluser-confirm');
   if (!m) return;
   delUserWired = true;
   const ok = $('deluser-confirm-ok');
-  if (ok) ok.onclick = () => { const inp = $('deluser-confirm-input'); deleteUserTypeClose(inp ? inp.value : ''); };
   const no = $('deluser-confirm-no');
-  if (no) no.onclick = () => deleteUserTypeClose(null);
   const inp = $('deluser-confirm-input');
-  if (inp) inp.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); if (ok) ok.click(); }
-    else if (e.key === 'Escape') deleteUserTypeClose(null);
+  if (inp) inp.addEventListener('input', () => {
+    if (ok) ok.disabled = !inp.value;
+    const err = $('deluser-confirm-err');
+    if (err) err.style.display = 'none';
   });
-  m.addEventListener('click', e => { if (e.target === m) deleteUserTypeClose(null); });
+  if (ok) ok.onclick = async () => {
+    if (!inp || !inp.value || !DELUSER_TRYPW) return;
+    ok.disabled = true;
+    if (no) no.disabled = true;
+    inp.disabled = true;
+    const good = await DELUSER_TRYPW(inp.value);
+    if (good) { deleteUserPwClose(true); return; }
+    const err = $('deluser-confirm-err');
+    if (err) { err.textContent = t('msg.deletePwWrong'); err.style.display = ''; }
+    inp.disabled = false;
+    if (no) no.disabled = false;
+    ok.disabled = !inp.value;
+    try { inp.focus(); inp.select(); } catch {}
+  };
+  if (no) no.onclick = () => deleteUserPwClose(false);
+  if (inp) inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); if (ok && !ok.disabled) ok.click(); }
+    else if (e.key === 'Escape') deleteUserPwClose(false);
+  });
+  m.addEventListener('click', e => { if (e.target === m) deleteUserPwClose(false); });
 }
 async function deleteUserFlow(btn) {
   if (!IS_OWNER || ROLE !== 'administrador') return;
@@ -8024,17 +8053,17 @@ async function deleteUserFlow(btn) {
   if (!u) return;
   const label = u.name || u.email || uid;
   const detail = (label + ' · ' + (u.email || '')).trim();
-  if (!confirm(t('confirm.deleteUser1', { name: label }))) return;
-  const typed = await deleteUserTypeAsk(label);
-  if (typed === null) { await auditLog('user', 'user.deleteCancelled', uid, detail); return; }
-  const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-  /* (el rango de arriba es U+0300–U+036F: las marcas diacríticas
-     combinantes que NFD separa de su letra base) */
-  if (!norm(typed) || (norm(typed) !== norm(u.name) && norm(typed) !== norm(u.email))) {
-    await auditLog('user', 'user.deleteMismatch', uid, detail);
-    toast(t('msg.deleteNameMismatch'));
-    return;
-  }
+  const okPw = await deleteUserPwAsk(label, detail, async pw => {
+    try {
+      const cred = EmailAuthProvider.credential(auth.currentUser.email, pw);
+      await reauthenticateWithCredential(auth.currentUser, cred);
+      return true;
+    } catch {
+      await auditLog('user', 'user.deletePwMismatch', uid, detail);
+      return false;
+    }
+  });
+  if (!okPw) { await auditLog('user', 'user.deleteCancelled', uid, detail); return; }
   const prev = btn.textContent;
   btn.disabled = true; btn.textContent = t('msg.deleting');
   try {
