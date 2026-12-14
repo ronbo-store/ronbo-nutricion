@@ -1092,6 +1092,10 @@ function applyFeatureGates() {
   if (!featureOn('training')) {
     const tr = document.getElementById('train-content'); if (tr) tr.style.display = 'none';
   }
+  /* Paquete 707: tras las puertas, el disco COMIDA se pone en su
+     estado — en gris queda VISIBLE aunque la puerta de comidas lo
+     haya escondido (su función ahí es pedir ayuda). */
+  try { foodReqSync(); } catch {}
 }
 /* ---------- Alumno: «Mi entrenador» + comidas y modalidad por solicitud ---------- */
 let MY_MEAL_REQ = undefined; // undefined = sin cargar; null = ninguna
@@ -1117,6 +1121,108 @@ async function loadMyMealRequest() {
     MY_MEAL_REQ = mine[0] || null;
   } catch {}
 }
+/* ════════════════════════════════════════════════════════════════
+   PAQUETE 707 «Comida en gris: solicitar ayuda de alimentación»
+   ────────────────────────────────────────────────────────────────
+   La persona cuyo plan no incluye NI entrenamiento NI comidas
+   (featuresOf: training !== true y meals !== true) no pierde el
+   botón COMIDA del dock: lo ve EN GRIS y sigue siendo tocable —
+   es su puerta a la solicitud de ayuda de alimentación. La
+   solicitud es LA DE SIEMPRE (meal_requests, vía mealRequestSend,
+   la misma de la tarjeta «Mi entrenador»): con entrenador nace
+   pendiente_entrenador y sin entrenador cae directa en
+   pendiente_administrador, donde la bandeja del administrador la
+   cuenta (escLoadAdminCounts) y su caja de comidas la lista con
+   Confirmar/Rechazar. Sin colección nueva, sin canal nuevo.
+   Con una solicitud viva el disco lleva la marca «is-pending» y
+   la hoja enseña su estado en vez de ofrecer otra: no se duplica.
+   ════════════════════════════════════════════════════════════════ */
+function foodReqGray() {
+  if (ROLE !== 'usuario' || !auth.currentUser) return false;
+  const f = featuresOf(UDATA);
+  return f.training !== true && f.meals !== true;
+}
+function foodReqPending() {
+  const r = MY_MEAL_REQ;
+  return !!(r && (r.status === 'pendiente_entrenador' || r.status === 'pendiente_administrador'));
+}
+/* El envío ÚNICO de la solicitud de comidas: lo comparten la
+   tarjeta «Mi entrenador» (su botón de siempre) y la hoja de la
+   707. La forma escrita es la que la tarjeta escribía desde su
+   nacimiento: { alumnoUid, trainerUid, status, requestedAt,
+   note:'' } en meal_requests + auditLog 'meals.requested'. La
+   guarda de duplicado vive aquí: con una solicitud viva no se
+   crea otra (devuelve null). */
+async function mealRequestSend() {
+  if (MY_MEAL_REQ === undefined) await loadMyMealRequest();
+  if (foodReqPending()) return null;
+  const trainerUid = (MY_REL && MY_REL.trainerUid) || UDATA.trainerUid || null;
+  const data = {
+    alumnoUid: auth.currentUser.uid, trainerUid,
+    status: trainerUid ? 'pendiente_entrenador' : 'pendiente_administrador',
+    requestedAt: serverTimestamp(), note: ''
+  };
+  await addDoc(collection(db, 'meal_requests'), data);
+  await auditLog('meals', 'meals.requested', auth.currentUser.uid, data.status);
+  MY_MEAL_REQ = { ...data, id: 'local' };
+  toast(t('esc.mealsRequested'));
+  try { foodReqSync(); } catch {}
+  return data;
+}
+/* El disco COMIDA en su estado: gris para la persona sin
+   entrenamiento ni comidas — visible aunque las puertas de
+   comidas o de IA lo escondieran, porque en este estado su
+   función no es registrar comida sino pedir ayuda —, con su aria
+   de solicitud; y la marca «is-pending» cuando la ayuda ya va en
+   camino. Fuera de ese estado no manda sobre nada: la visibilidad
+   la gobiernan las puertas de siempre y el aria vuelve a ser la
+   de analizar. */
+function foodReqSync() {
+  const dock = document.getElementById('btn-round-food');
+  if (!dock) return;
+  const gray = foodReqGray();
+  dock.classList.toggle('is-gray', gray);
+  dock.classList.toggle('is-pending', gray && foodReqPending());
+  if (gray) {
+    dock.style.display = '';
+    const k = foodReqPending() ? 'foodreq.pendingAria' : 'foodreq.aria';
+    dock.setAttribute('data-i18n-aria', k);
+    dock.setAttribute('aria-label', t(k));
+  } else if (dock.getAttribute('data-i18n-aria') !== 'ai.analyze') {
+    dock.setAttribute('data-i18n-aria', 'ai.analyze');
+    dock.setAttribute('aria-label', t('ai.analyze'));
+  }
+}
+/* La hoja de la solicitud (#food-req, hermana de la familia de
+   Comida): enseña la explicación de siempre y, según el estado
+   de SU solicitud, el botón «Solicitar ayuda en temas de
+   alimentación» o el estado en espera — los mismos textos de la
+   tarjeta «Mi entrenador», sin una segunda vía. */
+async function foodReqPaint() {
+  const body = $('food-req-body'); if (!body) return;
+  if (MY_MEAL_REQ === undefined) { await loadMyMealRequest(); try { foodReqSync(); } catch {} }
+  const req = MY_MEAL_REQ;
+  let inner;
+  if (req && req.status === 'pendiente_entrenador') {
+    inner = `<p class="progress-hint">${escMealDelayed(req) ? '🔎 ' + esc(t('esc.mealsInReview')) : '⏳ ' + esc(t('esc.mealsPendingTrainer'))}</p>`;
+  } else if (req && req.status === 'pendiente_administrador') {
+    inner = `<p class="progress-hint">⏳ ${esc(t(req.trainerUid ? 'esc.mealsPendingAdmin' : 'esc.mealsPendingAdminDirect'))}</p>`;
+  } else {
+    inner = `<p class="progress-hint">${esc(tNT('esc.mealsOffHint'))}</p>`
+      + (req && req.status === 'rechazada' ? `<p class="progress-hint">⚠️ ${esc(t('esc.mealsRejected'))}</p>` : '')
+      + `<div class="eval-actions"><button type="button" class="btn-primary" id="btn-food-req-send">${esc(t('foodreq.btn'))}</button></div>`;
+  }
+  body.innerHTML = inner;
+  const b = $('btn-food-req-send');
+  if (b) b.onclick = async () => {
+    b.disabled = true;
+    let sent = null;
+    try { sent = await mealRequestSend(); } catch (e) { b.disabled = false; try { failToast(e); } catch {} return; }
+    if (sent) { try { pendRefreshAfterSave(); } catch {} }
+    foodReqPaint();
+  };
+}
+function foodOpenReq() { foodReqPaint(); foodShowOnly('req'); }
 /* TARJETA DE ENTRENADOR RECOGIDA (2026-10-27, pedido de Ronald con
    captura de las 11:38 CDT): al entrar, el alumno NO se encuentra
    toda la información del entrenador desplegada — la tarjeta «Mi
@@ -1137,6 +1243,7 @@ async function renderMyTrainerBox() {
   box.style.display = '';
   if (MY_MEAL_REQ === undefined) await loadMyMealRequest();
   if (MY_MOD_REQ === undefined) await loadMyModalityRequest();
+  try { foodReqSync(); } catch {} /* Paquete 707: el disco refleja la solicitud viva */
   const rel = MY_REL || {};
   const trainerName = rel.trainerUid ? ((ADMIN_NAME_CACHE[rel.trainerUid]) || null) : null;
   /* POOL DESDE PERFILES PÚBLICOS (AUTH-2026-10-27-041): el
@@ -1277,16 +1384,10 @@ async function renderMyTrainerBox() {
   </div>`;
   const reqBtn = $('btn-meal-request');
   if (reqBtn) reqBtn.onclick = async () => {
-    const trainerUid = (MY_REL && MY_REL.trainerUid) || UDATA.trainerUid || null;
-    const data = {
-      alumnoUid: auth.currentUser.uid, trainerUid,
-      status: trainerUid ? 'pendiente_entrenador' : 'pendiente_administrador',
-      requestedAt: serverTimestamp(), note: ''
-    };
-    await addDoc(collection(db, 'meal_requests'), data);
-    await auditLog('meals', 'meals.requested', auth.currentUser.uid, data.status);
-    MY_MEAL_REQ = { ...data, id: 'local' };
-    toast(t('esc.mealsRequested'));
+    /* Paquete 707: el envío vive en mealRequestSend (compartido
+       con la hoja del disco en gris); la tarjeta conserva su
+       repintado y su refresco de pendientes, como siempre. */
+    await mealRequestSend();
     renderMyTrainerBox();
     pendRefreshAfterSave();
   };
@@ -24728,7 +24829,7 @@ function applyAiControl() {
   /* Rediseño comida flotante (2026-10-24): con la IA apagada o la
      función de comidas cortada, las hojas flotantes de comida se
      cierran si estaban abiertas — mismo corte que el dock. */
-  if ((off || gateOff) && typeof foodCloseAll === 'function') foodCloseAll();
+  if ((off || gateOff) && !foodReqGray() && typeof foodCloseAll === 'function') foodCloseAll();
   const note = document.getElementById('ai-off-note');
   if (note) note.style.display = off ? '' : 'none';
   const noteM = document.getElementById('ai-off-note-modal');
@@ -24741,6 +24842,10 @@ function applyAiControl() {
      hoja de Comida son las dueñas de Texto y Voz. */
   const pickHide = !!MEAL_PICK;
   document.querySelectorAll('.m-ai-text').forEach(b => { b.style.display = (off || pickHide || MEAL_FORM_MANUAL_NEW) ? 'none' : ''; });
+  /* Paquete 707: el último paso manda sobre el disco — en el
+     estado gris queda visible con su marca, lo escondan la puerta
+     de comidas o el corte de IA. */
+  try { foodReqSync(); } catch {}
 }
 async function loadAiControl() {
   try {
@@ -28789,7 +28894,7 @@ function foodShowOnly(which) {
      IA es HERMANA de la familia — mismo velo, mismo cierre, misma
      gramática; funnels de entrada en aiStartPhotos/aiStartText/
      aiStartAudio/aiStageShow y en el disco/aviso (aiWaiting). */
-  const map = { float: 'food-float', text: 'food-text', help: 'food-help', voice: 'food-voice', ai: 'food-ai', scan: 'food-scan', recipes: 'food-recipes' };
+  const map = { float: 'food-float', text: 'food-text', help: 'food-help', voice: 'food-voice', ai: 'food-ai', scan: 'food-scan', recipes: 'food-recipes', req: 'food-req' };
   for (const [k, id] of Object.entries(map)) { const el = $(id); if (el) el.style.display = (k === which) ? '' : 'none'; }
   /* Escáner (AUTH-2026-11-10-363): cualquier salida de su hoja —
      otra hermana, el cierre total, Escape — apaga la cámara. */
@@ -28894,6 +28999,17 @@ function foodLandOnMetrics() { try { foodOpenFloat(); foodSetSub('resumen'); } c
    sobre el input) siguen el flujo de siempre. */
 const foodDockLabel = $('btn-round-food');
 if (foodDockLabel) foodDockLabel.addEventListener('click', e => {
+  /* Paquete 707: en el estado gris (sin entrenamiento ni comidas
+     en su plan) el disco NO abre la hoja de registro: abre la hoja
+     de la solicitud de ayuda de alimentación. El corte va ANTES
+     de la vía del input: en este estado ni el destino del label
+     ni un clic sobre #ai-file deben abrir la cámara/galería. */
+  if (foodReqGray()) {
+    e.preventDefault();
+    dockHome($('food-float'));
+    if (foodIsOpen('food-req')) foodCloseAll(); else foodOpenReq();
+    return;
+  }
   if (e.target && e.target.id === 'ai-file') return;
   e.preventDefault();
   /* D1 CERRADA CON SU PALABRA (Ronald, 2026-10-30 21:17 CDT):
@@ -28930,6 +29046,7 @@ if (foodDockLabel) foodDockLabel.addEventListener('click', e => {
 { const c = $('btn-food-close'); if (c) c.onclick = () => foodCloseAll(); }
 { const c = $('btn-food-text-close'); if (c) c.onclick = () => foodOpenFloat(); }
 { const c = $('btn-food-help-close'); if (c) c.onclick = () => foodOpenFloat(); }
+{ const c = $('btn-food-req-close'); if (c) c.onclick = () => foodCloseAll(); }
 /* ✕ de la hoja de IA = CERRAR Y ESPERAR (puntos 19–20, P3): cierra la
    ventana sin tocar aiStage/aiState — un análisis en curso sigue y
    la revisión abierta queda intacta; el descarte vive en los

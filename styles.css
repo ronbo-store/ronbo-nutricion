@@ -910,6 +910,16 @@ input.pl-mth-p { width: 64px; }
 .round-action.nav-on { transform: translateY(-3px); }
 .round-action.nav-on .round-circle { background: #00857c; box-shadow: 0 0 0 2.5px #fff, 0 0 0 5px #00aca1, 0 13px 22px rgba(13, 60, 56, .30), 0 2px 5px rgba(13, 60, 56, .16); }
 .round-label { font-size: 11.5px; font-weight: 600; color: #134e4a; text-align: center; line-height: 1.15; text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 2px #fff, 0 0 6px rgba(255, 255, 255, .95), 0 0 11px rgba(255, 255, 255, .85); }
+/* Paquete 707: el disco COMIDA en gris — la persona no tiene
+   entrenamiento ni comidas en su plan; el disco sigue visible y
+   tocable (es la puerta a solicitar ayuda de alimentación) y su
+   círculo pierde el verde de marca. Con la solicitud ya enviada
+   (is-pending) lleva el anillo ámbar de «en espera»: se ve que
+   la ayuda ya va en camino. */
+#btn-round-food.is-gray .round-circle { background: #9aa3ab; box-shadow: 0 10px 20px rgba(60, 70, 76, .20), 0 2px 5px rgba(60, 70, 76, .14), inset 0 1px 0 rgba(255, 255, 255, .28); }
+#btn-round-food.is-gray:active .round-circle { background: #868e95; }
+#btn-round-food.is-gray .round-label { color: #6b7280; }
+#btn-round-food.is-gray.is-pending .round-circle { box-shadow: 0 0 0 2.5px #fff, 0 0 0 5px #d97706, 0 10px 20px rgba(60, 70, 76, .20), 0 2px 5px rgba(60, 70, 76, .14); }
 .round-chev { font-size: 10px; color: #00aca1; }
 /* El encabezado fijo .mealhelp-head y el margen propio de
    #mealhelp-content desaparecen con el bloque «Ayuda con

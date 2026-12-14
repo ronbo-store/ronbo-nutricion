@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261214-compartir">
+<link rel="stylesheet" href="styles.css?v=20261214-comida-gris">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2063,6 +2063,20 @@
     <h3 data-i18n="ai.introTitle">Analyze a meal from a photo</h3>
     <p class="progress-hint" data-i18n="ai.photoNotSaved">📷 Before you take the photo: the photo is used for this analysis. If you save the meal, the app keeps a smaller copy of the photo with the meal, so it shows in your week diary. Only you can see it there, and it is deleted when you delete the meal. The full photo is not kept.</p>
     <p class="progress-hint" data-i18n="ai.limitNote">Daily analysis limit: photo, text and voice analyses share a daily counter, and a complete analysis costs 2 uses in all three ways (identify + calculate). If your account has a daily limit set and you reach it, analysis pauses until the counter resets the next day — you can still log every meal by hand. If no limit is set for your account, a default of 10 uses per day applies — enough for five complete analyses (2 uses each).</p>
+  </div>
+  <!-- SOLICITUD DE AYUDA DE ALIMENTACIÓN (paquete 707): hoja
+       hermana de la familia de Comida para la persona sin
+       entrenamiento ni comidas en su plan — su disco COMIDA va en
+       gris y esta hoja es su puerta a la solicitud de siempre
+       (meal_requests, vía mealRequestSend en app.js). Su cuerpo lo
+       pinta foodReqPaint: el botón de solicitar o el estado en
+       espera, nunca dos solicitudes vivas. -->
+  <div class="act-float act-sheet" id="food-req" style="display:none" role="dialog" aria-label="Food help request" data-i18n-aria="foodreq.aria">
+    <div class="pend-head">
+      <h2 data-i18n="esc.mealsOffTitle">🍽️ Meal logging is not active yet</h2>
+      <button type="button" class="pend-close" id="btn-food-req-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div id="food-req-body"></div>
   </div>
   <!-- Hoja de la revisión del análisis con IA (puntos 19–20 de la
        cola; D1/D2, Ronald 2026-11-01): HERMANA de la familia de
@@ -4133,7 +4147,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261214-compartir"></script>
+<script type="module" src="app.js?v=20261214-comida-gris"></script>
 
 </body>
 </html>
