@@ -7306,7 +7306,7 @@ export default {
   'e724.foodSolo': 'I handle it on my own',
   'e724.healthAccept': 'I declare that my answers are true, I accept the health declaration and I give my consent for them to be used only to adapt my training.',
   'e724.healthMust': 'Required: without checking it, you cannot move on.',
-  'e724.healthProNote': 'This information is only used to adapt your plan. It does not replace the advice of a doctor, a nutritionist or another health professional: if you have any condition, consult them before training.',
+  'e724.healthProNote': 'This information is only used to adapt your plan. It does not replace the advice of a doctor, a registered dietitian or another health professional: if you have any condition, consult them before training.',
   'e724.healthSub': 'Check what applies to you. It is only used to take care of your training.',
   'e724.healthTitle': 'Health declaration',
   'e724.heightQ': 'Your height',
