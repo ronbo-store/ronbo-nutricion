@@ -61503,7 +61503,7 @@ function e724Paint() {
   const fl = $('entry724-float'), cp = $('entry724-comp');
   if (fl && cp && cp.parentNode !== fl) fl.appendChild(cp);
   body.innerHTML = html;
-  if (cp) { const nav = body.querySelector('.wiz-nav'); if (nav) body.insertBefore(cp, nav); else body.appendChild(cp); }
+  if (cp) { const nav = body.querySelector('.wiz-nav'); if (nav && nav.parentNode) nav.parentNode.insertBefore(cp, nav); else body.appendChild(cp); }
   e724Bind(body);
   e724CompanionWire();
   const bk = $('entry724-back');
