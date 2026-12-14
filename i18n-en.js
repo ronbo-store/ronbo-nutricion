@@ -2830,7 +2830,7 @@ export default {
   'train.histRec.setsToday': 'Sets today', 'train.histRec.repsToday': 'Reps today',
   'train.histRec.loadToday': 'Weight today',
   'train.lastTime.card': 'Last time', 'train.lastTime.first': 'first time',
-  'train.lastTime.stdForm': 'its standard form', 'train.lastTime.varForm': 'the {name} variant', 'train.lastTime.firstInForm': 'First time in this form · in {form}, on {date}: {totals}',
+  'train.lastTime.stdForm': 'its standard form',
   'train.lastTime.legacy': 'log without set detail', 'train.lastTime.max': 'max',
   'prog.tag': 'Progression suggestion',
   'prog.foldUp': '💡 Suggestion: time to move up',

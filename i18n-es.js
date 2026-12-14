@@ -2827,7 +2827,7 @@ export default {
   'train.histRec.setsToday': 'Series hoy', 'train.histRec.repsToday': 'Reps hoy',
   'train.histRec.loadToday': 'Peso hoy',
   'train.lastTime.card': 'Última vez', 'train.lastTime.first': 'primera vez',
-  'train.lastTime.stdForm': 'su forma estándar', 'train.lastTime.varForm': 'la variante {name}', 'train.lastTime.firstInForm': 'Primera vez en esta forma · en {form}, el {date}: {totals}',
+  'train.lastTime.stdForm': 'su forma estándar',
   'train.lastTime.legacy': 'registro sin detalle de series', 'train.lastTime.max': 'máx',
   'prog.tag': 'Sugerencia de progresión',
   'prog.foldUp': '💡 Sugerencia: es momento de subir',

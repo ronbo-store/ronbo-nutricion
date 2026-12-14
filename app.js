@@ -12668,7 +12668,11 @@ function stuPlanProgressModel(plan, logs) {
   inWin.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).forEach(l => (l.exercisesDone || []).forEach(en => {
     if (!en || !Array.isArray(en.sets)) return;
     const key = wkGroupKey(en);
-    if (!groups.has(key)) groups.set(key, { name: trainExName(en) || en.name || '', bestLoad: null, bestReps: null });
+    /* 682: el grupo reunido lleva el nombre BASE de la ficha
+       cuando hay exerciseId (no el paréntesis de la primera
+       forma que aparezca); sin ficha, el de siempre. */
+    const libNm = en.exerciseId && LIB_BY_ID[en.exerciseId] ? libField(LIB_BY_ID[en.exerciseId], 'nombre') : '';
+    if (!groups.has(key)) groups.set(key, { name: libNm || trainExName(en) || en.name || '', bestLoad: null, bestReps: null });
     const g = groups.get(key);
     en.sets.forEach(st => {
       if (!st) return;
@@ -52902,29 +52906,32 @@ function trainHistLoadsRows(ex, allLogs) {
   const name = ex && !id ? String(ex.name || '') : null;
   if (!id && !name) return [];
   /* FUNCIÓN DE VARIANTES (2026-10-30; reunida por AUTH-509 el
-     2026-11-19): el historial se filtra por variante cuando la
-     ficha tiene variantes, pero la separación es SOLO entre dos
-     variantes distintas y ambas anotadas: la forma estándar
-     nunca se guarda con variantIndex, así que una sesión sin
-     anotar ES de la forma estándar y cuenta para cualquier
-     vista de la ficha; la vista base/estándar trae también las
-     sesiones con variante, identificadas por su nombre en la
-     fila (varName). Sin variantes en la ficha (o sin ficha),
-     no hay filtro: idéntico a antes. */
+     2026-11-19) — REGLA 682 (decisión de Ronald, 2026-12-04,
+     paquete 682): la última vez es la del EJERCICIO; la forma se
+     anota, no separa. El escaneo recoge TODAS las sesiones del
+     ejercicio en dos fases: primero las de la forma de la vista
+     (como siempre, la más reciente primero) y, si no llenan el
+     tope de 3 filas, completa con las de cualquier otra forma,
+     cada una con su etiqueta de forma (varName, §1.3 del informe
+     técnico: el nombre de su variante o «su forma estándar»).
+     Sin variantes en la ficha (o sin ficha), no hay fases:
+     idéntico a antes. «Primera vez» solo se dice cuando el
+     ejercicio no tiene ninguna sesión en ninguna forma dentro
+     de la ventana. */
   const entryH = id ? (LIB_BY_ID[id] || null) : null;
   const varsH = entryH && Array.isArray(entryH.variantes) && entryH.variantes.length ? entryH.variantes : null;
   const stdIdx = varsH ? varsH.findIndex(v => v && v.es_estandar) : -1;
   const viEx = ex && Number.isInteger(ex.variantIndex) ? ex.variantIndex : null;
-  const viewKeyH = trainHistFormKey(varsH, viEx);   /* D2: la forma de la vista */
-  const out = [];
+  const viewKeyH = trainHistFormKey(varsH, viEx);   /* 682: la forma de la vista manda la preferencia */
+  const viewRows = [], otherRows = [];
   const logs = Array.isArray(allLogs) ? allLogs : [];
   for (const log of logs) {
-    if (out.length >= 3) break;
+    if (viewRows.length >= 3) break;
     const st = trainLogStatus(log);
     if (st !== 'done' && st !== 'partial') continue;
     const list = Array.isArray(log.exercisesDone) ? log.exercisesDone : [];
     for (const e of list) {
-      if (out.length >= 3) break;
+      if (viewRows.length >= 3) break;
       if (!e || e.done === false) continue;
       /* Identidad: por exerciseId del REALIZADO (un cambio cuenta
          para el realizado — su entrada trae su id — y jamás para
@@ -52934,10 +52941,12 @@ function trainHistLoadsRows(ex, allLogs) {
         : (e.exerciseId == null && e.name != null && String(e.name) === name);
       if (!match) continue;
       const ev = varsH ? (Number.isInteger(e.variantIndex) ? e.variantIndex : null) : null;
-      /* D2 (sustituye a AUTH-509): la sesión solo cuenta si es
-         de ESTA forma — su clave de forma es la de la vista. */
-      if (trainHistFormKey(varsH, ev) !== viewKeyH) continue;
-      const varName = null;   /* D2: la fila siempre es de esta forma; ya no hay procedencia que etiquetar */
+      /* 682 (sustituye al filtro D2 en este escaneo): la sesión
+         cuenta siempre; su forma decide la FASE de la
+         preferencia y, si no es la de la vista, su anotación. */
+      const isView = trainHistFormKey(varsH, ev) === viewKeyH;
+      const varName = isView ? null : trainHistVarName(varsH, ev);
+      const out = isView ? viewRows : otherRows;
       const sets = Array.isArray(e.sets) ? e.sets : null;
       if (!sets) { out.push({ date: log.date, legacy: true, varName }); continue; }
       /* AUTH-417: una serie por tiempo con su tiempo hecho
@@ -52976,6 +52985,7 @@ function trainHistLoadsRows(ex, allLogs) {
       out.push({ date: log.date, legacy: false, n: withData.length, loadsKg, repsStr: reps.join('/'), totalReps, totalSec, varName });
     }
   }
+  const out = viewRows.concat(otherRows).slice(0, 3);
   return out.map(r => r.legacy
     ? { dateShort: histShortDate(r.date), legacy: true, totalSec: r.totalSec != null ? r.totalSec : null, varName: r.varName || null }
     : { dateShort: histShortDate(r.date), legacy: false, n: r.n, repsStr: r.repsStr,
@@ -53016,57 +53026,17 @@ function trainHistLoadsHTML(ex, allLogs) {
    se pinta — jamás se afirma «primera vez» sin haberlos leído. No
    confundir con trainLastTimeHTML (AUTH-257): aquella es el
    detalle por serie de la ficha; esta es el total en la tarjeta. */
-/* ═══ AUTH-658 · EL ESCANEO DEL AVISO DE OTRA FORMA
-   (auditoría Q4a): el mismo trainHistLoadsRows de la
-   decisión D2, corrido con la clave de forma de CADA otra
-   forma de la ficha (la estándar y cada variante distinta
-   de la vista), hasta dar con la primera que sí trae
-   sesiones. No cambia qué cuenta como historial de la
-   vista — D2 queda intacta —: solo encuentra cómo nombrar
-   el historial que existe en otra forma, con su fecha y
-   sus totales, para que la línea «Última vez» lo diga en
-   vez de un «primera vez» que esconde lo ya hecho. ═══ */
-function trainHistOtherForm(ex) {
-  const id = ex && ex.exerciseId ? String(ex.exerciseId) : null;
-  if (!id) return '';
-  const entryH = LIB_BY_ID[id] || null;
-  const varsH = entryH && Array.isArray(entryH.variantes) && entryH.variantes.length ? entryH.variantes : null;
-  if (!varsH) return '';
-  const viEx = Number.isInteger(ex.variantIndex) ? ex.variantIndex : null;
-  const viewKey = trainHistFormKey(varsH, viEx);
-  const cand = [];
-  if (viewKey !== -1) cand.push(null);
-  varsH.forEach((v, vi) => { const k = trainHistFormKey(varsH, vi); if (k !== viewKey && !cand.some(c => trainHistFormKey(varsH, c) === k)) cand.push(vi); });
-  for (const cvi of cand) {
-    const exAlt = { ...ex };
-    if (cvi == null) delete exAlt.variantIndex; else exAlt.variantIndex = cvi;
-    const rows = trainHistLoadsRows(exAlt, MY_LOGS_ALL);
-    if (!rows.length) continue;
-    const r = rows.find(x => !x.legacy) || rows[0];
-    const form = cvi == null ? t('train.lastTime.stdForm') : t('train.lastTime.varForm', { name: libField(varsH[cvi], 'nombre') || '' });
-    let totals;
-    if (r.legacy) totals = t('train.lastTime.legacy');
-    else {
-      const segs = [`${r.n} ${t('train.histRec.sets').toLowerCase()}`];
-      if (r.totalReps != null) segs.push(`${r.totalReps} reps`);
-      else if (r.totalSec != null) segs.push(trainTimerFmt(r.totalSec));
-      if (r.maxKg != null) segs.push(`${fmtMass(r.maxKg)} ${t('train.lastTime.max')}`);
-      totals = segs.join(' · ');
-    }
-    return t('train.lastTime.firstInForm', { form, date: r.dateShort, totals });
-  }
-  return '';
-}
 function trainLastTimeCardHTML(ex, mode) {
   if (mode !== 'edit' && mode !== 'ficha') return '';
   if (typeof MY_LOGS_ALL === 'undefined' || !Array.isArray(MY_LOGS_ALL)) return '';
   const rows = trainHistLoadsRows(ex, MY_LOGS_ALL);
   const head = `<span class="train-ex-last-lab">${t('train.lastTime.card')}</span>`;
   if (!rows.length) {
-    /* AUTH-658: sin historial en ESTA forma, el aviso de
-       otra forma manda sobre el «primera vez» a secas. */
-    const oth = trainHistOtherForm(ex);
-    if (oth) return `<div class="train-ex-last">${head}: ${esc(oth)}</div>`;
+    /* 682: sin filas en el escaneo REUNIDO no hay sesión en
+       ninguna forma dentro de la ventana — «primera vez» es
+       verdad. El aviso de otra forma de AUTH-658 quedó
+       absorbido por el propio escaneo (ya no avisa de la otra
+       forma: la trae, etiquetada). */
     return `<div class="train-ex-last">${head}: ${t('train.lastTime.first')}</div>`;
   }
   const r = rows.find(x => !x.legacy);
@@ -53135,10 +53105,6 @@ function progSessionsOf(ex, allLogs, excludeIso) {
   const id = ex && ex.exerciseId ? String(ex.exerciseId) : null;
   const name = ex && !id ? String(ex.name || '') : null;
   if (!id && !name) return [];
-  const entryH = id ? (LIB_BY_ID[id] || null) : null;
-  const varsH = entryH && Array.isArray(entryH.variantes) && entryH.variantes.length ? entryH.variantes : null;
-  const viEx = ex && Number.isInteger(ex.variantIndex) ? ex.variantIndex : null;
-  const viewKeyH = trainHistFormKey(varsH, viEx);   /* D2: la forma de la vista */
   const logs = (Array.isArray(allLogs) ? [...allLogs] : []).sort((a, b) => String((b && b.date) || '').localeCompare(String((a && a.date) || '')));
   const out = [];
   for (const log of logs) {
@@ -53151,12 +53117,11 @@ function progSessionsOf(ex, allLogs, excludeIso) {
       const match = id ? (e.exerciseId != null && String(e.exerciseId) === id)
         : (e.exerciseId == null && e.name != null && String(e.name) === name);
       if (!match) continue;
-      const ev = varsH ? (Number.isInteger(e.variantIndex) ? e.variantIndex : null) : null;
-      /* D2 (sustituye a AUTH-509): la progresión de una forma
-         se lee solo de SUS sesiones — su clave de forma es la
-         de la vista; una variante ya no hereda la progresión
-         de la base ni al revés. */
-      if (trainHistFormKey(varsH, ev) !== viewKeyH) continue;
+      /* 682 (sustituye al filtro D2 en este escaneo): la
+         progresión se lee de las sesiones del EJERCICIO en
+         cualquier forma — la forma queda anotada en la propia
+         entrada (entry.variantIndex) y la puerta 2×2 de
+         AUTH-544, ciega a la forma, no cambia en nada. */
       out.push({ date: log.date, entry: e });
       break;
     }
@@ -75706,7 +75671,44 @@ function wkEntryApp(e, date) {
     rpe: (typeof e.rpe === 'number' && isFinite(e.rpe) && e.rpe >= 1 && e.rpe <= 10) ? e.rpe : null };
 }
 function wkGroupKey(e) {
-  return (e.exerciseId ? 'id:' + e.exerciseId : 'nm:' + String(e.name || '')) + '|' + (Number.isInteger(e.variantIndex) ? e.variantIndex : -1);
+  /* 682 (decisión de Ronald, 2026-12-04): la clave es SOLO la
+     identidad del ejercicio — la forma se anota (la sub-etiqueta
+     de formas de la fila semanal), no separa. La consumen el
+     agrupado semanal, las apariciones previas, los eventos de
+     marca, el mayor avance del mes y «Progreso en este plan»:
+     todos heredan el grupo reunido. */
+  return e.exerciseId ? 'id:' + e.exerciseId : 'nm:' + String(e.name || '');
+}
+/* 682: el nombre del grupo reunido es el nombre BASE del
+   ejercicio (el de su ficha, sin el paréntesis de variante que
+   incrusta trainExName); sin ficha (o sin nombre en ella), el
+   _wkName de la primera aparición (respaldo declarado H4 del
+   informe técnico: registros legados o por nombre). */
+function wkBaseName(e) {
+  if (e && e.exerciseId && LIB_BY_ID[e.exerciseId]) {
+    const nm = libField(LIB_BY_ID[e.exerciseId], 'nombre');
+    if (nm) return nm;
+  }
+  return (e && (e._wkName || e.name)) || '';
+}
+/* 682: la «forma anotada» de la fila semanal — los nombres de
+   las VARIANTES entrenadas esa semana en ese ejercicio (la
+   estándar es el nombre base y no se lista), separados por
+   comas, resueltos por idioma desde la ficha. Sin variantes
+   entrenadas (o sin ficha): cadena vacía y no hay sub-línea. */
+function wkFormsLabel(g) {
+  if (!g || !g.exerciseId || !Array.isArray(g.formIdxs) || !g.formIdxs.length) return '';
+  const entryH = LIB_BY_ID[g.exerciseId] || null;
+  const varsH = entryH && Array.isArray(entryH.variantes) && entryH.variantes.length ? entryH.variantes : null;
+  if (!varsH) return '';
+  const names = [];
+  g.formIdxs.slice().sort((a, b) => a - b).forEach(vi => {
+    const v = varsH[vi];
+    if (!v || v.es_estandar) return;
+    const nm = libField(v, 'nombre');
+    if (nm && !names.includes(nm)) names.push(nm);
+  });
+  return names.join(', ');
 }
 /* Apariciones de cada ejercicio ANTES de la semana dada (para el
    «cambio contra su aparición anterior comparable» de la sección
@@ -75745,8 +75747,13 @@ function wkWeekMetrics(logs, monday, light, actByDate) {
       volume += ap.volKg; volumeSets += ap.volSets;
       if (!light) {
         const key = wkGroupKey(e);
-        if (!groups.has(key)) groups.set(key, { key, name: e._wkName || e.name || '', exerciseId: e.exerciseId || null, variantIndex: Number.isInteger(e.variantIndex) ? e.variantIndex : null, apps: [] });
-        groups.get(key).apps.push(ap);
+        if (!groups.has(key)) groups.set(key, { key, name: wkBaseName(e), exerciseId: e.exerciseId || null, variantIndex: Number.isInteger(e.variantIndex) ? e.variantIndex : null, formIdxs: [], apps: [] });
+        const g = groups.get(key);
+        /* 682: el grupo guarda el conjunto de formas entrenadas
+           en la semana (los variantIndex enteros de sus
+           apariciones) para la sub-etiqueta de la fila. */
+        if (Number.isInteger(e.variantIndex) && !g.formIdxs.includes(e.variantIndex)) g.formIdxs.push(e.variantIndex);
+        g.apps.push(ap);
         if (ap.stamps.length) stamped.push({ first: Math.min.apply(null, ap.stamps), last: Math.max.apply(null, ap.stamps) });
       }
     });
@@ -75907,7 +75914,7 @@ function weekCardCompute(logs, plans, todayIso, opts) {
       const prevs = (prevMap.get(g.key) || []).filter(a => a.maxLoad != null && a.unit === weekUnit);
       if (prevs.length) { delta = weekMax - prevs[prevs.length - 1].maxLoad; if (Math.abs(delta) < 0.05) delta = 0; }
     }
-    return { name: g.name, exerciseId: g.exerciseId, variantIndex: g.variantIndex, weekMaxKg: weekMax, deltaKg: delta };
+    return { name: g.name, exerciseId: g.exerciseId, variantIndex: g.variantIndex, formsLabel: wkFormsLabel(g), weekMaxKg: weekMax, deltaKg: delta };
   });
   /* FIBRA (Fase 1): media de la semana SOLO sobre días con registro
      completo, declarando cuántos días cuentan (fiberWeekStats).
@@ -76031,7 +76038,7 @@ function wkExSectionHTML(m, links) {
       }
       fig = `<b>${esc(fmtMass(x.weekMaxKg))}</b>${d}`;
     }
-    const inner = `<span class="wkex-name">${esc(x.name)}</span><span class="wkex-fig">${fig}</span>`;
+    const inner = `<span class="wkex-main"><span class="wkex-name">${esc(x.name)}</span>${x.formsLabel ? `<span class="wkex-forms">${esc(x.formsLabel)}</span>` : ''}</span><span class="wkex-fig">${fig}</span>`;
     return (links && x.exerciseId)
       ? `<button type="button" class="wkex-row" data-wkex-id="${esc(x.exerciseId)}">${inner}</button>`
       : `<div class="wkex-row">${inner}</div>`;
