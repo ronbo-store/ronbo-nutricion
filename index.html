@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261204-llama">
+<link rel="stylesheet" href="styles.css?v=20261213-adminpw">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -3380,21 +3380,29 @@ cuando no hay declaración legible (decisión 5). -->
 </div>
 
 <!-- ============ ELIMINAR USUARIO — HOJA DE CONFIRMACIÓN (704,
-     2026-12-09): la segunda confirmación del borrado completo se
-     escribe en ESTA hoja propia de la app, nunca en el prompt()
-     nativo del sistema: en la app instalada (iOS) ese diálogo
-     devuelve nulo sin mostrar el campo y el flujo moría en
-     silencio, sin error ni borrado (diagnóstico del 2026-12-09).
-     La pinta y la atiende deleteUserTypeAsk / deleteUserTypeWire
-     en app.js; textos por i18n (confirm.deleteUser2 con el
-     nombre, admin.deleteUser, form.cancel). ============ -->
+     2026-12-09; paquete 722, 2026-12-13): la confirmación del
+     borrado completo se escribe en ESTA hoja propia de la app,
+     nunca en el prompt() nativo del sistema: en la app instalada
+     (iOS) ese diálogo devuelve nulo sin mostrar el campo y el
+     flujo moría en silencio, sin error ni borrado (diagnóstico
+     del 2026-12-09). Desde la 722 la hoja es la confirmación
+     ÚNICA (diseño de Ronald): enseña a quién se va a eliminar
+     (confirm.deleteUser1 con nombre · correo) y pide la
+     contraseña PROPIA del administrador (confirm.deleteUserPw),
+     con el ojito .pw-eye de la casa; el botón de borrar nace
+     deshabilitado hasta escribirla y la contraseña se verifica
+     contra Firebase Auth antes de llamar al Worker. La pintan y
+     la atienden deleteUserPwAsk / deleteUserPwWire en app.js;
+     textos por i18n (admin.deleteUser, form.cancel). ============ -->
 <div class="modal-backdrop" id="deluser-confirm" style="display:none">
   <div class="modal-card deluser-card">
     <h2 data-i18n="admin.deleteUser">Delete user</h2>
     <p id="deluser-confirm-text"></p>
-    <input type="text" id="deluser-confirm-input" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label class="deluser-pwlab" for="deluser-confirm-input" data-i18n="confirm.deleteUserPw">To confirm, enter your administrator password:</label>
+    <span class="pw-wrap"><input type="password" id="deluser-confirm-input" autocomplete="current-password"><button type="button" class="pw-eye" data-pw="deluser-confirm-input" data-i18n-title="pw.show" title="Show password" aria-label="Show password">👁</button></span>
+    <p id="deluser-confirm-err" class="deluser-err" style="display:none"></p>
     <div class="modal-foot">
-      <button type="button" class="btn-ghost btn-delete-user" id="deluser-confirm-ok" data-i18n="admin.deleteUser">Delete user</button>
+      <button type="button" class="btn-ghost btn-delete-user" id="deluser-confirm-ok" data-i18n="admin.deleteUser" disabled>Delete user</button>
       <button type="button" class="btn-ghost" id="deluser-confirm-no" data-i18n="form.cancel">Cancel</button>
     </div>
   </div>
@@ -4027,7 +4035,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261204-llama"></script>
+<script type="module" src="app.js?v=20261213-adminpw"></script>
 
 </body>
 </html>
