@@ -6365,6 +6365,7 @@ export default {
   'chalx.progPersonNote': 'El plan real de una persona de este reto: la eliges y se abre SU plan en el editor — cada ejercicio y todos sus campos, con el calentamiento de cada ejercicio. Al guardar, el cambio llega a su plan vivo; los días ya entrenados quedan como están. No toca la plantilla.',
   'chalx.progWhose': 'Programa de {name} · {reto}',
   'chalx.progNoPeople': 'Todavía nadie tiene un plan vivo de este reto.',
+  'chalx.activePeople': '{n} personas activas',
   'chalx.progClosedKept': 'Los días ya entrenados se conservaron como estaban.',
   'chalx.name': 'Nombre',
   'chalx.desc': 'Descripción',

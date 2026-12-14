@@ -8,7 +8,7 @@ import {
 } from "firebase/auth";
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, CACHE_SIZE_UNLIMITED,
-  doc, getDoc as _fsGetDoc, getDocFromServer as _fsGetDocFromServer, collection, getDocs as _fsGetDocs, getDocsFromServer as _fsGetDocsFromServer, addDoc as _fsAddDoc,
+  doc, getDoc as _fsGetDoc, getDocFromServer as _fsGetDocFromServer, collection, getDocs as _fsGetDocs, getDocsFromServer as _fsGetDocsFromServer, getCountFromServer as _fsGetCountFromServer, addDoc as _fsAddDoc,
   setDoc as _fsSetDoc, updateDoc as _fsUpdateDoc, deleteDoc as _fsDeleteDoc, deleteField, serverTimestamp, Timestamp, query, where, limit, writeBatch as _fsWriteBatch, runTransaction as _fsRunTransaction, onSnapshot as _fsOnSnapshot,
 } from "firebase/firestore";
 import {
@@ -600,6 +600,7 @@ const getDoc = (...a) => _fsGetDoc(...a).then(s => { ucSnapCount(s); return s; }
 const getDocFromServer = (...a) => _fsGetDocFromServer(...a).then(s => { ucCount(1, 0); return s; });
 const getDocs = (...a) => _fsGetDocs(...a).then(s => { ucSnapCount(s); return s; });
 const getDocsFromServer = (...a) => _fsGetDocsFromServer(...a).then(s => { ucCount(typeof s.size === 'number' ? s.size : 0, 0); return s; });
+const getCountFromServer = (...a) => _fsGetCountFromServer(...a).then(r => { ucCount(1, 0); return r; });
 const onSnapshot = (...a) => {
   const lastI = a.length - 1;
   if (typeof a[lastI] === 'function') {
@@ -90613,6 +90614,45 @@ function chalQrOpen(chalxKey) {
   fl.style.display = '';
 }
 function chalQrClose() { const fl = $('chalqr-float'); if (fl) fl.style.display = 'none'; }
+/* ── PAQUETE 699: el número de personas ACTIVAS de cada reto,
+   solo para el administrador, en su línea plegada. El conteo lo
+   hace el servidor (getCountFromServer sobre training_plans con
+   genSource.kind del reto y active == true): baja SOLO la cifra,
+   ningún documento de nadie llega al aparato. Quien abandonó el
+   reto queda active:false (con retoLeft) y quien espera la salud
+   también: fuera del conteo por construcción. Caché de sesión:
+   una consulta por reto; si la consulta falla, el chip no aparece
+   — ninguna cifra inventada. ── */
+const CHALX_ACTIVE = {};   /* key -> número · 'wip' = pidiendo · 'err' = falló · ausente = sin pedir */
+function chalxActiveChipHTML(key) {
+  const v = CHALX_ACTIVE[key];
+  if (typeof v === 'number') {
+    const lbl = t('chalx.activePeople').replace('{n}', String(v));
+    return `<span class="chal-tag chalx-chip chalx-active" data-chalx-active="${key}" aria-label="${esc(lbl)}" title="${esc(lbl)}">👥 ${v}</span>`;
+  }
+  chalxActiveLoad(key);
+  return `<span class="chal-tag chalx-chip chalx-active" data-chalx-active="${key}" hidden></span>`;
+}
+async function chalxActiveLoad(key) {
+  if (CHALX_ACTIVE[key] !== undefined) return;
+  CHALX_ACTIVE[key] = 'wip';
+  try {
+    const snap = await getCountFromServer(query(collection(db, 'training_plans'), where('genSource.kind', '==', chalxKindOfKey(key)), where('active', '==', true)));
+    CHALX_ACTIVE[key] = snap.data().count;
+  } catch { CHALX_ACTIVE[key] = 'err'; }
+  chalxActivePaint(key);
+}
+function chalxActivePaint(key) {
+  const v = CHALX_ACTIVE[key];
+  if (typeof v !== 'number') return;
+  const lbl = t('chalx.activePeople').replace('{n}', String(v));
+  document.querySelectorAll(`[data-chalx-active="${key}"]`).forEach(el => {
+    el.textContent = '👥 ' + v;
+    el.setAttribute('aria-label', lbl);
+    el.setAttribute('title', lbl);
+    el.hidden = false;
+  });
+}
 function chalxDoor(key, inner) {
   if (!inner) return '';
   const cfg = chalxCfgOf(key);
@@ -90635,6 +90675,7 @@ function chalxDoor(key, inner) {
     + `<span class="chalx-mid"><span class="chalx-name">${esc(chalxNameOf(key))}</span>`
     + (chip ? `<span class="chal-tag chalx-chip">${esc(chip)}</span>` : '')
     + (cfg && cfg.visible === false && admin ? `<span class="chal-tag chalx-chip chalx-hid">${esc(t('chalx.hidden'))}</span>` : '')
+    + (admin ? chalxActiveChipHTML(key) : '')
     + `</span><span class="chalx-chev" aria-hidden="true">${open ? '▴' : '▾'}</span></button>`
     + (admin ? `<button type="button" class="chalx-linebtn" data-chal-act="chalx-edit" data-chalx-key="${key}" aria-label="${esc(t('chalx.editBtn'))}"><span class="chalx-linebtn-ic" aria-hidden="true">✎</span><span class="chalx-linebtn-tx">${esc(t('chalx.editShort'))}</span></button>` : '')
     + (qr ? `<button type="button" class="chalx-linebtn" data-chal-act="chalx-qr" data-chalx-key="${key}" aria-label="${esc(t('qrreg.chalLine'))}"><img class="chalx-qrthumb" src="${esc(qr.img)}" alt="" loading="lazy" onerror="this.remove()"><span class="chalx-linebtn-tx">QR</span></button>` : '')
