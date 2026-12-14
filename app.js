@@ -56748,8 +56748,83 @@ async function planGateState(clientUid) {
   if (!udata || !specIsActive(udata)) return 'missing';
   try {
     const ch = await fetchClientHealth(clientUid, udata, { gate: true });
-    return ch && ch.available ? 'valid' : 'missing';
+    if (ch && ch.available) {
+      /* 732: la propia persona deja sellado el veredicto (puente). */
+      if (auth.currentUser && auth.currentUser.uid === clientUid) healthGateStampWrite('valid', udata, ch.decl);
+      return 'valid';
+    }
+    if (auth.currentUser && auth.currentUser.uid === clientUid) {
+      /* Sello «missing» solo ante estados definitivos (sin
+         declaración o sin consentimiento): un error de lectura
+         jamás pisa un sello válido anterior. */
+      if (ch && (ch.cause === 'nodecl' || ch.cause === 'never' || ch.cause === 'withdrawn')) healthGateStampWrite('missing', udata, null);
+      return 'missing';
+    }
+    /* ═══ 732 · EL PUENTE DE LA PUERTA ═══
+       La lectura directa de OTRA persona solo falla por PERMISO
+       en dos causas: 'error' (las reglas deniegan la consulta —
+       desde el paquete 678 el dueño/entrenador solo lee la
+       declaración con el permiso de compartir o el consentimiento
+       heredado v1) y 'notshared' (ese mismo freno, en código).
+       La puerta juzga EXISTENCIA, nunca contenido — y la única
+       sesión que siempre puede leer la declaración es la de la
+       propia persona: su veredicto queda sellado por ella misma
+       en nutrition_progress/{uid}_healthgate (solo estado, versión
+       de la declaración y la huella del otorgamiento vigente; sin
+       respuestas). Con el sello válido y atado al otorgamiento
+       ACTUAL del documento del usuario, la puerta lee «válida»
+       también desde la sesión del entrenador. Fallo cerrado:
+       sin sello, sello de otro otorgamiento o consentimiento no
+       vigente (ya comprobado arriba) → 'missing', como siempre. */
+    if (ch && (ch.cause === 'error' || ch.cause === 'notshared') && await healthGateStampValid(clientUid, udata)) return 'valid';
+    return 'missing';
   } catch { return 'missing'; }
+}
+/* 732: la huella del otorgamiento con el que se selló el
+   veredicto — la fecha de aceptación del consentimiento
+   específico tal como la guarda el servidor (la misma en toda
+   sesión que lea el documento). Un otorgamiento nuevo (renovar
+   tras retirar) cambia la huella y el sello viejo deja de valer
+   hasta que la propia persona lo selle de nuevo. */
+function healthGateConsentKey(udata) {
+  const sp = specOf(udata);
+  const at = sp && sp.acceptedAt;
+  if (!at) return '';
+  try {
+    if (typeof at.toDate === 'function') return at.toDate().toISOString();
+    if (at instanceof Date) return at.toISOString();
+    if (typeof at.seconds === 'number') return new Date(at.seconds * 1000).toISOString();
+    return String(at);
+  } catch { return ''; }
+}
+/* 732: el sello lo escribe SOLO la sesión de la propia persona
+   (la única que lee su declaración sin permiso de nadie), en los
+   puntos de evaluación que ya existen — planGateState es el
+   cuello único. Sin contenido de salud: estado, versión de la
+   declaración y huella del otorgamiento. */
+function healthGateStampWrite(state, udata, decl) {
+  try {
+    const me = auth.currentUser && auth.currentUser.uid;
+    if (!me) return;
+    const key = healthGateConsentKey(udata);
+    if (!key) return;
+    setDoc(doc(db, 'nutrition_progress', me + '_healthgate'), {
+      ownerUid: me, kind: 'healthGate', state: state === 'valid' ? 'valid' : 'missing',
+      declVersion: decl && Number.isInteger(decl.version) ? decl.version : 0,
+      consentKey: key, updatedAt: serverTimestamp()
+    }, { merge: true }).catch(() => {});
+  } catch {}
+}
+async function healthGateStampValid(clientUid, udata) {
+  try {
+    const s = await getDoc(doc(db, 'nutrition_progress', clientUid + '_healthgate'));
+    if (!s.exists()) return false;
+    const st = s.data() || {};
+    if (st.kind !== 'healthGate' || st.ownerUid !== clientUid || st.state !== 'valid') return false;
+    if (!(Number(st.declVersion) >= 1)) return false;
+    const key = healthGateConsentKey(udata);
+    return !!key && st.consentKey === key;
+  } catch { return false; }
 }
 /* AUTH-562: la precedencia de la casilla de activación
    automática es UNA sola y la comparten la puerta y la pantalla
@@ -57903,7 +57978,11 @@ function plan21SetsV2Ex(ex, seedKg) {
   }
   return changed;
 }
-function plan21SessionDay(code, inp, fams, step, wk, used) {
+function plan21SessionDay(code, inp, fams, step, wk, used, sessIx) {
+  /* 732: el programa editado de la plantilla manda por posición
+     de sesión (con el filtro de salud de la vía construida). */
+  const __ov21 = (typeof sessIx === 'number' && sessIx >= 0) ? chalxTplProgSess('plan21', sessIx) : null;
+  if (__ov21) return chalxProgSessDay(__ov21, inp && inp.hp);
   const sess = PLAN21_SESSIONS.find(s => s.code === code);
   const sets = 4;   /* AUTH-578: 4 series para todos (la regla fina la aplica plan21SetsV2Ex abajo) */
   const exs = [];
@@ -57983,7 +58062,7 @@ function plan21Build(inp, startISO) {
       if (place && consec >= 2) degraded = true;
     }
     if (place) {
-      const built = plan21SessionDay(seq[sessIx % seq.length], inp, fam.fams, step, wk, used);
+      const built = plan21SessionDay(seq[sessIx % seq.length], inp, fam.fams, step, wk, used, sessIx);
       sessIx++;
       if (built.dropped) {
         healthDropped = true;
@@ -58054,6 +58133,7 @@ async function plan21CreatePlan(uid, built, birth) {
      quien escribe) y la marca assignedBy, para que el alumno lo
      vea como asignado por su entrenador. Sin birth, el nacimiento
      es el de siempre, byte a byte. */
+  { const __pv = chalxProgTv('plan21'); if (__pv) data.genSource.tplProgVersion = __pv; }
   if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
   /* DÍAS SEÑALADOS: si el nacimiento corrió sesiones, la
      marca viaja en el plan (cuántas y qué fechas se
@@ -58293,7 +58373,10 @@ function prog22SeedFor(ctx, id, entry) {
   if (!vals.length) return null;
   return Math.round(Math.min(...vals) * 100) / 100;
 }
-function prog22SessionDay(code, ctx, wk, used) {
+function prog22SessionDay(code, ctx, wk, used, sessIx) {
+  /* 732: el programa editado de la plantilla, por posición. */
+  const __ov22 = (typeof sessIx === 'number' && sessIx >= 0) ? chalxTplProgSess('prog22', sessIx) : null;
+  if (__ov22) return chalxProgSessDay(__ov22, ctx && ctx.inp && ctx.inp.hp);
   const sess = PROG22_SESSIONS[code] || [];
   const exs = [];
   let dropped = false, compoundIx = 0;
@@ -58370,7 +58453,7 @@ function prog22Build(inp, opts) {
       if (place && consec >= 2) degraded = true;
     }
     if (place) {
-      const built = prog22SessionDay(seq[sessIx % seq.length], ctx, wk, used);
+      const built = prog22SessionDay(seq[sessIx % seq.length], ctx, wk, used, sessIx);
       sessIx++;
       if (built.dropped) { healthDropped = true; built.day.healthShort = true; }
       days.push(built.day);
@@ -58520,6 +58603,7 @@ async function prog22CreatePlan(uid, built, meta) {
     genSource: { kind: 'prog22', version: PROG22_VERSION, originPlanId: (meta && meta.originPlanId) || '', originKind: (meta && meta.originKind) || 'plan21', route: built.route, freq: built.freq, transitionId: (meta && meta.transitionId) || '' },
     prog22State: 'proposed', weekReviews: [], progLog: []
   };
+  { const __pv = chalxProgTv('prog22'); if (__pv) data.genSource.tplProgVersion = __pv; }
   if (meta && meta.assignedBy) data.assignedBy = meta.assignedBy;
   if (hold) data.holdSince = serverTimestamp();
   const ref = await addDoc(collection(db, 'training_plans'), data);
@@ -59133,7 +59217,10 @@ function gfPick(slot, fams, used) {
   return pool[0] || '';
 }
 function gfRest(role) { return role === 'heavy' ? '2-3 min' : '60-90 s'; }
-function gfSessionDay(code, inp, fams, wk, used, mins) {
+function gfSessionDay(code, inp, fams, wk, used, mins, sessIx) {
+  /* 732: precedencia declarada — programa editado > lista > código. */
+  const __ovgf = (typeof sessIx === 'number' && sessIx >= 0) ? chalxTplProgSess('gluteo', sessIx) : null;
+  if (__ovgf) return { exs: __ovgf.exercises || [], trimmed: false };
   const __tpl = chalxTplOf('gluteo'); if (__tpl) return gfSessionDayTpl(code, inp, wk, mins, __tpl);
   const prog = GF_PROG[Math.min(wk, 3)];
   let slots = GF_SESSIONS[code].slice();
@@ -59211,7 +59298,7 @@ function gfBuild(inp, opts) {
     if (sessIx % 4 === 0) blockUsed = new Set();
     const wk = Math.floor(sessIx / 4);
     const code = seq[sessIx % 4];
-    const built = gfSessionDay(code, inp, fam.fams, wk, blockUsed, mins);
+    const built = gfSessionDay(code, inp, fam.fams, wk, blockUsed, mins, sessIx);
     if (built.trimmed) trimmedAny = true;
     const n = code === 'H' ? ++hN : ++pN;
     days.push({ label: t(code === 'H' ? 'gf.sessH' : 'gf.sessP') + ' ' + n, exercises: built.exs });
@@ -59238,6 +59325,7 @@ async function gfCreatePlan(uid, built, birth) {
     daysAlign662: true,
     gfState: 'proposed' };
   { const __tv = chalxGenTv('gluteo'); if (__tv) data.genSource.templateVersion = __tv; }
+  { const __pv = chalxProgTv('gluteo'); if (__pv) data.genSource.tplProgVersion = __pv; }
   if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
   if (built.markedShift) data.markedShift = built.markedShift;
   if (hold) data.holdSince = serverTimestamp();
@@ -59429,6 +59517,7 @@ async function gfDumpToEditor(uid, built) {
   if ($('pl-end')) $('pl-end').value = built.endsAt;
   planCtx.genSource = { kind: 'gluteo', version: GF_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay };
   { const __tv = chalxGenTv('gluteo'); if (__tv) planCtx.genSource.templateVersion = __tv; }
+  { const __pv = chalxProgTv('gluteo'); if (__pv) planCtx.genSource.tplProgVersion = __pv; }
   planCtx.tplSource = { id: GF_TPL_ID, version: GF_VERSION };
   planCtx.plan21Spw = 7;
   planTouched = true;
@@ -59524,7 +59613,10 @@ async function ghPaidOk(uid) {
   if (ghAccessMode() === 'free') return true;
   try { const s = await getDoc(doc(db, 'memberships', uid)); return s.exists() && (s.data() || {}).status === 'activa'; } catch { return false; }
 }
-function ghSessionDay(code, wk, mins) {
+function ghSessionDay(code, wk, mins, sessIx) {
+  /* 732: el programa editado de la plantilla, por posición. */
+  const __ovgh = (typeof sessIx === 'number' && sessIx >= 0) ? chalxTplProgSess('gluteoCasa', sessIx) : null;
+  if (__ovgh) return { exs: __ovgh.exercises || [], trimmed: false };
   const __tpl = chalxTplOf('gluteoCasa'); if (__tpl) return ghSessionDayTpl(code, wk, mins, __tpl);
   const prog = GH_PROG[Math.min(wk, 3)];
   let slots = GH_SESSIONS[code].slice();
@@ -59566,7 +59658,7 @@ function ghBuild(inp, opts) {
     if (!avail.includes(plan21Weekday(iso))) { days.push({ label: t('plan21.restDay'), exercises: [], freeDay: true }); continue; }
     const wk = Math.floor(sessIx / 4);
     const code = seq[sessIx % 4];
-    const built = ghSessionDay(code, wk, mins);
+    const built = ghSessionDay(code, wk, mins, sessIx);
     if (built.trimmed) trimmedAny = true;
     days.push({ label: t('gh.sess') + ' ' + (++n), exercises: built.exs });
     sessIx++;
@@ -59590,6 +59682,7 @@ async function ghCreatePlan(uid, built, birth) {
     daysAlign662: true,
     ghState: 'proposed' };
   { const __tv = chalxGenTv('gluteoCasa'); if (__tv) data.genSource.templateVersion = __tv; }
+  { const __pv = chalxProgTv('gluteoCasa'); if (__pv) data.genSource.tplProgVersion = __pv; }
   if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
   if (built.markedShift) data.markedShift = built.markedShift;
   if (hold) data.holdSince = serverTimestamp();
@@ -59824,6 +59917,7 @@ async function ghDumpToEditor(uid, built) {
   if ($('pl-end')) $('pl-end').value = built.endsAt;
   planCtx.genSource = { kind: 'gluteocasa', version: GH_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay };
   { const __tv = chalxGenTv('gluteoCasa'); if (__tv) planCtx.genSource.templateVersion = __tv; }
+  { const __pv = chalxProgTv('gluteoCasa'); if (__pv) planCtx.genSource.tplProgVersion = __pv; }
   planCtx.tplSource = { id: GH_TPL_ID, version: GH_VERSION };
   planCtx.plan21Spw = 7;
   planTouched = true;
@@ -59912,7 +60006,11 @@ async function lbPaidOk(uid) {
 }
 function lbHoldFor(mins) { return mins >= 20 ? 45 : 30; }
 function lbRoundsFor(mins) { return mins >= 30 ? 2 : 1; }
-function lbSessionDay(mins, first) {
+function lbSessionDay(mins, first, sessIx) {
+  /* 732: el programa editado de la plantilla, por posición
+     (con la primera sesión como reserva de las demás). */
+  const __ovlb = chalxTplProgSess('lumbar14', typeof sessIx === 'number' && sessIx >= 0 ? sessIx : 0);
+  if (__ovlb) return { exs: __ovlb.exercises || [] };
   const __tpl = chalxTplOf('lumbar14'); if (__tpl) return lbSessionDayTpl(mins, first, __tpl);
   const hold = lbHoldFor(mins), rounds = lbRoundsFor(mins);
   const exs = [];
@@ -59948,7 +60046,7 @@ function lbBuild(inp, opts) {
   for (let i = 0; avail.length && sessIx < 14 && i < 14 * 7 + 7; i++) {
     const iso = planISOAddDays(startISO, i);
     if (!avail.includes(plan21Weekday(iso))) { days.push({ label: t('plan21.restDay'), exercises: [], freeDay: true }); continue; }
-    const built = lbSessionDay(mins, sessIx === 0);
+    const built = lbSessionDay(mins, sessIx === 0, sessIx);
     days.push({ label: t('lb.sess') + ' ' + (sessIx + 1), exercises: built.exs });
     sessIx++;
   }
@@ -59972,6 +60070,7 @@ async function lbCreatePlan(uid, built, birth) {
     daysAlign662: true,
     lbState: 'proposed' };
   { const __tv = chalxGenTv('lumbar14'); if (__tv) data.genSource.templateVersion = __tv; }
+  { const __pv = chalxProgTv('lumbar14'); if (__pv) data.genSource.tplProgVersion = __pv; }
   if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
   if (built.markedShift) data.markedShift = built.markedShift;
   if (hold) data.holdSince = serverTimestamp();
@@ -60160,6 +60259,7 @@ async function lbDumpToEditor(uid, built) {
   if ($('pl-end')) $('pl-end').value = built.endsAt;
   planCtx.genSource = { kind: 'lumbar14', version: LB_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay };
   { const __tv = chalxGenTv('lumbar14'); if (__tv) planCtx.genSource.templateVersion = __tv; }
+  { const __pv = chalxProgTv('lumbar14'); if (__pv) planCtx.genSource.tplProgVersion = __pv; }
   planCtx.tplSource = { id: LB_TPL_ID, version: LB_VERSION };
   planCtx.plan21Spw = 7;
   planTouched = true;
@@ -60280,6 +60380,10 @@ function fxComplementsFor(dayIx) {
   return [list[ciclo % list.length], list[(ciclo + 1) % list.length]];
 }
 function fxSessionDay(dayIx, mins, first) {
+  /* 732: el programa editado de la plantilla, por posición
+     (dayIx ya es el índice de sesión en este constructor). */
+  const __ovfx = chalxTplProgSess('flexibilidad', dayIx);
+  if (__ovfx) return { exs: __ovfx.exercises || [] };
   const __tpl = chalxTplOf('flexibilidad'); if (__tpl) return fxSessionDayTpl(dayIx, mins, first, __tpl);
   const wk = Math.min(Math.floor(dayIx / 7), 2);
   const specs = FX_HIP.map(s => ({ ...s, comp: false }));
@@ -60349,6 +60453,7 @@ async function fxCreatePlan(uid, built, birth) {
     daysAlign662: true,
     fxState: 'proposed' };
   { const __tv = chalxGenTv('flexibilidad'); if (__tv) data.genSource.templateVersion = __tv; }
+  { const __pv = chalxProgTv('flexibilidad'); if (__pv) data.genSource.tplProgVersion = __pv; }
   if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
   if (built.markedShift) data.markedShift = built.markedShift;
   if (hold) data.holdSince = serverTimestamp();
@@ -60533,6 +60638,7 @@ async function fxDumpToEditor(uid, built) {
   if ($('pl-end')) $('pl-end').value = built.endsAt;
   planCtx.genSource = { kind: 'flexibilidad', version: FX_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay };
   { const __tv = chalxGenTv('flexibilidad'); if (__tv) planCtx.genSource.templateVersion = __tv; }
+  { const __pv = chalxProgTv('flexibilidad'); if (__pv) planCtx.genSource.tplProgVersion = __pv; }
   planCtx.tplSource = { id: FX_TPL_ID, version: FX_VERSION };
   planCtx.plan21Spw = 7;
   planTouched = true;
@@ -72721,6 +72827,24 @@ $('form-plan').addEventListener('submit', async e => {
      sin los dos hechos el plan nace NO activo y en espera (el
      cálculo va con `data`, abajo). La cautela se mueve a la
      activación, que es donde el cliente empezaría a verlo. */
+  /* 732 · GUARDADO DEL PROGRAMA DE LA PLANTILLA: en modo
+     chalxTplKey no nace ningún plan ni se consulta la puerta —
+     los días cosechados del editor se validan contra la
+     biblioteca (cada ejercicio con su ficha, como exige la
+     plantilla de listas) y se guardan en challenges_config
+     como programa de la plantilla, con su versión. Los planes
+     ya creados no se tocan. */
+  if (planCtx.chalxTplKey) {
+    const tplKey732 = planCtx.chalxTplKey;
+    if (chalxTplProgProblems(days).length) { toast(t('chalx.progNeedsLib'), true); saveDone(); return; }
+    try { await chalxTplProgSave(tplKey732, days); }
+    catch { toast(t('chal.saveError'), true); saveDone(); return; }
+    saveDone();
+    toast(t('chalx.progSaved'));
+    planCloseEditor();
+    try { chalRenderPaint(); } catch {}
+    return;
+  }
   const gateState = await planGateState(planCtx.clientUid);
   if (gateState !== 'valid') planGateRender('missing');
   /* PROGRAMA AUTOMÁTICO (§8 del diseño): si el borrador nació del
@@ -90174,6 +90298,147 @@ function chalxTplOf(key) {
   return Object.assign({}, c.template, { __v: Number.isInteger(c.templateVersion) ? c.templateVersion : 0 });
 }
 function chalxGenTv(key) { const tp = chalxTplOf(key); return tp ? (tp.__v || 0) : 0; }
+/* ════════════════════════════════════════════════════════
+   732 · EL PROGRAMA DE LA PLANTILLA, EN EL EDITOR DE PROGRAMA
+   (orden de Ronald del 2026-12-14: poder editar CADA reto en su
+   plantilla original, desde su origen, en el editor de programa
+   — días y ejercicios — con acceso solo del dueño/administrador,
+   y poder añadir el calentamiento en los días de la plantilla).
+   Hasta hoy el editor del administrador (chalx) solo tocaba los
+   metadatos y, en cuatro retos, unas listas planas sin campo de
+   calentamiento; el Plan 21 y Progresión 22 ni eso: su programa
+   vivía solo en el código y NO existía camino al editor de
+   programa (planDayRow/planExRow, el que trae el campo de
+   aproximación de cada ejercicio).
+   La pieza: el programa editado se guarda en el MISMO documento
+   y con la MISMA disciplina de versión que la plantilla de
+   listas — app_settings/challenges_config[key].templateProg =
+   { sessions: [día, …] } (los días de SESIÓN del programa, en
+   orden, con la forma exacta de un día del editor: label,
+   exercises con todos sus campos — calentamiento incluido —,
+   groups y sessionBlocks) + templateProgVersion. Al nacer un
+   plan, la fábrica de sesiones de cada reto consulta el
+   programa por posición de sesión y usa el día guardado en vez
+   del construido; la colocación en el calendario (días
+   declarados, descansos, marcas del reto) sigue siendo la del
+   constructor de siempre. Sin programa guardado, o si deja de
+   ser válido contra la biblioteca viva, manda el código, como
+   hoy. Los planes YA creados no se tocan jamás: cada uno guarda
+   sus días dentro de su documento (la mecánica de siempre).
+   Precedencia declarada: programa editado > plantilla de
+   listas > código. ════════════════════════════════════════ */
+function chalxTplProgProblems(sessions) {
+  const bad = [];
+  if (!Array.isArray(sessions) || !sessions.length) return ['sessions'];
+  sessions.forEach((d, di) => {
+    if (!d || typeof d !== 'object') { bad.push('sessions.' + di); return; }
+    if (d.freeDay === true) return;
+    if (!Array.isArray(d.exercises) || !d.exercises.length) { bad.push('sessions.' + di); return; }
+    d.exercises.forEach((e, ei) => { if (!chalxEntryOk(e)) bad.push('sessions.' + di + '.' + ei); });
+  });
+  return bad;
+}
+function chalxTplProgOf(key) {
+  const c = chalxCfgOf(key);
+  if (!c || !c.templateProg || !Array.isArray(c.templateProg.sessions)) return null;
+  if (chalxTplProgProblems(c.templateProg.sessions).length) return null;
+  return { sessions: c.templateProg.sessions, __v: Number.isInteger(c.templateProgVersion) ? c.templateProgVersion : 0 };
+}
+function chalxProgTv(key) { const pg = chalxTplProgOf(key); return pg ? (pg.__v || 0) : 0; }
+function chalxTplProgSess(key, ix) {
+  const pg = chalxTplProgOf(key);
+  if (!pg) return null;
+  const s = pg.sessions[ix] || (key === 'lumbar14' ? pg.sessions[0] : null);
+  return s ? JSON.parse(JSON.stringify(s)) : null;
+}
+/* La sesión del programa con el filtro de salud de la casa
+   (Plan 21 / Progresión 22): el ejercicio cuya ficha la salud
+   de la persona excluye cae y el día nace marcado, igual que
+   en la vía construida (H5). Los demás retos no filtran en su
+   vía de plantilla y aquí tampoco. */
+function chalxProgSessDay(sess, hp) {
+  const day = JSON.parse(JSON.stringify(sess));
+  let dropped = false;
+  if (hp && Array.isArray(day.exercises)) {
+    day.exercises = day.exercises.filter(ex => {
+      const e2 = ex && ex.exerciseId ? (LIB_BY_ID[ex.exerciseId] || null) : null;
+      if (e2 && typeof autoHealthExcludes === 'function' && autoHealthExcludes(e2, hp)) { dropped = true; return false; }
+      return true;
+    });
+  }
+  return { day, dropped };
+}
+/* La semilla canónica del editor: el programa que el propio
+   constructor de la casa levanta para el perfil de referencia
+   declarado (principiante, gimnasio completo supuesto, sin
+   condiciones de salud, lunes a viernes, la forma completa de
+   cada reto y sus minutos de referencia). Solo se usa para
+   ABRIR el editor cuando aún no hay programa guardado: lo que
+   Ronald guarde manda desde entonces. */
+function chalxProgCanonInp() {
+  return { udata: { availDays: [1, 2, 3, 4, 5], equipFamilies: [] },
+    assessment: { activityCategoryId: 3, birthYear: 1990 },
+    tests: {}, batteryComplete: false, hp: null, conditions: [], lastWeight: null, hasWeight: false };
+}
+function chalxProgSeed(key) {
+  const inp = chalxProgCanonInp();
+  let built = null;
+  try {
+    if (key === 'plan21') built = plan21Build(inp, todayISO());
+    else if (key === 'prog22') built = prog22Build(inp, { route: 'standard', freq: 4, startISO: todayISO(), logs: [] });
+    else if (key === 'gluteo') built = gfBuild(inp, { mins: 60 });
+    else if (key === 'gluteoCasa') built = ghBuild(inp, { mins: 30 });
+    else if (key === 'lumbar14') built = lbBuild(inp, { mins: 15 });
+    else if (key === 'flexibilidad') built = fxBuild(inp, { mins: 15 });
+  } catch { built = null; }
+  if (!built || !Array.isArray(built.days)) return [];
+  return built.days.filter(d => d && d.freeDay !== true && Array.isArray(d.exercises) && d.exercises.length)
+    .map(d => JSON.parse(JSON.stringify(d)));
+}
+async function chalxTplProgSave(key, days) {
+  await chalxLoad(true);
+  const cur = chalxCfgOf(key) || {};
+  const entry = { ...cur };
+  entry.templateProg = { sessions: JSON.parse(JSON.stringify(days)) };
+  entry.templateProgVersion = (Number.isInteger(cur.templateProgVersion) ? cur.templateProgVersion : 0) + 1;
+  entry.updatedAt = serverTimestamp();
+  await setDoc(doc(db, 'app_settings', 'challenges_config'), { [key]: entry }, { merge: true });
+  if (!CHALX_CFG || typeof CHALX_CFG !== 'object') CHALX_CFG = {};
+  CHALX_CFG[key] = entry;
+  return entry.templateProgVersion;
+}
+/* Abrir el programa de la plantilla en el EDITOR DE PROGRAMA
+   (el de los planes, con sus días, sus grupos y el campo de
+   calentamiento de cada ejercicio), en modo plantilla: sin
+   cliente, sin plan y sin puerta — el guardado del formulario
+   reconoce el modo por planCtx.chalxTplKey y escribe en
+   challenges_config, no en training_plans. El acceso es el del
+   editor del administrador (chalxIsAdmin: dueño o rol
+   administrador; nadie más ve ni el botón). */
+async function chalxProgOpen(key) {
+  if (!chalxIsAdmin()) return;
+  await libEnsure();
+  await chalxLoad(true);
+  const existing = chalxTplProgOf(key);
+  const sessions = existing ? JSON.parse(JSON.stringify(existing.sessions)) : chalxProgSeed(key);
+  if (!sessions.length) { toast(t('chal.saveError'), true); return; }
+  chalxEditClose();
+  planCtx = { clientUid: null, planId: null, tplSource: null, planData: null, chalxTplKey: key };
+  $('pl-title').value = chalxNameOf(key);
+  $('pl-notes').value = '';
+  if ($('pl-start')) $('pl-start').value = '';
+  if ($('pl-end')) $('pl-end').value = '';
+  if ($('pl-preset')) $('pl-preset').value = '';
+  const pc = $('pl-current'); if (pc) { pc.style.display = 'none'; pc.innerHTML = ''; }
+  const pt = $('pl-tpl'); if (pt) pt.style.display = 'none';
+  const pg = $('pl-gate'); if (pg) pg.innerHTML = '';
+  const px = $('pl-extras'); if (px) px.remove();
+  const daysBox = $('pl-days'); daysBox.innerHTML = '';
+  sessions.forEach(d => daysBox.appendChild(planDayRow(d)));
+  $('plan-modal').style.display = '';
+  planTouched = true;
+  try { libRefreshOpenRows(); } catch {}
+}
 /* ── Generación desde la plantilla (solo cuando existe y es
    válida): la misma forma de ejercicio que pinta el código
    de hoy, con la lista y la progresión de la plantilla. ── */
@@ -90495,10 +90760,12 @@ function chalxEditPaint() {
       <label class="muted">${esc(t('chalx.access'))}<select id="chalx-access" class="chal-input"><option value="free"${ED.access === 'free' ? ' selected' : ''}>${esc(t('chalx.free'))}</option><option value="paid"${ED.access === 'paid' ? ' selected' : ''}>${esc(t('chalx.paid'))}</option></select></label>
     </div>
     <div id="chalx-struct">${chalxStructHTML()}</div>
+    <div class="chalx-prog"><button type="button" class="btn-ghost" id="chalx-prog-open">✎ ${esc(t('chalx.progBtn'))}</button><p class="progress-hint">${esc(t('chalx.progNote'))}</p></div>
     ${d.template ? `<p class="progress-hint">${esc(t('chalx.newPlansNote'))}</p>` : ''}
     <div class="chal-actions"><button type="button" class="btn-primary" id="chalx-save">${esc(t('chalx.save'))}</button></div>
   </div>`;
   chalxStructWire(body);
+  const pb = $('chalx-prog-open'); if (pb) pb.onclick = () => chalxProgOpen(ED.key);
   const sv = $('chalx-save'); if (sv) sv.onclick = () => chalxSave();
 }
 function chalxMarkBad(problems) {
@@ -90548,6 +90815,13 @@ async function chalxSave() {
       entry.template = d.template;
       entry.templateVersion = newVersion;
     }
+  }
+  /* 732: el guardado de metadatos conserva el programa de la
+     plantilla ya guardado (vive en la misma entrada; este
+     formulario no lo trae y no debe pisarlo). */
+  if (cur.templateProg) {
+    entry.templateProg = cur.templateProg;
+    entry.templateProgVersion = Number.isInteger(cur.templateProgVersion) ? cur.templateProgVersion : 0;
   }
   try {
     await setDoc(doc(db, 'app_settings', 'challenges_config'), { [key]: entry }, { merge: true });
