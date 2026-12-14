@@ -6367,6 +6367,7 @@ export default {
   'chalx.progPersonNote': 'The real plan of a person in this challenge: pick the person and THEIR plan opens in the editor — every exercise and every field, with each exercise’s warm-up. On save, the change reaches their live plan; days already trained stay as they are. It does not touch the template.',
   'chalx.progWhose': 'Program of {name} · {reto}',
   'chalx.progNoPeople': 'Nobody has a live plan in this challenge yet.',
+  'chalx.activePeople': '{n} people active',
   'chalx.progClosedKept': 'Days already trained were kept as they were.',
   'chalx.name': 'Name',
   'chalx.desc': 'Description',
