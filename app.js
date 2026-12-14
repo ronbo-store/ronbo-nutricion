@@ -60865,7 +60865,7 @@ function e684Fresh(via, retoId) {
        recordatorio elegido de verdad (remEmail: el correo nace
        activado A LA VISTA y se puede desactivar; el estado
        elegido se guarda tal cual). */
-    perfil: '', incTrain: false, incFood: false, modeTrain: '', modeFood: '', remEmail: true,
+    perfil: '', incTrain: false, incFood: false, modeTrain: '', modeFood: '', remEmail: true, weightPreload: null,
     photos: {}, photoOpen: false, name: '', email: '', consent: false, moreOpen: false, progOpen: false,
     outcome: '', built: null, trainerName: '', spoken: false, de: '', err: '',
     /* PAQUETE 716: verificación por WhatsApp — el canal elegido,
@@ -60954,7 +60954,7 @@ async function e684OpenInternal(chalKey, retoIdOpt) {
     const asmtSaved684 = inp.assessment || {};
     if (Number(asmtSaved684.birthYear) > 0) E684.year = String(asmtSaved684.birthYear);
     if (Number(asmtSaved684.heightCm) > 0) E684.height = String(asmtSaved684.heightCm);
-    if (inp.hasWeight && Number(inp.lastWeight) > 0) E684.weight = String(uRound1(massToDisplay(inp.lastWeight)));
+    if (inp.hasWeight && Number(inp.lastWeight) > 0) { E684.weight = String(uRound1(massToDisplay(inp.lastWeight))); E684.weightPreload = E684.weight; }
     /* PAQUETE 721 (punto 9): el interruptor del recordatorio
        entra en el estado GUARDADO de la persona (apagado si lo
        dejó apagado) — nunca se le voltea su elección al pasar
@@ -61611,7 +61611,16 @@ async function e684WriteBody(uid) {
   const h = Math.round(num(E684.height)); if (h >= 50 && h <= 250) { payload.heightCm = h; has = true; }
   if (has) { await setDoc(doc(db, 'users', uid, 'assessment', 'current'), payload, { merge: true }); if (typeof MY_ASMT !== 'undefined' && MY_ASMT) MY_ASMT.doc = { ...((MY_ASMT && MY_ASMT.doc) || {}), ...payload }; }
   const wDisp = num(E684.weight), wCanon = massToCanonical(wDisp);
-  if (wDisp > 0 && wCanon >= 20 && wCanon <= 400) {
+  /* VERIFICACIÓN 721 (punto 4): en la vía interna, el peso que
+     entra PRECARGADO desde el historial y la persona NO tocó no
+     se vuelve a guardar: la precarga pinta el último peso en la
+     unidad vigente redondeado a 0,1, y re-guardarlo crearía un
+     registro de HOY con un valor distinto del real (deriva de
+     hasta 0,05 kg medida en la verificación). El dato ya vive
+     en el historial; solo se escribe cuando la persona lo edita
+     (o en las rutas donde lo teclea nuevo: directo y reto). */
+  const wIntocado = E684.via === 'interno' && E684.weightPreload != null && String(E684.weight) === E684.weightPreload;
+  if (!wIntocado && wDisp > 0 && wCanon >= 20 && wCanon <= 400) {
     const date = todayISO();
     await setDoc(doc(db, 'nutrition_weight', uid + '_' + date), { ownerUid: uid, date, weight: wCanon, weightOriginal: wDisp, weightUnitOriginal: UNIT_PREFS.mass, fat: 0, muscle: 0, water: 0, visceral: 0, notes: '', updatedAt: serverTimestamp() });
   }
