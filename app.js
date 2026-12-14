@@ -42614,7 +42614,20 @@ let SESS_VOICE = { st: 'idle', ck: '', si: -1, seq: 0, note: null, rec: null, ca
    (la voz grabada de la casa, AUTH-531). La frase corta
    sigue SIN escucha (palabra de Ronald, 2026-11-14).
    Al replegar, la línea vuelve a su forma de una sola
-   línea con su nombre. */
+   línea con su nombre.
+   ═══ UNIÓN DE LA PROMOCIÓN TEXTO-CONTROLES
+   (2026-12-14): la reconciliación EXACTA que el informe
+   de construcción de texto-controles prescribió para el
+   orden «delia aterriza primero» — los controles van en
+   la cabecera del despliegue en el sitio: el botón de
+   Escuchar se pinta ARRIBA del cuerpo desplegado (el
+   primero dentro de .sf-foldbody, sobre la familia, el
+   titular y el texto; nunca abajo), minimizar ES el
+   propio pliegue de esta línea (sin botón nuevo ni
+   duplicado) y replegar escuchando NO detiene el audio
+   (abajo, en el oyente [data-sess-art]). El Mensaje del
+   día no cambia: conserva la forma viva de la 695 (nace
+   desplegado en su tarjeta, sin pliegue ni escucha). ═══ */
 function sessReflHTML() {
   const r = sessReflOfDay();
   const lab = `<div class="sf-card-lab">📖 ${esc(t('sess.reflToday'))}</div>`;
@@ -42626,11 +42639,11 @@ function sessReflHTML() {
   const famKey = { motiv: 'move.famMotiv', cap: 'move.famCap', tip: 'move.famTip', clave: 'move.famClave' }[e.fam] || '';
   const listening = SESS_REFL_LISTEN === e.id;
   return head + `<div class="sf-card sf-foldbody">`
+    + (r.long ? `<button type="button" class="sf-art-listen" data-sess-art="listen">${listening ? '🔇 ' + esc(t('move.stopListen')) : '🔊 ' + esc(t('move.listen'))}</button>` : '')
     + (famKey ? `<div class="sf-refl-fam">${esc(t(famKey))}</div>` : '')
     + (r.title ? `<div class="sf-fold-title">${esc(r.title)}</div>` : '')
     + `<div class="sf-refl-text">${esc(r.text)}</div>`
     + (e.src ? `<div class="sf-refl-src">${esc(e.src)}</div>` : '')
-    + (r.long ? `<button type="button" class="sf-art-listen" data-sess-art="listen">${listening ? '🔇 ' + esc(t('move.stopListen')) : '🔊 ' + esc(t('move.listen'))}</button>` : '')
     + `</div>`;
 }
 /* ── LAS HOJAS DEL ARTÍCULO Y DEL MENSAJE, RETIRADAS
@@ -45626,16 +45639,25 @@ document.addEventListener('click', ev => {
 });
 /* VENTANA: la línea de la Reflexión — desplegar y
    replegar en el sitio, y escuchar dentro del
-   despliegue — vive en un solo oyente. Replegar con la
-   escucha sonando la detiene: nada suena sin su control
-   visible. */
+   despliegue — vive en un solo oyente.
+   TEXTO-CONTROLES (promoción, 2026-12-14 — la
+   reconciliación prescrita por su informe de
+   construcción para el orden «delia primero», y la
+   orden de Ronald del 2026-12-04: «que la gente pueda
+   minimizarlo» sin perder la escucha): REPLEGAR ES
+   MINIMIZAR — replegar con la escucha sonando NO la
+   detiene ni limpia SESS_REFL_LISTEN; la pieza sigue
+   sonando por su archivo, con su Media Session (se
+   manda desde la pantalla de bloqueo), y al redesplegar
+   el botón vuelve a ofrecer «Dejar de escuchar».
+   Detenerla es cosa del propio botón de escucha o del
+   cambio de día (sessDayFoldSync, el ancla diaria). */
 document.addEventListener('click', ev => {
   const b = (ev.target && ev.target.closest) ? ev.target.closest('[data-sess-art]') : null;
   if (!b) return;
   const act = b.dataset.sessArt;
   if (act === 'toggle') {
     SESS_REFL_OPEN = !SESS_REFL_OPEN;
-    if (!SESS_REFL_OPEN && SESS_REFL_LISTEN) { SESS_REFL_LISTEN = null; try { moveAudioStop(); } catch {} }
     try { sessPillTick(); } catch {}
   }
   else if (act === 'listen') {
