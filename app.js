@@ -8034,10 +8034,11 @@ function deleteUserPwWire() {
     if (good) { deleteUserPwClose(true); return; }
     const err = $('deluser-confirm-err');
     if (err) { err.textContent = t('msg.deletePwWrong'); err.style.display = ''; }
+    inp.value = '';
     inp.disabled = false;
     if (no) no.disabled = false;
-    ok.disabled = !inp.value;
-    try { inp.focus(); inp.select(); } catch {}
+    ok.disabled = true;
+    try { inp.focus(); } catch {}
   };
   if (no) no.onclick = () => deleteUserPwClose(false);
   if (inp) inp.addEventListener('keydown', e => {
