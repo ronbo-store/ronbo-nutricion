@@ -61392,7 +61392,11 @@ function e724StepsDirecto() {
   if (e724Has('entrenador')) s.push('poolT', 'planT', 'trabajasT', 'empezarT');
   if (e724Has('coach')) s.push('poolC', 'planC', 'trabajasC', 'empezarC');
   if (e724Has('parami')) s.push('proposito', 'experiencia', 'actividad', 'cuerpo', 'cuando', 'salud');
-  s.push('cuenta', 'correo', 'fin');
+  s.push('cuenta', 'correo');
+  /* La celebración «Fin» es de la ruta de alumno (maqueta
+     «Para mí» 15); en las ramas profesionales el correo lleva
+     directo a su bienvenida del Carrusel 2 (maquetas de 13). */
+  if (e724Has('parami')) s.push('fin');
   return s.concat(e724StepsC2());
 }
 function e724StepsRetoNew() {
