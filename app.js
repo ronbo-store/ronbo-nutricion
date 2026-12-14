@@ -15901,6 +15901,100 @@ function stuWeekStripHTML(u) {
   const cells = m.days.map((tr, i) => `<span class="wstrip-d${tr ? ' on' : ''}" data-wd="${i}"><span class="wstrip-l">${esc(letters[i] || '')}</span><span class="wstrip-n"></span><span class="wstrip-u"></span></span>`).join('');
   return `<span class="wstrip" data-wstrip="${esc(u.id)}"><span class="wstrip-row">${cells}</span><span class="wstrip-legend"><span class="wstrip-dot on"></span>${esc(t('students.weekTrains'))}<span class="wstrip-sep">·</span><span class="wstrip-dot"></span>${esc(t('students.weekFree'))}</span></span>`;
 }
+/* ═══ 732 · LOS DÍAS DECLARADOS, EDITABLES DESDE LA FICHA ═══
+   (ampliación de Ronald, 2026-12-14 10:54 CST: poder cambiar
+   los días de entrenamiento desde el panel de la tira semanal
+   de la ficha del alumno). El campo que GOBIERNA los días es
+   users.availDays — los días declarados de la persona: es el
+   que leen los constructores de retos al nacer un plan y el
+   que la realineación de la 662 toma como destino; la tira y
+   la línea «Hoy no le toca entrenar» pintan del PLAN, así que
+   guardar escribe ESE campo (ningún campo paralelo) y acto
+   seguido realinea el plan de reto activo con la mecánica
+   viva (chalDaysRealignApply). La fila vive junto a la del
+   nivel (AUTH-635), con su mismo patrón: botón de entrada
+   «Editar días» y, dentro, los días como interruptores con la
+   marca visible de la casa (wiz-chip sel) y «Guardar» literal.
+   En la ficha de uno mismo no nace: los días propios se editan
+   en el propio perfil. */
+let STU_DAYS_EDIT = null;   // { uid, days:Set } mientras se edita
+function stuDaysRowHTML(u) {
+  const me = auth.currentUser && auth.currentUser.uid;
+  if (!u || !u.id || (me && u.id === me)) return '';
+  return `<div class="stu-lvl-row" id="stu-days-row" data-stu-days="${esc(u.id)}" style="margin:10px 0">${stuDaysRowInner(u)}</div>`;
+}
+function stuDaysRowInner(u) {
+  const ed = STU_DAYS_EDIT;
+  if (!ed || ed.uid !== u.id) {
+    return `<span class="pl-auto-lab"><span>${esc(t('students.daysTitle'))}</span></span> <button type="button" class="btn-ghost btn-sm" data-stu-days-edit="${esc(u.id)}">${esc(t('students.daysEdit'))}</button>`;
+  }
+  const chips = WIZ_DAY_ORDER.map(wd => `<button type="button" class="wiz-chip${ed.days.has(wd) ? ' sel' : ''}" data-stu-days-day="${wd}" aria-pressed="${ed.days.has(wd)}">${esc(plan21DayName(wd))}</button>`).join('');
+  return `<div class="pl-auto-lab" style="margin-bottom:6px"><span>${esc(t('students.daysTitle'))}</span></div>
+    <div class="wiz-chips">${chips}</div>
+    <p class="progress-hint">${esc(t('students.daysNote'))}</p>
+    <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn-main btn-sm" data-stu-days-save="${esc(u.id)}">${esc(t('students.daysSave'))}</button><button type="button" class="btn-ghost btn-sm" data-stu-days-cancel="1">${esc(t('students.daysCancel'))}</button></div>`;
+}
+function stuDaysRowPaint(uid) {
+  const row = document.querySelector('#stu-days-row');
+  if (!row || row.dataset.stuDays !== uid) return;
+  row.innerHTML = stuDaysRowInner({ id: uid });
+}
+async function stuDaysEditOpen(uid) {
+  let cur = [];
+  try {
+    const s = await getDoc(doc(db, 'users', uid));
+    if (s.exists()) cur = Array.isArray(s.data().availDays) ? s.data().availDays : [];
+  } catch { toast(t('students.daysError'), true); return; }
+  STU_DAYS_EDIT = { uid, days: new Set(cur.map(Number).filter(x => WIZ_DAY_ORDER.includes(x))) };
+  stuDaysRowPaint(uid);
+}
+async function stuDaysSave(uid) {
+  const ed = STU_DAYS_EDIT;
+  if (!ed || ed.uid !== uid) return;
+  const arr = WIZ_DAY_ORDER.filter(wd => ed.days.has(wd));
+  if (!arr.length) { toast(t('students.daysMin'), true); return; }
+  try { await setDoc(doc(db, 'users', uid), { availDays: arr }, { merge: true }); }
+  catch { toast(t('students.daysError'), true); return; }
+  /* El plan de reto activo se realinea a los días recién
+     guardados (la mecánica viva); sin plan de reto, el campo
+     manda en los nacimientos futuros y en las superficies de
+     la propia persona, como siempre. */
+  let aligned = 'noplan';
+  try {
+    const plans = await fetchPlans(uid);
+    const plan = (plans || []).find(x => x && x.active === true);
+    if (plan && plan.genSource && CHAL_REALIGN_KINDS.includes(plan.genSource.kind)) {
+      aligned = await chalDaysRealignApply(plan, arr, null);
+      if (aligned === 'moved' && typeof STU_PLANS !== 'undefined' && STU_PLANS && STU_PLANS.uid === uid && Array.isArray(STU_PLANS.plans)) {
+        const ix = STU_PLANS.plans.findIndex(x => x && x.id === plan.id);
+        if (ix >= 0) STU_PLANS.plans[ix] = plan;
+      }
+    }
+  } catch { aligned = 'error'; }
+  STU_DAYS_EDIT = null;
+  toast(t(aligned === 'unsafe' ? 'students.daysSavedNoAlign' : 'students.daysSaved'));
+  try { STUDENTS_RESTORE = true; await loadStudents(); } catch {}
+  try { await loadStuDay(uid); } catch {}
+}
+/* El cableado delegado de la fila (como el del nivel): vale en
+   cada repintado del detalle. */
+document.addEventListener('click', async e => {
+  const tgt = e.target && e.target.closest ? e.target : null;
+  if (!tgt) return;
+  const bE = tgt.closest('[data-stu-days-edit]');
+  if (bE) { stuDaysEditOpen(bE.dataset.stuDaysEdit); return; }
+  const bD = tgt.closest('[data-stu-days-day]');
+  if (bD && STU_DAYS_EDIT) {
+    const wd = Number(bD.dataset.stuDaysDay);
+    if (STU_DAYS_EDIT.days.has(wd)) STU_DAYS_EDIT.days.delete(wd); else STU_DAYS_EDIT.days.add(wd);
+    stuDaysRowPaint(STU_DAYS_EDIT.uid);
+    return;
+  }
+  const bS = tgt.closest('[data-stu-days-save]');
+  if (bS) { stuDaysSave(bS.dataset.stuDaysSave); return; }
+  const bC = tgt.closest('[data-stu-days-cancel]');
+  if (bC && STU_DAYS_EDIT) { const uid = STU_DAYS_EDIT.uid; STU_DAYS_EDIT = null; stuDaysRowPaint(uid); }
+});
 function studentsDetailHTML(u) {
   const L = STUDENTS_LAST;
   const name = stuName(u);
@@ -15934,6 +16028,7 @@ function studentsDetailHTML(u) {
      es lo único que vive en #stu-plan-btnrows (lo repintan los
      estados al aterrizar); el resto lo pinta este detalle. */
   h += lvlFichaHTML(u);   /* AUTH-635: el nivel del alumno, visible y ajustable por su entrenador en la ficha */
+  h += stuDaysRowHTML(u);   /* 732: los días declarados del alumno, editables por su entrenador desde esta misma ficha */
   h += `<div id="stu-plan-btnrows">${stuFichaTopHTML(u)}</div>`;
   if (err) {
     h += `<div class="stu-err">${esc(t('students.loadError'))}<br><button type="button" class="btn-ghost btn-sm" data-stu-retry="${u.id}" style="margin-top:8px">${esc(t('students.retry'))}</button></div>`;
@@ -60761,6 +60856,43 @@ async function chalDaysAlignEnsure(plan, logs) {
   await setDoc(ref, { days: out.days, endsAt, genSource: gs, daysAlign662: true, updatedAt: serverTimestamp() }, { merge: true });
   plan.days = out.days; plan.endsAt = endsAt; plan.genSource = gs; plan.daysAlign662 = true;
   return true;
+}
+
+/* ═══ 732 · LA REALINEACIÓN TRAS EDITAR LOS DÍAS DECLARADOS ═══
+   La 662 realineó UNA vez (su sello daysAlign662) los planes
+   viejos de cuatro retos al cargar el plan. La edición de los
+   días desde la ficha (arriba) es un acto nuevo y explícito:
+   esta aplicación corre la MISMA cuenta pura de la casa
+   (chalAlignCompute — solo se mueven las sesiones por venir,
+   en su orden y con su contenido; los días pasados y los
+   cerrados no se tocan; la fecha de fin nunca se acorta) sobre
+   el plan de reto activo — ahora también Plan 21 y Progresión
+   22, que la 662 no cubría — con la misma disciplina de
+   escritura §6.4 de la 662: re-lectura fresca, instantánea
+   previa en training_plans y escritura fusionada. Devuelve
+   'moved' | 'same' | 'unsafe' | 'noplan'. */
+const CHAL_REALIGN_KINDS = ['plan21', 'prog22', 'gluteo', 'gluteocasa', 'lumbar14', 'flexibilidad'];
+async function chalDaysRealignApply(plan, avail, logs) {
+  if (!plan || !plan.id || !plan.clientUid || !plan.startsAt || !Array.isArray(plan.days)) return 'noplan';
+  if (!Array.isArray(avail) || !avail.length) return 'noplan';
+  const today = todayISO();
+  const myLogs = Array.isArray(logs) ? logs : await fetchLogs(plan.clientUid);
+  const doneSet = new Set((myLogs || []).filter(l => l && l.planId === plan.id
+    && (trainLogStatus(l) === 'done' || trainLogStatus(l) === 'partial'))
+    .map(l => String(l.date || '') + '|' + l.dayIndex));
+  const ref = doc(db, 'training_plans', plan.id);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return 'noplan';
+  const prev = snap.data();
+  const out = chalAlignCompute(prev.days || [], prev.startsAt || plan.startsAt, avail, doneSet, today);
+  if (out === null) return 'unsafe';
+  if (!out.changed) return 'same';
+  await addDoc(collection(db, 'training_plans'), { ...prev, isSnapshot: true, sourcePlanId: plan.id, snapshotAt: serverTimestamp(), active: false });
+  const gs = { ...(prev.genSource || {}), availDays: avail };
+  const endsAt = (prev.endsAt && prev.endsAt > out.endsAt) ? prev.endsAt : out.endsAt;
+  await setDoc(ref, { days: out.days, endsAt, genSource: gs, daysAlign662: true, updatedAt: serverTimestamp() }, { merge: true });
+  plan.days = out.days; plan.endsAt = endsAt; plan.genSource = gs; plan.daysAlign662 = true;
+  return 'moved';
 }
 
 /* --- La hoja de arranque del alumno (desde su catálogo, D6) --- */
