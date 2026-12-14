@@ -1715,6 +1715,396 @@ async function renderMembershipBox() {
     toast(t('esc.modSaved'));
   };
 }
+/* ═══════════════════════════════════════════════════════════════════
+   PAQUETE 731 · SOCIO ENTRENADOR — políticas, libro y puerta de pagos
+   (orden de Ronald del 2026-12-14, chat de Asilo: «Aprobado» sobre el
+   documento; ampliación del mismo día con el Anexo B).
+
+   EL DOCUMENTO: «Políticas de Socio Entrenador — Ronbo Fit» v1.0
+   (con Anexo A de precios y Anexo B de gestión de pagos), aprobado
+   por Ronald el 2026-12-14. Su texto ÍNTEGRO vive en la clave
+   socio.pol.body (ES = el aprobado; EN = traducción declarada) y la
+   versión vigente es SOCIO_TERMS_VERSION.
+
+   EL PUNTO REAL DE LA PUERTA (investigado contra la app viva): el
+   plan Socio de la 724 es solo una tarjeta «solo por admisión», NO
+   elegible en el carrusel, y NINGUNA superficie viva asignaba el
+   código de socio (el directorio ni siquiera lo emitía: la búsqueda
+   por código del carrusel caía siempre en «la administración lo
+   verifica»). La activación real nace aquí, con tres piezas nuevas:
+     · socio_profiles/{uid} — el estado del socio. Lo escribe SOLO
+       el administrador: admite (status 'invitado'), activa y asigna
+       el código, suspende y reactiva. El socio solo lo lee.
+     · socio_terms/{uid} — el registro de la aceptación expresa
+       (version, acceptedAt del servidor, uid, history). Lo escribe
+       SOLO el propio socio y solo si ya fue admitido. Aceptar es SU
+       acto: no le concede nada por sí solo — sin aceptación vigente
+       el botón de activar del administrador ni siquiera se pinta, y
+       la función de activar RE-LEE la aceptación antes de escribir
+       (guarda fresca, patrón §8.3). Si la versión vigente cambia, el
+       socio activo pasa a 'desactualizado' y debe re-aceptar para
+       seguir operando (cláusula 15).
+     · socio_profiles/{uid}/ledger/{entryId} — el libro del socio
+       (Anexo B): movimientos de la distribución 70/30 con tres
+       estados (generado / disponible / pagado). Ningún cliente
+       escribe movimientos: los creará el sistema de cobros cuando
+       exista. La maduración es por FECHA (generado hasta cumplir
+       14 días del cobro; disponible desde ese día) y el «pagado»
+       de un movimiento lo fija su campo state cuando el pago del
+       ciclo lo cubre; los totales cuentan cada pago UNA vez, por su
+       asiento 'pago'. El mínimo de transferencia ($25) se refleja
+       en el aviso del libro: disponible menor → se acumula.
+   LA PUERTA DE PAGOS (Stripe Connect, Anexo B): la pantalla «Pagos
+   a tu cuenta» presenta los tres pasos (verificación de identidad,
+   cuenta bancaria, formulario fiscal) en modo «Aún no disponible»,
+   como los planes de pago de la 724 en modo de prueba: la app NO
+   pide ni guarda datos bancarios ni fiscales — eso vivirá dentro
+   de Stripe. Los pagos reales se activan cuando Ronbo LLC tenga su
+   cuenta bancaria empresarial y su Stripe operativos y Ronald dé
+   la palabra de salir del modo de prueba; mientras tanto, el libro
+   lleva solo el registro de saldos. (El Anexo B cierra la pregunta
+   que el dossier de cobros dejaba abierta: la ruta del 70/30 es
+   Stripe Connect.)
+   ALCANCE: el documento aprobado es el de Socio ENTRENADOR; el
+   espejo de coach de alimentación queda fuera de este paquete.
+   ═══════════════════════════════════════════════════════════════════ */
+const SOCIO_TERMS_VERSION = '1.0';
+const SOCIO_MIN_TRANSFER_CENTS = 2500;
+const SOCIO_RESERVE_MS = 14 * 24 * 60 * 60 * 1000;
+let SOCIO_PROF = undefined;   // socio_profiles propio: undefined = sin cargar, null = no existe
+let SOCIO_TERMS = undefined;  // socio_terms propio (idem)
+let SOCIO_LEDGER = undefined; // entradas del libro propio (array) o undefined
+let SOCIO_VIEW = 'home';      // home | pol | libro | pagos
+let SOCIO_POL_OPEN = false;   // texto de políticas desplegado por completo
+
+function socioTermsCurrent(terms) {
+  return !!terms && terms.version === SOCIO_TERMS_VERSION;
+}
+/* El estado de la puerta, derivado SOLO del perfil y la aceptación:
+   sin_admision → invitado → aceptado → activo (y desactualizado si
+   la versión aceptada quedó vieja; suspendido / terminado mandan). */
+function socioGateOf(prof, terms) {
+  if (!prof) return 'sin_admision';
+  if (prof.status === 'suspendido') return 'suspendido';
+  if (prof.status === 'terminado') return 'terminado';
+  if (prof.status === 'activo') return socioTermsCurrent(terms) ? 'activo' : 'desactualizado';
+  return socioTermsCurrent(terms) ? 'aceptado' : 'invitado';
+}
+function socioCanActivate(prof, terms) {
+  return !!prof && prof.status === 'invitado' && socioTermsCurrent(terms);
+}
+function socioMoney(cents) { return '$' + (Number(cents || 0) / 100).toFixed(2); }
+function socioDate(ms) { return ms ? new Date(ms).toLocaleDateString() : '—'; }
+/* El código de socio: iniciales del nombre + número derivado del
+   uid (estable: reactivar conserva el código ya asignado, que vive
+   en el documento; esto solo lo genera la primera vez). */
+function socioCodeFor(name, uid) {
+  const words = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const a = (words[0] || 'R').charAt(0);
+  const b = words.length > 1 ? words[words.length - 1].charAt(0) : ((words[0] || 'RF').charAt(1) || 'F');
+  let h = 0; const s = String(uid || '');
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return (a + b).toUpperCase() + '-' + String(1000 + (h % 9000));
+}
+function socioCodeUnique(name, uid, taken) {
+  let code = socioCodeFor(name, uid);
+  if (!taken || !taken.has(code)) return code;
+  const base = code.slice(0, code.lastIndexOf('-') + 1);
+  let n = parseInt(code.slice(code.lastIndexOf('-') + 1), 10) || 1000;
+  do { n = n >= 9999 ? 1000 : n + 1; code = base + String(n); } while (taken.has(code));
+  return code;
+}
+/* Estado EFECTIVO de un movimiento: el «pagado» guardado manda;
+   si no, manda la fecha — generado hasta que se cumplen los 14
+   días del cobro (availableAt guardado o chargeAt + reserva). */
+function socioLedgerStateOf(e, nowMs) {
+  if (e.state === 'pagado') return 'pagado';
+  const av = dosMs(e.availableAt) != null ? dosMs(e.availableAt)
+    : (dosMs(e.chargeAt) != null ? dosMs(e.chargeAt) + SOCIO_RESERVE_MS : null);
+  return (av != null && nowMs >= av) ? 'disponible' : 'generado';
+}
+function socioLedgerTotals(entries, nowMs) {
+  const tot = { generado: 0, disponible: 0, pagado: 0 };
+  for (const e of (entries || [])) {
+    if (e.kind === 'pago') { tot.pagado += Number(e.amountCents) || 0; continue; }
+    if (e.state === 'pagado') continue; // ya contado en su asiento de pago
+    tot[socioLedgerStateOf(e, nowMs)] += Number(e.socioCents) || 0;
+  }
+  return tot;
+}
+async function socioProfOf(uid) {
+  try { const s = await getDoc(doc(db, 'socio_profiles', uid)); return s.exists() ? s.data() : null; } catch { return null; }
+}
+async function socioTermsOf(uid) {
+  try { const s = await getDoc(doc(db, 'socio_terms', uid)); return s.exists() ? s.data() : null; } catch { return null; }
+}
+async function socioLoadMine() {
+  const me = auth.currentUser.uid;
+  SOCIO_PROF = await socioProfOf(me);
+  SOCIO_TERMS = await socioTermsOf(me);
+}
+async function socioLoadLedger() {
+  const me = auth.currentUser.uid;
+  try {
+    const snap = await getDocs(collection(db, 'socio_profiles', me, 'ledger'));
+    const arr = [];
+    snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
+    arr.sort((a, b) => (dosMs(b.chargeAt) || dosMs(b.createdAt) || 0) - (dosMs(a.chargeAt) || dosMs(a.createdAt) || 0));
+    SOCIO_LEDGER = arr;
+  } catch { SOCIO_LEDGER = []; }
+}
+
+/* ---------- la entrada: una línea plegada junto a Mi membresía ---------- */
+async function renderSocioBox() {
+  const box = $('socio-box');
+  if (!box) return;
+  if (ROLE !== 'entrenador') { box.style.display = 'none'; return; }
+  box.style.display = '';
+  if (SOCIO_PROF === undefined) { try { await socioLoadMine(); } catch {} }
+  const gate = socioGateOf(SOCIO_PROF, SOCIO_TERMS);
+  box.innerHTML = `
+  <div class="panel">
+    <h3 class="history-title">🤝 ${esc(t('socio.boxTitle'))}</h3>
+    <p class="progress-hint">${esc(t('socio.st.' + gate))}</p>
+    <div class="eval-actions"><button type="button" class="btn-primary btn-sm" id="socio-open">${esc(t('socio.boxOpen'))}</button></div>
+  </div>`;
+  $('socio-open').onclick = () => socioOpen('home');
+}
+
+/* ---------- el módulo: hoja propia con sus pantallas y su volver ---------- */
+function socioOpen(view) {
+  SOCIO_VIEW = view || 'home';
+  SOCIO_POL_OPEN = false;
+  const fl = $('socio-float');
+  if (!fl) return;
+  fl.style.display = 'block';
+  const x = $('socio-float-x');
+  if (x) x.onclick = () => socioClose();
+  socioPaint();
+  if (SOCIO_PROF === undefined) socioLoadMine().then(() => socioPaint()).catch(() => {});
+  if (SOCIO_VIEW === 'libro' && SOCIO_LEDGER === undefined) socioLoadLedger().then(() => socioPaint()).catch(() => {});
+}
+function socioClose() {
+  const fl = $('socio-float');
+  if (fl) fl.style.display = 'none';
+}
+function socioGo(view) {
+  SOCIO_VIEW = view;
+  if (view === 'libro' && SOCIO_LEDGER === undefined) socioLoadLedger().then(() => socioPaint()).catch(() => {});
+  socioPaint();
+}
+function socioHead(titleKey) {
+  return `<div class="socio-viewhead"><button type="button" class="btn-ghost btn-sm" id="socio-back">${esc(t('socio.back'))}</button><h3 class="history-title">${esc(t(titleKey))}</h3></div>`;
+}
+function socioPaint() {
+  const body = $('socio-float-body');
+  if (!body) return;
+  const gate = socioGateOf(SOCIO_PROF, SOCIO_TERMS);
+  if (SOCIO_VIEW === 'pol') { body.innerHTML = socioPolHTML(gate); socioPolWire(); return; }
+  if (SOCIO_VIEW === 'libro') { body.innerHTML = socioLedgerHTML(); const bk = $('socio-back'); if (bk) bk.onclick = () => socioGo('home'); return; }
+  if (SOCIO_VIEW === 'pagos') { body.innerHTML = socioPayHTML(); const bk = $('socio-back'); if (bk) bk.onclick = () => socioGo('home'); return; }
+  /* home */
+  let h = '';
+  if (!SOCIO_PROF) {
+    h += `<div class="panel"><h3 class="history-title">${esc(t('socio.home.noAdmissionT'))}</h3>
+      <p class="progress-hint">${esc(t('socio.home.noAdmission'))}</p></div>`;
+  } else {
+    h += `<div class="panel"><h3 class="history-title">${esc(t('socio.home.status'))}</h3>
+      <p class="progress-hint"><b>${esc(t('socio.st.' + gate))}</b></p>
+      ${SOCIO_TERMS && SOCIO_TERMS.version ? `<p class="progress-hint">${esc(t('socio.home.versionAccepted', { v: SOCIO_TERMS.version, date: socioDate(dosMs(SOCIO_TERMS.acceptedAt)) }))}</p>` : `<p class="progress-hint">${esc(t('socio.home.noTerms'))}</p>`}
+      ${gate === 'aceptado' ? `<p class="progress-hint">${esc(t('socio.home.waiting'))}</p>` : ''}
+      ${SOCIO_PROF.socioCode && (gate === 'activo' || gate === 'desactualizado' || gate === 'suspendido') ? `<p class="progress-hint">${esc(t('socio.home.code'))}</p><div class="socio-code">${esc(SOCIO_PROF.socioCode)}</div>${gate === 'desactualizado' ? `<p class="progress-hint">⏸️ ${esc(t('socio.home.codePaused'))}</p>` : ''}` : ''}
+    </div>`;
+    if (gate === 'invitado' || gate === 'desactualizado') {
+      h += `<div class="socio-banner"><b>${esc(t('socio.gate.title'))}</b><br>${esc(t('socio.gate.body'))}</div>`;
+    }
+  }
+  h += `<div class="socio-doors">
+    <button type="button" class="socio-door" data-socio-go="pol"><span><b>📜 ${esc(t('socio.door.pol'))}</b><br><small>${esc(t('socio.door.polSub'))}</small></span><span aria-hidden="true">›</span></button>
+    <button type="button" class="socio-door" data-socio-go="libro"><span><b>📒 ${esc(t('socio.door.ledger'))}</b><br><small>${esc(t('socio.door.ledgerSub'))}</small></span><span aria-hidden="true">›</span></button>
+    <button type="button" class="socio-door" data-socio-go="pagos"><span><b>🏦 ${esc(t('socio.door.pay'))}</b><br><small>${esc(t('socio.door.paySub'))}</small></span><span aria-hidden="true">›</span></button>
+  </div>`;
+  body.innerHTML = h;
+  document.querySelectorAll('[data-socio-go]').forEach(b => b.onclick = () => socioGo(b.dataset.socioGo));
+}
+
+/* ---------- la pantalla de políticas: texto íntegro y Acepto ---------- */
+function socioPolHTML(gate) {
+  const current = socioTermsCurrent(SOCIO_TERMS);
+  return `${socioHead('socio.pol.title')}
+  <p class="progress-hint">${esc(t('socio.pol.versionLine', { v: SOCIO_TERMS_VERSION }))}<br>${esc(t('socio.pol.translationNote'))}</p>
+  <p class="progress-hint">${esc(t('socio.pol.intro'))}</p>
+  ${current ? `<div class="socio-banner">✅ ${esc(t('socio.pol.already', { v: SOCIO_TERMS.version, date: socioDate(dosMs(SOCIO_TERMS.acceptedAt)) }))}</div>` : ''}
+  <div class="socio-pol-wrap${SOCIO_POL_OPEN ? ' open' : ''}"><div class="socio-pol-body">${t('socio.pol.body')}</div>${SOCIO_POL_OPEN ? '' : '<div class="socio-pol-fade"></div>'}</div>
+  ${SOCIO_POL_OPEN
+    ? `<div class="eval-actions"><button type="button" class="btn-ghost btn-sm" id="socio-pol-less">${esc(t('socio.pol.less'))}</button></div>
+       ${current ? '' : `<p class="progress-hint">✋ ${esc(t('socio.pol.readLine'))}</p>
+       <div class="eval-actions"><button type="button" class="btn-primary" id="socio-pol-accept">${esc(t('socio.pol.accept'))}</button></div>`}`
+    : `<div class="eval-actions"><button type="button" class="btn-primary btn-sm" id="socio-pol-more">${esc(t('socio.pol.more'))}</button></div>`}`;
+}
+function socioPolWire() {
+  const bk = $('socio-back'); if (bk) bk.onclick = () => socioGo('home');
+  const more = $('socio-pol-more'); if (more) more.onclick = () => { SOCIO_POL_OPEN = true; socioPaint(); };
+  const less = $('socio-pol-less'); if (less) less.onclick = () => { SOCIO_POL_OPEN = false; socioPaint(); };
+  const acc = $('socio-pol-accept'); if (acc) acc.onclick = () => socioAcceptTerms();
+}
+async function socioAcceptTerms() {
+  if (!SOCIO_POL_OPEN) return;
+  const me = auth.currentUser.uid;
+  const btn = $('socio-pol-accept');
+  if (btn) btn.disabled = true;
+  const prev = (SOCIO_TERMS && Array.isArray(SOCIO_TERMS.history)) ? SOCIO_TERMS.history : [];
+  const hist = [...prev, { version: SOCIO_TERMS_VERSION, acceptedAt: new Date().toISOString() }];
+  try {
+    await setDoc(doc(db, 'socio_terms', me), {
+      version: SOCIO_TERMS_VERSION, acceptedAt: serverTimestamp(), uid: me, history: hist
+    });
+  } catch { toast(t('socio.pol.errSave'), true); if (btn) btn.disabled = false; return; }
+  SOCIO_TERMS = { version: SOCIO_TERMS_VERSION, acceptedAt: new Date(), uid: me, history: hist };
+  await auditLog('socio', 'socio.termsAccepted', me, SOCIO_TERMS_VERSION);
+  toast(t('socio.pol.acceptedOk', { v: SOCIO_TERMS_VERSION, date: socioDate(Date.now()) }));
+  SOCIO_VIEW = 'home';
+  socioPaint();
+  try { renderSocioBox(); } catch {}
+}
+
+/* ---------- el libro del socio (Anexo B) ---------- */
+function socioLedgerHTML() {
+  let h = socioHead('socio.ledger.title');
+  if (SOCIO_LEDGER === undefined) return h + `<div class="wempty">${esc(t('socio.loading'))}</div>`;
+  const now = Date.now();
+  const tot = socioLedgerTotals(SOCIO_LEDGER, now);
+  h += `<div class="socio-balrow">
+    <div class="socio-bal"><span>${esc(t('socio.ledger.generado'))}</span><b>${esc(socioMoney(tot.generado))}</b><small>${esc(t('socio.ledger.genSub'))}</small></div>
+    <div class="socio-bal"><span>${esc(t('socio.ledger.disponible'))}</span><b>${esc(socioMoney(tot.disponible))}</b><small>${esc(t('socio.ledger.dispSub'))}</small></div>
+    <div class="socio-bal"><span>${esc(t('socio.ledger.pagado'))}</span><b>${esc(socioMoney(tot.pagado))}</b><small>${esc(t('socio.ledger.pagSub'))}</small></div>
+  </div>`;
+  if (!SOCIO_LEDGER.length) {
+    h += `<div class="wempty">${esc(t('socio.ledger.empty'))}</div>`;
+  } else {
+    h += `<p class="progress-hint">${esc(t(tot.disponible >= SOCIO_MIN_TRANSFER_CENTS ? 'socio.ledger.minOk' : 'socio.ledger.minNote'))}</p>`;
+    h += SOCIO_LEDGER.map(e => {
+      const st = e.kind === 'pago' ? 'pagado' : socioLedgerStateOf(e, now);
+      const when = dosMs(e.chargeAt) || dosMs(e.paidAt) || dosMs(e.createdAt);
+      const amt = e.kind === 'pago' ? (Number(e.amountCents) || 0) : (Number(e.socioCents) || 0);
+      let row = `<div class="socio-entry"><div class="socio-entry-main"><b>${esc(t('socio.ledger.kind.' + (e.kind || 'cargo')))}</b> <span class="socio-chip ${st}">${esc(t('socio.ledger.' + st))}</span><br>
+        <span class="muted">${esc(socioDate(when))}${e.note ? ' · ' + esc(String(e.note)) : ''}</span><br>
+        <span class="muted">${esc(t('socio.ledger.shareLine', { amt: socioMoney(amt) }))}</span>
+        ${st === 'generado' ? `<br><span class="muted">${esc(t('socio.ledger.availLine', { date: socioDate((dosMs(e.availableAt) != null ? dosMs(e.availableAt) : (dosMs(e.chargeAt) || 0) + SOCIO_RESERVE_MS)) }))}</span>` : ''}
+      </div></div>`;
+      if (e.kind === 'pago' && e.summary) {
+        const s = e.summary;
+        row += `<details class="socio-sum"><summary>${esc(t('socio.ledger.summary'))}</summary>
+          <div class="socio-sum-rows">
+            <div><span>${esc(t('socio.ledger.sum.charges'))}</span><b>${esc(socioMoney(s.chargesCents))}</b></div>
+            <div><span>${esc(t('socio.ledger.sum.refunds'))}</span><b>${esc(socioMoney(s.refundsCents))}</b></div>
+            <div><span>${esc(t('socio.ledger.sum.chargebacks'))}</span><b>${esc(socioMoney(s.chargebacksCents))}</b></div>
+            <div><span>${esc(t('socio.ledger.sum.pct'))}</span><b>${esc(String(s.pct != null ? s.pct : 70))} %</b></div>
+            <div><span>${esc(t('socio.ledger.sum.sent'))}</span><b>${esc(socioMoney(s.sentCents != null ? s.sentCents : e.amountCents))}</b></div>
+          </div></details>`;
+      }
+      return row;
+    }).join('');
+  }
+  return h;
+}
+
+/* ---------- la puerta de Stripe Connect: presentada, sin datos ---------- */
+function socioPayHTML() {
+  const step = (tKey, sKey) => `<div class="socio-step"><div><b>${esc(t(tKey))}</b><br><span class="muted">${esc(t(sKey))}</span></div><span class="socio-chip notyet">${esc(t('socio.pay.notYet'))}</span></div>`;
+  return `${socioHead('socio.pay.title')}
+  <p class="progress-hint">${esc(t('socio.pay.intro'))}</p>
+  ${step('socio.pay.step1', 'socio.pay.step1Sub')}
+  ${step('socio.pay.step2', 'socio.pay.step2Sub')}
+  ${step('socio.pay.step3', 'socio.pay.step3Sub')}
+  <div class="socio-banner">${esc(t('socio.pay.why'))}</div>
+  <div class="eval-actions"><button type="button" class="btn-primary" disabled>${esc(t('socio.pay.begin'))} · ${esc(t('socio.pay.notYet'))}</button></div>`;
+}
+
+/* ---------- Administrador: admisión, activación y código ---------- */
+let SOCIO_ADM = null, SOCIO_ADM_TERMS = null;
+async function renderSocioAdminBox() {
+  const box = $('socio-admin-box');
+  if (!box || !IS_OWNER) return;
+  let profs = {}, terms = {};
+  try { const s = await getDocs(collection(db, 'socio_profiles')); s.forEach(d => { profs[d.id] = d.data(); }); } catch {}
+  try { const s = await getDocs(collection(db, 'socio_terms')); s.forEach(d => { terms[d.id] = d.data(); }); } catch {}
+  SOCIO_ADM = profs; SOCIO_ADM_TERMS = terms;
+  const trainers = ADMIN_USERS.filter(u => !u.isOwner && u.role === 'entrenador');
+  box.innerHTML = `<h4 class="eval-cfg-group">${esc(t('socio.admin.title'))}</h4>` + (trainers.length ? trainers.map(u => {
+    const p = profs[u.id], tm = terms[u.id];
+    let line, actions = '';
+    if (!p) {
+      line = esc(t('socio.st.sin_admision'));
+      actions = `<button class="btn-ghost btn-sm" data-socio-admit="${u.id}">${esc(t('socio.admin.admit'))}</button>`;
+    } else if (p.status === 'invitado') {
+      if (socioTermsCurrent(tm)) {
+        line = esc(t('socio.admin.accepted', { v: tm.version, date: socioDate(dosMs(tm.acceptedAt)) }));
+        actions = `<button class="btn-primary btn-sm" data-socio-activate="${u.id}">${esc(t('socio.admin.activate'))}</button>`;
+      } else {
+        line = esc(t('socio.admin.invited', { v: SOCIO_TERMS_VERSION }));
+      }
+    } else if (p.status === 'activo') {
+      line = esc(t('socio.admin.active', { code: p.socioCode || '—' })) + (socioTermsCurrent(tm) ? '' : `<br>${esc(t('socio.admin.stale', { v: SOCIO_TERMS_VERSION }))}`);
+      actions = `<button class="btn-ghost btn-sm" data-socio-suspend="${u.id}">${esc(t('socio.admin.suspend'))}</button>`;
+    } else if (p.status === 'suspendido') {
+      line = esc(t('socio.admin.suspended', { code: p.socioCode || '—' }));
+      actions = `<button class="btn-ghost btn-sm" data-socio-resume="${u.id}">${esc(t('socio.admin.resume'))}</button>`;
+    } else {
+      line = esc(t('socio.admin.terminated'));
+    }
+    return `<div class="user-row"><div><b>${esc(u.name || u.email || '—')}</b><br><span class="muted">${line}</span></div><div class="user-actions">${actions}</div></div>`;
+  }).join('') : `<div class="wempty">${esc(t('socio.loading'))}</div>`);
+  document.querySelectorAll('[data-socio-admit]').forEach(b => b.onclick = () => socioAdminAdmit(b.dataset.socioAdmit));
+  document.querySelectorAll('[data-socio-activate]').forEach(b => b.onclick = () => socioAdminActivate(b.dataset.socioActivate));
+  document.querySelectorAll('[data-socio-suspend]').forEach(b => b.onclick = () => socioAdminSetStatus(b.dataset.socioSuspend, 'suspendido'));
+  document.querySelectorAll('[data-socio-resume]').forEach(b => b.onclick = () => socioAdminResume(b.dataset.socioResume));
+}
+async function socioAdminAdmit(uid) {
+  const me = auth.currentUser.uid;
+  await setDoc(doc(db, 'socio_profiles', uid), {
+    status: 'invitado', admittedBy: me, admittedAt: serverTimestamp(),
+    socioCode: null, activatedBy: null, activatedAt: null,
+    connectStatus: 'pendiente', taxFormStatus: 'pendiente',
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+  }, { merge: true });
+  await auditLog('socio', 'socio.admitted', uid, '');
+  toast(t('socio.admin.admittedOk'));
+  renderSocioAdminBox();
+}
+async function socioAdminActivate(uid) {
+  /* Guarda FRESCA (patrón §8.3): sin aceptación vigente leída en el
+     momento, NO se escribe nada — ni activación ni código. */
+  const prof = await socioProfOf(uid);
+  const terms = await socioTermsOf(uid);
+  if (!socioCanActivate(prof, terms)) { toast(t('socio.admin.needTerms'), true); renderSocioAdminBox(); return; }
+  const taken = new Set();
+  try { const s = await getDocs(collection(db, 'socio_profiles')); s.forEach(d => { const c = d.data().socioCode; if (c) taken.add(String(c).toUpperCase()); }); } catch {}
+  try { const s = await getDoc(doc(db, 'trainer_directory', 'current')); if (s.exists()) (s.data().trainers || []).forEach(x => { if (x && x.socioCode) taken.add(String(x.socioCode).toUpperCase()); }); } catch {}
+  const u = (ADMIN_USERS.find(x => x.id === uid) || {});
+  const code = prof.socioCode || socioCodeUnique(u.name || u.email || '', uid, taken);
+  await setDoc(doc(db, 'socio_profiles', uid), {
+    status: 'activo', socioCode: code, activatedBy: auth.currentUser.uid, activatedAt: serverTimestamp(), updatedAt: serverTimestamp()
+  }, { merge: true });
+  await auditLog('socio', 'socio.activated', uid, code);
+  toast(t('socio.admin.activatedOk', { code }));
+  renderSocioAdminBox();
+}
+async function socioAdminSetStatus(uid, status) {
+  await setDoc(doc(db, 'socio_profiles', uid), { status, updatedAt: serverTimestamp() }, { merge: true });
+  await auditLog('socio', status === 'suspendido' ? 'socio.suspended' : 'socio.status', uid, status);
+  renderSocioAdminBox();
+}
+async function socioAdminResume(uid) {
+  /* Reactivar exige la aceptación vigente: con ella vuelve a
+     'activo'; sin ella, vuelve a 'invitado' a esperarla. */
+  const terms = await socioTermsOf(uid);
+  const dest = socioTermsCurrent(terms) ? 'activo' : 'invitado';
+  await setDoc(doc(db, 'socio_profiles', uid), { status: dest, updatedAt: serverTimestamp() }, { merge: true });
+  await auditLog('socio', 'socio.resumed', uid, dest);
+  renderSocioAdminBox();
+}
+
 /* Demora de comidas (§8.4 RESUELTA — Ronald reformuló el punto en
    el chat RONBO.NUTRI 2026-10-24 17:48 CDT y aceptó la sugerencia
    de Jett a las 17:49: «4 de acuerdo»): una solicitud que lleva
@@ -1825,6 +2215,7 @@ async function renderModalityTrainerBox() {
 async function renderEscAdminBoxes() {
   if (!IS_OWNER) return;
   try { renderTrialConfigBox(); } catch {}
+  try { renderSocioAdminBox(); } catch {}
   /* --- Membresías: solicitudes + concesión directa + modalidades --- */
   const mbox = $('membership-admin-box');
   if (mbox) {
@@ -8135,6 +8526,7 @@ async function loadAdmin() {
            valoraciones — nunca correo, teléfono ni datos de
            alumnos. Se refresca con este mismo botón, como el cupo. */
         const r = await dosFetchRatings(u.id);
+        const sp731 = await socioProfOf(u.id);
         trainers.push({
           uid: u.id, name: prof.displayName || u.name || t('esc.currentTrainer'),
           modalities: st.prof && Array.isArray(st.prof.modalities) ? st.prof.modalities : [...ESC_MODALITIES],
@@ -8148,7 +8540,8 @@ async function loadAdmin() {
           topSkills: prof.topSkills || [], certifications: prof.certifications || [],
           specialties: prof.specialties || [], notTrains: prof.notTrains || '',
           languages: prof.languages || [], places: prof.places || [],
-          ratingAvg: r.avg, ratingCount: r.count
+          ratingAvg: r.avg, ratingCount: r.count,
+          socioCode: (sp731 && sp731.status === 'activo' && sp731.socioCode) ? String(sp731.socioCode) : ''
         });
       }
       await setDoc(doc(db, 'trainer_directory', 'current'), { trainers, updatedAt: serverTimestamp() });
@@ -9649,6 +10042,7 @@ async function loadClients() {
   users.forEach(u => { ADMIN_NAME_CACHE[u.id] = u.name || u.email || ''; });
   try { trainerAlertsRender(); } catch {}
   renderMembershipBox();
+  try { renderSocioBox(); } catch {}
   renderMealTrainerBox();
   renderModalityTrainerBox();
   /* El editor del dossier YA NO vive en esta pestaña (perfil-visible,

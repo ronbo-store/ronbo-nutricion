@@ -9634,3 +9634,33 @@ body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-ale
 .logedit-warm { margin-top: 14px; border-top: 1px solid #dde3e8; padding-top: 10px; }
 .logedit-warm-on { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #173f38; margin: 6px 0 8px; }
 .logedit-warm-on input { width: 20px; height: 20px; }
+/* ═══ PAQUETE 731 · Socio Entrenador ═══ */
+.socio-viewhead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.socio-viewhead .history-title { margin: 0; }
+.socio-doors { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.socio-door { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; text-align: left; background: #fff; border: 2px solid #d7e3e3; border-radius: 14px; padding: 12px 14px; cursor: pointer; font-family: inherit; min-height: 56px; box-sizing: border-box; }
+.socio-door small { color: #6b7280; }
+.socio-code { font-size: 30px; font-weight: 800; letter-spacing: 1px; text-align: center; padding: 8px 0 2px; color: #07949e; }
+.socio-banner { border: 1px solid #f59e0b; background: rgba(245, 158, 11, .12); border-radius: 12px; padding: 10px 12px; margin: 10px 0; font-size: 14px; }
+.socio-pol-wrap { position: relative; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; background: #fff; margin: 10px 0; }
+.socio-pol-wrap:not(.open) .socio-pol-body { max-height: 240px; overflow: hidden; }
+.socio-pol-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 72px; border-radius: 0 0 12px 12px; background: linear-gradient(rgba(255,255,255,0), #fff); pointer-events: none; }
+.socio-pol-body { font-size: 14px; line-height: 1.55; }
+.socio-pol-body .socio-pol-h { margin: 16px 0 6px; font-size: 15px; }
+.socio-pol-body .socio-pol-h:first-child { margin-top: 0; }
+.socio-pol-body .socio-pol-li { margin: 3px 0 3px 10px; }
+.socio-balrow { display: flex; gap: 8px; margin: 10px 0; }
+.socio-bal { flex: 1; border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 6px; text-align: center; background: #fff; min-width: 0; }
+.socio-bal span { display: block; font-size: 12px; color: #6b7280; }
+.socio-bal b { display: block; font-size: 17px; margin: 2px 0; }
+.socio-bal small { display: block; font-size: 11px; color: #6b7280; }
+.socio-entry { border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
+.socio-chip { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; vertical-align: middle; }
+.socio-chip.generado { background: #fef3c7; color: #92400e; }
+.socio-chip.disponible { background: #d1fae5; color: #065f46; }
+.socio-chip.pagado { background: #e0e7ff; color: #3730a3; }
+.socio-chip.notyet { background: #f3f4f6; color: #6b7280; }
+.socio-sum { border: 1px solid #e5e7eb; border-radius: 12px; padding: 8px 12px; margin: -2px 0 8px; background: #f9fafb; }
+.socio-sum summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.socio-sum-rows > div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 14px; }
+.socio-step { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
