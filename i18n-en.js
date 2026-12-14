@@ -77,6 +77,8 @@ export default {
   'install.webviewAndroid': '<b>First:</b> you are in the {app} browser, where RONBO FIT can’t be installed. Tap the <b>⋮</b> menu and choose <b>“Open in Chrome”</b>. Then, in Chrome, follow the Android step below.',
   'auth.tabLogin': 'Sign in',
   'auth.tabRegister': 'Create account',
+  'qrreg.invite': 'Show this code to anyone you want to invite: scanning it takes them straight to sign-up.',
+  'qrreg.alt': 'Sign-up QR code',
   'fav.mine': 'My favorites',
   'fav.empty': 'You have no favorites yet. Tap an exercise’s star to save it here.',
   'fav.loading': 'Loading your favorites…',
