@@ -60964,6 +60964,15 @@ function e684OpenDirect() {
   if (auth.currentUser) return;
   E684 = e684Fresh('directo', '');
   E684.steps = e684StepsDirecto();
+  /* PAQUETE 723: quien tocó «Crear cuenta» en la entrada YA
+     eligió — el carrusel abre DIRECTO en su primera pantalla
+     de preguntas (el Paso 1, «perfil»), sin volver a pasar por
+     la bienvenida-bifurcación («Empezar / Ya tengo cuenta»).
+     La bienvenida NO se quita: queda en la ruta (posición 0),
+     alcanzable con Volver desde el Paso 1 — su puerta «Ya
+     tengo cuenta» sigue llevando al acceso — y los conteos
+     de la ruta no cambian (la lista de pasos es la misma). */
+  E684.idx = E684.steps.indexOf('perfil');
   e684Show(); e684Paint();
 }
 async function e684OpenReto(retoId, opts) {
