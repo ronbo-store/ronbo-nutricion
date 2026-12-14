@@ -55,7 +55,7 @@
  * app.js). La caché de imágenes NO se borra entre versiones: guarda
  * contenido ya visto, con su tope.
  */
-const SW_VERSION = '20261214-comida-gris';
+const SW_VERSION = '20261214-rutina';
 
 const CACHE_NAME = 'ronbofit-shell-' + SW_VERSION;
 const IMG_CACHE_NAME = 'ronbofit-img-v1';
@@ -63,12 +63,12 @@ const IMG_CACHE_MAX = 300;
 const SHELL_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261214-comida-gris',
-  './app.js?v=20261214-comida-gris',
-  './i18n-en.js?v=20261214-comida-gris',
-  './i18n-es.js?v=20261214-comida-gris',
-  './view-comms.js?v=20261214-comida-gris',
-  './view-library.js?v=20261214-comida-gris',
+  './styles.css?v=20261214-rutina',
+  './app.js?v=20261214-rutina',
+  './i18n-en.js?v=20261214-rutina',
+  './i18n-es.js?v=20261214-rutina',
+  './view-comms.js?v=20261214-rutina',
+  './view-library.js?v=20261214-rutina',
 
   './manifest.json',
   './icons/icon-192.png',
