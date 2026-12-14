@@ -9664,3 +9664,7 @@ body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-ale
 .socio-sum summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
 .socio-sum-rows > div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 14px; }
 .socio-step { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
+.socio-pol-body p { margin: 7px 0; }
+.socio-pol-body .socio-pol-h1 { font-size: 17px; text-align: center; margin: 4px 0 10px; }
+.socio-pol-body .socio-pol-h { font-size: 15px; margin: 16px 0 6px; }
+.socio-pol-body .socio-pol-i { color: #6b7280; }
