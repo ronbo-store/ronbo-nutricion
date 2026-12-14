@@ -11639,6 +11639,7 @@ function stuLiveWatchStopAll() {
   try { Object.values(STU_LIVEW.logUnsubs).forEach(f => { try { f(); } catch {} }); } catch {}
   STU_LIVEW = { unsubs: {}, logUnsubs: {}, live: {}, log: {}, seen: {} };
   try { const strip = $('students-live-strip'); if (strip) { strip.style.display = 'none'; strip.innerHTML = ''; } } catch {}
+  try { tfabSync(); } catch {}   /* AUTH-733: sin franja, la columna vuelve a su posición base junto al disco */
 }
 function stuLiveStripPaint() {
   try {
@@ -11648,11 +11649,24 @@ function stuLiveStripPaint() {
     const items = [];
     clients.forEach(u => {
       const st = stuLiveStateOf(STU_LIVEW.live[u.id] || null, STU_LIVEW.log[u.id] || null, seen.includes(u.id));
-      if (st !== 'none') items.push({ u, st });
+      if (st === 'none') return;
+      /* AUTH-733: si la columna flotante del entrenador (AUTH-708) ya anuncia
+         a esta alumna con su botón «en vivo» flasheante (estados 'training'/
+         'last', el predicado tfabLiveCovers), la franja NO la pinta: la
+         alumna sale una sola vez en la esquina y el anuncio que queda es el
+         flasheante de la columna (decisión de Ronald, 2026-12-14: «lo que
+         debe quedar después que deja de ser nuevo es la que flashea»). Los
+         estados que la columna no cubre ('done'/'partial') siguen saliendo
+         aquí, como siempre; y si la columna no la pinta (no es alumna
+         dirigida de quien mira, o la columna no está activa), tampoco. */
+      if ((st === 'training' || st === 'last') && typeof tfabActive === 'function' && tfabActive()
+          && typeof TFAB !== 'undefined' && TFAB.directed && TFAB.directed.has(u.id)
+          && typeof tfabLiveCovers === 'function' && tfabLiveCovers(TFAB.directed.get(u.id))) return;
+      items.push({ u, st });
     });
     const order = { training: 0, last: 1, done: 2, partial: 3 };
     items.sort((a, b) => order[a.st] - order[b.st]);
-    if (!items.length) { strip.style.display = 'none'; strip.innerHTML = ''; return; }
+    if (!items.length) { strip.style.display = 'none'; strip.innerHTML = ''; try { tfabSync(); } catch {} return; }
     strip.setAttribute('aria-label', t('students.live.title'));
     strip.innerHTML = items.map(({ u, st }) => {
       const name = stuName(u);
@@ -11690,6 +11704,12 @@ function stuLiveStripSync() {
     const maxLeft = Math.max(8, window.innerWidth - w - 8);
     left = Math.max(8, Math.min(left, maxLeft));
     strip.style.left = left + 'px';
+    /* AUTH-733: la franja ya quedó colocada con su altura final → la
+       columna de AUTH-708 se RE-MIDE ahora y cuelga debajo de ella. Antes
+       tfabSync medía una sola vez y, si esa pasada caía con la franja aún
+       sin colocar, la columna se quedaba en su posición base y los dos
+       anuncios se encimaban. */
+    try { tfabSync(); } catch {}
   } catch {}
 }
 /* ═══ AUTH-708 · BOTONES FLOTANTES DEL ENTRENADOR ═══
@@ -11775,6 +11795,7 @@ function tfabEnsure() {
       snap.forEach(d => m.set(d.id, tfabUserLite(d.id, d.data())));
       TFAB.directed = m;
       try { stuLiveEnsure([...m.keys()]); } catch {}
+      try { stuLiveStripPaint(); } catch {}   /* AUTH-733: con la cobertura de la columna ya conocida, la franja cede a las alumnas que la columna anuncia en vivo */
       tfabPaint();
     }, () => {});
     if (TFAB.isAdmin) {
@@ -11820,12 +11841,19 @@ function tfabUnseen() {
   if (TFAB.isAdmin) TFAB.waiting.forEach(u => { if (tfabWaitingOk(u)) consider(u); });
   return [...out.values()].sort((a, b) => b.createdAtMs - a.createdAtMs);
 }
+/* AUTH-733: predicado ÚNICO de cobertura «en vivo» de la columna — la
+   alumna que este predicado acepta es exactamente la que tfabLive pinta
+   con su botón flasheante, y es la misma que la franja de AUTH-666 deja
+   de pintar (una sola fuente de verdad para las dos superficies). */
+function tfabLiveCovers(u) {
+  if (!u || u.id === TFAB.myUid || u.isOwner || u.role !== 'usuario') return false;
+  const st = (typeof stuLiveStateFor === 'function') ? stuLiveStateFor(u.id) : 'none';
+  return st === 'training' || st === 'last';
+}
 function tfabLive() {
   const out = [];
   TFAB.directed.forEach(u => {
-    if (!u || u.id === TFAB.myUid || u.isOwner || u.role !== 'usuario') return;
-    const st = (typeof stuLiveStateFor === 'function') ? stuLiveStateFor(u.id) : 'none';
-    if (st === 'training' || st === 'last') {
+    if (tfabLiveCovers(u)) {
       if (!TFAB.firstActive.has(u.id)) TFAB.firstActive.set(u.id, Date.now());
       out.push(u);
     } else TFAB.firstActive.delete(u.id);
