@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261214-flashea">
+<link rel="stylesheet" href="styles.css?v=20261214-persona">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -3784,6 +3784,11 @@ cuando no hay declaración legible (decisión 5). -->
          (#plan-modal, openPlanEditor): aquí se editan los
          ejercicios de cada día. -->
     <h2 class="pl-ed-title" data-i18n="edex.title">EXERCISE EDITOR</h2>
+    <!-- 734: el rótulo de quién es el programa cuando el editor
+         abre por la puerta «Editar programa» del reto (el plan
+         real de la persona, con su nombre). Nace oculto; lo
+         pinta planWhosePaint solo con la marca de esa puerta. -->
+    <div id="pl-whose" class="pl-lib-note" style="display:none"></div>
     <form id="form-plan">
       <!-- AUTH-493 · COMIENZO CLARO: tira de 3 pasos y caja
            «Empieza aquí» que envuelve la sección de plantillas
@@ -4101,7 +4106,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261214-flashea"></script>
+<script type="module" src="app.js?v=20261214-persona"></script>
 
 </body>
 </html>

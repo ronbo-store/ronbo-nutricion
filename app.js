@@ -72804,6 +72804,7 @@ function openPlanEditor(clientUid, plan) {
      del estado recién abierto (plan existente y sin tocar:
      «✓ GUARDADO»; borrador nuevo aún no escrito: «GUARDAR»). */
   planSaveStatePaint();
+  planWhosePaint();   /* 734: el rótulo de la persona solo nace con la marca de su puerta (la fija chalxProgPersonOpen tras abrir) */
 }
 /* GUARDAR SIN CERRAR (2026-10-26, instrucción de Ronald): foto del
    estado del editor (campos + días + filas, incluidos los textos de
@@ -73005,6 +73006,23 @@ $('form-plan').addEventListener('submit', async e => {
     try { chalRenderPaint(); } catch {}
     return;
   }
+  /* 734 · LA GUARDA DE LOS DÍAS CERRADOS: si el plan que se
+     guarda es el plan de reto vivo de una persona (abierto en
+     este editor por la puerta de la persona o por su ficha),
+     las posiciones ya entrenadas y cerradas conservan su día
+     vivo — lo ya entrenado no se toca — y todo lo demás es lo
+     cosechado, entero (ejercicios, campos y calentamiento).
+     La instantánea §6.4 de abajo conserva además la versión
+     anterior, como en todo guardado de un plan existente. */
+  if (planCtx.planId && planCtx.planData && planCtx.planData.id === planCtx.planId && chalxIsRetoPlan(planCtx.planData)) {
+    try {
+      const liveSnap734 = await getDoc(doc(db, 'training_plans', planCtx.planId));
+      if (liveSnap734.exists()) {
+        const g734 = chalxGuardClosedDays(days, { id: planCtx.planId, ...liveSnap734.data() }, await fetchLogs(planCtx.clientUid));
+        if (g734.kept > 0) { days.length = 0; g734.days.forEach(d => days.push(d)); planCtx.closedKept734 = g734.kept; }
+      }
+    } catch {}
+  }
   const gateState = await planGateState(planCtx.clientUid);
   if (gateState !== 'valid') planGateRender('missing');
   /* PROGRAMA AUTOMÁTICO (§8 del diseño): si el borrador nació del
@@ -73132,6 +73150,8 @@ $('form-plan').addEventListener('submit', async e => {
   planBaseline = planSignature();
   const svn = $('pl-saved-note'); if (svn) { svn.textContent = t('train.savedStay'); svn.style.display = ''; }
   toast(onHold ? t(cuid === auth.currentUser.uid ? 'train.gate.savedHoldSelf' : 'train.gate.savedHold') : t('train.saved'), onHold);
+  /* 734: si la guarda conservó días ya entrenados, se dice también. */
+  if (planCtx && planCtx.closedKept734) { toast(t('chalx.progClosedKept')); planCtx.closedKept734 = 0; }
   /* AUTH-493: la línea de la puerta se repinta con el estado ya
      guardado (en espera se queda su línea tranquila con la
      casilla y el recordatorio). */
@@ -90584,6 +90604,7 @@ async function chalxProgOpen(key) {
   if (!sessions.length) { toast(t('chal.saveError'), true); return; }
   chalxEditClose();
   planCtx = { clientUid: null, planId: null, tplSource: null, planData: null, chalxTplKey: key };
+  planWhosePaint();   /* 734: en modo plantilla el rótulo de persona no nace */
   $('pl-title').value = chalxNameOf(key);
   $('pl-notes').value = '';
   if ($('pl-start')) $('pl-start').value = '';
@@ -90598,6 +90619,184 @@ async function chalxProgOpen(key) {
   $('plan-modal').style.display = '';
   planTouched = true;
   try { libRefreshOpenRows(); } catch {}
+}
+/* ════════════════════════════════════════════════════════
+   734 · «EDITAR PROGRAMA» ABRE EL PLAN REAL DE LA PERSONA
+   (regla de Ronald del 2026-12-14: «No está bien que no nazca
+   de acuerdo con sus necesidades específicas» — ningún plan ni
+   programa nace de una plantilla genérica de referencia; nace
+   de los datos específicos de cada persona: su equipo, su
+   salud, sus días, su nivel. Auditoría del mismo día,
+   divergencia-editor-panel-2026-12-14: el «Editar programa»
+   de la 732 abría con la semilla de un perfil de referencia
+   — principiante, gimnasio completo supuesto, sin salud,
+   lun–vie — y lo guardado en esa plantilla nunca tocaba los
+   planes ya creados: el editor mostraba unos ejercicios y el
+   panel de la persona, otros.)
+   La corrección: «Editar programa» ya no abre la semilla —
+   abre el PLAN VIVO de una persona elegida de este reto, en
+   el editor de planes de la casa (openPlanEditor), rotulado
+   con su nombre (#pl-whose), y el guardado es el guardado
+   ordinario de ese editor: llega a SU plan vivo con la
+   disciplina de la casa (la instantánea §6.4 previa a
+   sobrescribir, la puerta, la reconciliación de la 700 si su
+   sesión está abierta) y con la guarda de días cerrados de
+   abajo. Se edita TODO: cada ejercicio y todos sus campos,
+   incluido el calentamiento por ejercicio (la fila ya trae
+   .pl-ex-warmup y la cosecha del formulario ya lo persiste
+   en warmup/warmup_en — añadido de Ronald del 2026-12-14
+   11:45 CST: el calentamiento asignado en este editor llega
+   también a su plan vivo).
+   Es función del ENTRENADOR (precisión de Ronald del
+   2026-12-14 11:46 CST): no es solo del dueño/administrador —
+   cada entrenador lo hace con SUS alumnos asignados y nadie
+   toca alumnos ajenos. El predicado chalxPersonCanEdit es esa
+   regla de la casa y las reglas vivas ya la sostienen
+   (training_plans: get/list/update para el dueño, para la
+   propia persona y para isAssignedTrainerOf — delta de
+   reglas CERO). El selector de persona de aquí vive en el
+   editor del administrador (la puerta de Ronald, que es dueño
+   y entrenador); el entrenador entra al MISMO editor y al
+   mismo plan vivo desde la ficha de su alumna, como siempre.
+   ESTE CAMINO NO TOCA LA PLANTILLA (la misma precisión): no
+   escribe challenges_config ni templateProg. El editor de
+   plantilla de la 732 es otra superficie («Editar plantilla»,
+   solo dueño/administrador, con su semilla como apertura
+   cuando aún no hay programa de plantilla) y no se pisan.
+   Precedencia resultante, declarada: para una persona que YA
+   tiene plan, su plan vivo es la única verdad — eso es lo que
+   su panel pinta —; el templateProg de la 732 sigue mandando
+   SOLO en los nacimientos futuros, con la precedencia de la
+   732 (programa > lista > código); la semilla genérica ya no
+   es la apertura de «Editar programa» ni representa el plan
+   de ninguna persona. ════════════════════════════════════════ */
+function chalxKindOfKey(key) { return key === 'gluteoCasa' ? 'gluteocasa' : key; }
+function chalxIsRetoPlan(plan) {
+  if (!plan) return false;
+  const k = plan.genSource && plan.genSource.kind;
+  if (k && CHAL_REALIGN_KINDS.includes(k)) return true;
+  return plan.sourceRoutineId === 'PLAN21';
+}
+/* La regla de acceso de la casa sobre la persona elegida:
+   dueño o administrador, todas; entrenador, solo sus alumnas
+   asignadas y aprobadas; nadie más, nunca alumnos ajenos. */
+function chalxPersonCanEdit(me, user) {
+  if (!me || !user) return false;
+  if (me.isOwner || me.role === 'administrador') return true;
+  return me.role === 'entrenador' && user.trainerUid === me.uid && user.approved === true;
+}
+/* De los planes crudos de UN reto (las instantáneas quedan
+   fuera), el plan vivo de cada persona: el activo si lo hay;
+   si no, el más reciente. Pura: la batería la ejerce sin
+   servidor, sobre el fixture de una persona con datos. */
+function chalxPickPersonPlans(plans) {
+  const byUid = new Map();
+  for (const p of plans || []) {
+    if (!p || p.isSnapshot === true || !p.clientUid) continue;
+    const cur = byUid.get(p.clientUid);
+    if (!cur) { byUid.set(p.clientUid, p); continue; }
+    if (p.active === true && cur.active !== true) { byUid.set(p.clientUid, p); continue; }
+    if ((p.active === true) === (cur.active === true) && snapMillis(p.updatedAt) > snapMillis(cur.updatedAt)) byUid.set(p.clientUid, p);
+  }
+  return [...byUid.entries()].map(([uid, plan]) => ({ uid, plan }));
+}
+/* El rótulo del editor cuando abre por la puerta de la
+   persona: de quién es el programa que se está editando. */
+function planWhosePaint() {
+  const el = $('pl-whose'); if (!el) return;
+  if (planCtx && planCtx.chalxPersonKey && planCtx.chalxPersonName) {
+    el.textContent = t('chalx.progWhose', { name: planCtx.chalxPersonName, reto: chalxNameOf(planCtx.chalxPersonKey) });
+    el.style.display = '';
+  } else { el.style.display = 'none'; el.textContent = ''; }
+}
+/* El selector de persona del reto: las personas con un plan
+   vivo de este reto que quien mira puede editar. Al elegir a
+   una, se abre SU plan real en el editor de planes. */
+async function chalxProgPeopleOpen(key) {
+  if (!chalxIsAdmin()) return;
+  const box = $('chalx-prog-people'); if (!box) return;
+  box.style.display = '';
+  box.innerHTML = `<div class="wempty compact">${esc(t('train.loading'))}</div>`;
+  let plans = [];
+  try {
+    const snap = await getDocs(query(collection(db, 'training_plans'), where('genSource.kind', '==', chalxKindOfKey(key))));
+    snap.forEach(d => plans.push({ id: d.id, ...d.data() }));
+    if (key === 'plan21') {
+      const snap2 = await getDocs(query(collection(db, 'training_plans'), where('sourceRoutineId', '==', 'PLAN21')));
+      snap2.forEach(d => { const v = { id: d.id, ...d.data() }; if (!plans.some(p => p.id === v.id)) plans.push(v); });
+    }
+  } catch { plans = []; }
+  const me = { uid: auth.currentUser ? auth.currentUser.uid : '', isOwner: (typeof IS_OWNER !== 'undefined' && IS_OWNER), role: (typeof ROLE !== 'undefined' ? ROLE : '') };
+  const rows = [];
+  for (const pk of chalxPickPersonPlans(plans)) {
+    let user = null;
+    try { const s = await getDoc(doc(db, 'users', pk.uid)); if (s.exists()) user = s.data(); } catch {}
+    if (!chalxPersonCanEdit(me, user || {})) continue;
+    rows.push({ uid: pk.uid, plan: pk.plan, name: user ? stuName(user) : pk.uid });
+  }
+  if (!rows.length) { box.innerHTML = `<p class="progress-hint">${esc(t('chalx.progNoPeople'))}</p>`; return; }
+  box.innerHTML = rows.map((r, i) => `<div class="chalx-pick-row"><button type="button" class="btn-ghost btn-sm" data-chalx-person="${i}">${esc(r.name)} · ${esc(r.plan.title || '')}${r.plan.active === true ? ' · ●' : ''}</button></div>`).join('');
+  box.querySelectorAll('[data-chalx-person]').forEach(b => { b.onclick = () => chalxProgPersonOpen(key, rows[Number(b.dataset.chalxPerson)]); });
+}
+async function chalxProgPersonOpen(key, pick) {
+  if (!pick || !pick.plan) return;
+  let plan = null;
+  try { const plans = await fetchPlans(pick.uid); plan = plans.find(p => p.id === pick.plan.id) || null; } catch {}
+  if (!plan) { toast(t('chal.saveError'), true); return; }
+  chalxEditClose();
+  openPlanEditor(pick.uid, plan);
+  if (planCtx) { planCtx.chalxPersonKey = key; planCtx.chalxPersonName = pick.name; }
+  planWhosePaint();
+}
+/* ── LA GUARDA DE LOS DÍAS CERRADOS (734): al guardar desde
+   el editor el plan de reto de una persona, las posiciones ya
+   entrenadas y cerradas conservan su día vivo tal cual — lo
+   ya entrenado no se toca. La cuenta de «cerrado» es la de la
+   casa (la misma de la realineación de la 662): los registros
+   de la persona con estado done/partial, cruzados por
+   fecha|índice contra startsAt + índice. Todo lo demás que se
+   guarda es lo cosechado del editor, entero: ejercicios,
+   campos y el calentamiento de cada ejercicio. Si la cosecha
+   acorta el plan por detrás de un día cerrado, el plan se
+   extiende con sus días vivos hasta ese día (integridad
+   posicional, como las fechas bloqueadas de chalAlignCompute);
+   los días por venir que no estén cerrados se pueden borrar
+   y reordenar como siempre. ── */
+function chalxClosedDayIx(plan, logs) {
+  const out = new Set();
+  if (!plan || !plan.startsAt || !Array.isArray(logs)) return out;
+  const start = String(plan.startsAt).slice(0, 10);
+  for (const l of logs) {
+    if (!l || l.planId !== plan.id) continue;
+    const st = trainLogStatus(l);
+    if (st !== 'done' && st !== 'partial') continue;
+    const di = Number(l.dayIndex);
+    if (!Number.isInteger(di) || di < 0) continue;
+    if (planISOAddDays(start, di) === String(l.date || '').slice(0, 10)) out.add(di);
+  }
+  return out;
+}
+function chalxGuardClosedDays(days, livePlan, logs) {
+  if (!Array.isArray(days) || !livePlan || !Array.isArray(livePlan.days)) return { days, kept: 0 };
+  const closed = chalxClosedDayIx(livePlan, logs);
+  if (!closed.size) return { days, kept: 0 };
+  const out = days.slice();
+  let kept = 0;
+  const maxClosed = Math.max(...[...closed]);
+  if (maxClosed >= out.length) {
+    const from = out.length;
+    for (let i = from; i <= maxClosed; i++) {
+      const ld = livePlan.days[i];
+      out.push(ld ? JSON.parse(JSON.stringify(ld)) : { label: t('plan21.restDay'), exercises: [], freeDay: true });
+      if (closed.has(i)) kept++;
+    }
+  }
+  closed.forEach(i => {
+    if (i >= out.length) return;
+    const ld = livePlan.days[i]; if (!ld) return;
+    if (JSON.stringify(out[i]) !== JSON.stringify(ld)) { out[i] = JSON.parse(JSON.stringify(ld)); kept++; }
+  });
+  return { days: out, kept };
 }
 /* ── Generación desde la plantilla (solo cuando existe y es
    válida): la misma forma de ejercicio que pinta el código
@@ -90920,12 +91119,14 @@ function chalxEditPaint() {
       <label class="muted">${esc(t('chalx.access'))}<select id="chalx-access" class="chal-input"><option value="free"${ED.access === 'free' ? ' selected' : ''}>${esc(t('chalx.free'))}</option><option value="paid"${ED.access === 'paid' ? ' selected' : ''}>${esc(t('chalx.paid'))}</option></select></label>
     </div>
     <div id="chalx-struct">${chalxStructHTML()}</div>
-    <div class="chalx-prog"><button type="button" class="btn-ghost" id="chalx-prog-open">✎ ${esc(t('chalx.progBtn'))}</button><p class="progress-hint">${esc(t('chalx.progNote'))}</p></div>
+    <div class="chalx-prog"><button type="button" class="btn-ghost" id="chalx-prog-open">✎ ${esc(t('chalx.progBtn'))}</button><p class="progress-hint">${esc(t('chalx.progPersonNote'))}</p><div id="chalx-prog-people" style="display:none"></div></div>
+    <div class="chalx-prog"><button type="button" class="btn-ghost" id="chalx-tpl-open">✎ ${esc(t('chalx.tplBtn'))}</button><p class="progress-hint">${esc(t('chalx.progNote'))}</p></div>
     ${d.template ? `<p class="progress-hint">${esc(t('chalx.newPlansNote'))}</p>` : ''}
     <div class="chal-actions"><button type="button" class="btn-primary" id="chalx-save">${esc(t('chalx.save'))}</button></div>
   </div>`;
   chalxStructWire(body);
-  const pb = $('chalx-prog-open'); if (pb) pb.onclick = () => chalxProgOpen(ED.key);
+  const pb = $('chalx-prog-open'); if (pb) pb.onclick = () => chalxProgPeopleOpen(ED.key);
+  const tb = $('chalx-tpl-open'); if (tb) tb.onclick = () => chalxProgOpen(ED.key);
   const sv = $('chalx-save'); if (sv) sv.onclick = () => chalxSave();
 }
 function chalxMarkBad(problems) {
