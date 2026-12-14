@@ -65481,7 +65481,7 @@ function selOpen(title) {
   const cb = $('btn-sel-close');
   if (cb && !cb.dataset.wired) {
     cb.dataset.wired = '1';
-    cb.onclick = () => { if (SEL_WARN) { const w = SEL_WARN; SEL_WARN = null; w.resolve(false); } selClose(); };
+    cb.onclick = () => { if (SEL_WARN) { const w = SEL_WARN; SEL_WARN = null; w.resolve(false); } SEL_GROUP = null; selClose(); };
   }
   fl.classList.remove('is-closing');
   fl.classList.add('is-open');
@@ -65615,7 +65615,7 @@ function selCreateRoutineScreen() {
   selOpen(t('sel.createRoutine', { n: ids.length }));
   const rows = ids.map((id, i) => {
     const e = selEntryOf(id);
-    return `<div class="sel-cr-row">${e && e.foto_url ? `<img class="sel-thumb" src="${esc(e.foto_url)}" alt="" loading="lazy" onerror="this.remove()">` : '<span class="sel-thumb sel-thumb-ph">🏋️</span>'}<span class="sel-cr-name">${esc(e ? libNameOf(e) : id)}</span><input type="text" class="sel-num" data-sel-cr-sets="${i}" value="3" inputmode="numeric" aria-label="${esc(t('sel.setsWord'))}"><input type="text" class="sel-num sel-num-reps" data-sel-cr-reps="${i}" value="" placeholder="×" aria-label="reps"></div>`;
+    return `<div class="sel-cr-row">${e && e.foto_url ? `<img class="sel-thumb" src="${esc(e.foto_url)}" alt="" loading="lazy" onerror="this.remove()">` : '<span class="sel-thumb sel-thumb-ph">🏋️</span>'}<span class="sel-cr-name">${esc(e ? libNameOf(e) : id)}</span><input type="text" class="sel-num" data-sel-cr-sets="${i}" value="${SEL_GROUP && SEL_GROUP.sets[i] ? esc(SEL_GROUP.sets[i]) : '3'}" inputmode="numeric" aria-label="${esc(t('sel.setsWord'))}"><input type="text" class="sel-num sel-num-reps" data-sel-cr-reps="${i}" value="" placeholder="×" aria-label="reps"></div>`;
   }).join('');
   selPaint(`
     <div class="eval-field"><label for="sel-cr-name">${esc(t('sel.routineName'))}</label><input type="text" id="sel-cr-name" value="${esc(selProposedName(items))}"></div>
@@ -65624,7 +65624,7 @@ function selCreateRoutineScreen() {
     ${ROLE === 'administrador' ? `<label class="sel-check"><input type="checkbox" id="sel-cr-publish"> <span><b>${esc(t('sel.publish'))}</b><br><span class="muted">${esc(t('sel.publishHint'))}</span></span></label>` : ''}
     <div class="sel-actions"><button type="button" class="btn-primary" id="sel-cr-save">${esc(t('libadm.save'))}</button>${selBackHTML()}</div>`);
   const body = $('sel-float-body');
-  body.querySelector('[data-sel-back]').onclick = () => selClose();
+  body.querySelector('[data-sel-back]').onclick = () => { SEL_GROUP = null; selClose(); };
   $('sel-cr-save').onclick = () => selCreateRoutineSave(ids);
 }
 async function selCreateRoutineSave(ids) {
@@ -65639,9 +65639,14 @@ async function selCreateRoutineSave(ids) {
   const uid = auth.currentUser.uid;
   const publish = ROLE === 'administrador' && $('sel-cr-publish') && $('sel-cr-publish').checked;
   const visibility = publish ? 'factory' : (ROLE === 'entrenador' ? 'trainer' : 'private');
+  const day = { dia_num: 1, dia_nombre_es: name, dia_nombre_en: name, exercises };
+  /* 653 (conexión de la promoción): si la rutina nace desde la
+     pantalla de grupo §4.3, su día lleva el grupo en la forma de
+     PLANTILLA de la 653 (idx + descansoFinalSeg). */
+  if (SEL_GROUP) day.groups = selGroupTplGroups(exercises.length, SEL_GROUP.rest);
   const tpl = {
     nombre_es: name, nombre_en: name, dias_por_semana: 1,
-    days: [{ dia_num: 1, dia_nombre_es: name, dia_nombre_en: name, exercises }],
+    days: [day],
     session: [], updatedAt: serverTimestamp(), updatedBy: uid,
     createdBy: uid, createdByName: (UDATA && UDATA.name) || '', createdAt: serverTimestamp(),
     visibility, ownerUid: uid
@@ -65649,6 +65654,7 @@ async function selCreateRoutineSave(ids) {
   let ref;
   try { ref = await addDoc(collection(db, 'routine_templates'), tpl); }
   catch { toast(t('common.error'), true); return; }
+  SEL_GROUP = null;
   TPL_STATE = 'idle';
   try { await tplEnsure(); } catch {}
   toast(t('sel.routineSaved'));
@@ -65657,37 +65663,159 @@ async function selCreateRoutineSave(ids) {
   try { mybOpenEdit({ ...tpl, id: ref.id, createdAt: null, updatedAt: null }); } catch {}
 }
 
-/* §4.3 CREAR GRUPO — FRONTERA 653: la pantalla nombra el grupo por
-   el conteo, lo explica y encadena la selección (series editables
-   de la vista previa, descanso al final y vueltas), como la
-   muestra 5. La confirmación que ESCRIBE el grupo (§9.3) y su
-   ejecución en sesión son del paquete 653: aquí la salida
-   accionable es la que la propia maqueta ofrece, «Mejor crear una
-   rutina con estos N» (→ §4.2). La 653 engancha su confirmación
-   en esta misma pantalla sin tocar la barra. */
+/* §4.3 CREAR GRUPO — CONEXIÓN 653 (promoción de la 665, R1): la
+   construcción dejó esta pantalla sin escribir (la confirmación
+   que escribe el grupo, §4.3/§9.3, era del paquete 653); la 653
+   ya vive — grupos como campo del día (days[i].groups) con la
+   membresía anclada al slot — y la confirmación queda conectada
+   AQUÍ a sus dos escritores vivos, según el destino que la
+   propia §4.3 manda preguntar primero:
+   (a) «A una rutina nueva» — la rutina de §4.2 nace con el grupo
+   en la forma de PLANTILLA de la 653 ({ idx, descansoFinalSeg },
+   la que planGrpTplDayGroups escribe y tplApply traduce a slots
+   al volcar);
+   (b) «A mi rutina de hoy» — el grupo se anexa al día mapeado del
+   plan activo propio en la forma de PLAN de la 653
+   ({ id: '', slots, descansoFinalSeg }, la del vertido R2 de
+   tplApply), con el patrón de escritura de §4.4 (relectura
+   fresca, instantánea, merge de days) y la advertencia de §7
+   delante, como en §4.1.
+   La forma «tipo grupo» del informe original NO se usa: la
+   sustituyeron las decisiones D1–D8 de la 653 al construirse.
+   Las vueltas tampoco son un dato aparte en la forma viva: son
+   las series de cada ejercicio (D1 de la 653: cada ejercicio
+   conserva SUS series y la vuelta k de un miembro es su serie k);
+   por eso el campo «Vueltas» de la maqueta ajusta las series de
+   todas las filas a la vez. «Mejor crear una rutina con estos N»
+   sigue a mano y deshace el grupo (→ §4.2 sin grupo). */
+let SEL_GROUP = null;   /* { idsKey, dest, sets: [], rest } — estado de la pantalla §4.3 */
+function selGroupRestClamp(v) {
+  let r = parseInt(v, 10);
+  if (!isFinite(r) || r < 5) r = 90;
+  if (r > 3600) r = 3600;
+  return r;
+}
+/* La forma de PLANTILLA del grupo (653): la que escribe
+   planGrpTplDayGroups en el editor y lee tplApply al volcar. */
+function selGroupTplGroups(count, rest) {
+  return [{ idx: Array.from({ length: count }, (_, i) => i), descansoFinalSeg: selGroupRestClamp(rest) }];
+}
+/* La forma de PLAN del grupo (653): la que el vertido R2 de
+   tplApply anexa a un día de plan y trainGrpAnnotate resuelve
+   por slots en la sesión. */
+function selGroupPlanGroup(off, count, rest) {
+  return { id: '', slots: Array.from({ length: count }, (_, i) => off + i), descansoFinalSeg: selGroupRestClamp(rest) };
+}
 function selGroupScreen() {
-  /* FRONTERA 653: esta pantalla no escribe grupos (sin addDoc ni
-     setDoc); la confirmación de la 653 se engancha aquí. */
   const ids = selMarkedIds();
   const n = ids.length;
   if (n < 2) return;
+  const key = ids.join(',');
+  if (!SEL_GROUP || SEL_GROUP.idsKey !== key) {
+    SEL_GROUP = { idsKey: key, dest: 'today', sets: ids.map(() => String(SEL_DEFAULT_SETS)), rest: 90 };
+  }
+  const G = SEL_GROUP;
   selOpen(t('sel.createGroupTitle'));
   const rows = ids.map((id, i) => {
     const e = selEntryOf(id);
-    return `<div class="sel-cr-row"><span class="sel-chain-n">${i + 1}</span>${e && e.foto_url ? `<img class="sel-thumb" src="${esc(e.foto_url)}" alt="" loading="lazy" onerror="this.remove()">` : '<span class="sel-thumb sel-thumb-ph">🏋️</span>'}<span class="sel-cr-name">${esc(e ? libNameOf(e) : id)}</span><input type="text" class="sel-num" data-sel-grp-sets="${i}" value="3" inputmode="numeric" aria-label="${esc(t('sel.setsWord'))}"></div>`;
+    return `<div class="sel-cr-row"><span class="sel-chain-n">${i + 1}</span>${e && e.foto_url ? `<img class="sel-thumb" src="${esc(e.foto_url)}" alt="" loading="lazy" onerror="this.remove()">` : '<span class="sel-thumb sel-thumb-ph">🏋️</span>'}<span class="sel-cr-name">${esc(e ? libNameOf(e) : id)}</span><input type="text" class="sel-num" data-sel-grp-sets="${i}" value="${esc(G.sets[i] || String(SEL_DEFAULT_SETS))}" inputmode="numeric" aria-label="${esc(t('sel.setsWord'))}"></div>`;
   }).join('');
+  const rounds0 = G.sets.every(s => s === G.sets[0]) ? G.sets[0] : String(SEL_DEFAULT_SETS);
   selPaint(`
     <p class="sel-group-is">${esc(t('sel.groupIs', { n, name: selGroupKindName(n).toUpperCase() }))}</p>
     <p class="muted">${esc(t('sel.groupExplain'))}</p>
     <div class="sel-cr-list">${rows}</div>
     <div class="sel-grp-nums">
-      <label>${esc(t('sel.groupRest'))} <span class="sel-grp-in"><input type="text" class="sel-num" id="sel-grp-rest" value="90" inputmode="numeric"> s</span></label>
-      <label>${esc(t('sel.rounds'))} <input type="text" class="sel-num" id="sel-grp-rounds" value="3" inputmode="numeric"></label>
+      <label>${esc(t('sel.groupRest'))} <span class="sel-grp-in"><input type="text" class="sel-num" id="sel-grp-rest" value="${G.rest}" inputmode="numeric"> s</span></label>
+      <label>${esc(t('sel.rounds'))} <input type="text" class="sel-num" id="sel-grp-rounds" value="${esc(rounds0)}" inputmode="numeric"></label>
     </div>
-    <div class="sel-actions"><button type="button" class="btn-primary" id="sel-grp-routine">${esc(t('sel.betterRoutine', { n }))}</button>${selBackHTML()}</div>`);
+    <div class="sel-sec-t">${esc(t('sel.whatDay'))}</div>
+    <div class="sel-opt-row">
+      <button type="button" class="sel-opt${G.dest === 'today' ? ' on' : ''}" data-sel-gdest="today">${esc(t('sel.toMyToday'))}</button>
+      <button type="button" class="sel-opt${G.dest === 'routine' ? ' on' : ''}" data-sel-gdest="routine">${esc(t('sel.toNewRoutine'))}</button>
+    </div>
+    <div class="sel-actions"><button type="button" class="btn-primary" id="sel-grp-create">${esc(t('grp.createWith', { name: grpNameArt(n, false), n }))}</button><button type="button" class="btn-ghost" id="sel-grp-routine">${esc(t('sel.betterRoutine', { n }))}</button>${selBackHTML()}</div>`);
   const body = $('sel-float-body');
-  body.querySelector('[data-sel-back]').onclick = () => selClose();
-  $('sel-grp-routine').onclick = () => selCreateRoutineScreen();
+  body.querySelector('[data-sel-back]').onclick = () => { SEL_GROUP = null; selClose(); };
+  body.querySelectorAll('[data-sel-gdest]').forEach(b => b.onclick = () => { selGroupReadInputs(); G.dest = b.dataset.selGdest; selGroupScreen(); });
+  const roundsInp = $('sel-grp-rounds');
+  if (roundsInp) roundsInp.oninput = () => {
+    const v = roundsInp.value.trim();
+    if (!v) return;
+    body.querySelectorAll('[data-sel-grp-sets]').forEach(inp => { inp.value = v; });
+  };
+  $('sel-grp-routine').onclick = () => { SEL_GROUP = null; selCreateRoutineScreen(); };
+  $('sel-grp-create').onclick = () => selGroupConfirm();
+}
+function selGroupReadInputs() {
+  const G = SEL_GROUP; if (!G) return;
+  const body = $('sel-float-body'); if (!body) return;
+  body.querySelectorAll('[data-sel-grp-sets]').forEach((inp, i) => { const v = inp.value.trim(); if (v) G.sets[i] = v; });
+  const r = $('sel-grp-rest'); if (r) G.rest = selGroupRestClamp(r.value);
+}
+function selGroupConfirm() {
+  selGroupReadInputs();
+  const G = SEL_GROUP; if (!G) return;
+  if (G.dest === 'routine') { selCreateRoutineScreen(); return; }
+  selGroupAddToday();
+}
+/* §4.3(b→a): el grupo a mi rutina de hoy — escritura directa al
+   día mapeado del plan activo propio (el grupo NO puede viajar
+   por trainEdits: la forma viva del grupo es el campo groups del
+   día del plan), patrón §4.4 con su instantánea y su merge. Si
+   hoy es descanso en el mapa del plan no hay día donde el grupo
+   viva: se dice y no se escribe nada. */
+async function selGroupAddToday() {
+  const G = SEL_GROUP; if (!G) return;
+  const ids = selMarkedIds();
+  if (ids.length < 2 || !auth.currentUser) return;
+  try { await libEnsure(); } catch {}
+  const iso = todayISO(), uid = auth.currentUser.uid;
+  let plans = []; try { plans = await fetchPlans(uid); } catch {}
+  const plan = (plans || []).find(p => p.active === true) || null;
+  if (!plan) { toast(t('lib.assign.noPlan'), true); return; }
+  let logs = []; try { logs = await fetchLogs(uid); } catch {}
+  if (logs.some(l => l.date === iso && l.planId === plan.id)) { toast(t('lib.assign.todayClosed'), true); return; }
+  const di = await libAssignMappedDi(plan, logs);
+  if (di == null) { toast(t('sel.groupTodayRest'), true); return; }
+  const additions = selPourSelectionToPlan().map((a, i) => ({ ...a, sets: G.sets[i] || String(SEL_DEFAULT_SETS) }));
+  const ed0 = trainEditsRead(plan.id, iso) || { swaps: {}, added: [] };
+  const baseItems = selLoadItemsFromPlanDay(plan.days[di])
+    .concat((Array.isArray(ed0.added) ? ed0.added : []).filter(e => e && e.exerciseId).map(e => ({ exerciseId: e.exerciseId, sets: e.sets })));
+  const addItems = additions.map(a => ({ exerciseId: a.exerciseId, sets: a.sets }));
+  const newLoad = selDayLoad(addItems);
+  const fullLoad = selDayLoad(baseItems.concat(addItems));
+  const declaredMins = UDATA && UDATA.entryTrainMins ? Number(UDATA.entryTrainMins) : null;
+  const warned = selWarnEval(fullLoad, declaredMins).length > 0;
+  const ok = await selWarnGate({
+    whoName: (UDATA && (UDATA.name || UDATA.displayName)) || '',
+    declaredMins,
+    load: fullLoad,
+    blocks: [{ title: t('sel.addToday'), summary: t('sel.daySummary', { ex: newLoad.exCount, sets: newLoad.setsTotal, time: selFmtDur(newLoad.minutes) }) }],
+    onReview: () => selGroupScreen()
+  });
+  if (!ok) return;
+  try {
+    const ref = doc(db, 'training_plans', plan.id);
+    const prevSnap = await getDoc(ref);
+    if (!prevSnap.exists()) { toast(t('common.error'), true); return; }
+    const prev = prevSnap.data();
+    await addDoc(collection(db, 'training_plans'), { ...prev, isSnapshot: true, sourcePlanId: plan.id, snapshotAt: serverTimestamp(), active: false });
+    const days = (prev.days || []).map(d => ({ ...d, exercises: [...((d && d.exercises) || [])] }));
+    if (!days[di]) { toast(t('common.error'), true); return; }
+    const off = days[di].exercises.length;
+    days[di].exercises = days[di].exercises.concat(additions);
+    days[di].groups = [...(Array.isArray(days[di].groups) ? days[di].groups : []), selGroupPlanGroup(off, additions.length, G.rest)];
+    const upd = { days, updatedAt: serverTimestamp() };
+    if (warned) upd.avisoAceptado = new Date().toISOString();
+    await setDoc(ref, upd, { merge: true });
+  } catch { toast(t('common.error'), true); return; }
+  SEL_GROUP = null;
+  toast(t('sel.groupAddedToday'));
+  selClose();
+  selClearSelection();
+  try { trainDayRepaint(); } catch {}
+  try { switchTab('track'); } catch {}
 }
 
 /* §4.4 ASIGNAR A UN ALUMNO: primero el día, después el alumno
