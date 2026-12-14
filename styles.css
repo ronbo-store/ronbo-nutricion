@@ -9476,7 +9476,7 @@ body.tfab-alerts .share-fab, body.tfab-alerts .help-fab, body.tfab-alerts .sw-fa
 /* El acompañante Ronbo: abajo a la derecha, POR ENCIMA del
    botón Continuar (la franja inferior del flotante), sin
    tocarlo; su burbuja aparece y desaparece. */
-#entry724-comp { position: absolute; right: 10px; bottom: 184px; z-index: 5; pointer-events: none; }
+#entry724-comp { margin: 14px 0 2px; display: flex; justify-content: flex-end; pointer-events: none; }
 #entry724-float .wiz-nav .btn-primary, #entry724-float .wiz-nav .btn-ghost { min-height: 52px; font-size: 16px; }
 .e724-ronbo { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .e724-ronbo-img { width: 64px; height: 64px; object-fit: contain; pointer-events: none; animation: e724point 2.6s ease-in-out infinite; }

@@ -61494,7 +61494,16 @@ function e724Paint() {
   let html = e724ProgHTML();
   html += e724ScreenHTML(scr);
   if (E724.err) html += `<p class="e724-err" role="alert">${esc(E724.err)}</p>`;
+  /* El acompañante vive EN EL FLUJO, justo antes de la barra de
+     navegación: queda siempre sobre el botón Continuar y es
+     estructuralmente imposible que lo toque, a cualquier alto de
+     pantalla y en cualquier punto del desplazamiento (la geometría
+     geo724 cazó el solape de la versión anclada en pantallas
+     medianas; esta es la composición exacta de las maquetas). */
+  const fl = $('entry724-float'), cp = $('entry724-comp');
+  if (fl && cp && cp.parentNode !== fl) fl.appendChild(cp);
   body.innerHTML = html;
+  if (cp) { const nav = body.querySelector('.wiz-nav'); if (nav) body.insertBefore(cp, nav); else body.appendChild(cp); }
   e724Bind(body);
   e724CompanionWire();
   const bk = $('entry724-back');
@@ -62825,7 +62834,6 @@ function e724C2MaybeOpen() {
   E724.steps = e724StepsC2();
   e724Show(); e724Paint();
 }
-
 /* Interruptor ÚNICO del periodo de prueba (informe §4.3/§4.6):
    con la prueba activa, la alimentación de los retos y los
    canales SMS/WhatsApp del recordatorio se ven pero no se
