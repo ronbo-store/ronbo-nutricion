@@ -206,7 +206,7 @@ export default {
   'socio.pol.title': 'Partner Trainer Policies',
   'socio.pol.versionLine': 'Version {v} · Approved by Ronald Borges on December 14, 2026',
   'socio.pol.translationNote': 'The legally binding text is the approved Spanish version; this English text is its translation.',
-  'socio.pol.intro': 'Read it in full right here. The “I accept” button activates when you have unfolded the whole text.',
+  'socio.pol.intro': 'Read it in full right here. When you agree, tap “I accept”: your acceptance is recorded with the accepted version and the date.',
   'socio.pol.more': 'Read the full text',
   'socio.pol.less': 'Fold the text',
   'socio.pol.readLine': 'I have read the complete policies.',

@@ -206,7 +206,7 @@ export default {
   'socio.pol.title': 'Políticas de Socio Entrenador',
   'socio.pol.versionLine': 'Versión {v} · Aprobada por Ronald Borges el 14 de diciembre de 2026',
   'socio.pol.translationNote': 'El texto que aceptas es este, íntegro.',
-  'socio.pol.intro': 'Léelo entero aquí mismo. El botón «Acepto» se activa cuando despliegues todo el texto.',
+  'socio.pol.intro': 'Léelo entero aquí mismo. Cuando estés de acuerdo, toca «Acepto»: tu aceptación queda registrada con la versión aceptada y la fecha.',
   'socio.pol.more': 'Leer el texto completo',
   'socio.pol.less': 'Plegar el texto',
   'socio.pol.readLine': 'He leído las políticas completas.',

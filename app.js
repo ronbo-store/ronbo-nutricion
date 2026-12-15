@@ -1937,10 +1937,10 @@ function socioPolHTML(gate) {
   ${current ? `<div class="socio-banner">✅ ${esc(t('socio.pol.already', { v: SOCIO_TERMS.version, date: socioDate(dosMs(SOCIO_TERMS.acceptedAt)) }))}</div>` : ''}
   <div class="socio-pol-wrap${SOCIO_POL_OPEN ? ' open' : ''}"><div class="socio-pol-body">${t('socio.pol.body')}</div>${SOCIO_POL_OPEN ? '' : '<div class="socio-pol-fade"></div>'}</div>
   ${SOCIO_POL_OPEN
-    ? `<div class="eval-actions"><button type="button" class="btn-ghost btn-sm" id="socio-pol-less">${esc(t('socio.pol.less'))}</button></div>
-       ${current ? '' : `<p class="progress-hint">✋ ${esc(t('socio.pol.readLine'))}</p>
-       <div class="eval-actions"><button type="button" class="btn-primary" id="socio-pol-accept">${esc(t('socio.pol.accept'))}</button></div>`}`
-    : `<div class="eval-actions"><button type="button" class="btn-primary btn-sm" id="socio-pol-more">${esc(t('socio.pol.more'))}</button></div>`}`;
+    ? `<div class="eval-actions"><button type="button" class="btn-ghost btn-sm" id="socio-pol-less">${esc(t('socio.pol.less'))}</button></div>`
+    : `<div class="eval-actions"><button type="button" class="btn-ghost btn-sm" id="socio-pol-more">${esc(t('socio.pol.more'))}</button></div>`}
+  ${current ? '' : `<p class="progress-hint">✋ ${esc(t('socio.pol.readLine'))}</p>
+  <div class="eval-actions"><button type="button" class="btn-primary" id="socio-pol-accept">${esc(t('socio.pol.accept'))}</button></div>`}`;
 }
 function socioPolWire() {
   const bk = $('socio-back'); if (bk) bk.onclick = () => socioGo('home');
@@ -1949,7 +1949,6 @@ function socioPolWire() {
   const acc = $('socio-pol-accept'); if (acc) acc.onclick = () => socioAcceptTerms();
 }
 async function socioAcceptTerms() {
-  if (!SOCIO_POL_OPEN) return;
   const me = auth.currentUser.uid;
   const btn = $('socio-pol-accept');
   if (btn) btn.disabled = true;
