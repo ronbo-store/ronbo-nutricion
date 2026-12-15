@@ -9282,12 +9282,41 @@ function clientsRowBadge(u, d, cats) {
   if (!probs.length) return '<span class="ok-disc">✓</span>';
   return `<span class="pend-n">${probs.length}</span>`;
 }
+/* ═══ PAQUETE 739-B · LAS LÍNEAS ADMINISTRATIVAS DEL CLIENTE
+   (correo firmado de Ronald, 2026-12-14 21:59 CST) ═══
+   Lo ÚNICO que la lista de «Clientes» enseña desde este
+   paquete: su estado de aprobación, cuándo se registró, en
+   qué planes está inscrito, en qué retos está inscrito, sus
+   pagos y sus deudas, y quién es su entrenador/coach (la
+   línea de asignaciones de siempre). La gestión de
+   entrenamiento y nutrición (pendientes, checklist, pesajes,
+   alertas) ya NO vive aquí: vive en el perfil del alumno en
+   «Mis alumnos», sin duplicar. Pagos y deudas: la app no
+   guarda pagos hoy — la línea lo dice, sin cifras inventadas. */
+function clientsAdminLinesHTML(u) {
+  const L = CLIENTS_LAST;
+  const lines = [];
+  lines.push(`<span class="srow-sum">${esc(t('clients.adminState'))}: ${esc(u.approved === true ? t('clients.adminApproved') : t('clients.cat.pendiente'))}</span>`);
+  const reg = signupDateStr(u.createdAt);
+  lines.push(`<span class="srow-sum">${esc(t('clients.adminSince'))}: ${esc(reg || t('clients.adminNoDate'))}</span>`);
+  if (L && L.plansAdmOk) {
+    const ps = (L.plansAdmByUid && L.plansAdmByUid[u.id]) || [];
+    lines.push(`<span class="srow-sum">${esc(t('clients.adminPlans'))}: ${ps.length ? esc(ps.map(p => (p.title || t('clients.adminPlanUntitled')) + (p.active ? ' (' + t('clients.adminActive') + ')' : '')).join(' · ')) : esc(t('clients.adminNoPlan'))}</span>`);
+    const cs = (L.chalAdmByUid && L.chalAdmByUid[u.id]) || [];
+    lines.push(`<span class="srow-sum">${esc(t('clients.adminChal'))}: ${cs.length ? esc(cs.join(' · ')) : esc(t('clients.adminNoChal'))}</span>`);
+  }
+  lines.push(`<span class="srow-sum">${esc(t('clients.adminPayNone'))}</span>`);
+  lines.push(`<span class="srow-sum">${esc(t('clients.adminDebtNone'))}</span>`);
+  return lines.join('');
+}
 function clientsRowHTML(u) {
-  const L = CLIENTS_LAST; const d = clientsDataOf(L, u); const cats = clientCategories(u, d);
-  const inner = `${stuAvatarHTML(u, u.name || '')}<span class="srow-main"><span class="srow-nameline"><span class="srow-name">${esc(u.name || '—')}</span>${roleDiscsHTML(u)}${alertChipHTML(d.alerts)}</span><span class="srow-sum">${clientsRowSummary(u, d)}</span><span class="srow-assign">${assignRowLine(u)}</span></span>${clientsRowBadge(u, d, cats)}<span class="srow-go">›</span>`;
-  return u.approved === true
-    ? `<button type="button" class="srow" data-client="${u.id}">${inner}</button>`
-    : `<div class="srow srow-static">${inner}</div>`;
+  /* PAQUETE 739-B: la fila es ADMINISTRATIVA y ya no abre la
+     ficha de gestión — esa puerta vive solo en «Mis
+     alumnos» (studentsGoFicha desde el detalle del alumno).
+     La fila queda estática, como ya quedaban las de los no
+     aprobados. */
+  const inner = `${stuAvatarHTML(u, u.name || '')}<span class="srow-main"><span class="srow-nameline"><span class="srow-name">${esc(u.name || '—')}</span>${roleDiscsHTML(u)}</span>${clientsAdminLinesHTML(u)}<span class="srow-assign">${assignRowLine(u)}</span></span>`;
+  return `<div class="srow srow-static">${inner}</div>`;
 }
 function clientsCellHTML(u) {
   const L = CLIENTS_LAST; const d = clientsDataOf(L, u); const cats = clientCategories(u, d);
@@ -9319,10 +9348,14 @@ function clientsCellHTML(u) {
   const thumb = u.photoURL
     ? `<img src="${esc(u.photoURL)}" alt="">`
     : `<span class="mt-initials" style="background:${stuTint(u.id)};color:#134e4a">${esc(clientInitials(u).toUpperCase() || '·')}</span>`;
-  const inner = `<span class="cgrid-thumb">${thumb}<span class="cgrid-ring" style="border-color:${ring}"></span></span>${badge}<span class="cgrid-nameline"><span class="cgrid-name">${esc(u.name || '—')}</span>${roleDiscsHTML(u)}${alertChipHTML(d.alerts)}</span><span class="cgrid-cat" style="color:#6b7280">${clientsRowSummary(u, d)}</span><span class="cgrid-assign">${assignRowLine(u)}</span>`;
-  return u.approved === true
-    ? `<button type="button" class="cgrid-cell" data-client="${u.id}">${inner}</button>`
-    : `<div class="cgrid-cell">${inner}</div>`;
+  /* PAQUETE 739-B: la celda de rejilla también es solo
+     administrativa — anillo por estado de aprobación (teal
+     aprobado, ámbar pendiente), sin distintivo de pendientes
+     ni resumen de gestión, y estática: ya no abre la ficha. */
+  const ringAdm = u.approved === true ? '#0d9488' : '#f59e0b';
+  const reg = signupDateStr(u.createdAt);
+  const inner = `<span class="cgrid-thumb">${thumb}<span class="cgrid-ring" style="border-color:${ringAdm}"></span></span><span class="cgrid-nameline"><span class="cgrid-name">${esc(u.name || '—')}</span>${roleDiscsHTML(u)}</span><span class="cgrid-cat" style="color:#6b7280">${esc(t('clients.adminSince'))}: ${esc(reg || t('clients.adminNoDate'))}</span><span class="cgrid-assign">${assignRowLine(u)}</span>`;
+  return `<div class="cgrid-cell">${inner}</div>`;
 }
 function clientsGridHTML(L, catFilter, emptyKey) {
   L = L || CLIENTS_LAST;
@@ -9576,7 +9609,38 @@ async function loadClients() {
   const namePend = new Set();
   clients.forEach(u => { if (u.trainerUid) namePend.add(u.trainerUid); const cv = coachByUid[u.id]; if (cv) namePend.add(cv); });
   await Promise.all([...namePend].map(uid => assignNameSync(uid) ? null : assignResolveName(uid)));
-  CLIENTS_LAST = { clients, chkByUid, alertsByUid, planByUid, lastByUid, lastWByUid, pendingFood, tpendByUid, tpendErrByUid, reqByUid: latestReqByUid, coachByUid, allUsers: users };
+  /* ═══ PAQUETE 739-B · CLIENTES = SOLO ADMINISTRACIÓN
+     (correo firmado de Ronald, 2026-12-14 21:59 CST) ═══
+     La pasada gana las dos lecturas ADMINISTRATIVAS que la
+     lista nueva enseña: los planes en que cada cliente está
+     inscrito (training_plans por clientUid, troceado de 30
+     como manda F-07) y sus retos vigentes (challenge_parts
+     aprobadas, con el nombre del reto leído como ya se leen
+     las pendientes de esta misma pasada). Pagos y deudas NO
+     tienen colección en la app hoy: la lista lo dice tal cual
+     (clients.adminPayNone / clients.adminDebtNone) en vez de
+     inventar cifras. Un fallo de estas lecturas deja sus
+     mapas vacíos y la fila lo pinta como «sin plan» solo si
+     la lectura de planes corrió (plansAdmOk): si falló, la
+     línea de planes no nace — nada de un «sin plan» falso. */
+  const plansAdmByUid = {}; let plansAdmOk = false;
+  try {
+    const pdocs = await getDocsInChunks30('training_plans', 'clientUid', clients.map(u => u.id));
+    pdocs.forEach(d => { const v = d.data(); if (v && v.clientUid) (plansAdmByUid[v.clientUid] = plansAdmByUid[v.clientUid] || []).push({ title: v.title || '', active: v.active === true }); });
+    plansAdmOk = true;
+  } catch { plansAdmOk = false; }
+  const chalAdmByUid = {};
+  try {
+    const cdocs = await getDocsInChunks30('challenge_parts', 'uid', clients.map(u => u.id));
+    const enrolled = [];
+    cdocs.forEach(d => { const v = d.data(); if (v && v.uid && chalJoinState(v) === 'approved') enrolled.push({ uid: v.uid, challengeId: v.challengeId }); });
+    const namesByChal = {};
+    await Promise.all([...new Set(enrolled.map(p => p.challengeId).filter(Boolean))].map(async cid => {
+      try { const cs = await getDoc(doc(db, 'challenges', cid)); namesByChal[cid] = cs.exists() ? chalNameOf({ id: cs.id, ...cs.data() }) : ''; } catch { namesByChal[cid] = ''; }
+    }));
+    enrolled.forEach(p => { const nm = namesByChal[p.challengeId] || ''; if (nm) (chalAdmByUid[p.uid] = chalAdmByUid[p.uid] || []).push(nm); });
+  } catch { /* sin lectura de retos: la línea no nace */ }
+  CLIENTS_LAST = { clients, chkByUid, alertsByUid, planByUid, lastByUid, lastWByUid, pendingFood, tpendByUid, tpendErrByUid, reqByUid: latestReqByUid, coachByUid, allUsers: users, plansAdmByUid, plansAdmOk, chalAdmByUid };
   renderClientsViewbar();
   renderClientsBody();
   $('client-detail').style.display = 'none'; $('client-detail').innerHTML = '';
@@ -11777,6 +11841,66 @@ function stuNowEditBtnHTML(log) {
   if (!logEditHasSets(log)) return '';
   return `<button type="button" class="btn-ghost btn-sm stu-now-edit" data-stu-now-edit="${esc(log.id)}">${esc(t('train.edit.btn'))}</button>`;
 }
+/* ═══ PAQUETE 739-B · EL BLOQUE DE ACCIONES DE LA FICHA
+   (correo firmado de Ronald, 2026-12-14 21:59 CST) ═══
+   El bloque gris de la zona del día nacía VACÍO con solo el
+   botón «Editar» (la unión 669+701: el texto se fundía en la
+   barra de quema y la caja quedaba con el botón solo — la
+   captura 2 de su correo). Ronald ordenó que nazca DESPLEGADO
+   con tres acciones claras, y así nace en TODOS los estados
+   del día (terminado, en curso, por ejecutar, saltado y de
+   descanso: editar el plan y las actividades no depende de
+   que hoy se haya entrenado):
+   1. «Editar ejecución actual» — lo que el alumno está
+      ejecutando de verdad: si su espejo en vivo está activo,
+      el editor en vivo de la 701 sobre training_live; si el
+      día ya quedó guardado, el editor del registro de hoy
+      (repeticiones y peso, con el calentamiento AL FINAL del
+      editor — ver logEditWarmHTML). Sin ejecución hoy, el
+      aviso honesto stuact.execNone: no se abre un editor vacío.
+   2. «Editar plan o reto asignado» — abre la pantalla «Plan
+      de entrenamiento» (stuPlanHubOpen): todo lo asignado,
+      plan y retos, con el editor de planes de siempre, que
+      ya incluye el calentamiento de cada ejercicio.
+   3. «Editar y asignar otras actividades» — abre la hoja
+      «El entrenamiento de mi alumno» (stuSheetOpen('train')),
+      la superficie del entrenador para el entrenamiento del
+      alumno fuera del plan y del reto asignados.
+   Sin fuentes nuevas: cada botón abre el editor de siempre. */
+function stuActionsHTML(uid) {
+  return `<div class="stu-actions">`
+    + `<button type="button" class="btn-ghost stu-act-btn" data-stu-act2="exec" data-stu-act2-uid="${esc(uid)}">✏️ ${esc(t('stuact.exec'))}</button>`
+    + `<button type="button" class="btn-ghost stu-act-btn" data-stu-act2="plan" data-stu-act2-uid="${esc(uid)}">🏋️ ${esc(t('stuact.plan'))}</button>`
+    + `<button type="button" class="btn-ghost stu-act-btn" data-stu-act2="acts" data-stu-act2-uid="${esc(uid)}">➕ ${esc(t('stuact.acts'))}</button>`
+    + `</div>`;
+}
+function stuActionsWire(root, uid) {
+  if (!root) return;
+  root.querySelectorAll('[data-stu-act2]').forEach(b => {
+    if (b.dataset.act2Wired) return;
+    b.dataset.act2Wired = '1';
+    b.onclick = () => {
+      const u2 = b.dataset.stuAct2Uid || uid;
+      const k = b.dataset.stuAct2;
+      if (k === 'exec') stuExecEditOpen(u2);
+      else if (k === 'plan') stuPlanHubOpen(u2);
+      else if (k === 'acts') { try { stuSheetOpen('train'); } catch {} }
+    };
+  });
+}
+function stuExecEditOpen(uid) {
+  try {
+    if (typeof STU_LIVE !== 'undefined' && STU_LIVE.uid === uid && stuLiveDocOk(STU_LIVE.doc)) { openLiveEditSheet(); return; }
+  } catch {}
+  if (STU_NOW_EDIT && STU_NOW_EDIT.uid === uid && STU_NOW_EDIT.log) {
+    openLogEditSheet({ mode: 'log', role: 'trainer', uid, log: STU_NOW_EDIT.log });
+    return;
+  }
+  const logs = (typeof STU_TRAIN !== 'undefined' && STU_TRAIN.uid === uid && Array.isArray(STU_TRAIN.logs)) ? STU_TRAIN.logs : [];
+  const today = logs.find(l => l && l.date === todayISO() && logEditHasSets(l)) || null;
+  if (today) { openLogEditSheet({ mode: 'log', role: 'trainer', uid, log: today }); return; }
+  toast(t('stuact.execNone'), true);
+}
 /* PAQUETE 669: el texto del estado que se FUNDE en la barra
    amarilla — el de los estados cuya línea gris es texto puro
    sin función (done, skipped, rest y la línea nowNone de
@@ -11802,15 +11926,17 @@ function stuNowHTML(uid, plan, logs, cfg, fused) {
      VACÍA (sin envoltorio .stu-now: no queda margen fantasma)
      y notstarted pinta SOLO su fila-botón «Por ejecutar».
      Sin fused (o en curso), byte a byte como siempre. */
+  /* PAQUETE 739-B: el bloque de acciones (stuActionsHTML)
+     acompaña a TODOS los estados — la caja ya nunca nace
+     vacía con solo «Editar» (captura 2 del correo de Ronald,
+     2026-12-14). En los estados fundidos de la 669 el texto
+     del estado sigue yéndose a la barra de quema; lo que la
+     caja pinta es el bloque de acciones desplegado. */
+  const acts = stuActionsHTML(uid);
   if (fused) {
-    if (r.state === 'skipped' || r.state === 'rest') return '';
-    /* UNIÓN CON EL ADDENDUM 701 (posterior a la construcción
-       de la 669): en 'done' el texto se funde igual, pero el
-       botón «Editar» de la línea se CONSERVA — solo, en su
-       misma banda — cuando el registro tiene series; sin
-       botón aplicable, la caja queda vacía como manda la 669. */
-    if (r.state === 'done') { const eb = stuNowEditBtnHTML(r.log); return eb ? `<div class="stu-now">${line('', eb)}</div>` : ''; }
-    if (r.state === 'notstarted') return `<div class="stu-now">${row('students.nowNext', r.first)}</div>`;
+    if (r.state === 'skipped' || r.state === 'rest') return `<div class="stu-now">${acts}</div>`;
+    if (r.state === 'done') return `<div class="stu-now">${acts}</div>`;
+    if (r.state === 'notstarted') return `<div class="stu-now">${row('students.nowNext', r.first)}${acts}</div>`;
   }
   let inner = '';
   if (r.state === 'rest') inner = line(t('students.nowRest'));
@@ -11819,7 +11945,7 @@ function stuNowHTML(uid, plan, logs, cfg, fused) {
   else if (r.state === 'current') inner = row('students.nowCur', r.cur)
     + (r.next ? row('students.nowNext', r.next) : line(t('students.nowLast')));
   else inner = line(t('students.nowNone')) + row('students.nowNext', r.first);
-  return `<div class="stu-now">${inner}</div>`;
+  return `<div class="stu-now">${inner}${acts}</div>`;
 }
 /* El cableado de los botones de la línea: vive en su punto de
    pintado (loadStuDay) porque la línea nace asíncrona, cuando
@@ -11827,6 +11953,7 @@ function stuNowHTML(uid, plan, logs, cfg, fused) {
    (renderStudentsBody) corre antes y no la alcanzaría. */
 function stuNowWire(box) {
   if (!box) return;
+  stuActionsWire(box, box.dataset.stuDay || '');
   box.querySelectorAll('[data-stu-now]').forEach(b => b.onclick = () => stuNowEdit(b.dataset.stuNow, Number(b.dataset.stuNowDi), Number(b.dataset.stuNowSlot)));
   box.querySelectorAll('[data-stu-now-edit]').forEach(b => b.onclick = () => {
     const ctx = STU_NOW_EDIT;
@@ -12393,7 +12520,10 @@ function stuLiveHTML(uid, d) {
      cambia); la rama no terminada conserva la fila. */
   const editRow = `<div class="stu-live-editrow"><button type="button" class="btn-ghost btn-sm" data-stu-live-edit="1">${esc(t('train.edit.btn'))}</button></div>`;
   const editInLine = `<button type="button" class="btn-ghost btn-sm stu-now-edit" data-stu-live-edit="1">${esc(t('train.edit.btn'))}</button>`;
-  if (allDone) return `<div class="stu-now">${line(t('students.nowDone'), editInLine)}</div>`;
+  /* PAQUETE 739-B: con todo hecho, la línea lleva además el
+     bloque de acciones desplegado (stuActionsHTML) — su
+     primera acción abre este mismo editor en vivo. */
+  if (allDone) return `<div class="stu-now">${line(t('students.nowDone'), editInLine)}${stuActionsHTML(uid)}</div>`;
   const head = `<div class="stu-now-row stu-live-head"><span class="stu-now-tag">${esc(t('students.nowCur'))}</span><span class="stu-now-name stu-live-name">${esc(stuLiveNameOf(list[curEi]))}</span></div>`;
   const dots = stuLiveDotsHTML(d);
   const band = dots ? `<div class="stu-live-band"><div class="sf-dots">${dots}</div></div>` : '';
@@ -12402,7 +12532,10 @@ function stuLiveHTML(uid, d) {
   const tail = nextItem
     ? `<div class="stu-now-row stu-live-next"><span class="stu-now-tag">${esc(t('students.nowNext'))}</span><span class="stu-now-name stu-live-name">${esc(stuLiveNameOf(nextItem))}</span></div>`
     : line(t('students.nowLast'));
-  return `<div class="stu-now">${head}${band}${tail}${editRow}</div>`;
+  /* PAQUETE 739-B: en curso, el bloque de acciones desplegado
+     sustituye a la fila suelta del botón «Editar» de la 701
+     (su editor en vivo es la primera acción del bloque). */
+  return `<div class="stu-now">${head}${band}${tail}${stuActionsHTML(uid)}</div>`;
 }
 function stuLivePaint() {
   try {
@@ -12430,7 +12563,10 @@ function stuLivePaint() {
            esa línea (data-stu-live-edit, el mismo de stuLiveHTML)
            se CONSERVA — solo, en su misma banda — y se cablea
            con stuLiveWire; el texto es lo único que se funde. */
-        box.innerHTML = `<div class="stu-now"><div class="stu-now-line"><span></span><button type="button" class="btn-ghost btn-sm stu-now-edit" data-stu-live-edit="1">${esc(t('train.edit.btn'))}</button></div></div>`;
+        /* PAQUETE 739-B: la caja ya no queda con el botón
+           «Editar» solo: pinta el bloque de acciones
+           desplegado (la captura 2 del correo de Ronald). */
+        box.innerHTML = `<div class="stu-now">${stuActionsHTML(uid)}</div>`;
         stuLiveWire(box);
         if (burnOk) bBox.innerHTML = stuBurnHTML(STU_LIVE.actByDate, STU_LIVE.logs, t('students.nowDone'));
       } else {
@@ -12454,6 +12590,7 @@ function stuLivePaint() {
 }
 function stuLiveWire(box) {
   if (!box) return;
+  stuActionsWire(box, (typeof STU_LIVE !== 'undefined' && STU_LIVE.uid) || '');
   box.querySelectorAll('[data-stu-live-dot]').forEach(b => b.onclick = () => stuLiveDotTap(Number(b.dataset.stuLiveDot)));
   box.querySelectorAll('[data-stu-live-edit]').forEach(b => b.onclick = () => openLiveEditSheet());
 }
@@ -12574,9 +12711,98 @@ function logEditRowsHTML(entries) {
 function logEditShow(entries) {
   const m = $('logedit-modal'); if (!m) return;
   $('logedit-title').textContent = t('train.edit.title');
-  $('logedit-rows').innerHTML = logEditRowsHTML(entries);
+  /* PAQUETE 739-B: en el editor del día guardado, el
+     calentamiento va AL FINAL (orden de Ronald, 2026-12-14:
+     «agregar el calentamiento al final»), tras la última
+     serie. En vivo no se pinta: el calentamiento de la sesión
+     en curso vive en el aparato del alumno, no en el espejo. */
+  $('logedit-rows').innerHTML = logEditRowsHTML(entries)
+    + ((LOGEDIT && LOGEDIT.mode === 'log' && LOGEDIT.role === 'trainer') ? logEditWarmHTML() : '');
   const sv = $('logedit-save'); if (sv) { sv.disabled = false; sv.textContent = t('train.edit.save'); }
   m.style.display = '';
+}
+/* ═══ PAQUETE 739-B · EL CALENTAMIENTO AL FINAL DEL EDITOR
+   DE EJECUCIÓN (día guardado) ═══
+   Lee y escribe el MISMO bloque que ya lee la ficha: si el
+   registro trae la lista nueva (cardioList), se edita su
+   entrada marcada warm; si no, el bloque legado cardioWarmup
+   (trainCardioFromLog / trainCardioBlockOf). Sin entrada, la
+   sección nace desmarcada y marcarla AGREGA el calentamiento
+   al registro. La escritura del entrenador sobre
+   training_logs exige ampliar su diff en las reglas
+   (hasOnly + cardioWarmup/cardioList): el parche de reglas
+   viaja con este paquete y se declara en su informe — sin él,
+   el guardado lo deniega la regla viva y el editor lo muestra
+   con el failToast de siempre, sin fingir guardado. */
+function logEditWarmOf(log) {
+  if (!log) return { kind: 'legacy', on: false, mode: '', minutes: '', dist: '', floors: '', kcal: '' };
+  if (Array.isArray(log.cardioList)) {
+    const we = log.cardioList.find(b => b && b.warm === true) || null;
+    const v = we ? trainCardio2FromLogEntry(we) : null;
+    return { kind: 'list', on: !!v, mode: v ? v.machine : '', minutes: v ? String(v.minutes) : '',
+      dist: (v && v.dist != null) ? String(v.dist) : '', floors: (v && v.spec && v.spec.floors != null) ? String(Math.floor(v.spec.floors)) : '',
+      kcal: (v && v.kcal != null) ? String(v.kcal) : '' };
+  }
+  const v = trainCardioFromLog(log.cardioWarmup);
+  return { kind: 'legacy', on: !!v, mode: v ? v.mode : '', minutes: v ? String(v.minutes) : '',
+    dist: (v && v.dist != null) ? String(v.dist) : '', floors: (v && v.floors != null) ? String(v.floors) : '',
+    kcal: (v && v.kcal != null) ? String(v.kcal) : '' };
+}
+function logEditWarmHTML() {
+  const w = (LOGEDIT && LOGEDIT.warm) || logEditWarmOf(LOGEDIT && LOGEDIT.log);
+  const modes = w.kind === 'list' ? TRAIN_CARDIO2_MACHINES : TRAIN_CARDIO_MODES;
+  const opts = modes.map(mo => `<option value="${esc(mo.id)}"${(w.mode === mo.id) ? ' selected' : ''}>${esc(t((w.kind === 'list' ? 'train.cardio2.machine.' : 'train.cardio.mode.') + mo.id))}</option>`).join('');
+  return `<div class="logedit-ex logedit-warm"><div class="logedit-exname">🔥 ${esc(t('train.cardio.title'))}</div>
+    <label class="logedit-warm-on"><input type="checkbox" id="le-warm-on"${w.on ? ' checked' : ''}> ${esc(t('train.edit.warmDid'))}</label>
+    <div class="train-set-row"><span class="train-set-n">${esc(t('train.cardio.title'))}</span>
+      <select id="le-warm-mode" class="train-set-in">${opts}</select></div>
+    <div class="train-set-row"><span class="train-set-n">${esc(t('train.edit.warmMin'))}</span>
+      <input type="number" inputmode="decimal" min="0" step="any" class="train-set-in" id="le-warm-min" value="${esc(w.minutes)}" aria-label="${esc(t('train.edit.warmMin'))}">
+      <input type="number" inputmode="decimal" min="0" step="any" class="train-set-in" id="le-warm-dist" value="${esc(w.dist)}" placeholder="${esc(t('train.edit.warmDist'))}" aria-label="${esc(t('train.edit.warmDist'))}">
+      <input type="number" inputmode="decimal" min="0" step="any" class="train-set-in" id="le-warm-floors" value="${esc(w.floors)}" placeholder="${esc(t('train.edit.warmFloors'))}" aria-label="${esc(t('train.edit.warmFloors'))}">
+      <input type="number" inputmode="decimal" min="0" step="any" class="train-set-in" id="le-warm-kcal" value="${esc(w.kcal)}" placeholder="kcal" aria-label="kcal"></div></div>`;
+}
+/* Recoge la sección y la traduce a la carga del registro, en
+   su misma forma viva. Devuelve { changed, payload } — o
+   { error:true } si se marcó sin modalidad o sin minutos. */
+function logEditWarmCollect() {
+  const ctx = LOGEDIT;
+  const onEl = $('le-warm-on');
+  if (!ctx || !onEl) return { changed: false, payload: {} };
+  const log = ctx.log;
+  const w0 = ctx.warm || logEditWarmOf(log);
+  const numOr = id => { const el = $(id); const v = el ? el.value.trim() : ''; const n = v === '' ? null : Number(v); return (n != null && isFinite(n) && n > 0) ? n : null; };
+  if (!onEl.checked) {
+    if (!w0.on) return { changed: false, payload: {} };
+    if (w0.kind === 'list') return { changed: true, payload: { cardioList: (log.cardioList || []).filter(b => !(b && b.warm === true)) } };
+    return { changed: true, payload: { cardioWarmup: deleteField() } };
+  }
+  const modeEl = $('le-warm-mode');
+  const mode = modeEl ? modeEl.value : '';
+  const minutes = numOr('le-warm-min');
+  if (!mode || !(minutes > 0)) return { error: true };
+  const dist = numOr('le-warm-dist'), floors = numOr('le-warm-floors'), kcal = numOr('le-warm-kcal');
+  if (w0.kind === 'list') {
+    const meta = trainCardio2Meta(mode);
+    if (!meta) return { error: true };
+    const orig = (log.cardioList || []).find(b => b && b.warm === true) || {};
+    const entry = { ...orig, machine: mode, minutes, warm: true, st: 'd' };
+    delete entry.distanceKm; delete entry.distanceM;
+    if (meta.dist === 'km' && dist != null) entry.distanceKm = dist;
+    if (meta.dist === 'm' && dist != null) entry.distanceM = dist;
+    if (kcal != null) entry.kcal = Math.floor(kcal); else delete entry.kcal;
+    if (meta.spec && meta.spec.includes('floors')) {
+      entry.spec = { ...(orig.spec || {}) };
+      if (floors != null) entry.spec.floors = Math.floor(floors); else delete entry.spec.floors;
+    }
+    const list = (log.cardioList || []).filter(b => !(b && b.warm === true));
+    list.push(entry);
+    return { changed: JSON.stringify(list) !== JSON.stringify(log.cardioList || []), payload: { cardioList: list } };
+  }
+  const v = trainCardioViewOf({ mode, minutes, dist, floors: floors != null ? Math.floor(floors) : null, kcal: kcal != null ? Math.floor(kcal) : null });
+  if (!v) return { error: true };
+  const block = trainCardioBlockOf(v);
+  return { changed: JSON.stringify(block) !== JSON.stringify(log.cardioWarmup || null), payload: { cardioWarmup: block } };
 }
 function logEditClose() {
   const m = $('logedit-modal'); if (m) m.style.display = 'none';
@@ -12598,7 +12824,7 @@ function openLogEditSheet(ctx) {
       load: logEditLoadInit(s) })) });
   });
   if (!entries.length) return;
-  LOGEDIT = { mode: 'log', role: ctx.role, uid: ctx.uid, log };
+  LOGEDIT = { mode: 'log', role: ctx.role, uid: ctx.uid, log, warm: logEditWarmOf(log) };
   logEditShow(entries);
 }
 /* El editor en vivo del entrenador: las entradas son las
@@ -12724,8 +12950,20 @@ async function logEditSave() {
       return;
     }
     const applied = logEditApply(ctx.log, vals, me);
-    if (!applied.anyChange) { logEditClose(); return; }
-    const payload = { exercisesDone: applied.exercisesDone, updatedAt: serverTimestamp() };
+    /* PAQUETE 739-B: el calentamiento del final del editor se
+       guarda en la MISMA escritura que las series; un cambio
+       solo de calentamiento también guarda. Marcado sin
+       modalidad o sin minutos detiene el guardado entero. */
+    const warmC = ctx.role === 'trainer' ? logEditWarmCollect() : { changed: false, payload: {} };
+    if (warmC.error) {
+      if (btn) { btn.disabled = false; btn.textContent = t('train.edit.save'); }
+      toast(t('stuact.warmNeed'), true);
+      return;
+    }
+    if (!applied.anyChange && !warmC.changed) { logEditClose(); return; }
+    const payload = { updatedAt: serverTimestamp() };
+    if (applied.anyChange) payload.exercisesDone = applied.exercisesDone;
+    Object.assign(payload, warmC.payload || {});
     if (ctx.role === 'student') payload.studentEditAt = serverTimestamp();
     await updateDoc(doc(db, 'training_logs', ctx.log.id), payload);
     logEditClose();

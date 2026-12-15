@@ -9617,3 +9617,11 @@ body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-ale
 .guide-stop-photo { background-color: #e8efee; }
 /* A14: Ronbo en círculo en el informe de IA (sustituye al anillo). */
 .air-ronbo { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; margin: 0 auto; box-shadow: 0 6px 20px rgba(13, 148, 136, .3); }
+/* PAQUETE 739-B: el bloque de acciones de la ficha del alumno — nace
+   DESPLEGADO bajo la línea del día (nunca una caja gris vacía con solo
+   «Editar»): tres botones claros, uno por acción. */
+.stu-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.stu-act-btn { width: 100%; min-height: 48px; box-sizing: border-box; padding: 10px 12px; text-align: left; font-size: 15px; font-weight: 700; color: #173f38; background: #f4f6f8; border: 1px solid #dde3e8; border-radius: 12px; cursor: pointer; }
+.logedit-warm { margin-top: 14px; border-top: 1px solid #dde3e8; padding-top: 10px; }
+.logedit-warm-on { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #173f38; margin: 6px 0 8px; }
+.logedit-warm-on input { width: 20px; height: 20px; }
