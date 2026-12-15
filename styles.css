@@ -9380,6 +9380,15 @@ select.big-input { appearance: none; -webkit-appearance: none; padding-right: 42
    sitio a la columna — visibility, el patrón de nav-lock: no se
    mueve ni una posición y todo vuelve al despejarse los avisos. */
 body.tfab-alerts .share-fab, body.tfab-alerts .help-fab, body.tfab-alerts .sw-fab, body.tfab-alerts #act-flame { visibility: hidden; }
+/* AUTH-738: espejo de la cesión para la página de Progreso — la
+   excepción de AUTH-129 (body.nav-lock.prog-page …, de mayor
+   especificidad que la regla de la cesión) volvía VISIBLE la pila
+   sobre «Mi progreso» aunque la cesión estuviera puesta, y la
+   columna caía montada sobre los cuatro discos (la captura de
+   Ronald, 2026-12-14 21:02 CST). Con la cesión activa, manda la
+   cesión también sobre esa página; sin cesión, la excepción de
+   la 129 sigue tal cual. */
+body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-alerts .help-fab, body.nav-lock.prog-page.tfab-alerts .sw-fab, body.nav-lock.prog-page.tfab-alerts #act-flame { visibility: hidden; }
 
 /* PAQUETE 716: verificación por WhatsApp en el registro — la fila
    del número (código de país + número) y la fila del código. */

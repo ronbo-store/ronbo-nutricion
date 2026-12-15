@@ -12206,9 +12206,38 @@ function tfabPaint() {
    patrón de nav-lock, sin mover ni una posición) y la columna
    se pinta como en la maqueta aprobada; al despejarse los
    avisos, la pila vuelve tal cual. Solo pasa en la vista de
-   entrenador con avisos: el alumno nunca ve la clase. */
+   entrenador con avisos: el alumno nunca ve la clase.
+   AUTH-738 (corrección de la captura de Ronald, 2026-12-14
+   21:02 CST): la cesión se decide por la presencia REAL de la
+   pila (tfabStackPresent) y se re-mide en los latidos que la
+   cambian (helpFabSync al cambiar de pestaña y coverApply al
+   abrir/cerrar una tapa); antes se decidía por el display en
+   línea de compartir en el instante de tfabSync y la medida se
+   quedaba vieja: al volver a Inicio con «Mi progreso» abierto,
+   la columna caía sobre compartir, ayuda, cronómetro y la
+   llamita, cada botón sobre el siguiente (paso 66 contra 72). */
 function tfabYieldStack(on) {
   try { document.body.classList.toggle('tfab-alerts', !!on); } catch {}
+}
+/* AUTH-738: ¿está la pila de siempre REALMENTE presente? La
+   cesión (tfabYieldStack) se decide con esta medida, no con el
+   display en línea de un solo botón: aquel indicador se quedaba
+   viejo cuando la pila cambiaba de visibilidad sin que tfabSync
+   corriera (cambio de pestaña, tapa abierta o cerrada) y la
+   columna se montaba sobre los botones vivos. La medida NO cuenta
+   el efecto de la propia cesión (body.tfab-alerts esconde la pila
+   con visibility: contarlo haría la decisión inestable, un latido
+   sí y otro no), ni la retirada de las tapas (fab-bg), ni la de
+   nav-lock fuera de sus páginas vivas (Progreso/Entrenamiento). */
+function tfabStackPresent() {
+  const b = document.body;
+  if (b.classList.contains('nav-lock') && !b.classList.contains('prog-page') && !b.classList.contains('train-page')) return false;
+  for (const id of ['btn-share-fab', 'btn-help', 'btn-stopwatch', 'act-flame']) {
+    const el = document.getElementById(id);
+    if (!el || el.classList.contains('fab-bg')) continue;
+    try { if (window.getComputedStyle(el).display !== 'none' && el.getClientRects().length) return true; } catch {}
+  }
+  return false;
 }
 function tfabSync() {
   const col = $('trainer-fab-col'); if (!col) return;
@@ -12218,13 +12247,12 @@ function tfabSync() {
   if (document.body.classList.contains('swap-sheet-open')) { hide(); return; }
   const r = fab.getBoundingClientRect();
   if (!r.width || fab.style.display === 'none') { hide(); return; }
-  const share = $('btn-share-fab');
-  const stackOn = !!(share && share.style.display !== 'none');
-  let top = r.bottom + 8;
+  const stackOn = tfabStackPresent();   /* AUTH-738: presencia real de la pila, no el display en línea de compartir */
+  let top = r.bottom + 10;   /* AUTH-738: +10 y el relleno de 4 de la columna = el aire de la casa (14) al primer botón; antes +8 dejaba 12 y el anillo pulsante del botón (12) tocaba el disco */
   const strip = $('students-live-strip');
   if (strip && strip.style.display !== 'none' && strip.innerHTML) {
     const sr = strip.getBoundingClientRect();
-    if (sr.height) top = Math.max(top, sr.bottom + 8);
+    if (sr.height) top = Math.max(top, sr.bottom + 10);
   }
   col.style.top = top + 'px';
   col.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
@@ -32395,6 +32423,7 @@ function coverApply(cover) { // (re)aplica los inert para la tapa dada
   for (const id of ['btn-share-fab', 'btn-help', 'btn-stopwatch', 'act-flame', 'btn-asst-fab', 'sw-mini']) { const el = document.getElementById(id); if (el) el.classList.toggle('fab-bg', !COVER_ALIVE.has(el)); }
   const dock = document.querySelector('.actions-dock');
   coverWalk(document.body, cover, coverIsSoft(cover) ? dock : null);
+  try { tfabSync(); } catch {} // AUTH-738: la tapa cambió qué discos viven (fab-bg) → la columna de AUTH-708 se re-mide en el mismo latido; bajo «Mi progreso» la pila vive entera y la cesión tiene que llegar con la página, no quedarse con la medida anterior
 }
 function coverSync() {
   try { scrollLockSync(); } catch {} // el candado de scroll sigue a las tapas en cada ruta de coverSync
@@ -86875,7 +86904,7 @@ function renderFaqPanel() {
 }
 function faqOpenPanel() { FAQ_IS_OPEN = true; renderFaqPanel(); const bd = $('faq-backdrop'); if (bd) bd.style.display = ''; const p = $('faq-panel'); if (p) p.style.display = ''; }
 function faqClosePanel() { FAQ_IS_OPEN = false; const bd = $('faq-backdrop'); if (bd) bd.style.display = 'none'; const p = $('faq-panel'); if (p) p.style.display = 'none'; try { coverSync(); } catch {} }
-function helpFabSync(tabName) { const f = $('btn-help'); if (f) f.style.display = (tabName === 'track') ? '' : 'none'; const s = $('btn-share-fab'); if (s) s.style.display = (tabName === 'track') ? '' : 'none'; }
+function helpFabSync(tabName) { const f = $('btn-help'); if (f) f.style.display = (tabName === 'track') ? '' : 'none'; const s = $('btn-share-fab'); if (s) s.style.display = (tabName === 'track') ? '' : 'none'; try { tfabSync(); } catch {} /* AUTH-738: este latido cambia la visibilidad de la pila → la columna de AUTH-708 se re-mide en el mismo latido (antes la cesión se quedaba con la medida vieja y la columna se montaba sobre la pila al volver a Inicio) */ }
 /* Cronómetro SOLO en Inicio (decisión de Ronald, correo
    2026-10-28 22:11 CDT): el botón flotante se muestra únicamente
    con la pestaña «Mi registro» (Inicio) activa, para todo usuario
@@ -87564,7 +87593,7 @@ function swMiniPark(mini) {
   for (let pass = 0; pass < 4; pass++) {
     const r = mini.getBoundingClientRect();
     let raised = false;
-    for (const id of ['act-flame', 'btn-asst-fab', 'btn-help', 'btn-share-fab']) {
+    for (const id of ['act-flame', 'btn-asst-fab', 'btn-help', 'btn-share-fab', 'trainer-fab-col']) {   /* AUTH-738: la columna de AUTH-708 también es un disco vivo de la columna flotante — la pieza no se estaciona sobre sus botones */
       const s = document.getElementById(id);
       if (!s) continue;
       const cs = getComputedStyle(s);
