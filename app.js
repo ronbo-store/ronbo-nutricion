@@ -19908,6 +19908,13 @@ function fichaSheetNodes(key) {
     case 'proteina': return [byId('ficha-prot-box')];
     case 'calculo': return [byId('ficha-fa-box')];
     case 'referencias': return [byId('ficha-refs-box')];
+    /* 739 (correo firmado de Ronald, 2026-12-14 21:59 CST): la
+       puerta ÚNICA de métricas — la hoja reúne el cálculo (la
+       antigua «Su ecuación», hoy «Ver y editar Métricas»), la guía
+       de proteína y las referencias, que antes eran TRES líneas
+       sueltas de la ficha. Los bloques son los mismos nodos del
+       almacén: se mueven, no se duplican. */
+    case 'metricas': return ['ficha-fa-box', 'ficha-prot-box', 'ficha-refs-box'].map(byId);
     case 'tipocorp': return [byId('bt-card')];
     case 'adherencia': return [byId('adh-card')];
     case 'constancia': return [byId('const-card')];
@@ -19937,6 +19944,7 @@ function fichaLineTitle(key) {
     case 'proteina': return t('ffold.protein');
     case 'calculo': return t('fa.title');
     case 'referencias': return t('ffold.refs');
+    case 'metricas': return '📐 ' + t('students.eq.title');
     case 'tipocorp': return t('bt.trainerTitle');
     case 'adherencia': return t('adh.title');
     case 'constancia': return t('const.trainerTitle');
@@ -19999,6 +20007,11 @@ function fichaLineSub(key, uid) {
   switch (key) {
     case 'chat': { const th = (typeof CHAT_FICHA !== 'undefined' && CHAT_FICHA && CHAT_FICHA.uid === uid) ? CHAT_FICHA.thread : null; const n = th ? (th.unreadTrainer || 0) : 0; return n ? '· ' + n : (th && th.lastText ? '· ' + th.lastText : ''); }
     case 'salud': case 'pesos': case 'proteina': case 'calculo': return FICHA_SUB0[key] || '';
+    /* 739: el dato clave de la puerta de métricas combina lo que
+       hoy dicen sus dos líneas madres: el TDEE del cálculo y el
+       rango de proteína — una sola línea, sin repetir el dato en
+       dos puertas. */
+    case 'metricas': { const parts = [FICHA_SUB0.calculo || '', FICHA_SUB0.proteina || '']; return parts.filter(Boolean).join(' · '); }
     case 'entrenamiento': {
       const box = $('client-training'); if (!box) return '';
       const rows = box.querySelectorAll('.plan-row-c');
@@ -20048,7 +20061,13 @@ function fichaLineShow(key, uid) {
   switch (key) {
     case 'salud': return !!$('client-health-box');
     case 'entrenamiento': return !fichaBlockEmpty($('client-training'));
-    case 'pendientes': return !fichaBlockEmpty($('client-pend-box'));
+    /* 739: la línea «Pendientes» solo aparece si hay pendientes
+       de verdad (vivos o resueltos que consultar), una base
+       incompleta o el paso del administrador — la fila de
+       métricas («Ver y editar Métricas») y el sello «✅ completo»
+       ya NO la fuerzan: sin nada por resolver, la línea se
+       oculta y el contador nunca anuncia lo que no se ve. */
+    case 'pendientes': { const f = fichaTpendOf(uid); if (f && f.err) return true; if (!f || !f.t) return false; const n = (f.t.items || []).length + (f.t.traces || []).length; if (n > 0) return true; if (f.chk && !f.chk.complete) return true; const L = (typeof CLIENTS_LAST !== 'undefined' && CLIENTS_LAST && CLIENTS_LAST.reqByUid) ? CLIENTS_LAST : (typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST ? STUDENTS_LAST : null); const r = L && L.reqByUid ? L.reqByUid[uid] : null; return !!(r && r.status === 'pendiente_administrador'); }
     case 'peticiones': return !fichaBlockEmpty($('client-treq'));
     case 'checkin': return !fichaBlockEmpty($('client-chk'));
     case 'chat': return !fichaBlockEmpty($('client-chat'));
@@ -20061,6 +20080,7 @@ function fichaLineShow(key, uid) {
     case 'proteina': return !fichaBlockEmpty($('ficha-prot-box'));
     case 'calculo': return !fichaBlockEmpty($('ficha-fa-box'));
     case 'referencias': return !fichaBlockEmpty($('ficha-refs-box'));
+    case 'metricas': return ['ficha-fa-box', 'ficha-prot-box', 'ficha-refs-box'].some(id => !fichaBlockEmpty($(id)));
     case 'tipocorp': return !fichaBlockEmpty($('bt-card'));
     case 'adherencia': return !fichaBlockEmpty($('adh-card'));
     case 'constancia': return !fichaBlockEmpty($('const-card'));
@@ -20217,7 +20237,10 @@ async function openClient(uid) {
   const sumParts563 = [];
   if (lastW563) sumParts563.push(esc(t('ficha563.sumWeight', { w: fmtMassVal(lastW563.weight), d: dateName(lastW563.date) })));
   if (pendN563) sumParts563.push(esc(t('students.pendToResolve', { n: pendN563 })));
-  const FICHA_LINE_KEYS = ['salud', 'entrenamiento', 'pendientes', 'peticiones', 'checkin', 'chat', 'metas', 'asignaciones', 'anillos', 'alertas', 'fotos', 'pesos', 'proteina', 'calculo', 'referencias', 'tipocorp', 'adherencia', 'constancia', 'retos', 'composicion', 'progreso', 'semana', 'hitos', 'evaluaciones'];
+  /* 739: 'proteina', 'calculo' y 'referencias' dejan de ser
+     líneas sueltas: viven dentro de la puerta única 'metricas'
+     («Ver y editar Métricas»). 24 líneas → 22. */
+  const FICHA_LINE_KEYS = ['salud', 'entrenamiento', 'pendientes', 'peticiones', 'checkin', 'chat', 'metas', 'asignaciones', 'anillos', 'alertas', 'fotos', 'pesos', 'metricas', 'tipocorp', 'adherencia', 'constancia', 'retos', 'composicion', 'progreso', 'semana', 'hitos', 'evaluaciones'];
   box.innerHTML = `
     <h3 class="history-title" id="client-weight-block">${t('client.weightLog', { name: esc(uname) })}</h3>
     <div class="ficha-head-btns"><button class="btn-primary btn-sm" id="btn-client-add">${t('client.addWeight')}</button>
@@ -92263,7 +92286,13 @@ async function chalFichaLoad(uid) {
         }).join('') + `</div>`;
     }
     if (!items.length) {
-      box.innerHTML = h + `<div class="compacc-box"><h3 class="history-title">${esc(t('chal.fichaTitle'))}</h3><p class="chal-points-line">🏆 ${esc(t('chal.pointsTitle'))}: <b>0</b></p><p class="progress-hint">${esc(t('chal.fichaNone'))}</p></div>`;
+      /* 739 (correo firmado de Ronald, 2026-12-14): si el alumno
+         NO tiene reto, el módulo se OCULTA — no se pinta la caja
+         vacía «sin reto · 0 puntos» que hacía visible la línea
+         «Retos» de la ficha para todo el mundo. Solo quedan las
+         solicitudes por decidir (h), si las hay: eso sí es un
+         pendiente resoluble. */
+      box.innerHTML = h;
       return;
     }
     const shown = items.filter(x => chalJoinState(x.part) !== 'pending');
