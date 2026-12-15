@@ -14388,7 +14388,7 @@ function stuPlanHubPaint(uid) {
   if (host) {
     host.innerHTML = stuHubDoorsHTML(uid);
     const dT = host.querySelector('[data-hub-door="today"]');
-    if (dT) dT.onclick = () => stuExecEditOpen(uid);
+    if (dT) dT.onclick = () => stuHoyEditOpen(uid);
     const dP = host.querySelector('[data-hub-door="plan"]');
     if (dP) dP.onclick = () => { stuHubEditPlanOpen(uid); };
     const dA = host.querySelector('[data-hub-door="acts"]');
