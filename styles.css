@@ -9617,3 +9617,11 @@ body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-ale
 .guide-stop-photo { background-color: #e8efee; }
 /* A14: Ronbo en círculo en el informe de IA (sustituye al anillo). */
 .air-ronbo { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; margin: 0 auto; box-shadow: 0 6px 20px rgba(13, 148, 136, .3); }
+
+/* 739 (correo firmado de Ronald, 2026-12-14): la última línea de
+   la ficha puede subir hasta quedar ENTERA por encima de los
+   flotantes de la esquina inferior (disco de Ronbo y llamita con
+   su contador, que en la captura de Ronald tapaban las filas de
+   abajo): el contenedor de líneas gana el aire de esos flotantes
+   al final. Solo aire: ningún tamaño ni diseño cambia. */
+#ficha-lines { padding-bottom: 96px; }
