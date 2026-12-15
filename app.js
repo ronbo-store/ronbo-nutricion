@@ -39047,7 +39047,7 @@ function dayWarmRowHTML(key, groupWarm) {
   if (chk && chk.done === true) return '';
   const w = (chk && chk.warmup) || { on: false, sets: [] };
   const n = Array.isArray(w.sets) ? w.sets.length : 0;
-  return `<div class="day-warm-row"><span class="day-warm-lab">🔥 ${esc(t(groupWarm ? 'grp.warmGroup' : 'train.start.warmupTitle'))}</span><button type="button" class="tf-warm-tog${w.on ? ' on' : ''}" data-day-warm-tog="${key}" aria-pressed="${w.on ? 'true' : 'false'}">${esc(w.on ? t('train.start.warmupYes') : t('train.start.warmupNo'))}</button>${(w.on && n < 12) ? `<button type="button" class="tf-warm-add" data-day-warm-add="${key}" aria-label="${esc(t('train.start.warmupAdd'))}">+</button>` : ''}${(w.on && n) ? `<span class="day-warm-n">${n}</span>` : ''}</div>`;
+  return `<div class="day-warm-row"><span class="day-warm-lab">🔥 ${esc(t(groupWarm ? 'grp.warmGroup' : 'train.start.warmupTitle'))}</span><button type="button" class="tf-warm-tog${w.on ? ' on' : ''}" data-day-warm-tog="${key}" aria-pressed="${w.on ? 'true' : 'false'}">${esc(w.on ? t('train.start.yes') : t('train.start.no'))}</button>${(w.on && n < 12) ? `<button type="button" class="tf-warm-add" data-day-warm-add="${key}" aria-label="${esc(t('train.start.warmupAdd'))}">+</button>` : ''}${(w.on && n) ? `<span class="day-warm-n">${n}</span>` : ''}</div>`;
 }
 /* El bloque del grupo en la vista del día: UN solo puesto, la
    aproximación del grupo primero (arriba) cuando es compartida

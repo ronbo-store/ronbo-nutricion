@@ -55,7 +55,7 @@
  * app.js). La caché de imágenes NO se borra entre versiones: guarda
  * contenido ya visto, con su tope.
  */
-const SW_VERSION = '20261215-hubrapido';
+const SW_VERSION = '20261215-clave';
 
 const CACHE_NAME = 'ronbofit-shell-' + SW_VERSION;
 const IMG_CACHE_NAME = 'ronbofit-img-v1';
@@ -63,12 +63,12 @@ const IMG_CACHE_MAX = 300;
 const SHELL_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261215-hubrapido',
-  './app.js?v=20261215-hubrapido',
-  './i18n-en.js?v=20261215-hubrapido',
-  './i18n-es.js?v=20261215-hubrapido',
-  './view-comms.js?v=20261215-hubrapido',
-  './view-library.js?v=20261215-hubrapido',
+  './styles.css?v=20261215-clave',
+  './app.js?v=20261215-clave',
+  './i18n-en.js?v=20261215-clave',
+  './i18n-es.js?v=20261215-clave',
+  './view-comms.js?v=20261215-clave',
+  './view-library.js?v=20261215-clave',
 
   './manifest.json',
   './icons/icon-192.png',
