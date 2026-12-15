@@ -56911,10 +56911,17 @@ async function trainViewPaint(light) {
          al ejercicio, no a la posición. Ni el plan ni la
          edición del día se escriben por pintar. */
       const ordL = guideListOrder(plan, di);
-      if (ordL) exHtml = ordL.map((ei, pos) => trainExCompactHTML(effL[ei].ex, di, ei, 'edit', null, canMv && effL.length > 1 ? { first: pos === 0, last: pos === effL.length - 1, pos } : null)
+      /* 747: la ruta viva con su orden NATURAL (nadie ha saltado
+         ni reordenado aún — el día nace guiado y la ruta nace con
+         el orden de la lista) pinta por unidades como la lista de
+         siempre, con su puerta de grupo; solo una ruta ya movida
+         (un saltado al final o un orden cambiado) conserva el
+         pintado heredado de la 653, sin bloque ni puerta. */
+      const ordNat = !ordL || ordL.every((v, i2) => v === i2);
+      if (ordL && !ordNat) exHtml = ordL.map((ei, pos) => trainExCompactHTML(effL[ei].ex, di, ei, 'edit', null, canMv && effL.length > 1 ? { first: pos === 0, last: pos === effL.length - 1, pos } : null)
         .replace('<div class="train-ex-card', `<div data-train-row="${di}:${ei}:edit" style="--stripe:${SHARE_W_PALETTE[ei % SHARE_W_PALETTE.length]}" class="train-ex-card`)).join('');
       else exHtml = grpDayUnitsHTML(plan, day, di, effL, canMv);
-      grpBar = ordL ? '' : grpDayBarHTML(plan, day, di, effL);
+      grpBar = ordNat ? grpDayBarHTML(plan, day, di, effL) : '';
       GRP_PAINT = null; }
     else if (mode === 'ficha') exHtml = (day.exercises || []).map((ex, ei) => trainExCompactHTML(ex, di, ei, 'ficha', null)).join('');
     else exHtml = trainDayCompactHistHTML(day, log, di);
