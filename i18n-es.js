@@ -2373,6 +2373,7 @@ export default {
   'students.progressBtn': 'Progreso',
   'students.reviewBtn': 'Revisar propuestas',
   'students.othersFold': 'Otros planes y retos',
+  'hub.editToday': 'Editar hoy', 'hub.editPlan': 'Editar plan de entrenamiento', 'hub.assignActs': 'Asignar otras actividades',
   'students.reviewCount': '{n} por revisar',
   'students.planEndLabel': 'Fecha de final',
   'students.planProgressLine': 'Progreso del plan',

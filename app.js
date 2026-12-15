@@ -12256,10 +12256,15 @@ function stuNowEditBtnHTML(log) {
       (repeticiones y peso, con el calentamiento AL FINAL del
       editor — ver logEditWarmHTML). Sin ejecución hoy, el
       aviso honesto stuact.execNone: no se abre un editor vacío.
-   2. «Editar plan o reto asignado» — abre la pantalla «Plan
-      de entrenamiento» (stuPlanHubOpen): todo lo asignado,
-      plan y retos, con el editor de planes de siempre, que
-      ya incluye el calentamiento de cada ejercicio.
+   2. «Editar plan o reto asignado» — abría la pantalla
+      «Plan de entrenamiento» (stuPlanHubOpen), la MISMA que
+      la tarjeta de la parrilla (doble puerta, medida por la
+      auditoría de duplicación del 2026-12-15); desde la 751
+      (segunda precisión de Ronald, 2026-12-15 13:52) abre
+      DIRECTAMENTE el editor del plan o reto activo
+      (stuHubEditPlanOpen), que ya incluye el calentamiento
+      de cada ejercicio. La pantalla queda solo para su
+      tarjeta.
    3. «Editar y asignar otras actividades» — abre la hoja
       «El entrenamiento de mi alumno» (stuSheetOpen('train')),
       la superficie del entrenador para el entrenamiento del
@@ -12281,7 +12286,17 @@ function stuActionsWire(root, uid) {
       const u2 = b.dataset.stuAct2Uid || uid;
       const k = b.dataset.stuAct2;
       if (k === 'exec') stuExecEditOpen(u2);
-      else if (k === 'plan') stuPlanHubOpen(u2);
+      /* 751 · SEGUNDA PRECISIÓN DE RONALD (2026-12-15 13:52,
+         tras la auditoría de duplicación): este botón deja de
+         abrir la página «Plan de entrenamiento» — era una
+         DOBLE PUERTA a la misma pantalla que la tarjeta
+         «Plan de entrenamiento» de la parrilla — y pasa a
+         abrir DIRECTAMENTE el editor del plan o reto activo
+         (stuHubEditPlanOpen), lo que su nombre dice
+         literalmente. La tarjeta de la parrilla
+         (data-stu-planhub) sigue abriendo la página de las
+         tres puertas. Ninguna entrada se elimina. */
+      else if (k === 'plan') { stuHubEditPlanOpen(u2); }
       else if (k === 'acts') { try { stuSheetOpen('train'); } catch {} }
     };
   });
@@ -13853,15 +13868,17 @@ function stuProgGridWire(root, uid) {
   };
 }
 /* La pantalla «Plan de entrenamiento» (#stu-planhub-float):
-   la puerta «Ver su semana» (el paseo por la semana de
-   AUTH-577, stuPlanWalkOpen) y la puerta «Asignar plan» (el
-   editor de siempre, openPlanEditor con plan nuevo — la misma
-   llamada del cableado de acciones). Debajo VIAJAN los bloques
-   del plan y de retos desde #stu-store, con el mismo patrón de
-   anclas de la hoja del detalle (stuSheetOpen): sus pintores
-   los repintan en su sitio, estén donde estén, y al cerrar
-   vuelven a su ancla. Abrir la pantalla no escribe nada. */
-let STU_HUB = null;        /* { uid, nodes: [{el, anchor}], traveled } */
+   su fila de acciones («Ver su semana», el paseo de AUTH-577;
+   «Asignar plan», el editor de siempre con plan nuevo; y
+   desde la 751 «Revisar propuestas») y, debajo, SOLO LAS
+   TRES PUERTAS de la precisión de Ronald del 2026-12-15
+   13:42 («Editar hoy» · «Editar plan de entrenamiento» ·
+   «Asignar otras actividades») — nada nace desplegado en
+   ella. Hasta la 750 los bloques del plan y de retos VIAJABAN
+   a su cuerpo desde #stu-store; la 751 retiró el viaje: los
+   bloques se quedan en su almacén con sus pintores. Abrir la
+   pantalla no escribe nada. */
+let STU_HUB = null;        /* { uid } */
 function stuPlanHubTopHTML(uid) {
   const loaded = STU_PLANS.uid === uid && !!STU_PLANS.plans;
   if (!loaded) return `<div class="wempty">${esc(t('access.loading'))}</div>`;
@@ -13872,11 +13889,10 @@ function stuPlanHubTopHTML(uid) {
   let h = '';
   if (act) {
     /* Auditoría de puertas de la ficha (2026-11-25, corrección 1):
-       la tarjeta «ACTIVO AHORA» ya no se pinta aquí — el bloque
-       «Su plan de entrenamiento» que viaja debajo trae la misma
-       tarjeta del plan activo (nombre, fechas y «día X de N») y
-       además despliega los días; eran el mismo plan dos veces en
-       la misma pantalla. Queda una sola: la del bloque. */
+       la tarjeta «ACTIVO AHORA» no se pinta aquí — era el
+       mismo plan dos veces en la misma pantalla. Desde la
+       751 la pantalla tampoco trae la tarjeta del bloque:
+       su cuerpo son solo las tres puertas. */
     h += `<button type="button" class="btn-qprog" data-hub-view="1">🏋️ ${esc(t('reorg.viewCurrent'))}</button>`;
   } else {
     h += `<div class="wempty">${esc(t('train.noPlan'))}</div>`;
@@ -13906,28 +13922,105 @@ function stuPlanHubPaint(uid) {
   const rv = top.querySelector('[data-hub-review]');
   if (rv) rv.onclick = () => stuTrayOpen(uid);
   try { stuTrayPaintCount(uid); } catch {}
+  /* 751 · PRECISIÓN DE RONALD (2026-12-15 13:42, sobre este
+     mismo punto 3): el CUERPO de la página son SOLO TRES
+     BOTONES estilo puerta (las .reorg-tile de la ficha) y
+     NADA nace desplegado en ella — ni la tarjeta del plan
+     activo ni el pliegue de «Otros planes y retos» (esa
+     lógica queda dentro de los bloques, que ya no viajan a
+     esta pantalla). Las tres puertas NO repiten las de la
+     ficha: cada una abre su función directa —
+       «Editar hoy»: el trabajo de hoy de la persona, por la
+         función de siempre de «Editar ejecución actual»
+         (stuExecEditOpen);
+       «Editar plan de entrenamiento»: DIRECTAMENTE el editor
+         del plan o reto activo de la persona
+         (stuHubEditPlanOpen) — nunca el catálogo;
+       «Asignar otras actividades»: la hoja de siempre de
+         «El entrenamiento de mi alumno» (stuSheetOpen
+         ('train'), la misma función de la puerta de la
+         ficha, sin duplicarla) — la página se cierra antes,
+         porque la hoja (z 48) vive sobre la ficha, no sobre
+         esta pantalla (z 49).
+     La fila de acciones de arriba («Ver su semana» ·
+     «Asignar plan» · «Revisar propuestas») se queda como
+     estaba: son botones que abren SUS superficies; no
+     despliegan contenido en esta página. */
+  const host = $('stu-planhub-blocks');
+  if (host) {
+    host.innerHTML = stuHubDoorsHTML(uid);
+    const dT = host.querySelector('[data-hub-door="today"]');
+    if (dT) dT.onclick = () => stuExecEditOpen(uid);
+    const dP = host.querySelector('[data-hub-door="plan"]');
+    if (dP) dP.onclick = () => { stuHubEditPlanOpen(uid); };
+    const dA = host.querySelector('[data-hub-door="acts"]');
+    if (dA) dA.onclick = () => { stuPlanHubClose(); try { stuSheetOpen('train'); } catch {} };
+  }
 }
-/* Los bloques del plan y de retos viajan al cuerpo de la
-   pantalla (patrón de anclas de stuSheetOpen). */
-function stuPlanHubRetravel(uid) {
-  if (!STU_HUB || STU_HUB.uid !== uid || STU_HUB.traveled) return;
-  const host = $('stu-planhub-blocks'); if (!host) return;
-  const nodes = [$('stu-plan-block'), $('stu-chal-block')].filter(Boolean);
-  STU_HUB.nodes = nodes.map(el => {
-    const anchor = document.createElement('div');
-    anchor.className = 'stu-anchor'; anchor.style.display = 'none';
-    if (el.parentNode) el.parentNode.insertBefore(anchor, el);
-    host.appendChild(el);
-    return { el, anchor };
-  });
-  STU_HUB.traveled = true;
+/* LAS TRES PUERTAS de la página «Plan de entrenamiento»
+   (751, precisión de Ronald del 2026-12-15 13:42): el estilo
+   puerta EXACTO de las tarjetas de la ficha (.reorg-tile en
+   .reorg-grid.ficha-doors, el tamaño aprobado de la maqueta
+   de la ficha) con las etiquetas que Ronald dictó. */
+function stuHubDoorsHTML(uid) {
+  const tile = (door, icon, label) => `<button type="button" class="reorg-tile" data-hub-door="${door}"><span class="reorg-tile-ic" aria-hidden="true">${icon}</span><span class="reorg-tile-lb">${esc(label)}</span></button>`;
+  return `<div class="reorg-grid ficha-doors">`
+    + tile('today', '✏️', t('hub.editToday'))
+    + tile('plan', '🏋️', t('hub.editPlan'))
+    + tile('acts', '➕', t('hub.assignActs'))
+    + `</div>`;
 }
+/* «Editar plan de entrenamiento»: abre DIRECTAMENTE el
+   editor del plan o reto ACTIVO de la persona — la lógica
+   interna del punto 3 (solo lo activo; nunca el catálogo).
+   El plan activo es el primero con `active` en su documento
+   lista; si ningún plan dice «active» pero un reto suyo
+   está activo o en espera con plan, el plan de ESE reto es
+   el suyo. Sin plan activo de ninguna clase, la puerta abre
+   el editor de plan nuevo (el flujo de «Asignar plan»): la
+   persona queda a un toque de tener su plan. Si los planes
+   aún no aterrizaron, se cargan y se resuelve al llegar. */
+async function stuHubEditPlanOpen(uid) {
+  const resolver = () => {
+    if (STU_PLANS.uid === uid && Array.isArray(STU_PLANS.plans)) {
+      /* El plan activo se marca con el booleano `active` de
+         su documento (el mismo criterio del bloque,
+         stuPlanRowsHTML): el primero activo de su lista —
+         incluido el nacido de un reto, que ES su plan. */
+      const p = STU_PLANS.plans.find(x => x && x.active === true);
+      if (p) return p;
+    }
+    if (STU_CHAL.uid === uid && STU_CHAL.states) {
+      for (const k of Object.keys(STU_CHAL.states)) {
+        const st = STU_CHAL.states[k];
+        if (st && st.plan && (st.status === 'active' || st.status === 'hold')) return st.plan;
+      }
+    }
+    return null;
+  };
+  let plan = resolver();
+  if (!plan && !(STU_PLANS.uid === uid && Array.isArray(STU_PLANS.plans))) {
+    try { await loadStudentPlans(uid); } catch {}
+    try { if (!(STU_CHAL.uid === uid && STU_CHAL.states)) await loadStudentChal(uid); } catch {}
+    plan = resolver();
+  }
+  openPlanEditor(uid, plan || null);
+}
+/* 751 · PRECISIÓN DE RONALD (2026-12-15 13:42): los bloques
+   del plan y de retos YA NO viajan a esta pantalla — su
+   cuerpo son solo las tres puertas (stuPlanHubPaint). El
+   viaje (stuPlanHubRetravel, AUTH-565) se retira; los
+   bloques se quedan en su almacén de la ficha, con la
+   lógica de «solo lo activo» del punto 3 dentro de sus
+   pintores, por si la página vuelve a enseñarlos («después
+   vemos qué hacemos con esa página», en palabras de
+   Ronald). */
 function stuPlanHubOpen(uid) {
   const fl = $('stu-planhub-float'); if (!fl) return;
   const u = ((typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && STUDENTS_LAST.clients) || []).find(x => x.id === uid) || null;
   if (!u) return;   // la puerta solo existe sobre SUS alumnos
   if (STU_HUB && STU_HUB.uid !== uid) stuPlanHubClose();
-  if (!STU_HUB) STU_HUB = { uid, nodes: [], traveled: false };
+  if (!STU_HUB) STU_HUB = { uid };
   const ttl = $('stu-planhub-title'); if (ttl) ttl.textContent = t('reorg.hubTitle');
   const bk = $('stu-planhub-back'); if (bk) bk.onclick = () => stuPlanHubClose();
   /* 746: el «Cerrar» (✕) de la página sale de TODA la pila —
@@ -13948,15 +14041,12 @@ function stuPlanHubOpen(uid) {
   if (!(STU_PLANS.uid === uid && STU_PLANS.plans) && STU_PLANS.loadingFor !== uid) { try { loadStudentPlans(uid); } catch {} }
   if (!(STU_CHAL.uid === uid && STU_CHAL.states) && STU_CHAL.loadingFor !== uid) { try { loadStudentChal(uid); } catch {} }
   stuPlanHubPaint(uid);
-  stuPlanHubRetravel(uid);
   const body = $('stu-planhub-body'); if (body) body.scrollTop = 0;
 }
 function stuPlanHubClose() {
-  const S = STU_HUB;
+  /* 751: sin bloques viajeros que devolver — la página solo
+     pinta su fila y sus tres puertas; cerrar es ocultarla. */
   STU_HUB = null;
-  if (S) S.nodes.forEach(({ el, anchor }) => {
-    if (anchor && anchor.parentNode) { anchor.parentNode.insertBefore(el, anchor); anchor.remove(); }
-  });
   const fl = $('stu-planhub-float'); if (fl) fl.style.display = 'none';
   try { coverSync(); } catch {}
 }
@@ -13968,15 +14058,13 @@ function stuPlanHubSync(uid) {
   const fl = $('stu-planhub-float');
   if (fl && fl.style.display !== 'none') stuPlanHubPaint(uid);
 }
-/* Espejo de stuSheetReset para el repintado del detalle: los
-   bloques viajeros viejos se descartan con la pintura vieja y
-   la pantalla se oculta; renderStudentsBody la reabre sobre
-   los bloques nuevos cuando era de este mismo alumno (P3). */
+/* Espejo de stuSheetReset para el repintado del detalle: la
+   pintura vieja de la página se descarta y la pantalla se
+   oculta; renderStudentsBody la reabre y la repinta cuando
+   era de este mismo alumno (P3). */
 function stuPlanHubReset() {
   if (!STU_HUB) return;
   const host = $('stu-planhub-blocks'); if (host) host.innerHTML = '';
-  STU_HUB.nodes = [];
-  STU_HUB.traveled = false;
   const fl = $('stu-planhub-float'); if (fl) fl.style.display = 'none';
 }
 /* «Ver su semana»: el paseo por la semana de AUTH-577
@@ -17496,10 +17584,11 @@ function renderStudentsBody() {
   if (keepSheetKey && STUDENTS_DETAIL === du.id) {
     try { stuSheetOpen(keepSheetKey); const sh = $('stu-sheet'); if (sh) sh.scrollTop = keepSheetTop; } catch {}
   }
-  /* REORG-FICHA (P3): la pantalla del plan conservada recibe los
-     bloques nuevos y su tarjeta refrescada. */
+  /* REORG-FICHA (P3) + 751: la pantalla del plan conservada se
+     repinta (su fila y sus tres puertas) sobre el detalle
+     nuevo. */
   if (keepHubUid && STUDENTS_DETAIL === du.id) {
-    try { const fl = $('stu-planhub-float'); if (fl) fl.style.display = ''; stuPlanHubPaint(keepHubUid); stuPlanHubRetravel(keepHubUid); } catch {}
+    try { const fl = $('stu-planhub-float'); if (fl) fl.style.display = ''; stuPlanHubPaint(keepHubUid); } catch {}
   }
 }
 /* Barra de la vista: buscador + conmutador Lista/Rejilla en una
