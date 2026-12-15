@@ -2170,6 +2170,35 @@
     <div class="acts-body" id="stu-planhub-body"><div id="stu-planhub-top"></div><div id="stu-planhub-blocks"></div></div>
   </div>
 
+  <!-- AUTH-581 (P3) + 751 · PUNTO 3 DE LA CADENA DE 6: la
+       bandeja de propuestas y su respuesta viven ahora AQUÍ,
+       justo DESPUÉS de la pantalla «Plan de entrenamiento».
+       Nacieron antes de esa pantalla en el DOM (AUTH-581 las
+       dejó «justo antes de la respuesta: a z 49 las dos, el
+       empate se resuelve por orden de DOM»), y la pantalla —
+       también 49 y posterior — les ganaba el empate: el sistema
+       de coberturas la tomaba por tapa vigente e inertaba la
+       bandeja, que abría invisible e inalcanzable desde la
+       página (medido con toque real por la 751: su ✕ la tapaba
+       la ✕ de la propia página). Su botón vive hoy en la fila
+       de acciones de esta pantalla (751), así que las dos hojas
+       se mueven tras ella, conservando entre sí el orden de
+       siempre (la respuesta, que se abre DESDE la bandeja,
+       sigue tras ella y le gana su empate). Ninguna otra hoja
+       cambia de sitio ni de empate. -->
+  <div class="act-float act-sheet" id="stu-tray-float" style="display:none" role="dialog" aria-label="Review proposals">
+    <div class="act-sheet-head"><h2 class="act-sheet-title" id="stu-tray-title"></h2><button type="button" class="act-sheet-x" id="btn-stu-tray-close" aria-label="Close">✕</button></div>
+    <div id="stu-tray-body"></div>
+  </div>
+  <div class="pend-float pend-consult" id="treq-reply-float" style="display:none" role="dialog">
+    <div class="pend-head">
+      <h2><span data-i18n="treq.replyTitle">Reply and resolve</span></h2>
+      <button type="button" class="pend-close" id="treq-reply-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div id="treq-reply-body"></div>
+    <div class="p4-foot" id="treq-reply-foot" style="display:none"></div>
+  </div>
+
   <!-- PAQUETE 752 · «Editar hoy»: la página que abre la puerta
        «Editar hoy» de la pantalla «Plan de entrenamiento» — el
        registro de hoy del alumno en el editor de día (filas
