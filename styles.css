@@ -2423,6 +2423,20 @@ body.nav-lock.prog-page .sw-mini, body.nav-lock.train-page .sw-mini { visibility
    de la familia del cronómetro (.sw-fab), como toda la pila. */
 .share-fab { position: fixed; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 122px + 72px + 72px + 72px); z-index: 44; width: 58px; height: 58px; border-radius: 50%; border: 1.5px solid rgba(13,148,136,.55); background: rgba(255,255,255,.97); box-shadow: 0 8px 22px rgba(15,23,42,.20); display: flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit; color: #0f766e; padding: 0; }
 .share-fab-ico { width: 27px; height: 27px; display: block; }
+/* 743 · EL BOTÓN QR DE INVITACIÓN: la NUEVA CIMA de la pila de la
+   derecha (+360 sobre la base de la llamita; el disco de Ronbo
+   queda en su +288 de siempre, intacto). Mismo disco de la
+   familia (58×58, borde y sombra de la casa), en columna: el
+   glifo QR y debajo su rótulo «QR», para que se lea de un vistazo
+   que es el código para compartir. El paso con el disco es el
+   parejo de la pila (72): aire de 14, no tapa a nadie. En cada
+   estado de la sesión su bottom es el del disco + 72, con las
+   mismas líneas espejo de la familia (sess-on, píldora, barra,
+   move-open, move-listen), y cede con la pila entera cuando la
+   columna del entrenador vive (tfab-alerts), como sus hermanos. */
+.qr-fab { position: fixed; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 122px + 360px); z-index: 44; width: 58px; height: 58px; border-radius: 50%; border: 1.5px solid rgba(13,148,136,.55); background: rgba(255,255,255,.97); box-shadow: 0 8px 22px rgba(15,23,42,.20); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; font-family: inherit; color: #0f766e; padding: 0; }
+.qr-fab-ico { width: 23px; height: 23px; display: block; }
+.qr-fab-lab { font-size: 9.5px; font-weight: 800; letter-spacing: .1em; line-height: 1; margin-top: 2.5px; }
 .faq-panel { position: fixed; left: 0; right: 0; bottom: 0; top: 0; z-index: 49; background: #f6fbfb; border-radius: 0; box-shadow: 0 -12px 34px rgba(15,23,42,.25); padding: 12px 18px calc(120px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; box-sizing: border-box; }
 .faq-grip { width: 44px; height: 5px; border-radius: 3px; background: #c8dcd8; margin: 0 auto 12px; }
 .faq-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -2516,7 +2530,7 @@ body.nav-lock.prog-page .sw-mini, body.nav-lock.train-page .sw-mini { visibility
    flotantes (compartir, ayuda ❓ y la pastilla del cronómetro) para
    que nada tape la lista — el fallo de la captura de Ronald. === */
 .swap-sheet { position: fixed; left: 0; right: 0; bottom: 0; top: 0; z-index: 80; background: #fff; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px calc(120px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
-body.swap-sheet-open .share-fab, body.swap-sheet-open .help-fab, body.swap-sheet-open .sw-fab, body.swap-sheet-open .sw-mini { display: none !important; }
+body.swap-sheet-open .share-fab, body.swap-sheet-open .help-fab, body.swap-sheet-open .sw-fab, body.swap-sheet-open .qr-fab, body.swap-sheet-open .sw-mini { display: none !important; }
 /* Contención del gesto (2026-11-06): al llegar al final de una
    ventana, su scroll NO se transfiere a la página de detrás.
    .swap-sheet y las páginas del dock ya lo traían; esta regla lo
@@ -2998,7 +3012,7 @@ body.nav-lock { overflow: hidden; }
    y el gesto solo desplaza la ventana. Al cerrar la última
    ventana, app.js quita la clase y restaura la posición. */
 body.scroll-lock { position: fixed; left: 0; right: 0; width: 100%; overflow: hidden; overscroll-behavior: none; }
-body.nav-lock .sw-fab, body.nav-lock .help-fab, body.nav-lock .share-fab, body.nav-lock #act-flame { visibility: hidden; }
+body.nav-lock .sw-fab, body.nav-lock .help-fab, body.nav-lock .share-fab, body.nav-lock .qr-fab, body.nav-lock #act-flame { visibility: hidden; }
 .nav-page-title { font-size: 17px; font-weight: 800; color: #1f2a44; margin: 0 0 12px; }
 /* (AUTH-339) Las reglas de la sub-pestaña Fotos|Medidas se retiran
    con su mecanismo: los grupos viven en la vista de Composición. */
@@ -3606,6 +3620,7 @@ body.swap-sheet-open #smsg-bubble { display: none !important; }
 body.nav-lock.prog-page .share-fab,
 body.nav-lock.prog-page .help-fab,
 body.nav-lock.prog-page .sw-fab,
+body.nav-lock.prog-page .qr-fab,
 body.nav-lock.prog-page #act-flame { visibility: visible; }
 
 /* ============ ANCHO COMPLETO EN PROGRESO (AUTH-419; DECISIÓN D) =====   Decisión de Ronald, 2026-11-11 20:46 CST: «Quitar la guarda —
@@ -6018,7 +6033,7 @@ body.swap-sheet-open .asst-fab { display: none !important; }
    Entrenamiento). A los demás, coverApply les pone la clase fab-bg
    y se retiran con el fondo, en vez de quedar flotando muertos
    sobre la cubierta. Sin tapa, la clase desaparece y todos vuelven. */
-#btn-asst-fab.fab-bg, #btn-share-fab.fab-bg, #btn-help.fab-bg, #btn-stopwatch.fab-bg, #act-flame.fab-bg, #sw-mini.fab-bg { visibility: hidden; }
+#btn-asst-fab.fab-bg, #btn-share-fab.fab-bg, #btn-help.fab-bg, #btn-stopwatch.fab-bg, #btn-qr-fab.fab-bg, #act-flame.fab-bg, #sw-mini.fab-bg { visibility: hidden; }
 
 /* AUTH-2026-11-09-339 («Progreso en cuatro cuadros»): los bloques
    reubicados dentro de la hoja #mp-hist respiran bajo el historial
@@ -7292,6 +7307,7 @@ body.sess-on .help-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px +
 body.sess-on .share-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 72px + 76px + 44px); }
 /* AUTH-736: la cima de la pila también sube — el disco de Ronbo cierra la pila en su sitio (la base del estado + 288, como en base); sin esta línea el disco se quedaba en su bottom de siempre y la pila subida lo tapaba / él tapaba la pila. */
 body.sess-on .asst-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 288px + 76px + 44px); }
+body.sess-on .qr-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 360px + 76px + 44px); }   /* 743: la nueva cima (la base del estado + 360, el disco + 72) */
 body.sess-on #pend-back-chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 278px + 76px + 44px); }
 
 /* ═══ AUTH-464 · EL PANEL AZUL EN TRES ESTADOS: los resguardos
@@ -7312,6 +7328,7 @@ body.sess-on.sess-view-pill .sw-fab { bottom: calc(env(safe-area-inset-bottom, 0
 body.sess-on.sess-view-pill .help-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 76px); }
 body.sess-on.sess-view-pill .share-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 72px + 76px); }
 body.sess-on.sess-view-pill .asst-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 288px + 76px); }   /* AUTH-736: la cima (base del estado + 288) */
+body.sess-on.sess-view-pill .qr-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 360px + 76px); }   /* 743: la nueva cima (base del estado + 360) */
 body.sess-on.sess-view-pill #pend-back-chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 278px + 76px); }
 body.sess-on.sess-view-bar .foot { padding-bottom: 240px; }
 body.sess-on.sess-view-bar #train-content.nav-page-on, body.sess-on.sess-view-bar #progress-content.nav-page-on { padding-bottom: 236px; }
@@ -7320,6 +7337,7 @@ body.sess-on.sess-view-bar .sw-fab { bottom: calc(env(safe-area-inset-bottom, 0p
 body.sess-on.sess-view-bar .help-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 154px + 72px + 72px + 76px); }
 body.sess-on.sess-view-bar .share-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 154px + 72px + 72px + 72px + 76px); }
 body.sess-on.sess-view-bar .asst-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 154px + 288px + 76px); }   /* AUTH-736: la cima (base del estado + 288) */
+body.sess-on.sess-view-bar .qr-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 154px + 360px + 76px); }   /* 743: la nueva cima (base del estado + 360) */
 body.sess-on.sess-view-bar #pend-back-chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 160px + 76px); }
 
 /* AUTH-464 · LAS PUERTAS DE LA PÍLDORA: 44 px en la esquina
@@ -7587,6 +7605,7 @@ body.sess-on.move-open .sw-fab { bottom: calc(env(safe-area-inset-bottom, 0px) +
 body.sess-on.move-open .help-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 76px + 257px); }
 body.sess-on.move-open .share-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 72px + 76px + 257px); }
 body.sess-on.move-open .asst-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 288px + 76px + 257px); }   /* AUTH-736: la cima (base del estado + 288) */
+body.sess-on.move-open .qr-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 360px + 76px + 257px); }   /* 743: la nueva cima (base del estado + 360) */
 body.sess-on.move-open #pend-back-chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 278px + 76px + 257px); }
 /* Resguardos ESCUCHANDO (+130; la principal va comprimida) — después de move-open */
 body.sess-on.move-listen .foot { padding-bottom: 488px; }
@@ -7596,6 +7615,7 @@ body.sess-on.move-listen .sw-fab { bottom: calc(env(safe-area-inset-bottom, 0px)
 body.sess-on.move-listen .help-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 76px + 130px); }
 body.sess-on.move-listen .share-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 72px + 72px + 72px + 76px + 130px); }
 body.sess-on.move-listen .asst-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 288px + 76px + 130px); }   /* AUTH-736: la cima (base del estado + 288) */
+body.sess-on.move-listen .qr-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px + 360px + 76px + 130px); }   /* 743: la nueva cima (base del estado + 360) */
 body.sess-on.move-listen #pend-back-chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 278px + 76px + 130px); }
 
 /* ═══ CAMPO «AGARRE» (AUTH-2026-11-13-445) ═══
@@ -9361,7 +9381,7 @@ select.big-input { appearance: none; -webkit-appearance: none; padding-right: 42
    de siempre (llamita, cronómetro, ayuda, compartir) cede su
    sitio a la columna — visibility, el patrón de nav-lock: no se
    mueve ni una posición y todo vuelve al despejarse los avisos. */
-body.tfab-alerts .share-fab, body.tfab-alerts .help-fab, body.tfab-alerts .sw-fab, body.tfab-alerts #act-flame { visibility: hidden; }
+body.tfab-alerts .share-fab, body.tfab-alerts .help-fab, body.tfab-alerts .sw-fab, body.tfab-alerts .qr-fab, body.tfab-alerts #act-flame { visibility: hidden; }
 /* AUTH-738: espejo de la cesión para la página de Progreso — la
    excepción de AUTH-129 (body.nav-lock.prog-page …, de mayor
    especificidad que la regla de la cesión) volvía VISIBLE la pila
@@ -9370,7 +9390,7 @@ body.tfab-alerts .share-fab, body.tfab-alerts .help-fab, body.tfab-alerts .sw-fa
    Ronald, 2026-12-14 21:02 CST). Con la cesión activa, manda la
    cesión también sobre esa página; sin cesión, la excepción de
    la 129 sigue tal cual. */
-body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-alerts .help-fab, body.nav-lock.prog-page.tfab-alerts .sw-fab, body.nav-lock.prog-page.tfab-alerts #act-flame { visibility: hidden; }
+body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-alerts .help-fab, body.nav-lock.prog-page.tfab-alerts .sw-fab, body.nav-lock.prog-page.tfab-alerts .qr-fab, body.nav-lock.prog-page.tfab-alerts #act-flame { visibility: hidden; }
 
 /* PAQUETE 716: verificación por WhatsApp en el registro — la fila
    del número (código de país + número) y la fila del código. */

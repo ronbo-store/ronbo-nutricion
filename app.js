@@ -12359,7 +12359,7 @@ function tfabYieldStack(on) {
 function tfabStackPresent() {
   const b = document.body;
   if (b.classList.contains('nav-lock') && !b.classList.contains('prog-page') && !b.classList.contains('train-page')) return false;
-  for (const id of ['btn-share-fab', 'btn-help', 'btn-stopwatch', 'act-flame']) {
+  for (const id of ['btn-share-fab', 'btn-help', 'btn-stopwatch', 'act-flame', 'btn-qr-fab']) {
     const el = document.getElementById(id);
     if (!el || el.classList.contains('fab-bg')) continue;
     try { if (window.getComputedStyle(el).display !== 'none' && el.getClientRects().length) return true; } catch {}
@@ -32643,14 +32643,14 @@ function coverApply(cover) { // (re)aplica los inert para la tapa dada
   coverClearInerts();
   COVER_NOW = cover;
   COVER_ALIVE = new Set();
-  if (!cover) { for (const id of ['btn-share-fab', 'btn-help', 'btn-stopwatch', 'act-flame', 'btn-asst-fab', 'sw-mini']) { const el = document.getElementById(id); if (el) el.classList.remove('fab-bg'); } return; }
+  if (!cover) { for (const id of ['btn-share-fab', 'btn-help', 'btn-stopwatch', 'act-flame', 'btn-asst-fab', 'btn-qr-fab', 'sw-mini']) { const el = document.getElementById(id); if (el) el.classList.remove('fab-bg'); } return; }
   /* AUTH-2026-11-01-129: bajo la página de Progreso — y solo bajo
      ella — la pila de 4 discos flotantes de Inicio también sigue
      viva, con el mismo criterio con que el dock sigue vivo bajo
      página o lámina: es la vía de compartir / ayuda / cronómetro /
      llamita de esa página. Bajo cualquier otra tapa (Entrenamiento,
      láminas, modales) los discos quedan inertes, como hasta hoy. */
-  if (cover.id === 'progress-content') for (const id of ['btn-share-fab', 'btn-help', 'btn-stopwatch', 'act-flame', 'btn-asst-fab']) { const el = document.getElementById(id); if (el) COVER_ALIVE.add(el); }
+  if (cover.id === 'progress-content') for (const id of ['btn-share-fab', 'btn-help', 'btn-stopwatch', 'act-flame', 'btn-asst-fab', 'btn-qr-fab']) { const el = document.getElementById(id); if (el) COVER_ALIVE.add(el); }
   /* LA MASCOTA EN TODAS PARTES (orden de Ronald, 2026-11-09): bajo
      la página de Entrenamiento sigue vivo SOLO el disco de la
      mascota — es la puerta del Coach Virtual y Ronald la quiere en
@@ -32681,7 +32681,7 @@ function coverApply(cover) { // (re)aplica los inert para la tapa dada
      actúan sobre la propia hoja); los demás se retiran con el
      fondo (clase fab-bg) en vez de quedar flotando muertos sobre
      la cubierta. */
-  for (const id of ['btn-share-fab', 'btn-help', 'btn-stopwatch', 'act-flame', 'btn-asst-fab', 'sw-mini']) { const el = document.getElementById(id); if (el) el.classList.toggle('fab-bg', !COVER_ALIVE.has(el)); }
+  for (const id of ['btn-share-fab', 'btn-help', 'btn-stopwatch', 'act-flame', 'btn-asst-fab', 'btn-qr-fab', 'sw-mini']) { const el = document.getElementById(id); if (el) el.classList.toggle('fab-bg', !COVER_ALIVE.has(el)); }
   const dock = document.querySelector('.actions-dock');
   coverWalk(document.body, cover, coverIsSoft(cover) ? dock : null);
   try { tfabSync(); } catch {} // AUTH-738: la tapa cambió qué discos viven (fab-bg) → la columna de AUTH-708 se re-mide en el mismo latido; bajo «Mi progreso» la pila vive entera y la cesión tiene que llegar con la página, no quedarse con la medida anterior
@@ -87165,7 +87165,7 @@ function renderFaqPanel() {
 }
 function faqOpenPanel() { FAQ_IS_OPEN = true; renderFaqPanel(); const bd = $('faq-backdrop'); if (bd) bd.style.display = ''; const p = $('faq-panel'); if (p) p.style.display = ''; }
 function faqClosePanel() { FAQ_IS_OPEN = false; const bd = $('faq-backdrop'); if (bd) bd.style.display = 'none'; const p = $('faq-panel'); if (p) p.style.display = 'none'; try { coverSync(); } catch {} }
-function helpFabSync(tabName) { const f = $('btn-help'); if (f) f.style.display = (tabName === 'track') ? '' : 'none'; const s = $('btn-share-fab'); if (s) s.style.display = (tabName === 'track') ? '' : 'none'; try { tfabSync(); } catch {} /* AUTH-738: este latido cambia la visibilidad de la pila → la columna de AUTH-708 se re-mide en el mismo latido (antes la cesión se quedaba con la medida vieja y la columna se montaba sobre la pila al volver a Inicio) */ }
+function helpFabSync(tabName) { const f = $('btn-help'); if (f) f.style.display = (tabName === 'track') ? '' : 'none'; const s = $('btn-share-fab'); if (s) s.style.display = (tabName === 'track') ? '' : 'none'; const q = $('btn-qr-fab'); if (q) q.style.display = (tabName === 'track') ? '' : 'none'; /* 743: el botón QR de invitación vive y muere con la pila — solo en Inicio, en espejo de compartir */ try { tfabSync(); } catch {} /* AUTH-738: este latido cambia la visibilidad de la pila → la columna de AUTH-708 se re-mide en el mismo latido (antes la cesión se quedaba con la medida vieja y la columna se montaba sobre la pila al volver a Inicio) */ }
 /* Cronómetro SOLO en Inicio (decisión de Ronald, correo
    2026-10-28 22:11 CDT): el botón flotante se muestra únicamente
    con la pestaña «Mi registro» (Inicio) activa, para todo usuario
@@ -87854,7 +87854,7 @@ function swMiniPark(mini) {
   for (let pass = 0; pass < 4; pass++) {
     const r = mini.getBoundingClientRect();
     let raised = false;
-    for (const id of ['act-flame', 'btn-asst-fab', 'btn-help', 'btn-share-fab', 'trainer-fab-col']) {   /* AUTH-738: la columna de AUTH-708 también es un disco vivo de la columna flotante — la pieza no se estaciona sobre sus botones */
+    for (const id of ['act-flame', 'btn-asst-fab', 'btn-help', 'btn-share-fab', 'btn-qr-fab', 'trainer-fab-col']) {   /* AUTH-738: la columna de AUTH-708 también es un disco vivo de la columna flotante — la pieza no se estaciona sobre sus botones · 743: el botón QR es la nueva cima de la pila — la pieza tampoco se estaciona sobre él */
       const s = document.getElementById(id);
       if (!s) continue;
       const cs = getComputedStyle(s);
@@ -91336,6 +91336,23 @@ function chalQrOpen(chalxKey) {
   fl.style.display = '';
 }
 function chalQrClose() { const fl = $('chalqr-float'); if (fl) fl.style.display = 'none'; }
+/* ── 743 · EL QR DE INVITACIÓN EN SU BOTÓN (orden y maqueta
+   aprobada por Ronald, llamada de voz 2026-12-15): la tarjeta
+   grande del QR de registro sale del Inicio (paquete hermano) y
+   el código vive en el botón QR de la columna flotante
+   (#btn-qr-fab, la nueva cima de la pila). Al tocarlo se abre su
+   pantalla propia #qrreg-float — con su «Volver» visible, la
+   regla de navegación de la casa — que muestra EXACTAMENTE lo
+   que mostraba la tarjeta: el mismo código
+   (assets/qr-registro.png → https://fit.ronbo.store/?registro=1),
+   la misma línea de invitación (qrreg.invite) y la misma
+   dirección en texto. El contenido es fijo y vive en el HTML;
+   aquí solo se abre y se cierra, en espejo de chalQrOpen/
+   chalQrClose. ── */
+function qrRegOpen() { const fl = $('qrreg-float'); if (fl) fl.style.display = ''; }
+function qrRegClose() { const fl = $('qrreg-float'); if (fl) fl.style.display = 'none'; }
+{ const b = $('btn-qr-fab'); if (b) b.addEventListener('click', () => qrRegOpen()); }
+{ const b = $('qrreg-back'); if (b) b.addEventListener('click', () => qrRegClose()); }
 /* ── PAQUETE 699: el número de personas ACTIVAS de cada reto,
    solo para el administrador, en su línea plegada. El conteo lo
    hace el servidor (getCountFromServer sobre training_plans con
