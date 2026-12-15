@@ -38897,8 +38897,9 @@ function grpSharedWarm(day, g) {
    nunca sobre un día cerrado (el modo 'edit' ya excluye el día
    cerrado; aquí manda el estado vivo de ESE día: cronómetro en
    marcha para este plan, flujo abierto/pausado/cerrando de
-   algún ejercicio del día, o marcas de trabajo ya hechas —
-   series con datos o ejercicio marcado hecho). Encender una
+   algún ejercicio del día, o trabajo ya marcado — series con
+   la marca hecha de la casa (dot) o ejercicio marcado hecho;
+   la propuesta de la 702 no cuenta como marca). Encender una
    aproximación NO es empezar la sesión: no bloquea. */
 function grpDayGuard(plan, di) {
   if (!plan || !plan.id) return false;
@@ -38913,7 +38914,10 @@ function grpDayGuard(plan, di) {
     if (!k.startsWith(pre)) continue;
     const c = TRAIN_CHECKS[k]; if (!c) continue;
     if (c.done === true) return false;
-    if (Array.isArray(c.sets) && c.sets.some(s => s && ((s.repsDone != null && s.repsDone !== '') || (s.loadVal != null && s.loadVal !== '')))) return false;
+    /* La marca HECHA de la casa (sessSetDone: dot y no pend):
+       la propuesta de la última vez (702) trae valores pero NO
+       está marcada — no es sesión empezada y no bloquea. */
+    if (typeof sessSetsFrontier === 'function' && sessSetsFrontier(c) > 0) return false;
   }
   return true;
 }
