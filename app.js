@@ -13438,7 +13438,12 @@ async function loadStuDay(uid, u) {
     Object.values(byDate).forEach(tt => { tt.fib = Math.round(tt.fib * 10) / 10; });
     state.totals = byDate;
   } catch {}
-  try { const plans = await fetchPlans(uid); state.plan = (plans || []).find(p => p.active === true) || null; } catch {}
+  /* 749 · HUB RÁPIDO: el plan activo sale de la caché de planes
+     de la ficha si ya aterrizó para este alumno (la misma lectura
+     de fetchPlans, recién hecha en esta misma apertura); si no,
+     fetchPlans la pide — y su deduplicación en vuelo la comparte
+     con las demás cargas de la ficha en vez de duplicarla. */
+  try { const plans = (typeof STU_PLANS !== 'undefined' && STU_PLANS && STU_PLANS.uid === uid && STU_PLANS.plans) ? STU_PLANS.plans : await fetchPlans(uid); state.plan = (plans || []).find(p => p.active === true) || null; } catch {}
   try {
     const cs = await getDoc(doc(db, 'nutrition_progress', uid + '_pendconfig'));
     state.cfg = cs.exists() ? Object.assign(pendDefaults(), cs.data()) : { activated: false };
@@ -13886,6 +13891,17 @@ function stuPlanHubOpen(uid) {
   const hx = $('stu-planhub-x'); if (hx) hx.onclick = () => { stuPlanHubClose(); studentsCloseDetail(); };
   fl.style.display = '';
   try { coverSync(); } catch {}
+  /* 749 · HUB RÁPIDO: la pantalla no se queda esperando a que
+     la cadena de la ficha le traiga los datos por su cuenta: si
+     los planes o los estados de retos de ESTE alumno aún no
+     aterrizaron ni están en vuelo, la pantalla dispara ella
+     misma las cargas de siempre — las mismas de la ficha, con
+     su caché y su candado: si ya están en vuelo o en caché la
+     llamada no lee nada nuevo (el plan activo se pinta primero,
+     en cuanto aterriza, y cada bloque marca su propio
+     «Cargando» mientras tanto; la página nunca se bloquea). */
+  if (!(STU_PLANS.uid === uid && STU_PLANS.plans) && STU_PLANS.loadingFor !== uid) { try { loadStudentPlans(uid); } catch {} }
+  if (!(STU_CHAL.uid === uid && STU_CHAL.states) && STU_CHAL.loadingFor !== uid) { try { loadStudentChal(uid); } catch {} }
   stuPlanHubPaint(uid);
   stuPlanHubRetravel(uid);
   const body = $('stu-planhub-body'); if (body) body.scrollTop = 0;
@@ -14682,18 +14698,32 @@ async function loadStudentChal(uid) {
   /* 642 · D7: el registro y la carga se amplían a los retos
      cubiertos por los logros (lista hermana achStuVigentesList);
      chalVigentesList y el flujo de asignar quedan intactos. */
-  for (const v of achStuVigentesList()) {
+  /* 749 · HUB RÁPIDO: los seis estados se calculan A LA VEZ y
+     comparten LOS MISMOS planes ya cargados (el plansPre de
+     AUTH-559, extendido a los cinco estados hermanos): antes
+     corrían en cadena y cada uno volvía a leer los planes
+     enteros — cinco lecturas idénticas en serie tras la del
+     propio bloque, la cadena larga que la página del plan
+     heredaba. Si los planes aún no aterrizaron (plans null),
+     cada estado pide los suyos y la deduplicación en vuelo de
+     fetchPlans los funde en una sola lectura de red. El fallo
+     de un estado sigue cayendo a su «none», como siempre. */
+  await Promise.all(achStuVigentesList().map(v => (async () => {
     try {
       if (v.kind === 'plan21') states.plan21 = await chalPlan21State(uid, plans);
-      else if (v.kind === 'gluteo') states.gluteo = await gfStateOf(uid);
-      else if (v.kind === 'gluteocasa') states.gluteocasa = await ghStateOf(uid);
-      else if (v.kind === 'lumbar14') states.lumbar14 = await lbStateOf(uid);
-      else if (v.kind === 'flexibilidad') states.flexibilidad = await fxStateOf(uid);
-      else if (v.kind === 'prog22') states.prog22 = await prog22StateOf(uid);
+      else if (v.kind === 'gluteo') states.gluteo = await gfStateOf(uid, plans);
+      else if (v.kind === 'gluteocasa') states.gluteocasa = await ghStateOf(uid, plans);
+      else if (v.kind === 'lumbar14') states.lumbar14 = await lbStateOf(uid, plans);
+      else if (v.kind === 'flexibilidad') states.flexibilidad = await fxStateOf(uid, plans);
+      else if (v.kind === 'prog22') states.prog22 = await prog22StateOf(uid, plans);
     } catch { states[v.kind] = { state: 'none', plan: null, dayIx: 0 }; }
-  }
+  })()));
   let achLogs = null;
-  try { achLogs = await fetchLogs(uid); } catch {}
+  /* 749: los registros de los hitos salen de la carga del bloque
+     de entrenamiento si ya aterrizó (STU_TRAIN, la misma lectura
+     de fetchLogs); si no, fetchLogs comparte su lectura en vuelo
+     en vez de duplicarla. */
+  try { achLogs = (typeof STU_TRAIN !== 'undefined' && STU_TRAIN && STU_TRAIN.uid === uid && STU_TRAIN.logs) ? STU_TRAIN.logs : await fetchLogs(uid); } catch {}
   STU_CHAL = { uid, states, loadingFor: null, achLogs };
   if (STUDENTS_DETAIL !== uid) return;
   const blk = document.querySelector('#stu-chal-block');
@@ -34837,7 +34867,30 @@ function mondayISO(iso) {
   d.setDate(d.getDate() - dow);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
+/* 749 · HUB RÁPIDO (punto 1 del diagnóstico 2026-12-15): las
+   lecturas calientes de la ficha (los planes y los registros de
+   UN alumno) se deduplican EN VUELO — si la misma lectura ya
+   está corriendo para ese alumno, quien llega comparte su
+   promesa en vez de disparar otra petición idéntica. La entrada
+   se suelta al aterrizar: NO hay caché de resultados y toda
+   lectura ya aterrizada se vuelve a pedir fresca, como siempre.
+   En la apertura de la ficha, fetchPlans se disparaba hasta 9
+   veces y fetchLogs hasta 3 en la misma ventana (la cadena de
+   cargas que la página «Plan de entrenamiento» heredaba entera);
+   con la deduplicación, la ventana comparte UNA lectura de red
+   por colección y alumno. */
+const STU_FETCH_INFLIGHT = {};
+function stuFetchDedupe(key, fn) {
+  const prev = STU_FETCH_INFLIGHT[key];
+  if (prev) return prev;
+  const p = (async () => { try { return await fn(); } finally { if (STU_FETCH_INFLIGHT[key] === p) delete STU_FETCH_INFLIGHT[key]; } })();
+  STU_FETCH_INFLIGHT[key] = p;
+  return p;
+}
 async function fetchPlans(clientUid) {
+  return stuFetchDedupe('plans|' + clientUid, () => fetchPlansRead(clientUid));
+}
+async function fetchPlansRead(clientUid) {
   const out = [];
   try {
     const snap = await getDocs(query(collection(db, 'training_plans'), where('clientUid', '==', clientUid)));
@@ -34888,6 +34941,9 @@ function histCutoffISO() {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 async function fetchLogs(clientUid) {
+  return stuFetchDedupe('logs|' + clientUid, () => fetchLogsRead(clientUid));
+}
+async function fetchLogsRead(clientUid) {
   const out = [];
   try {
     const snap = await getDocs(query(collection(db, 'training_logs'), where('clientUid', '==', clientUid), where('date', '>=', histCutoffISO())));
@@ -60635,9 +60691,12 @@ async function prog22Activate(planId, uid) {
    con plan → su momento; sin plan → elegible si su Reto
    terminó o termina en ≤7 días (planEndInfo, la definición
    única); si no, la puerta queda fantasma. */
-async function prog22StateOf(uid) {
-  let plans = [];
-  try { plans = await fetchPlans(uid); } catch {}
+async function prog22StateOf(uid, plansPre) {
+  /* 749: plansPre = los planes ya cargados por otra superficie
+     (el patrón de AUTH-559 en chalPlan21State); sin él, la
+     lectura de siempre. */
+  let plans = plansPre || [];
+  if (!plansPre) { try { plans = await fetchPlans(uid); } catch {} }
   const p22s = plans.filter(p => p && p.genSource && p.genSource.kind === 'prog22');
   if (p22s.length) {
     p22s.sort((a, b) => String(b.startsAt || '').localeCompare(String(a.startsAt || '')));
@@ -61351,9 +61410,10 @@ async function gfActivate(planId, uid) {
     try { await setDoc(doc(db, 'training_plans', o.id), { active: false, updatedAt: serverTimestamp() }, { merge: true }); } catch {}
   }
 }
-async function gfStateOf(uid) {
-  let plans = [];
-  try { plans = await fetchPlans(uid); } catch {}
+async function gfStateOf(uid, plansPre) {
+  /* 749: plansPre, como en chalPlan21State (AUTH-559). */
+  let plans = plansPre || [];
+  if (!plansPre) { try { plans = await fetchPlans(uid); } catch {} }
   const mine = plans.filter(p => p && p.genSource && p.genSource.kind === 'gluteo');
   const today = todayISO();
   for (const p of mine) {
@@ -61708,9 +61768,10 @@ async function ghActivate(planId, uid) {
     try { await setDoc(doc(db, 'training_plans', o.id), { active: false, updatedAt: serverTimestamp() }, { merge: true }); } catch {}
   }
 }
-async function ghStateOf(uid) {
-  let plans = [];
-  try { plans = await fetchPlans(uid); } catch {}
+async function ghStateOf(uid, plansPre) {
+  /* 749: plansPre, como en chalPlan21State (AUTH-559). */
+  let plans = plansPre || [];
+  if (!plansPre) { try { plans = await fetchPlans(uid); } catch {} }
   const mine = plans.filter(p => p && p.genSource && p.genSource.kind === 'gluteocasa');
   const today = todayISO();
   for (const p of mine) {
@@ -62096,9 +62157,10 @@ async function lbActivate(planId, uid) {
     try { await setDoc(doc(db, 'training_plans', o.id), { active: false, updatedAt: serverTimestamp() }, { merge: true }); } catch {}
   }
 }
-async function lbStateOf(uid) {
-  let plans = [];
-  try { plans = await fetchPlans(uid); } catch {}
+async function lbStateOf(uid, plansPre) {
+  /* 749: plansPre, como en chalPlan21State (AUTH-559). */
+  let plans = plansPre || [];
+  if (!plansPre) { try { plans = await fetchPlans(uid); } catch {} }
   const mine = plans.filter(p => p && p.genSource && p.genSource.kind === 'lumbar14');
   const today = todayISO();
   for (const p of mine) {
@@ -62479,9 +62541,10 @@ async function fxActivate(planId, uid) {
     try { await setDoc(doc(db, 'training_plans', o.id), { active: false, updatedAt: serverTimestamp() }, { merge: true }); } catch {}
   }
 }
-async function fxStateOf(uid) {
-  let plans = [];
-  try { plans = await fetchPlans(uid); } catch {}
+async function fxStateOf(uid, plansPre) {
+  /* 749: plansPre, como en chalPlan21State (AUTH-559). */
+  let plans = plansPre || [];
+  if (!plansPre) { try { plans = await fetchPlans(uid); } catch {} }
   const mine = plans.filter(p => p && p.genSource && p.genSource.kind === 'flexibilidad');
   const today = todayISO();
   for (const p of mine) {
