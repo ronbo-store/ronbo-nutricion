@@ -75651,7 +75651,6 @@ function switchTab(name) {
   try { asstFabSync(name); } catch {}
   try { goalsCardSync(name); } catch {}
   try { weightCardSync(name); } catch {}
-  try { qrRegCardSync(name); } catch {}
   const __navY = NAV_PILL_SCROLL[name];
   if (typeof __navY === 'number' && __navY > 0) { try { window.scrollTo(0, __navY); } catch {} }
   /* AUTH-595: al salir de «Mi perfil», sus pantallas propias se
@@ -77249,18 +77248,10 @@ function weightChartSVG(data) {
    plegado en cada arranque, como los demás pliegues de la
    casa (AUTH-452). */
 function weightCardSync(tabName) { const c = $('weight-log-line'); if (c) c.style.display = (tabName === 'track') ? '' : 'none'; }
-/* QR-REGISTRO (orden de Ronald 2026-12-04): el bloque del código
-   QR de registro (#qrreg-card) vive en el flujo común de
-   #app-view, junto a la tarjeta de metas y la línea de peso, y
-   como ellas se muestra SOLO en Inicio — pero, a diferencia de
-   los bloques que nacen plegados, este nace DESPLEGADO y
-   permanece visible: es orden expresa de Ronald («visible
-   permanentemente en el home para todos») y prima sobre la
-   regla de la casa de nacer plegado. No lleva estado ni se
-   pliega: es una imagen servida de la app (assets/qr-registro.png,
-   que codifica https://fit.ronbo.store/?registro=1) con su línea
-   de invitación a MOSTRARLO a otra persona. */
-function qrRegCardSync(tabName) { const c = $('qrreg-card'); if (c) c.style.display = (tabName === 'track') ? '' : 'none'; }
+/* QR-REGISTRO: la tarjeta grande del QR salió del Inicio
+   (745, orden de Ronald 2026-12-15). El código de invitación
+   vive en el botón de la columna flotante y su pantalla
+   (743: qrRegOpen/qrRegClose). */
 let MPW_OPEN = false;
 /* AUTH-569 (programa «Plegar todo» nº 7): en Medidas, la gráfica y la
    tabla completa de pesajes viven tras la línea «Historial completo»;
