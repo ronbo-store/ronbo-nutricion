@@ -13525,7 +13525,7 @@ function stuPlanRowsHTML(plans) {
   const act = plans.filter(p => p && p.active === true);
   const ina = plans.filter(p => !(p && p.active === true));
   return (act.length ? stuPlanCardHTML(act[0])
-      + `<div class="plan-card-hint" data-plan-hint>${esc(t('students.planTapDays'))}</div>`
+      + `<button type="button" class="plan-card-hint" data-plan-hint data-plan-days-toggle="1" aria-expanded="false">${esc(t('students.planTapDays'))}</button>`
       + `<div data-stu-days-host style="display:none">${stuPlanDaysHTML(act[0])}</div>` : '')
     + (act.length > 1 ? planRowsHTML(act.slice(1)) : '')
     + (ina.length ? stuPlansInactiveFoldHTML(ina) : '');
@@ -13544,11 +13544,28 @@ function stuPlansWireCurrent(uid) {
      sus días (el toque en su «⋮» abre la hoja de acciones y NO
      alterna — la guarda viaja con el manejador), y las puertas
      «Progreso» y «Revisar propuestas» con el contador. */
+  /* 750 · EDITAR EN 2 TOQUES (punto 2 del diagnóstico
+     2026-12-15): el toque de la tarjeta SOLO desplegaba los
+     días — un toque perdido, porque quien toca la tarjeta
+     viene a EDITAR el plan. Desde este paquete, la tarjeta y
+     su botón «Editar» visible abren el editor (el mismo
+     openPlanEditor del «Editar» de la hoja ⋮, que la conserva
+     con sus demás acciones), y el despliegue de los días se
+     muda a su pista, que ahora es el botón que alterna
+     (stuPlanCardToggle, el de siempre). Las guardas de la
+     tarjeta dejan pasar el «⋮» y el propio «Editar» sin
+     duplicar la apertura. */
   const card = blk.querySelector('[data-plan-card]');
   if (card && !card.dataset.wired) {
     card.dataset.wired = '1';
-    card.onclick = e => { if (e.target.closest('[data-plan-menu]')) return; stuPlanCardToggle(blk); };
-    card.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === card) { e.preventDefault(); stuPlanCardToggle(blk); } };
+    const openCardEditor = () => { const p = (STU_PLANS.plans || []).find(x => x.id === card.dataset.planCard); if (p) openPlanEditor(uid, p); };
+    card.onclick = e => { if (e.target.closest('[data-plan-menu], [data-plan-edit]')) return; openCardEditor(); };
+    card.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === card) { e.preventDefault(); openCardEditor(); } };
+  }
+  const daysBtn = blk.querySelector('[data-plan-days-toggle]');
+  if (daysBtn && !daysBtn.dataset.wired) {
+    daysBtn.dataset.wired = '1';
+    daysBtn.onclick = () => stuPlanCardToggle(blk);
   }
   const rb = blk.querySelector('[data-plan-review]');
   if (rb) rb.onclick = () => stuTrayOpen(uid);
@@ -13618,10 +13635,11 @@ function stuPlanCardHTML(p) {
   const dates = [];
   if (p.startsAt) dates.push(`<div><b>${esc(t('train.dates.start'))}:</b> ${esc(dateName(String(p.startsAt).slice(0, 10)))}</div>`);
   if (p.endsAt) dates.push(`<div><b>${esc(t('students.planEndLabel'))}:</b> ${esc(dateName(String(p.endsAt).slice(0, 10)))}</div>`);
-  return `<div class="plan-row-c plan-card" data-plan-card="${esc(p.id)}" role="button" tabindex="0" aria-expanded="false"><div class="plan-row-c-main"><b>${esc(p.title || '')}</b> <span class="ok-badge">${t('train.activeBadge')}</span>${planIsExpired(p) ? ` <span class="exp-badge">${t('train.dates.expired')}</span>` : ''}<br><span class="muted">${t('train.daysCount', { n: nd })} · ${t('train.exCount', { n: ne })}</span>${dates.length ? `<div class="plan-card-dates">${dates.join('')}</div>` : `<div class="plan-card-dates"><div>${esc(t('train.dates.none'))}</div></div>`}${tp ? `<div class="plan-card-prog"><div class="plan-card-prog-top"><b>${esc(t('students.planProgressLine'))}</b><span>${esc(t('students.planDayOf', { x: tp.x, n: tp.n }))}</span></div><div class="plan-card-bar"><i style="width:${tp.pct}%"></i></div></div>` : ''}</div><button type="button" class="plan-dots" data-plan-menu="${p.id}" aria-label="${esc(t('train.planMenu'))}">⋮</button></div><div class="plan-history" id="ph-${p.id}" style="display:none"></div>`;
+  return `<div class="plan-row-c plan-card" data-plan-card="${esc(p.id)}" role="button" tabindex="0" aria-expanded="false"><div class="plan-row-c-main"><b>${esc(p.title || '')}</b> <span class="ok-badge">${t('train.activeBadge')}</span>${planIsExpired(p) ? ` <span class="exp-badge">${t('train.dates.expired')}</span>` : ''}<br><span class="muted">${t('train.daysCount', { n: nd })} · ${t('train.exCount', { n: ne })}</span>${dates.length ? `<div class="plan-card-dates">${dates.join('')}</div>` : `<div class="plan-card-dates"><div>${esc(t('train.dates.none'))}</div></div>`}${tp ? `<div class="plan-card-prog"><div class="plan-card-prog-top"><b>${esc(t('students.planProgressLine'))}</b><span>${esc(t('students.planDayOf', { x: tp.x, n: tp.n }))}</span></div><div class="plan-card-bar"><i style="width:${tp.pct}%"></i></div></div>` : ''}<div class="plan-card-actions"><button type="button" class="plan-edit-btn" data-plan-edit="${p.id}">✏️ ${t('client.edit')}</button></div></div><button type="button" class="plan-dots" data-plan-menu="${p.id}" aria-label="${esc(t('train.planMenu'))}">⋮</button></div><div class="plan-history" id="ph-${p.id}" style="display:none"></div>`;
 }
-/* Tocar la tarjeta despliega/recoge el anfitrión de sus días y
-   cambia la pista; el cableado guarda el toque del «⋮». */
+/* El botón de la pista despliega/recoge el anfitrión de los
+   días de la tarjeta y cambia la pista (750: antes lo hacía el
+   toque de la tarjeta, que ahora abre el editor). */
 function stuPlanCardToggle(blk) {
   const card = blk.querySelector('[data-plan-card]');
   const host = blk.querySelector('[data-stu-days-host]');
@@ -13631,7 +13649,7 @@ function stuPlanCardToggle(blk) {
   card.classList.toggle('open', !open);
   card.setAttribute('aria-expanded', open ? 'false' : 'true');
   const hint = blk.querySelector('[data-plan-hint]');
-  if (hint) hint.textContent = t(open ? 'students.planTapDays' : 'students.planTapHide');
+  if (hint) { hint.textContent = t(open ? 'students.planTapDays' : 'students.planTapHide'); hint.setAttribute('aria-expanded', open ? 'false' : 'true'); }
 }
 function stuShortDay(iso) { return `${weekdayName(iso)} ${Number(String(iso).slice(8, 10))}`; }
 /* EL MODELO de «Progreso en este plan» — función pura sobre el
@@ -14678,10 +14696,18 @@ function stuChalCardHTML(u, v) {
      alumno (ganados y pendientes), calculada con la misma
      función pura que ve el alumno (achCompute). */
   const achLine = (st.plan && STU_CHAL.achLogs) ? achStuLineHTML(achCfgOf(v.kind), st.plan, STU_CHAL.achLogs) : '';
-  return `<div class="chal-item stu-chal-card">
+  /* 750 · EDITAR EN 2 TOQUES (punto 2 del diagnóstico
+     2026-12-15): la tarjeta del reto ACTIVO sigue el mismo
+     patrón que la del plan activo — lleva su botón «Editar»
+     visible y tocar la tarjeta abre el editor de SU plan (el
+     mismo openPlanEditor de siempre); el cableado vive en
+     stuChalWireCurrent. Los demás estados no cambian. */
+  const chalActive = st.state === 'active' && !!st.plan;
+  const editBtn = chalActive ? `<button type="button" class="plan-edit-btn stu-chal-edit" data-chal-edit="${esc(v.kind)}">✏️ ${esc(t('client.edit'))}</button>` : '';
+  return `<div class="chal-item stu-chal-card"${chalActive ? ` data-chal-card="${esc(v.kind)}" role="button" tabindex="0"` : ''}>
     <div class="chal-item-head"><span class="chal-head-l"><b>${esc(t(v.titleKey))}</b></span><span class="chal-head-tags"><span class="chal-tag chal-tag-live">${esc(t('chal.assign.liveTag'))}</span><span class="chal-tag">${esc(t(v.tagKey))}</span></span></div>
     <p class="chal-metric">${esc(t(v.descKey))}</p>
-    ${stateLine}${achLine}${btn}</div>`;
+    ${stateLine}${achLine}${btn}${editBtn}</div>`;
 }
 async function loadStudentChal(uid) {
   if (STU_CHAL.uid === uid && STU_CHAL.states) { stuChalWireCurrent(uid); return; }
@@ -14751,6 +14777,15 @@ function stuChalWireCurrent(uid) {
   const blk = document.querySelector('#stu-chal-block');
   if (!blk || STU_CHAL.uid !== uid) return;
   blk.querySelectorAll('[data-chal-assign-open]').forEach(b => b.onclick = () => chalAsgOpen(uid, b.dataset.chalAssignOpen));
+  /* 750: el «Editar» visible de la tarjeta del reto activo y el
+     toque de la propia tarjeta abren el editor de su plan (la
+     guarda deja pasar los botones internos sin duplicar). */
+  const chalEditOpen = kind => { const st = (STU_CHAL.states || {})[kind]; if (st && st.plan) openPlanEditor(uid, st.plan); };
+  blk.querySelectorAll('[data-chal-edit]').forEach(b => b.onclick = e => { e.stopPropagation(); chalEditOpen(b.dataset.chalEdit); });
+  blk.querySelectorAll('[data-chal-card]').forEach(c => {
+    c.onclick = e => { if (e.target.closest('button, a')) return; chalEditOpen(c.dataset.chalCard); };
+    c.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); chalEditOpen(c.dataset.chalCard); } };
+  });
 }
 
 /* — La hoja de asignar: su propia pantalla, con volver a la

@@ -3088,6 +3088,16 @@ body.nav-lock .sw-fab, body.nav-lock .help-fab, body.nav-lock .share-fab, body.n
 .plan-card-bar { height: 6px; border-radius: 999px; background: #e2ebe8; overflow: hidden; }
 .plan-card-bar i { display: block; height: 100%; border-radius: 999px; background: #0d9488; }
 .plan-card-hint { text-align: center; font-size: 13px; font-weight: 700; color: #0f766e; margin: 4px 0 10px; }
+/* 750 · EDITAR EN 2 TOQUES: el botón «Editar» visible de la
+   tarjeta del plan activo (y el de la tarjeta del reto activo),
+   y la pista de días como botón propio que alterna el
+   despliegue (la tarjeta en sí ahora abre el editor). */
+.plan-card-actions { margin-top: 11px; }
+.plan-edit-btn { min-height: 44px; padding: 9px 20px; border: none; border-radius: 11px; background: #0d9488; color: #fff; font-family: inherit; font-size: 14.5px; font-weight: 800; cursor: pointer; }
+.plan-edit-btn:hover { background: #0f766e; }
+button.plan-card-hint { display: block; width: 100%; background: none; border: none; font-family: inherit; cursor: pointer; padding: 8px 0; }
+.stu-chal-card[data-chal-card] { cursor: pointer; }
+.stu-chal-edit { margin-top: 10px; }
 .plan-review-btn { width: 100%; min-height: 52px; margin-top: 10px; border: 2px solid #0d9488; background: #fff; color: #0f766e; font-weight: 800; font-size: 15.5px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 9px; cursor: pointer; font-family: inherit; }
 .plan-review-count { background: #b3261e; color: #fff; font-size: 12.5px; font-weight: 800; border-radius: 999px; padding: 2px 9px; }
 /* PILOTO «pantalla propia» (orden de Ronald, 2026-11-24):
