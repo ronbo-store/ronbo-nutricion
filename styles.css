@@ -378,8 +378,7 @@ table.whist { min-width: 640px; }
 .health-box textarea { width: 100%; margin-top: 4px; padding: 9px 11px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; font-family: inherit; resize: vertical; }
 .health-alert { background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 12px; }
 
-/* ============ FRENTE 1 — ETAPAS DE VIDA (2026-10-30) ============
-   Grupo de etapas en el formulario de la declaración, tarjetas de
+/* ============ FRENTE 1 — ETAPAS DE VIDA (2026-10-30) =====   Grupo de etapas en el formulario de la declaración, tarjetas de
    trato de la alumna (guías: tono suave teal, no alerta) y franja
    de etapa en la ficha del cliente. */
 .health-stages-h { font-size: 13px; font-weight: 700; color: #0f766e; margin: 12px 0 2px; }
@@ -1375,8 +1374,7 @@ input.pl-mth-p { width: 64px; }
 #client-evals { margin-top: 14px; }
 #nd2-box .whist td { font-size: 13px; }
 
-/* ============ REGLA DE DISEÑO — BOTONES SIEMPRE AL CENTRO ============
-   (Ronald, 2026-10-22: «Los botones deberían quedar siempre
+/* ============ REGLA DE DISEÑO — BOTONES SIEMPRE AL CENTRO =====   (Ronald, 2026-10-22: «Los botones deberían quedar siempre
    justificados al centro siempre».) La regla se aplica a nivel de
    SISTEMA —por contenedor y por clase compartida, nunca parche
    botón a botón— en tres mecanismos:
@@ -1835,7 +1833,6 @@ div > .btn-ghost:only-child, div > .btn-main:only-child {
 .route-soft b{display:block;color:#475569;font-size:13.5px}
 .route-soft span{color:#64748B;font-size:12.5px;line-height:1.35;display:block}
 .route-foot{color:#64748B;font-size:12.5px;margin:10px 0 0}
-=======
 /* MÓDULO H — selector de unidades (P4-3 Etapa 1, desarrollo) */
 .units-group { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
 .units-glabel { font-weight: 600; min-width: 76px; }
@@ -2200,8 +2197,7 @@ body { padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inse
 .excard-last-title { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #0f766e; margin-bottom: 4px; }
 .excard-last-line { font-size: 14.5px; color: #1f2a44; line-height: 1.5; padding: 1px 0; }
 .lib-card-row { cursor: pointer; }
-/* ============ TARJETA DE BIBLIOTECA CON FOTO GRANDE (2026-10-30) ============
-   La fila de ejercicio de la Biblioteca (catálogo, bandeja y «Mis
+/* ============ TARJETA DE BIBLIOTECA CON FOTO GRANDE (2026-10-30) =====   La fila de ejercicio de la Biblioteca (catálogo, bandeja y «Mis
    aportes»): foto CUADRADA grande a la izquierda y, a su derecha, la
    columna con nombre/código, grupo · equipo y el botón de la vista.
    Sin foto, el cuadrado es el bloque suave de la ficha (AUTH-087):
@@ -2226,8 +2222,7 @@ body { padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inse
 .train-float-check input { width: 22px; height: 22px; accent-color: #22c55e; cursor: pointer; }
 .train-float-actions { display: flex; gap: 8px; margin-top: 14px; }
 
-/* ============ INICIAR EJERCICIO + RUEDAS + APROXIMACIÓN (2026-10-30) ============
-   Complemento de la ficha (maqueta v2 aprobada por Ronald): botón
+/* ============ INICIAR EJERCICIO + RUEDAS + APROXIMACIÓN (2026-10-30) =====   Complemento de la ficha (maqueta v2 aprobada por Ronald): botón
    principal de inicio, pastillas de valor con ruedas de scroll
    (sin teclado), bloque de aproximación y — añadido suyo de las
    02:20 — el ✕ de la ficha GRANDE y visible, con la cabecera fija
@@ -2285,8 +2280,7 @@ body { padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inse
 .tf-wheel-it-5 { font-size: 16.5px; font-weight: 800; color: #33475b; }
 .tf-wheel-it.sel { color: #0d9488; font-weight: 800; background: #f0fdfa; box-shadow: inset 0 0 0 1.5px #0d9488; border-radius: 8px; }
 
-/* ============ MENSAJE FLOTANTE DE INSTALACIÓN (2026-10-26) ============
-   Tarjeta de primera visita sobre la pantalla de acceso (diseño
+/* ============ MENSAJE FLOTANTE DE INSTALACIÓN (2026-10-26) =====   Tarjeta de primera visita sobre la pantalla de acceso (diseño
    CERRADO por Ronald, maqueta v4): círculo rojo con la manito de
    stop en blanco, dos pasos (iPhone/Android) y «Entendido». El
    velo oscurece el acceso; la tarjeta nace oculta (display:none en
@@ -2498,8 +2492,7 @@ body.nav-lock.prog-page .sw-mini, body.nav-lock.train-page .sw-mini { visibility
   .sw-cbtn { width: 76px; height: 76px; font-size: 14px; } .sw-cbtn.main { width: 92px; height: 92px; font-size: 16px; }
 }
 
-/* ============================================================
-   PERSONALIZA TUS ASIGNACIONES DE HOY (2026-10-27): el botón
+/* =====================================================   PERSONALIZA TUS ASIGNACIONES DE HOY (2026-10-27): el botón
    desplegable de la vista de Entrenamiento — mismo patrón visual
    que .perms-toggle (bloque flexible centrado en su tarjeta,
    etiqueta en mayúsculas por CSS; el diccionario guarda el texto
@@ -3599,8 +3592,7 @@ body.swap-sheet-open #smsg-bubble { display: none !important; }
   .hdr-main { column-gap: 7px; row-gap: 2px; }
 }
 
-/* ============ PROGRESO CON LA PILA DE 4 DISCOS (AUTH-2026-11-01-129) ============
-   Con la página de Progreso abierta (body.prog-page, que pone
+/* ============ PROGRESO CON LA PILA DE 4 DISCOS (AUTH-2026-11-01-129) =====   Con la página de Progreso abierta (body.prog-page, que pone
    navRender en app.js), la regla de nav-lock que esconde los
    flotantes NO aplica a los 4 discos de la pila de Inicio
    (compartir · ayuda «?» · cronómetro · llamita): se ven sobre la
@@ -3616,8 +3608,7 @@ body.nav-lock.prog-page .help-fab,
 body.nav-lock.prog-page .sw-fab,
 body.nav-lock.prog-page #act-flame { visibility: visible; }
 
-/* ============ ANCHO COMPLETO EN PROGRESO (AUTH-419; DECISIÓN D) ============
-   Decisión de Ronald, 2026-11-11 20:46 CST: «Quitar la guarda —
+/* ============ ANCHO COMPLETO EN PROGRESO (AUTH-419; DECISIÓN D) =====   Decisión de Ronald, 2026-11-11 20:46 CST: «Quitar la guarda —
    ancho completo como Entrenamiento». El resguardo derecho de
    88 px que esta página ganó en AUTH-2026-11-01-131 queda
    RETIRADO: aquella corrección nació de su reprueba del
@@ -3644,8 +3635,7 @@ body.nav-lock.prog-page #act-flame { visibility: visible; }
    aceptado por Ronald. La decisión gemela de Progreso llegó
    después (AUTH-419, 2026-11-11): su resguardo se retira en
    el bloque inmediatamente anterior, con su coste aceptado. */
-/* ============ TARJETA «TU PESO» EN INICIO (PESO-VISIBLE, AUTH-2026-11-01-134) ============
-   Tarjeta permanente bajo «Metas de hoy», la misma tarjeta
+/* ============ TARJETA «TU PESO» EN INICIO (PESO-VISIBLE, AUTH-2026-11-01-134) =====   Tarjeta permanente bajo «Metas de hoy», la misma tarjeta
    blanca de la casa (.goals-card). Su botón es el primario teal
    a todo el ancho con 48 px de alto (principio de Ronald: la app
    es para gente entrenando, los botones tienen que estar
@@ -3715,8 +3705,7 @@ body.nav-lock.prog-page #act-flame { visibility: visible; }
 .btn-delete-user:hover { background: #fef2f2; }
 .btn-delete-user:disabled { opacity: .55; cursor: wait; }
 
-/* ================================================================
- * ESTA SEMANA · MQ5 (AUTH-2026-11-01-139): tarjeta ordenada del
+/* ========================================================= * ESTA SEMANA · MQ5 (AUTH-2026-11-01-139): tarjeta ordenada del
  * bloque «Esta semana» — resumen en su propia línea como tres
  * mini-etiquetas, fila de 7 celdas-día iguales y línea de detalle
  * que lleva a la sesión del día. Hoy con borde teal y fondo claro;
@@ -3753,8 +3742,7 @@ body.nav-lock.prog-page #act-flame { visibility: visible; }
 .wk5-chev { font-size: 18px; line-height: 1; color: #0d9488; }
 
 
-/* ============ BOTÓN ✕ EN LAS PÁGINAS DEL DOCK (2026-11-01) ============
-   Corrección del reporte de Ronald en su iPhone (captura 2026-11-01
+/* ============ BOTÓN ✕ EN LAS PÁGINAS DEL DOCK (2026-11-01) =====   Corrección del reporte de Ronald en su iPhone (captura 2026-11-01
    16:05 CST): la página de Progreso no tenía botón ✕ de cierre, y la
    de Entrenamiento tampoco — eran las dos únicas superficies de la
    app sin ✕ (auditoría completa en el informe del paquete). La
@@ -4889,8 +4877,7 @@ body.sess-on #pend-back-chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 2
 @media (min-width: 600px) { .eve-btn { min-height: 56px; } }
 .eve-foot { text-align: center; color: #94a3b8; font-size: 14px; margin: 12px 0 0; }
 
-/* ================================================================
-   TARJETA SEMANAL «TU SEMANA» (diseño aprobado por Ronald
+/* =========================================================   TARJETA SEMANAL «TU SEMANA» (diseño aprobado por Ronald
    2026-11-04 con el ejemplo de su semana real; clases con
    prefijo wk- para no chocar con ninguna superficie viva): el
    relato del entrenador virtual en Progreso y en la ficha del
@@ -5783,7 +5770,6 @@ body.swap-sheet-open .asst-fab { display: none !important; }
 .srow-nameline .srow-name { flex: 0 1 auto; min-width: 0; }
 .cgrid-nameline { display: flex; align-items: center; justify-content: center; gap: 5px; max-width: 100%; min-width: 0; }
 .cgrid-nameline .cgrid-name { flex: 0 1 auto; min-width: 0; }
-=======
 /* == TARJETA DEL EJERCICIO: PLANTILLA ÚNICA (2026-11-09 — reporte
    en vivo de Ronald 00:38 CST: «sigue desordenado visualmente»):
    la fila compacta deja de ser una sola línea de columnas que se
@@ -6025,8 +6011,7 @@ body.swap-sheet-open .asst-fab { display: none !important; }
 @media (max-width:480px){.mp-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mp-tile{padding:9px;border-radius:14px}.mp-tile-icon{font-size:34px;margin-bottom:5px}.mp-tile-name{font-size:13.5px}.mp-tile-data{margin-top:4px}.mp-tile-data .mp-line{font-size:11px;line-height:1.22;margin:1px 0}.mp-tlab{flex-basis:44%}.mp-tval{flex-basis:26%}}
 
 /* ============ PANTALLA COMPLETA (2026-11-09): LA COLUMNA FLOTANTE
-   VA CON EL FONDO ============
-   Con una tapa abierta, solo quedan a la vista los discos que el
+   VA CON EL FONDO =====   Con una tapa abierta, solo quedan a la vista los discos que el
    gestor de tapas mantiene vivos sobre esa tapa (COVER_ALIVE en
    app.js: los que actúan sobre la propia hoja — compartir / ayuda /
    cronómetro / llamita / mascota bajo Progreso; la mascota bajo
@@ -8278,8 +8263,7 @@ textarea.gest-in { resize: none; }
 #talerts-slot:empty { display: none; }
 .pend-meals-fold-body { margin-top: 2px; }
 
-/* ============ AUTH-2026-11-23-562 · PENDIENTES ACTIVOS ============
-   La puerta única «Pendientes activos · N» (ficha y editor) y su
+/* ============ AUTH-2026-11-23-562 · PENDIENTES ACTIVOS =====   La puerta única «Pendientes activos · N» (ficha y editor) y su
    pantalla propia: la lista pelada reusa las filas .stu-pend-item
    y los encabezados .pend-cat de siempre; la sección de salud
    reusa .pl-gate.warn con su casilla y su recordatorio. La
@@ -8849,8 +8833,7 @@ button.rcard-head.reco-fold-head { width: 100%; box-sizing: border-box; backgrou
 .lib592-varfold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; box-sizing: border-box; background: none; border: none; font: inherit; color: inherit; cursor: pointer; padding: 4px 2px; text-align: left; }
 .lib592-varfold .lib592-varname { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ============ AUTH-595 · PLIEGUES Nº13 — «Mi perfil» y «Mi entrenador» ============
-   Las pantallas propias del perfil van en z-index 44 (como las
+/* ============ AUTH-595 · PLIEGUES Nº13 — «Mi perfil» y «Mi entrenador» =====   Las pantallas propias del perfil van en z-index 44 (como las
    hojas de la ficha y del alumno): las hojas que sus cajas abren
    (#rol-float y #nutri-float, z-45; la rejilla de horas, z-60)
    quedan por encima. Las puertas son la línea .pl-fold de la
@@ -8879,8 +8862,7 @@ button.rcard-head.reco-fold-head { width: 100%; box-sizing: border-box; backgrou
 /* — la línea de la membresía dentro de «Mi consulta» — */
 .prof595-membfold { margin: 10px 0 4px; }
 
-/* ============ AUTH-597 · PLIEGUES Nº15 — Administración y comunicaciones ============
-   El molde de la 595 aplicado a la zona de administración: cada
+/* ============ AUTH-597 · PLIEGUES Nº15 — Administración y comunicaciones =====   El molde de la 595 aplicado a la zona de administración: cada
    bloque vive en su almacén oculto dentro de su pestaña y VIAJA a
    su pantalla propia (.pend-float + .adm597-sheet, z-index 44)
    al tocar su puerta; las puertas son la línea .pl-fold de la
@@ -9410,8 +9392,7 @@ body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-ale
 .pl-day-actions .pl-grp-bar { margin: 0; }
 .pl-grp-create[hidden] { display: none; }
 .pl-grp-last { margin-top: 8px; font-size: 13px; line-height: 1.45; color: #475569; }
-/* ================= 665 · SELECCIÓN =================
-   Barra de selección del catálogo (pegajosa sobre la lista),
+/* ================= 665 · SELECCIÓN ==========   Barra de selección del catálogo (pegajosa sobre la lista),
    círculos de marcado de 44 px, tinte de tarjeta marcada, la
    hoja #sel-float (sobre las demás hojas: myb es z-80) y sus
    pantallas (crear, grupo, asignar, semana, plan, cambio y la
@@ -9625,3 +9606,11 @@ body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-ale
    abajo): el contenedor de líneas gana el aire de esos flotantes
    al final. Solo aire: ningún tamaño ni diseño cambia. */
 #ficha-lines { padding-bottom: 96px; }
+/* PAQUETE 739-B: el bloque de acciones de la ficha del alumno — nace
+   DESPLEGADO bajo la línea del día (nunca una caja gris vacía con solo
+   «Editar»): tres botones claros, uno por acción. */
+.stu-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.stu-act-btn { width: 100%; min-height: 48px; box-sizing: border-box; padding: 10px 12px; text-align: left; font-size: 15px; font-weight: 700; color: #173f38; background: #f4f6f8; border: 1px solid #dde3e8; border-radius: 12px; cursor: pointer; }
+.logedit-warm { margin-top: 14px; border-top: 1px solid #dde3e8; padding-top: 10px; }
+.logedit-warm-on { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #173f38; margin: 6px 0 8px; }
+.logedit-warm-on input { width: 20px; height: 20px; }
