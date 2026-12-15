@@ -38787,7 +38787,7 @@ let GRP_PAINT = null;
 function trainGrpPaintInfo(it, di) {
   if (!it || !it.grp) return null;
   const r = trainGrpRoundOf(it.grp, di);
-  return { name: trainGrpName(it.grp.n), pos: it.grp.pos, n: it.grp.n, restSeg: it.grp.restSeg,
+  return { name: trainGrpName(it.grp.n), pos: it.grp.pos, n: it.grp.n, restSeg: it.grp.restSeg, shared: !!it.grp.shared,
     state: r ? (r.doneAll ? t('grp.done') : t('grp.round', { k: r.round })) : '' };
 }
 /* Anota los ítems efectivos con su grupo: resuelve los slots
@@ -38813,7 +38813,8 @@ function trainGrpAnnotate(day, list) {
     members.forEach(ei => used.add(list[ei].slot));
     members.sort((a, b) => (list[a].slot - list[b].slot));
     const restSeg = (typeof g.descansoFinalSeg === 'number' && isFinite(g.descansoFinalSeg) && g.descansoFinalSeg > 0) ? Math.round(g.descansoFinalSeg) : 90;
-    members.forEach((ei, pos) => { list[ei].grp = { id: g.id || '', pos, n: members.length, restSeg, members: members.slice() }; });
+    const sharedW = grpSharedWarm(day, g);
+    members.forEach((ei, pos) => { list[ei].grp = { id: g.id || '', pos, n: members.length, restSeg, members: members.slice(), shared: sharedW }; });
   });
   return list;
 }
@@ -38852,6 +38853,305 @@ function trainGrpNextMember(eff, di, focusEi) {
     if (sessSetsFrontier(chkOf(mei)) <= fFront) return mei;
   }
   return null;
+}
+/* ═══════════════════════════════════════════════════════════════
+   747 · BI/TRISERIES DESDE EL DÍA (sobre el motor de la 653)
+   La puerta nueva: el grupo se crea DESDE la vista del día con
+   una lista de casillas grandes, se pinta como UN solo bloque
+   (un solo puesto) y su pantalla propia lo enseña por dentro.
+   El motor no cambia: el grupo sigue viviendo en
+   days[di].groups (slots + descansoFinalSeg) y la lista
+   efectiva lo anota igual (trainGrpAnnotate). Lo que esta
+   pieza añade: la creación desde el día, el bloque, la
+   pantalla del grupo, la fila de aproximación en la tarjeta
+   suelta y la presentación del grupo en el panel.
+   ═══════════════════════════════════════════════════════════════ */
+let GRP_DAY_PICK = null;   /* { planId, di, sel: [slots] } — la selección en curso en la vista del día */
+let GRPDAY = null;         /* { planId, di, gid } — la pantalla del grupo abierta */
+let SESS_GRP_OPEN = null;  /* { key, lastAct, front } — el despliegue del grupo en el panel y su minuto */
+
+function grpDayMuscleKey(eid) {
+  const e = eid ? LIB_BY_ID[eid] : null;
+  if (!e) return '';
+  try { return String(libField(e, 'grupo_muscular') || '').trim().toLowerCase(); } catch { return ''; }
+}
+/* AJUSTE 1 (revisión coach): la aproximación del grupo es UNA
+   SOLA cuando todos los miembros comparten músculo/movimiento;
+   con músculos distintos, cada miembro conserva la suya. La
+   única vive en la marca del ANCLA (el miembro de menor slot):
+   el guardado por ejercicio (chk.warmup.sets, AUTH-505/506) no
+   se rompe — al cerrar el día se proyecta en el registro del
+   ancla como sus warmupSets, como siempre. */
+function grpSharedWarm(day, g) {
+  if (!day || !g || !Array.isArray(g.slots) || g.slots.length < 2) return false;
+  let m = null;
+  for (const s of g.slots) {
+    const ex = (day.exercises || [])[s];
+    const k = ex ? grpDayMuscleKey(ex.exerciseId) : '';
+    if (!k) return false;
+    if (m === null) m = k; else if (k !== m) return false;
+  }
+  return true;
+}
+/* AJUSTE 5: el grupo solo se crea ANTES de empezar la sesión y
+   nunca sobre un día cerrado (el modo 'edit' ya excluye el día
+   cerrado; aquí manda el estado vivo de ESE día: cronómetro en
+   marcha para este plan, flujo abierto/pausado/cerrando de
+   algún ejercicio del día, o marcas de trabajo ya hechas —
+   series con datos o ejercicio marcado hecho). Encender una
+   aproximación NO es empezar la sesión: no bloquea. */
+function grpDayGuard(plan, di) {
+  if (!plan || !plan.id) return false;
+  try { const run = sessRunning(); if (run && run.planId === plan.id) return false; } catch {}
+  const pre = di + ':';
+  for (const k in (TRAIN_FLOW || {})) {
+    if (!k.startsWith(pre)) continue;
+    const st = TRAIN_FLOW[k] && TRAIN_FLOW[k].st;
+    if (st === 'open' || st === 'paused' || st === 'closing' || st === 'reopen') return false;
+  }
+  for (const k in (TRAIN_CHECKS || {})) {
+    if (!k.startsWith(pre)) continue;
+    const c = TRAIN_CHECKS[k]; if (!c) continue;
+    if (c.done === true) return false;
+    if (Array.isArray(c.sets) && c.sets.some(s => s && ((s.repsDone != null && s.repsDone !== '') || (s.loadVal != null && s.loadVal !== '')))) return false;
+  }
+  return true;
+}
+/* La escritura canónica del plan (§6.4, espejo de
+   execWeekApply): instantánea previa del documento y merge de
+   los días — la misma disciplina de siempre. */
+async function grpPlanWriteDays(plan, newDays) {
+  const prev = await getDoc(doc(db, 'training_plans', plan.id));
+  if (prev.exists()) {
+    await addDoc(collection(db, 'training_plans'), { ...prev.data(), isSnapshot: true, sourcePlanId: plan.id, snapshotAt: serverTimestamp(), active: false });
+  }
+  await setDoc(doc(db, 'training_plans', plan.id), { days: newDays, updatedAt: serverTimestamp() }, { merge: true });
+  if (typeof MY_PLAN !== 'undefined' && MY_PLAN && MY_PLAN.id === plan.id) MY_PLAN.days = newDays;
+  if (typeof ASST_DATA !== 'undefined' && ASST_DATA && ASST_DATA.plan && ASST_DATA.plan.id === plan.id) ASST_DATA.plan.days = newDays;
+}
+function grpDayCloneDays(plan) { return JSON.parse(JSON.stringify(plan.days || [])); }
+async function grpDayCreate(plan, di, slots) {
+  const days = grpDayCloneDays(plan);
+  const day = days[di]; if (!day) return false;
+  const groups = Array.isArray(day.groups) ? day.groups.slice() : [];
+  const used = new Set(groups.map(g => g.id));
+  let n = 1; while (used.has('g' + n)) n++;
+  groups.push({ id: 'g' + n, slots: slots.slice().sort((a, b) => a - b), descansoFinalSeg: 90 });
+  day.groups = groups;
+  await grpPlanWriteDays(plan, days);
+  return true;
+}
+async function grpDayUnmake(plan, di, gid) {
+  const days = grpDayCloneDays(plan);
+  const day = days[di]; if (!day || !Array.isArray(day.groups)) return false;
+  day.groups = day.groups.filter(g => g.id !== gid);
+  if (!day.groups.length) delete day.groups;
+  await grpPlanWriteDays(plan, days);
+  return true;
+}
+async function grpDaySetRest(plan, di, gid, seg) {
+  const days = grpDayCloneDays(plan);
+  const day = days[di]; if (!day || !Array.isArray(day.groups)) return false;
+  const g = day.groups.find(x => x.id === gid); if (!g) return false;
+  g.descansoFinalSeg = Math.max(5, Math.min(600, Math.round(seg)));
+  await grpPlanWriteDays(plan, days);
+  return true;
+}
+async function grpDayEditMember(plan, di, slot, sets, reps) {
+  const days = grpDayCloneDays(plan);
+  const day = days[di]; if (!day || !(day.exercises || [])[slot]) return false;
+  day.exercises[slot].sets = sets;
+  day.exercises[slot].reps = reps;
+  await grpPlanWriteDays(plan, days);
+  return true;
+}
+/* La marca de un ejercicio nace con el patrón de la casa cuando
+   una puerta de aproximación la necesita y aún no existe. */
+function dayWarmEnsure(key) {
+  if (TRAIN_CHECKS[key]) return TRAIN_CHECKS[key];
+  const [d2, e2] = String(key).split(':').map(Number);
+  const plan = (typeof MY_PLAN !== 'undefined') ? MY_PLAN : null;
+  if (!plan) return null;
+  const it = trainEffectiveList(plan, d2)[e2];
+  if (!it) return null;
+  TRAIN_CHECKS[key] = { rpe: null, sets: trainDefaultSetsHist(it.ex) };
+  return TRAIN_CHECKS[key];
+}
+/* La fila de aproximación: la misma puerta de la sesión (Sí/No
+   y «+», tfWarmToggleOp / tfWarmAddOp sobre chk.warmup.sets)
+   pintada en la vista del día y en la pantalla del grupo, como
+   pidió Ronald. Con groupWarm el rótulo es el del grupo (la
+   marca que opera es la del ancla). */
+function dayWarmRowHTML(key, groupWarm) {
+  const chk = TRAIN_CHECKS[key];
+  if (chk && chk.done === true) return '';
+  const w = (chk && chk.warmup) || { on: false, sets: [] };
+  const n = Array.isArray(w.sets) ? w.sets.length : 0;
+  return `<div class="day-warm-row"><span class="day-warm-lab">🔥 ${esc(t(groupWarm ? 'grp.warmGroup' : 'train.start.warmupTitle'))}</span><button type="button" class="tf-warm-tog${w.on ? ' on' : ''}" data-day-warm-tog="${key}" aria-pressed="${w.on ? 'true' : 'false'}">${esc(w.on ? t('train.start.warmupYes') : t('train.start.warmupNo'))}</button>${(w.on && n < 12) ? `<button type="button" class="tf-warm-add" data-day-warm-add="${key}" aria-label="${esc(t('train.start.warmupAdd'))}">+</button>` : ''}${(w.on && n) ? `<span class="day-warm-n">${n}</span>` : ''}</div>`;
+}
+/* El bloque del grupo en la vista del día: UN solo puesto, la
+   aproximación del grupo primero (arriba) cuando es compartida
+   y la lista compacta de miembros. Tocar la cabecera o el pie
+   abre la pantalla del grupo. */
+function grpDayBlockHTML(plan, day, di, effL, grp, spot) {
+  const gname = t(trainGrpNameKey(grp.n));
+  const warm = grp.shared ? dayWarmRowHTML(di + ':' + grp.members[0], true) : '';
+  const members = grp.members.map((ei2, k) => {
+    const mit = effL[ei2];
+    const c = TRAIN_CHECKS[di + ':' + ei2];
+    return `<div class="grp-blk-m"><span class="grp-blk-pos">${k + 1}</span><span class="grp-blk-name">${esc(trainExName(mit.ex) || mit.ex.name || '')}</span>${c && c.done === true ? '<span class="grp-blk-st">✓</span>' : ''}</div>`;
+  }).join('');
+  return `<div class="grp-blk" data-grp-block="${esc(grp.id)}"><button type="button" class="grp-blk-head" data-grp-open="${di}:${esc(grp.id)}"><span class="grp-blk-tt">⛓ ${esc(gname)}</span><span class="grp-blk-spot">${esc(t('grp.day.spot', { n: spot }))}</span></button>${warm}<div class="grp-blk-list">${members}</div><div class="grp-blk-one">${esc(t('grp.day.oneEx', { n: grp.n }))}</div><button type="button" class="grp-blk-open" data-grp-open="${di}:${esc(grp.id)}">${esc(t('grp.day.openHint'))}</button></div>`;
+}
+/* La barra de creación sobre la lista del día: la puerta
+   «Crear grupo» o, ya eligiendo, el conteo con su «Crear
+   {nombre}» y su «Cancelar». */
+function grpDayBarHTML(plan, day, di, effL) {
+  const picking = !!(GRP_DAY_PICK && GRP_DAY_PICK.planId === plan.id && GRP_DAY_PICK.di === di);
+  if (picking) {
+    const n = GRP_DAY_PICK.sel.length;
+    const name = n >= 2 ? t(trainGrpNameKey(n)) : t('grp.create');
+    return `<div class="grp-day-bar pick"><span class="grp-day-n">${esc(t('grp.day.marked', { n }))}</span><span class="grp-day-btns"><button type="button" class="grp-day-create" data-grp-create="${di}"${n < 2 ? ' disabled' : ''}>${esc(t('grp.day.createNamed', { name }))}</button><button type="button" class="grp-day-cancel" data-grp-cancel="${di}">${esc(t('grp.cancel'))}</button></span></div>`;
+  }
+  if (!(typeof trainReorderAllowed === 'function' && trainReorderAllowed())) return '';
+  if (!grpDayGuard(plan, di)) return '';
+  const loose = effL.filter(it => it.kind === 'plan' && it.slot >= 0 && !it.grp).length;
+  if (loose < 2) return '';
+  return `<div class="grp-day-bar"><button type="button" class="grp-day-open" data-grp-pick-open="${di}">⛓ ${esc(t('grp.create'))}</button><span class="grp-day-hint">${esc(t('grp.pickHint'))}</span></div>`;
+}
+/* La lista del día por UNIDADES: el grupo pinta una vez (su
+   bloque, en el puesto del primer miembro) y los sueltos como
+   siempre. Cada tarjeta suelta nace PRE-SELLADA con su índice
+   efectivo (el patrón de AUTH-462 para la ruta): dressExRows
+   no la cuenta y el toque de la fila abre SU ejercicio. */
+function grpDayUnitsHTML(plan, day, di, effL, canMv) {
+  const picking = !!(GRP_DAY_PICK && GRP_DAY_PICK.planId === plan.id && GRP_DAY_PICK.di === di);
+  const seen0 = new Set(); let totalUnits = 0;
+  effL.forEach(it => { if (it.grp) { if (!seen0.has(it.grp.id)) { seen0.add(it.grp.id); totalUnits++; } } else totalUnits++; });
+  const seen = new Set();
+  let spot = 0;
+  return effL.map((it, ei) => {
+    if (it.grp) {
+      if (seen.has(it.grp.id)) return '';
+      seen.add(it.grp.id);
+      spot++;
+      return grpDayBlockHTML(plan, day, di, effL, it.grp, spot);
+    }
+    spot++;
+    const mv = (!picking && canMv && effL.length > 1) ? { first: spot === 1, last: spot === totalUnits, pos: spot - 1 } : null;
+    let card = trainExCompactHTML(it.ex, di, ei, 'edit', null, mv)
+      .replace('<div class="train-ex-card', `<div data-train-row="${di}:${ei}:edit" style="--stripe:${SHARE_W_PALETTE[ei % SHARE_W_PALETTE.length]}" class="train-ex-card`);
+    if (picking && it.kind === 'plan' && it.slot >= 0) {
+      const ord = GRP_DAY_PICK.sel.indexOf(it.slot);
+      const btn = `<button type="button" class="grp-pick${ord >= 0 ? ' on' : ''}" data-grp-pick="${di}:${it.slot}" aria-pressed="${ord >= 0 ? 'true' : 'false'}">${ord >= 0 ? '✓' : ''}${ord >= 0 ? `<span class="grp-pick-n">${ord + 1}</span>` : ''}</button>`;
+      card = card.replace(/^(<div[^>]*>)/, '$1' + btn);
+    }
+    return card;
+  }).join('');
+}
+/* ── LA PANTALLA DEL GRUPO (página completa, receta de la 746):
+   los miembros con su foto y su «Ver cómo se hace», cada uno
+   editable por separado, el descanso del grupo tocable y el
+   «Deshacer grupo». Escribir el plan (editar/deshacer/descanso)
+   exige el permiso de siempre y un día sin sesión empezada (la
+   guarda del ajuste 5); con entrenador asignado, el alumno la
+   ve en lectura con su nota honesta. ── */
+function grpDayOpen(plan, di, gid) {
+  GRPDAY = { planId: plan.id, di, gid };
+  const fl = $('grpday-float'); if (!fl) return;
+  const bk = $('grpday-back'); if (bk) bk.onclick = () => grpDayClose();
+  const hx = $('grpday-x'); if (hx) hx.onclick = () => grpDayClose();
+  fl.style.display = '';
+  try { coverSync(); } catch {}
+  grpDayPaint();
+  const body = $('grpday-body'); if (body) body.scrollTop = 0;
+}
+function grpDayClose() {
+  GRPDAY = null;
+  const fl = $('grpday-float'); if (fl) fl.style.display = 'none';
+  try { coverSync(); } catch {}
+}
+function grpDayPaint() {
+  if (!GRPDAY) return;
+  const plan = (typeof MY_PLAN !== 'undefined' && MY_PLAN && MY_PLAN.id === GRPDAY.planId) ? MY_PLAN : null;
+  const body = $('grpday-body'); if (!body) return;
+  const ttl = $('grpday-title');
+  if (!plan) { body.innerHTML = ''; return; }
+  const di = GRPDAY.di;
+  const day = (plan.days || [])[di];
+  const g = day && Array.isArray(day.groups) ? day.groups.find(x => x.id === GRPDAY.gid) : null;
+  const eff = day ? trainEffectiveList(plan, di) : [];
+  const anchor = eff.find(it => it.grp && it.grp.id === GRPDAY.gid);
+  if (!day || !g || !anchor) { if (ttl) ttl.textContent = ''; body.innerHTML = ''; return; }
+  const grp = anchor.grp;
+  if (ttl) ttl.textContent = t(trainGrpNameKey(grp.n));
+  const canWrite = (typeof trainReorderAllowed === 'function') && trainReorderAllowed();
+  const canEdit = canWrite && grpDayGuard(plan, di);
+  let warm = '';
+  if (grp.shared) {
+    warm = `<div class="grpday-warm">${dayWarmRowHTML(di + ':' + grp.members[0], true)}<div class="grpday-note">${esc(t('grp.day.warmOnce'))}</div></div>`;
+  }
+  const rest = canEdit
+    ? `<div class="grpday-rest"><span class="grpday-rest-lab">${esc(t('grp.restGroup'))}</span><span class="grpday-rest-ctl"><button type="button" class="grpday-step" data-grpday-rest="-15" aria-label="−">−</button><span class="grpday-rest-v">${esc(t('grp.restLine', { s: grp.restSeg }))}</span><button type="button" class="grpday-step" data-grpday-rest="15" aria-label="+">+</button></span></div>`
+    : `<div class="grpday-rest"><span class="grpday-rest-lab">${esc(t('grp.restGroup'))}</span><span class="grpday-rest-v">${esc(t('grp.restLine', { s: grp.restSeg }))}</span></div>`;
+  const members = grp.members.map((ei2, k) => {
+    const it = eff[ei2];
+    const c = TRAIN_CHECKS[di + ':' + ei2];
+    const photo = trainExPhoto(it.ex);
+    const spec = [it.ex.sets, it.ex.reps].filter(Boolean).join(' × ');
+    const warmM = !grp.shared ? dayWarmRowHTML(di + ':' + ei2, false) : '';
+    return `<div class="grpday-m"><div class="grpday-m-top"><span class="grp-blk-pos">${k + 1}</span>${photo ? `<img class="grpday-m-photo" src="${esc(photo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="grpday-m-name">${esc(trainExName(it.ex) || it.ex.name || '')}${c && c.done === true ? ' ✓' : ''}</span></div>${spec ? `<div class="grpday-m-spec">${esc(spec)}</div>` : ''}${warmM}<div class="grpday-m-btns">${it.ex.exerciseId ? `<button type="button" class="btn-ghost btn-sm" data-grpday-how="${ei2}">▶ ${esc(t('sess.seeHow'))}</button>` : ''}<button type="button" class="btn-ghost btn-sm" data-grpday-swap="${di}:${ei2}">${esc(t('train.custom.swap'))}</button>${canEdit ? `<button type="button" class="btn-ghost btn-sm" data-grpday-edit="${it.slot}">${esc(t('libadm.edit'))}</button>` : ''}</div>${canEdit ? `<div class="grpday-m-form" id="grpday-form-${it.slot}" hidden><label>${esc(t('grp.day.setsLab'))}<input type="text" id="grpday-sets-${it.slot}" value="${esc(String(it.ex.sets || ''))}" inputmode="numeric"></label><label>${esc(t('grp.day.repsLab'))}<input type="text" id="grpday-reps-${it.slot}" value="${esc(String(it.ex.reps || ''))}"></label><button type="button" class="btn-primary btn-sm" data-grpday-save="${it.slot}">${esc(t('nutri.save'))}</button></div>` : ''}</div>`;
+  }).join('');
+  body.innerHTML = `<p class="grpday-explain">${esc(t('grp.day.explainOne', { n: grp.n }))}</p>${warm}${rest}<div class="grpday-list">${members}</div>${!canWrite ? `<p class="grpday-note">${esc(t('grp.day.readNote'))}</p>` : ''}${canEdit ? `<button type="button" class="grpday-unmake" data-grpday-unmake="1">${esc(t('grp.unmake'))}</button>` : ''}`;
+  body.querySelectorAll('[data-day-warm-tog]').forEach(b => b.onclick = () => { dayWarmEnsure(b.dataset.dayWarmTog); tfWarmToggleOp(b.dataset.dayWarmTog, plan.id); grpDayPaint(); trainDayRepaint(); });
+  body.querySelectorAll('[data-day-warm-add]').forEach(b => b.onclick = () => { dayWarmEnsure(b.dataset.dayWarmAdd); tfWarmAddOp(b.dataset.dayWarmAdd, plan.id); grpDayPaint(); trainDayRepaint(); });
+  body.querySelectorAll('[data-grpday-how]').forEach(b => b.onclick = () => {
+    const it = eff[Number(b.dataset.grpdayHow)];
+    if (it && it.ex.exerciseId) libCardOpen(it.ex.exerciseId, it.ex.variantIndex || 0);
+  });
+  body.querySelectorAll('[data-grpday-swap]').forEach(b => b.onclick = () => {
+    const [d2, ei2] = String(b.dataset.grpdaySwap).split(':').map(Number);
+    const itF = trainEffectiveList(plan, d2)[ei2]; if (!itF) return;
+    if (typeof trainManageHasRecord === 'function' && trainManageHasRecord(d2, ei2)) { toast(t('manage.swapLogged', { name: trainExName(itF.ex) || itF.ex.name || '' }), true); return; }
+    TRAIN_PICK = { kind: itF.kind === 'add' ? 'replace-add' : 'swap', idx: ei2 };
+    SWAP_QUERY = '';
+    grpDayClose();
+    trainDayRepaint();
+  });
+  body.querySelectorAll('[data-grpday-rest]').forEach(b => b.onclick = async () => {
+    try { await grpDaySetRest(plan, di, GRPDAY.gid, grp.restSeg + Number(b.dataset.grpdayRest)); }
+    catch (e) { toast(String((e && e.message) || e), true); }
+    grpDayPaint();
+  });
+  body.querySelectorAll('[data-grpday-edit]').forEach(b => b.onclick = () => { const f = $('grpday-form-' + b.dataset.grpdayEdit); if (f) f.hidden = !f.hidden; });
+  body.querySelectorAll('[data-grpday-save]').forEach(b => b.onclick = async () => {
+    const slot = Number(b.dataset.grpdaySave);
+    const sets = ($('grpday-sets-' + slot) || {}).value || '';
+    const reps = ($('grpday-reps-' + slot) || {}).value || '';
+    try { await grpDayEditMember(plan, di, slot, String(sets).trim(), String(reps).trim()); }
+    catch (e) { toast(String((e && e.message) || e), true); }
+    grpDayPaint(); trainDayRepaint();
+  });
+  const un = body.querySelector('[data-grpday-unmake]');
+  if (un) un.onclick = async () => {
+    try { await grpDayUnmake(plan, di, GRPDAY.gid); }
+    catch (e) { toast(String((e && e.message) || e), true); }
+    grpDayClose();
+    loadMyTraining();
+  };
+}
+/* El contenido del grupo en el panel, desplegado: los miembros
+   con su estado (hecho ✓ · el que toca, marcado · el que sigue
+   en el grupo) y la nota del pliegue al minuto. */
+function sessGrpMembersHTML(st, grp) {
+  const rows = grp.members.map((ei3, k) => {
+    const it = st.eff[ei3]; if (!it) return '';
+    const c = st.checks[st.di + ':' + ei3];
+    const done = !!(c && c.done === true);
+    const isCur = ei3 === st.cur;
+    return `<div class="sf-grp-m${isCur ? ' cur' : ''}${done ? ' done' : ''}"><span class="sf-grp-pos">${k + 1}</span><span class="sf-grp-mn">${esc(trainExName(it.ex) || it.ex.name || '')}</span><span class="sf-grp-ms">${done ? '✓' : (isCur ? '' : esc(t('grp.day.stillIn')))}</span></div>`;
+  }).join('');
+  return `<div class="sf-grp-list">${rows}<div class="sf-grp-fold">${esc(t('grp.day.foldsSoon'))}</div></div>`;
 }
 function trainEffectiveList(plan, di, iso) {
   const day = (plan && plan.days || [])[di] || {};
@@ -43392,6 +43692,10 @@ function sessPillTick() {
     pill.style.display = '';
     try { sessPillSync(run); } catch {}
   }
+  /* 747: el despliegue del grupo se pliega solo al minuto —
+     el latido lo recoge cuando el minuto (reiniciado en cada
+     serie marcada vía la frontera de sessFullSync) ya pasó. */
+  if (SESS_GRP_OPEN && Date.now() - (SESS_GRP_OPEN.lastAct || 0) > 60000) { SESS_GRP_OPEN = null; if (SESS_VIEW === 'full') { try { sessFullSync(run); } catch {} } }
   try { moveTick(run); } catch {}
   /* AUTH-451 · EL LATIDO DE LA FOTO DEL FLUJO: mientras un
      reloj corre, la foto se refresca cada pocos segundos —
@@ -46318,6 +46622,37 @@ function sessFullSync(run) {
     const exState = flowSt === 'paused'
       ? `<span class="sess-full-exclock">⏱ 0:00</span><span class="sf-paused">${esc(t('sess.exPaused'))}</span>${goalBlk}`
       : (curChk && flowSt !== 'closing' ? `<span class="sess-full-exclock">⏱ 0:00</span><span class="sf-running">${esc(t('sess.exRunning'))}</span>${goalBlk}` : '');
+    /* 747 · EL GRUPO EN EL PANEL: se ve como cualquier
+       ejercicio (sin rótulo especial); solo tocar su nombre
+       despliega su contenido, y el despliegue se pliega solo
+       al minuto — el minuto se reinicia en cada serie marcada
+       (la frontera de los miembros se vigila aquí: si cambia
+       con el despliegue abierto, el reloj del pliegue vuelve
+       a cero, así nunca se cierra a mitad de ronda). La cuenta
+       «Ejercicio X de N» y el % ya cuentan por miembro (la
+       lista efectiva), igual que la barra del día: no hay par
+       contradictorio. Con aproximación compartida (ajuste 1),
+       la puerta de aproximación opera la marca del ANCLA: una
+       sola para el grupo, por el camino de siempre (673). */
+    const curGrp = (st.eff[st.cur] && st.eff[st.cur].grp) ? st.eff[st.cur].grp : null;
+    let grpAnchorCk = ck, grpAnchorChk = curChk;
+    if (curGrp && curGrp.shared) {
+      grpAnchorCk = st.di + ':' + curGrp.members[0];
+      grpAnchorChk = st.checks[grpAnchorCk] || null;
+      if (!grpAnchorChk && (flowSt === 'open' || flowSt === 'paused')) {
+        const aIt = st.eff[curGrp.members[0]];
+        if (aIt) { st.checks[grpAnchorCk] = { rpe: null, sets: trainDefaultSetsHist(aIt.ex) }; grpAnchorChk = st.checks[grpAnchorCk]; }
+      }
+    }
+    const grpKey = curGrp ? (st.plan.id + '|' + st.di + '|' + curGrp.id) : '';
+    const grpOpen = !!(curGrp && SESS_GRP_OPEN && SESS_GRP_OPEN.key === grpKey);
+    const grpFront = curGrp ? curGrp.members.map(ei3 => sessSetsFrontier(((st.checks[st.di + ':' + ei3] || {}).sets) || [])).join(',') : '';
+    if (grpOpen && SESS_GRP_OPEN.front !== grpFront) { SESS_GRP_OPEN.front = grpFront; SESS_GRP_OPEN.lastAct = Date.now(); }
+    const grpSig = curGrp ? ('G' + curGrp.id + ':' + (grpOpen ? 'o' : 'c') + ':' + grpFront + ':' + (curGrp.shared && grpAnchorChk && grpAnchorChk.warmup ? (grpAnchorChk.warmup.on ? '1' : '0') + '/' + ((grpAnchorChk.warmup.sets || []).length) : '-')) : '';
+    const nameBlk = curGrp
+      ? `<button type="button" class="sf-name sf-grp-name" data-sess-grp-name="1" aria-expanded="${grpOpen ? 'true' : 'false'}">${esc(t(trainGrpNameKey(curGrp.n)))}</button><div class="sf-grp-now">${esc(t('grp.nowToca', { name: curName }))}</div>${grpOpen ? sessGrpMembersHTML(st, curGrp) : ''}`
+      : `<div class="sf-name">${esc(curName)}</div>`;
+    const warmDoor = (curGrp && curGrp.shared) ? sessWarmDoorHTML(grpAnchorChk, grpAnchorCk, flowSt) : sessWarmDoorHTML(curChk, ck, flowSt);
     const dotsBlk = sessDotsHTML(curChk, ck, flowSt, st.eff[st.cur].ex);   /* AUTH-485: los círculos de series del ejercicio en curso · AUTH-502: el ejercicio entra para detectar el tiempo sin leer la biblioteca */
     /* VISTA EN UNA PANTALLA · L2: la línea de estado del
        ejercicio se funde en el rótulo — «AHORA · Ejercicio
@@ -46325,9 +46660,9 @@ function sessFullSync(run) {
        rótulo — y la fila .sf-exrow desaparece; el reloj del
        ejercicio conserva su clase (la copia de sessFullPaint
        y el latido en sitio lo siguen pintando ahí). */
-    const nowBlk = `<div class="sf-now"><div class="sf-now-lab">${esc(t('sess.nowLab'))} · ${esc(pos)}${exState ? ` · ${exState}` : ''}</div><div class="sf-name">${esc(curName)}</div>`
+    const nowBlk = `<div class="sf-now"><div class="sf-now-lab">${esc(t('sess.nowLab'))} · ${esc(pos)}${exState ? ` · ${exState}` : ''}</div>${nameBlk}`
       + dotsBlk
-      + sessWarmDoorHTML(curChk, ck, flowSt)   /* PAQUETE «APROXIMACIÓN EN CURSO» (2026-11-25): la puerta Sí/No del bloque y su añadir, en la completa */
+      + warmDoor   /* PAQUETE «APROXIMACIÓN EN CURSO» (2026-11-25): la puerta Sí/No del bloque y su añadir, en la completa · 747: con grupo de aproximación compartida opera la marca del ancla (una sola para el grupo) */
       + sessVoiceNoteHTML(ck)   /* AUTH-500: el recibo y los avisos de la voz, bajo la línea — fuera de ella, para que el recibo se siga viendo si el dictado finalizó el ejercicio y nacen las caras */
       + sessHowRowHTML(st.eff[st.cur].ex)   /* AUTH-501: la fila «Ver cómo se hace» — el botón de siempre y, si la ficha tiene foto, su imagen a la derecha en la misma línea */
       + acts + `</div>`;
@@ -46347,7 +46682,7 @@ function sessFullSync(run) {
     const cdTerm = cdLive ? 'C' + cdLive.si + ':' + (cdLive.cd.f === 1 ? 'z' : (sessCdElapsed(cdLive.cd) < SESS_CD_PREP ? 'p' : 'r')) : '';
     const warmTerm = curChk && curChk.warmup && curChk.warmup.on === true && Array.isArray(curChk.warmup.sets) ? 'W' + curChk.warmup.sets.map(s2 => (s2 && s2.dot === true ? 1 : 0) + ':' + (s2 && s2.loadVal != null ? String(s2.loadVal) : '')).join(',') : 'W-';   /* AUTH-505: la aproximación entra en la firma — encender el bloque, cambiar su lista o tocar una marca «A» repinta la línea una vez · AUTH-511: sus cargas también — lo que la rueda escriba en una fila de aproximación repinta su cara */
     const loadTerm = curChk && Array.isArray(curChk.sets) ? 'L' + curChk.sets.map(s2 => (s2 && s2.loadVal != null ? String(s2.loadVal) : '') + (s2 && s2.clr === true ? 'c' : '')).join(',') : 'L-';   /* AUTH-511: las cargas de las series de trabajo entran en la firma — son la cara de los círculos y la referencia del cálculo de la aproximación: lo que la rueda o la tarjeta escriban repinta la línea en el siguiente latido */
-    sig = ['full', st.di, st.cur, st.nxt, curChk ? 1 : 0, flowSt, doneN, total, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, curChk && Array.isArray(curChk.sets) ? curChk.sets.map(s2 => sessSetDone(s2) ? 1 : 0).join('') : '', 'V' + SESS_VOICE.st + ':' + SESS_VOICE.seq, trainExPhoto(st.eff[st.cur].ex), cdTerm, warmTerm, loadTerm, 'M' + (miss ? miss.kind + ':' + miss.n + ':' + miss.name : '-'), 'PP' + propCur, 'G' + goalSec, 'AU' + SESS_AUDIO.seq + ':' + SESS_AUDIO.st + ':' + (SESS_AUDIO.key || '-'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l')].join('|');   /* VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */   /* AUTH-540 */   /* AUTH-676: el término E de AUTH-499 sale de la firma — sin puerta, la pastilla y la voz nacen siempre y la relación con el entrenador ya no repinta el panel · AUTH-500: el término V trae el estado de la voz — entrar o salir de la escucha y cada recibo o aviso repintan una vez · AUTH-501: la foto resuelta del ejercicio en curso entra en la firma — si la biblioteca termina de cargar tras el primer pintado, el panel repinta una vez y la imagen de la fila nace · AUTH-516: el término G trae la meta de tiempo del ejercicio en curso — si cambia el ejercicio o su criterio, la línea repinta una vez; el segundo a segundo lo sigue pintando el tick en sitio, sin tocar la meta · AUTH-518: el término AU trae el estado del audio — sonar, pausar, terminar o detenerse repintan una vez; el segundo a segundo del tiempo lo pinta sessAudioRowPaint en sitio, sin repintar */
+    sig = ['full', st.di, st.cur, st.nxt, curChk ? 1 : 0, flowSt, doneN, total, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, curChk && Array.isArray(curChk.sets) ? curChk.sets.map(s2 => sessSetDone(s2) ? 1 : 0).join('') : '', 'V' + SESS_VOICE.st + ':' + SESS_VOICE.seq, trainExPhoto(st.eff[st.cur].ex), cdTerm, warmTerm, loadTerm, 'M' + (miss ? miss.kind + ':' + miss.n + ':' + miss.name : '-'), 'PP' + propCur, 'GR' + grpSig, 'G' + goalSec, 'AU' + SESS_AUDIO.seq + ':' + SESS_AUDIO.st + ':' + (SESS_AUDIO.key || '-'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l')].join('|');   /* VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */   /* AUTH-540 */   /* AUTH-676: el término E de AUTH-499 sale de la firma — sin puerta, la pastilla y la voz nacen siempre y la relación con el entrenador ya no repinta el panel · AUTH-500: el término V trae el estado de la voz — entrar o salir de la escucha y cada recibo o aviso repintan una vez · AUTH-501: la foto resuelta del ejercicio en curso entra en la firma — si la biblioteca termina de cargar tras el primer pintado, el panel repinta una vez y la imagen de la fila nace · AUTH-516: el término G trae la meta de tiempo del ejercicio en curso — si cambia el ejercicio o su criterio, la línea repinta una vez; el segundo a segundo lo sigue pintando el tick en sitio, sin tocar la meta · AUTH-518: el término AU trae el estado del audio — sonar, pausar, terminar o detenerse repintan una vez; el segundo a segundo del tiempo lo pinta sessAudioRowPaint en sitio, sin repintar */
     html = `<div class="sf-col"><div class="sf-body">${head}${clockBlk}${franja}${msgBlk}${sessReflHTML()}${nowBlk}${nxtBlk}${closeBlk}</div>${minBtn}</div>`;
   }
   full.classList.toggle('sf-l8', l8On);   /* L8: la clase marca la composición de cardio pendiente; el CSS (≤740 px) esconde la fila del reloj grande y enseña la hora de la cabecera */
@@ -46806,6 +47141,25 @@ function sessPanelWire(el, surface) {
       }
       sessPanelRepaintLight(planW, keyW, sigW);   /* AUTH-579 (P1): idem el círculo */
       try { sessPillTick(); } catch {}
+      return;
+    }
+    const gname747 = ev.target.closest ? ev.target.closest('[data-sess-grp-name]') : null;
+    if (gname747) {
+      /* 747: tocar el nombre del grupo en el panel despliega
+         su contenido (o lo pliega); el pliegue automático al
+         minuto lo recoge el latido (sessPillTick), con el
+         minuto reiniciado en cada serie marcada. */
+      const planG = sessWorkPlan();
+      if (planG && TRAIN_CHECKS_CTX === planG.id + '|' + todayISO()) {
+        let stG = null; try { stG = trainBarState(); } catch {}
+        const g = (stG && stG.eff[stG.cur]) ? stG.eff[stG.cur].grp : null;
+        if (g) {
+          const keyG = stG.plan.id + '|' + stG.di + '|' + g.id;
+          if (SESS_GRP_OPEN && SESS_GRP_OPEN.key === keyG) SESS_GRP_OPEN = null;
+          else SESS_GRP_OPEN = { key: keyG, lastAct: Date.now(), front: g.members.map(ei3 => sessSetsFrontier(((stG.checks[stG.di + ':' + ei3] || {}).sets) || [])).join(',') };
+          try { sessFullSync(sessRunning()); } catch {}
+        }
+      }
       return;
     }
     const wtog = ev.target.closest ? ev.target.closest('[data-sess-warm-tog]') : null;
@@ -50895,6 +51249,7 @@ function trainExCompactHTML(ex, di, ei, mode, de, mv) {
     </div>
   </div>
     ${figs}
+    ${mode === 'edit' && !(grpP && grpP.shared && grpP.pos > 0) ? dayWarmRowHTML(key, !!(grpP && grpP.shared)) : ''}
     ${trainLastTimeCardHTML(ex, mode)}
     ${mode === 'edit' ? progSuggestionHTML(ex, di, ei) : ''}
     ${mode === 'edit' ? trainFlowHTML(ex, di, ei) : ''}
@@ -56532,6 +56887,7 @@ async function trainViewPaint(light) {
   const dayCompactHTML = (day, di, mode, log, tailHTML) => {
     const label = day.label || ('Día ' + (di + 1));
     let exHtml;
+    let grpBar = '';   /* 747: la barra de creación del grupo (solo en edición y sin ruta viva) */
     let nEx = (day.exercises || []).length;   /* AUTH-481: los ejercicios pintados mandan en la numeración de los puntos de cardio */
     if (mode === 'edit') { const effL = trainEffectiveList(plan, di); const canMv = trainReorderAllowed(); nEx = effL.length;
       /* 653 (D8): la marca de grupo de la lista — el contexto
@@ -56553,7 +56909,8 @@ async function trainViewPaint(light) {
       const ordL = guideListOrder(plan, di);
       if (ordL) exHtml = ordL.map((ei, pos) => trainExCompactHTML(effL[ei].ex, di, ei, 'edit', null, canMv && effL.length > 1 ? { first: pos === 0, last: pos === effL.length - 1, pos } : null)
         .replace('<div class="train-ex-card', `<div data-train-row="${di}:${ei}:edit" style="--stripe:${SHARE_W_PALETTE[ei % SHARE_W_PALETTE.length]}" class="train-ex-card`)).join('');
-      else exHtml = effL.map((it, ei) => trainExCompactHTML(it.ex, di, ei, 'edit', null, canMv && effL.length > 1 ? { first: ei === 0, last: ei === effL.length - 1, pos: ei } : null)).join('');
+      else exHtml = grpDayUnitsHTML(plan, day, di, effL, canMv);
+      grpBar = ordL ? '' : grpDayBarHTML(plan, day, di, effL);
       GRP_PAINT = null; }
     else if (mode === 'ficha') exHtml = (day.exercises || []).map((ex, ei) => trainExCompactHTML(ex, di, ei, 'ficha', null)).join('');
     else exHtml = trainDayCompactHistHTML(day, log, di);
@@ -56605,7 +56962,7 @@ async function trainViewPaint(light) {
       cardioTail = trainCardio2ExtrasHTML(plan, di, selIsoC, (trainCardio2ViewOf(docC.warm) ? 1 : 0) + nEx + 1)
         + trainCardio2LineHTML(plan.id, selIsoC);
     }
-    return `<h4>${esc(label)}</h4>${plan21HealthShortHTML(day)}${cardioHtml}${exHtml}${cardioTail}${mode === 'edit' ? trainRemovedLineHTML(plan, di, selIsoC) : ''}${trainSessionHTML(day)}${tail}${trainExtrasZoneHTML()}`;
+    return `<h4>${esc(label)}</h4>${grpBar}${plan21HealthShortHTML(day)}${cardioHtml}${exHtml}${cardioTail}${mode === 'edit' ? trainRemovedLineHTML(plan, di, selIsoC) : ''}${trainSessionHTML(day)}${tail}${trainExtrasZoneHTML()}`;
   };
   /* ENTRENAMIENTO-HOY: tira semanal + tarjeta del día (por defecto
      HOY). La configuración de pendientes es la ancla «cfg»: si
@@ -57151,6 +57508,34 @@ function trainTodayWire(box, W) {
   const { uid, plan, logs, sel, today, logByDay } = W;
   /* EDITAR ENFOCADO: la vuelta de la barra del editor enfocado. */
   box.querySelectorAll('[data-edit-focus-exit]').forEach(b => { b.onclick = () => { try { sessEditFocusExit(); } catch {} }; });
+  /* 747: las puertas del grupo en la vista del día (crear con
+     casillas, abrir su pantalla) y la fila de aproximación de
+     las tarjetas sueltas y del bloque. */
+  box.querySelectorAll('[data-grp-pick-open]').forEach(b => b.onclick = () => { GRP_DAY_PICK = { planId: plan.id, di: Number(b.dataset.grpPickOpen), sel: [] }; trainDayRepaint(); });
+  box.querySelectorAll('[data-grp-cancel]').forEach(b => b.onclick = () => { GRP_DAY_PICK = null; trainDayRepaint(); });
+  box.querySelectorAll('[data-grp-pick]').forEach(b => b.onclick = () => {
+    if (!GRP_DAY_PICK) return;
+    const slot = Number(String(b.dataset.grpPick).split(':')[1]);
+    const i = GRP_DAY_PICK.sel.indexOf(slot);
+    if (i >= 0) GRP_DAY_PICK.sel.splice(i, 1);
+    else if (GRP_DAY_PICK.sel.length < 4) GRP_DAY_PICK.sel.push(slot);
+    trainDayRepaint();
+  });
+  box.querySelectorAll('[data-grp-create]').forEach(b => b.onclick = async () => {
+    if (!GRP_DAY_PICK || GRP_DAY_PICK.sel.length < 2) return;
+    const slots = GRP_DAY_PICK.sel.slice();
+    const diC = GRP_DAY_PICK.di;
+    GRP_DAY_PICK = null;
+    try { await grpDayCreate(plan, diC, slots); toast(t('grp.day.savedInPlan')); }
+    catch (e) { toast(String((e && e.message) || e), true); }
+    loadMyTraining();
+  });
+  box.querySelectorAll('[data-grp-open]').forEach(b => b.onclick = () => {
+    const [dO, gidO] = String(b.dataset.grpOpen).split(':');
+    grpDayOpen(plan, Number(dO), gidO);
+  });
+  box.querySelectorAll('[data-day-warm-tog]').forEach(b => b.onclick = () => { dayWarmEnsure(b.dataset.dayWarmTog); tfWarmToggleOp(b.dataset.dayWarmTog, plan.id); trainDayRepaint(); });
+  box.querySelectorAll('[data-day-warm-add]').forEach(b => b.onclick = () => { dayWarmEnsure(b.dataset.dayWarmAdd); tfWarmAddOp(b.dataset.dayWarmAdd, plan.id); trainDayRepaint(); });
   box.querySelectorAll('[data-train-share]').forEach(b => b.onclick = () => {
     const [diS, iso] = b.dataset.trainShare.split('|');
     trainShareOpen(trainShareModel(plan, logs, Number(diS), iso));
