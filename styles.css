@@ -7391,6 +7391,13 @@ body.sess-on .train-ex-card, body.sess-on .train-ex-last { scroll-margin-bottom:
 /* AUTH-512: el ánimo de la pastilla, discreto al final de la
    línea de avance — letra pequeña y atenuada, sin fondo. */
 .sf-mood { color: #8fa9c4; font-weight: 600; font-size: 12px; white-space: nowrap; }
+/* 744: la línea que nombra lo que falta, en su sitio bajo la
+   línea de avance — palabras llanas, en el ámbar de la casa. */
+.sf-miss { font-size: 13px; font-weight: 700; color: #ffd98a; margin-top: 5px; }
+/* 744: la fila del cierre del día, al final del panel: un solo
+   botón, a lo ancho, en el verde de completar de la casa. */
+.sf-closerow { margin-top: 12px; }
+.sf-close-day { width: 100%; background: linear-gradient(180deg, #22c55e, #16a34a); }
 /* AUTH-507 · EL BLOQUE DE DÍA COMPLETADO de la completa: su
    título y su resumen sobre el azul del panel. (AUTH-574: el
    formulario de cierre que vivía aquí salió del proceso con
@@ -7963,6 +7970,13 @@ textarea.gest-in { resize: none; }
    la anotación de la línea firma su procedencia en letra
    pequeña y atenuada, sin línea nueva de rótulo. */
 .sf-dot.hist { border-style: dashed; }
+/* 744: el círculo de la PROPUESTA — la serie sin marcar cuyos
+   datos son los de la última vez (la precarga de la 702) — :
+   punteado y atenuado, se lee como propuesta y no como hecho;
+   la «siguiente» conserva su verde, también punteado. Al
+   marcarla, su ✓ de siempre (.ok manda). */
+.sf-dot.prop { border-style: dashed; opacity: .6; }
+.sf-dot.prop.next { border-color: #57d93d; }
 .sf-histcap { font-size: 12px; font-weight: 600; color: #9db6d2; letter-spacing: .02em; margin-top: 7px; }
 .sf-dot.sf-warm.q { color: #ff5a5a; border-color: rgba(163, 74, 74, .85); background: rgba(255, 90, 90, .07); }
 

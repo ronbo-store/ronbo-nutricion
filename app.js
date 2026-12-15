@@ -40260,6 +40260,32 @@ function trainCloseWarnSync() {
     run();
   };
 }
+/* ═══ 744 · EL CIERRE DEL DÍA, DESDE EL PROPIO PANEL (auditoría
+   «dia-completado-sigue-panel» del 2026-12-14, punto 3): el
+   panel en curso enseña su botón «Terminar el día» y su toque
+   corre LA MISMA decisión que el «Terminar» de la tarjeta del
+   día (AUTH-557/574): con todo marcado, la función única del
+   cierre guarda directo; con ejercicios sin terminar, la hoja
+   de aviso de la casa los nombra y ofrece «Terminar de todos
+   modos» — el día se guarda PARCIAL, dicho antes de cerrar —
+   o «Seguir entrenando»; sin nada hecho y el día ya guardado,
+   el aviso de estado de siempre. Ningún camino de cierre
+   nuevo: la escritura sigue siendo la única de
+   trainCloseConfirm. ═══ */
+function sessPanelCloseDay() {
+  const plan = sessWorkPlan();
+  if (!plan) return;
+  if (TRAIN_CHECKS_CTX !== plan.id + '|' + todayISO()) return;
+  const st = trainBarState();
+  if (!st) return;
+  const di = st.di;
+  if (TRAIN_CLOSING[trainCloseKey(plan.id, di)]) return;
+  const pend = trainClosePendingNames(plan, di);
+  if (!pend.length) { trainCloseConfirm(plan, di); return; }
+  const any = st.eff.some((it, ei) => { const c = st.checks[di + ':' + ei]; return !!c && c.done === true; });
+  if (!any && trainCloseAlreadySaved(plan, di)) { toast(t('train.d.alreadyClosed')); try { sessPillTick(); } catch {} try { loadMyTraining(); } catch {} return; }
+  trainCloseWarnOpen(plan, di, () => { trainCloseConfirm(plan, di); });
+}
 
 /* === SELECTOR «CAMBIAR EJERCICIO» (paquete 2026-10-30; diseño
    PROPUESTA-SELECTOR-CAMBIO-EJERCICIO-2026-10-30.md; criterio de
@@ -44774,6 +44800,53 @@ function sessHistSuggest(ex) {
   if (maxKg == null) return { state: 'noloads', date: ses.date, varName: ses.varName || null };
   return { state: 'ok', date: ses.date, varName: ses.varName || null, loads, maxLoad: fmtMassVal(maxKg) };
 }
+/* ═══ 744 · LA PROPUESTA DE LA ÚLTIMA VEZ SE DISTINGUE DE LO
+   HECHO (auditoría «dia-completado-sigue-panel» del 2026-12-14,
+   punto 1; la captura de Ronald: «después del día completado me
+   sigue apareciendo eso»): las series que la 702 precarga con
+   la última vez nacen con reps y carga ESCRITAS pero SIN la
+   marca (dot) — y en la línea de círculos enseñaban su carga
+   con la misma cara sólida que un dato puesto hoy, de modo que
+   el ejercicio PARECÍA hecho sin estarlo. Desde aquí, la serie
+   sin marcar cuyos datos son EXACTAMENTE los que la precarga
+   trajo (los de la última vez, campo a campo y con las
+   conversiones de la propia precarga) se pinta como PROPUESTA:
+   borde punteado y atenuada — el lenguaje con el que la 695 ya
+   distingue la carga traída en el círculo «?» — y su aria lo
+   dice entero. Si la persona cambia cualquier dato, la serie
+   deja de ser la propuesta (ya es SU dato de hoy) y vuelve a
+   la cara de siempre; al marcarla con el punto, es hecha y
+   pinta su ✓. La copia de un día (681) no se precarga y
+   tampoco se pinta como propuesta: la misma frontera que
+   trainDefaultSetsHist. ═══ */
+function sessHistSessionOf(ex) {
+  if (typeof MY_LOGS_ALL === 'undefined' || !Array.isArray(MY_LOGS_ALL)) return null;
+  let ses = null;
+  try { ses = trainLastTimeSession(ex, MY_LOGS_ALL, todayISO()); } catch {}
+  if (!ses || ses.legacy || !Array.isArray(ses.sets) || !ses.sets.length) return null;
+  return ses;
+}
+function sessSetIsProposal(s, hs) {
+  if (!s || !hs) return false;
+  if (s.dot === true || s.pend === true || s.mk) return false;
+  if (s.cd && typeof s.cd === 'object') return false;
+  const rd = String(s.repsDone == null ? '' : s.repsDone).trim();
+  const lv = String(s.loadVal == null ? '' : s.loadVal).trim();
+  const hRd = hs.repsDone == null ? '' : String(hs.repsDone);
+  const hLv = (typeof hs.loadKg === 'number' && hs.loadKg > 0) ? String(uRound1(massToDisplay(hs.loadKg))) : '';
+  const repsMatch = rd !== '' && hRd !== '' && rd === hRd;
+  const loadMatch = lv !== '' && hLv !== '' && lv === hLv;
+  if (rd !== '' && !repsMatch) return false;   /* un dato suyo de hoy: ya no es la propuesta */
+  if (lv !== '' && !loadMatch) return false;
+  return repsMatch || loadMatch;
+}
+function sessProposalFlags(ex, chk) {
+  if (!chk || !Array.isArray(chk.sets) || !chk.sets.length) return [];
+  if (ex && Array.isArray(ex.copySets) && ex.copySets.length) return chk.sets.map(() => false);
+  const ses = sessHistSessionOf(ex);
+  if (!ses) return chk.sets.map(() => false);
+  return chk.sets.map((s, i2) => sessSetIsProposal(s, ses.sets[i2]));
+}
 function sessDotsHTML(curChk, ck, flowSt, ex) {
   if (!curChk || !Array.isArray(curChk.sets) || !curChk.sets.length) return '';
   if (curChk.done === true || (flowSt !== 'open' && flowSt !== 'paused')) return '';
@@ -44805,6 +44878,7 @@ function sessDotsHTML(curChk, ck, flowSt, ex) {
      (alguno enseñó la carga traída) arman la anotación de
      bajo de la fila al final del pintor. */
   const histSug = sessHistSuggest(ex);
+  const propF = sessProposalFlags(ex, curChk);   /* 744: la propuesta de la última vez, serie a serie */
   let qSeen = false, sugSeen = false;
   const dots = sets.map((s, si2) => {
     if (zeroF[si2]) return '';   /* AUTH-528: la serie en cero no pinta círculo */
@@ -44841,7 +44915,7 @@ function sessDotsHTML(curChk, ck, flowSt, ex) {
     if (flags[si2]) return `<button type="button" class="sf-dot ok" data-sess-dot="${ck}:${si2}" aria-label="${esc(t('train.d.set'))} ${si2 + 1}">✓</button>`;
     const face = sessSetFace(s, ex);
     const clsF = si2 === nextI ? 'next' : 'todo';
-    if (face.t === 'load') return `<button type="button" class="sf-dot ${clsF}" data-sess-dot="${ck}:${si2}" aria-label="${esc(t('train.d.set'))} ${si2 + 1} · ${esc(face.v)} ${esc(UNIT_PREFS.mass)}"><span class="sf-dot-n">${esc(face.v)}</span><span class="sf-dot-u">${esc(String(UNIT_PREFS.mass).toUpperCase())}</span></button>`;
+    if (face.t === 'load') return `<button type="button" class="sf-dot ${clsF}${propF[si2] ? ' prop' : ''}" data-sess-dot="${ck}:${si2}" aria-label="${esc(t('train.d.set'))} ${si2 + 1} · ${esc(face.v)} ${esc(UNIT_PREFS.mass)}${propF[si2] ? ' · ' + esc(t('sess.propAria')) : ''}"><span class="sf-dot-n">${esc(face.v)}</span><span class="sf-dot-u">${esc(String(UNIT_PREFS.mass).toUpperCase())}</span></button>`;
     if (face.t === 'sec') return `<button type="button" class="sf-dot ${clsF}" data-sess-dot="${ck}:${si2}" aria-label="${esc(t('train.d.set'))} ${si2 + 1} · ${esc(face.v)} ${esc(t('sess.face.secWord'))}"><span class="sf-dot-n">${esc(face.v)}</span><span class="sf-dot-u">${esc(t('sess.face.secU'))}</span></button>`;
     if (face.t === 'q') {
       qSeen = true;
@@ -44862,7 +44936,7 @@ function sessDotsHTML(curChk, ck, flowSt, ex) {
       }
       return `<button type="button" class="sf-dot ${clsF} q" data-sess-dotq="${ck}:${si2}" aria-label="${esc(t('sess.face.noLoad', { n: si2 + 1 }))}"><span class="sf-dot-q">?</span></button>`;
     }
-    return `<button type="button" class="sf-dot ${clsF}" data-sess-dot="${ck}:${si2}" aria-label="${esc(t('train.d.set'))} ${si2 + 1}">${si2 + 1}</button>`;
+    return `<button type="button" class="sf-dot ${clsF}${propF[si2] ? ' prop' : ''}" data-sess-dot="${ck}:${si2}" aria-label="${esc(t('train.d.set'))} ${si2 + 1}${propF[si2] ? ' · ' + esc(t('sess.propAria')) : ''}">${si2 + 1}</button>`;
   }).join('');
   /* AUTH-489 · EL BOTONCITO «EDITAR» DE LA LÍNEA (orden de
      Ronald, 2026-11-17, con su captura de la completa): al
@@ -45969,6 +46043,41 @@ function trainWorkDoneMin(plan, di, checks, eff) {
    conserva la forma de la 695 — nace desplegado — y no
    trae pliegue; ver la nota de unión en la cabecera de
    los pliegues del día.) */
+/* ═══ 744 · EL PANEL NOMBRA LO QUE FALTA (auditoría
+   «dia-completado-sigue-panel» del 2026-12-14, punto 2): junto
+   al porcentaje — que solo no dice qué falta — el panel dice
+   en palabras llanas el primer ejercicio que queda por marcar
+   y, si ya empezó, cuántas series le quedan. La verdad sale de
+   las mismas marcas del borrador: un ejercicio cuyas series
+   que cuentan ya están todas marcadas NO se nombra (no es lo
+   que falta, aunque su finalizar siga en curso), y con todo
+   marcado la línea lo dice y remite al cierre. Si el porcentaje
+   aún no es 100 por una rebanada que no es de ejercicios (el
+   cardio), la línea no inventa texto: no nace. ═══ */
+function sessMissingLine(st, pct) {
+  const di = st.di;
+  for (let ei = 0; ei < st.eff.length; ei++) {
+    const chk = st.checks[di + ':' + ei];
+    if (chk && chk.done === true) continue;
+    const it = st.eff[ei];
+    const nm = trainExName(it.ex) || it.ex.name || '';
+    if (!nm) continue;
+    if (chk && Array.isArray(chk.sets) && chk.sets.length) {
+      let n = 0;
+      for (const s of chk.sets) { if (!sessSetIsZero(it.ex, s) && !sessSetDone(s)) n++; }
+      if (n > 0) return { kind: n === 1 ? 'sets1' : 'setsN', name: nm, n };
+      continue;   /* todas las que cuentan, marcadas: no es lo que falta */
+    }
+    return { kind: 'ex', name: nm, n: 0 };
+  }
+  return pct >= 100 ? { kind: 'all', name: '', n: 0 } : null;
+}
+function sessMissingHTML(miss) {
+  if (!miss) return '';
+  if (miss.kind === 'all') return `<div class="sf-miss">${esc(t('sess.miss.all'))}</div>`;
+  if (miss.kind === 'ex') return `<div class="sf-miss">${esc(t('sess.miss.ex', { name: miss.name }))}</div>`;
+  return `<div class="sf-miss">${esc(t(miss.kind === 'sets1' ? 'sess.miss.sets1' : 'sess.miss.setsN', { name: miss.name, n: miss.n }))}</div>`;
+}
 function sessFullSync(run) {
   const full = $('sess-full'); if (!full) return;
   try { sessDayFoldSync(); } catch {}
@@ -46171,6 +46280,8 @@ function sessFullSync(run) {
     const total = st.eff.length;
     const doneN = st.eff.reduce((a, _x, i2) => a + ((st.checks[st.di + ':' + i2] || {}).done === true ? 1 : 0), 0);
     const pct = Math.round(sessDayFracFine(st.plan, st.di, st.checks, st.eff) * 100);   /* AUTH-526: la fracción fina por repeticiones (sessDayFracFine) — doneN queda solo como término de la firma, ya no manda en la cifra */
+    const miss = sessMissingLine(st, pct);   /* 744: lo que falta, nombrado junto al porcentaje */
+    const propCur = curChk ? sessProposalFlags(st.eff[st.cur].ex, curChk).map(f => f ? 1 : 0).join('') : '-';   /* 744: el patrón de propuestas del ejercicio en curso, para la firma */
     const flameLeft = pct <= 8 ? '13px' : (pct >= 92 ? 'calc(100% - 13px)' : pct + '%');
     const curName = trainExName(st.eff[st.cur].ex) || st.eff[st.cur].ex.name || '';
     const pos = t('train.guide.pos', { n: st.cur + 1, m: total });
@@ -46210,6 +46321,7 @@ function sessFullSync(run) {
       + acts + `</div>`;
     const nxtBlk = (st.nxt != null && st.nxt !== st.cur)
       ? `<div class="sf-next"><span class="sf-next-lab">${esc(t('sess.pillNext'))}</span><span class="sf-next-name">${esc(trainExName(st.eff[st.nxt].ex) || st.eff[st.nxt].ex.name || '')}</span><span class="sf-next-pos">${esc(t('train.guide.pos', { n: st.nxt + 1, m: total }))}</span></div>` : '';
+    const closeBlk = `<div class="sf-closerow"><button type="button" class="sf-btn sf-close-day" data-sess-close-day="1">${esc(t('sess.closeDay'))}</button></div>`;   /* 744: el cierre del día, ofrecido desde el propio panel (su toque corre sessPanelCloseDay, con el aviso de parcial de la casa) */
     /* AUTH-512 · EL ÁNIMO, DISCRETO, AL FINAL DE ESTA LÍNEA
        (decisión de Ronald, 2026-11-19, sobre maqueta aprobada):
        la pastilla «¡A darle!» salió de la cabecera del día y su
@@ -46218,13 +46330,13 @@ function sessFullSync(run) {
        nueva, sin altura añadida y sin repetir la cifra (la
        línea ya dice «Ejercicio X de N»). Solo lectura; en la
        pastilla minimizada no va nada. */
-    const franja = `<div class="sf-franja" aria-hidden="true"><i style="width:${pct}%"></i>${sessPillTipHTML(flameLeft)}</div><div class="sf-prog"><span>${esc(pos)} · ${esc(t('sess.ofDay', { p: pct }))}</span><span class="sf-mood">${esc(t('shareW.tag'))} 🔥</span></div>`;
+    const franja = `<div class="sf-franja" aria-hidden="true"><i style="width:${pct}%"></i>${sessPillTipHTML(flameLeft)}</div><div class="sf-prog"><span>${esc(pos)} · ${esc(t('sess.ofDay', { p: pct }))}</span><span class="sf-mood">${esc(t('shareW.tag'))} 🔥</span></div>` + sessMissingHTML(miss);   /* 744: la línea de lo que falta, en su sitio bajo la de avance */
     const cdLive = curChk ? sessCdOf(curChk) : null;   /* AUTH-502: la fase de la cuenta del círculo entra en la firma — nacer, pasar de preparación a cuenta y llegar a cero repintan una vez cada cambio; el segundo a segundo lo pinta el tick en sitio */
     const cdTerm = cdLive ? 'C' + cdLive.si + ':' + (cdLive.cd.f === 1 ? 'z' : (sessCdElapsed(cdLive.cd) < SESS_CD_PREP ? 'p' : 'r')) : '';
     const warmTerm = curChk && curChk.warmup && curChk.warmup.on === true && Array.isArray(curChk.warmup.sets) ? 'W' + curChk.warmup.sets.map(s2 => (s2 && s2.dot === true ? 1 : 0) + ':' + (s2 && s2.loadVal != null ? String(s2.loadVal) : '')).join(',') : 'W-';   /* AUTH-505: la aproximación entra en la firma — encender el bloque, cambiar su lista o tocar una marca «A» repinta la línea una vez · AUTH-511: sus cargas también — lo que la rueda escriba en una fila de aproximación repinta su cara */
     const loadTerm = curChk && Array.isArray(curChk.sets) ? 'L' + curChk.sets.map(s2 => (s2 && s2.loadVal != null ? String(s2.loadVal) : '') + (s2 && s2.clr === true ? 'c' : '')).join(',') : 'L-';   /* AUTH-511: las cargas de las series de trabajo entran en la firma — son la cara de los círculos y la referencia del cálculo de la aproximación: lo que la rueda o la tarjeta escriban repinta la línea en el siguiente latido */
-    sig = ['full', st.di, st.cur, st.nxt, curChk ? 1 : 0, flowSt, doneN, total, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, curChk && Array.isArray(curChk.sets) ? curChk.sets.map(s2 => sessSetDone(s2) ? 1 : 0).join('') : '', 'V' + SESS_VOICE.st + ':' + SESS_VOICE.seq, trainExPhoto(st.eff[st.cur].ex), cdTerm, warmTerm, loadTerm, 'G' + goalSec, 'AU' + SESS_AUDIO.seq + ':' + SESS_AUDIO.st + ':' + (SESS_AUDIO.key || '-'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l')].join('|');   /* VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */   /* AUTH-540 */   /* AUTH-676: el término E de AUTH-499 sale de la firma — sin puerta, la pastilla y la voz nacen siempre y la relación con el entrenador ya no repinta el panel · AUTH-500: el término V trae el estado de la voz — entrar o salir de la escucha y cada recibo o aviso repintan una vez · AUTH-501: la foto resuelta del ejercicio en curso entra en la firma — si la biblioteca termina de cargar tras el primer pintado, el panel repinta una vez y la imagen de la fila nace · AUTH-516: el término G trae la meta de tiempo del ejercicio en curso — si cambia el ejercicio o su criterio, la línea repinta una vez; el segundo a segundo lo sigue pintando el tick en sitio, sin tocar la meta · AUTH-518: el término AU trae el estado del audio — sonar, pausar, terminar o detenerse repintan una vez; el segundo a segundo del tiempo lo pinta sessAudioRowPaint en sitio, sin repintar */
-    html = `<div class="sf-col"><div class="sf-body">${head}${clockBlk}${franja}${msgBlk}${sessReflHTML()}${nowBlk}${nxtBlk}</div>${minBtn}</div>`;
+    sig = ['full', st.di, st.cur, st.nxt, curChk ? 1 : 0, flowSt, doneN, total, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, curChk && Array.isArray(curChk.sets) ? curChk.sets.map(s2 => sessSetDone(s2) ? 1 : 0).join('') : '', 'V' + SESS_VOICE.st + ':' + SESS_VOICE.seq, trainExPhoto(st.eff[st.cur].ex), cdTerm, warmTerm, loadTerm, 'M' + (miss ? miss.kind + ':' + miss.n + ':' + miss.name : '-'), 'PP' + propCur, 'G' + goalSec, 'AU' + SESS_AUDIO.seq + ':' + SESS_AUDIO.st + ':' + (SESS_AUDIO.key || '-'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l')].join('|');   /* VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */   /* AUTH-540 */   /* AUTH-676: el término E de AUTH-499 sale de la firma — sin puerta, la pastilla y la voz nacen siempre y la relación con el entrenador ya no repinta el panel · AUTH-500: el término V trae el estado de la voz — entrar o salir de la escucha y cada recibo o aviso repintan una vez · AUTH-501: la foto resuelta del ejercicio en curso entra en la firma — si la biblioteca termina de cargar tras el primer pintado, el panel repinta una vez y la imagen de la fila nace · AUTH-516: el término G trae la meta de tiempo del ejercicio en curso — si cambia el ejercicio o su criterio, la línea repinta una vez; el segundo a segundo lo sigue pintando el tick en sitio, sin tocar la meta · AUTH-518: el término AU trae el estado del audio — sonar, pausar, terminar o detenerse repintan una vez; el segundo a segundo del tiempo lo pinta sessAudioRowPaint en sitio, sin repintar */
+    html = `<div class="sf-col"><div class="sf-body">${head}${clockBlk}${franja}${msgBlk}${sessReflHTML()}${nowBlk}${nxtBlk}${closeBlk}</div>${minBtn}</div>`;
   }
   full.classList.toggle('sf-l8', l8On);   /* L8: la clase marca la composición de cardio pendiente; el CSS (≤740 px) esconde la fila del reloj grande y enseña la hora de la cabecera */
   if (sig !== SESS_FULL_SIG) {
@@ -46876,6 +46988,16 @@ function sessPanelWire(el, surface) {
           else if (csCd) sessCStageCdToggle(planC, TC);
         } catch {}
       }
+      try { sessPillTick(); } catch {}
+      return;
+    }
+    const cday = ev.target.closest ? ev.target.closest('[data-sess-close-day]') : null;
+    if (cday) {
+      /* 744: «Terminar el día» del panel — la decisión de cierre
+         de la casa (sessPanelCloseDay), con su aviso de parcial
+         cuando algo queda sin marcar. */
+      ev.stopPropagation();
+      try { sessPanelCloseDay(); } catch {}
       try { sessPillTick(); } catch {}
       return;
     }
