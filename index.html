@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261215-qrboton">
+<link rel="stylesheet" href="styles.css?v=20261214-socio">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1583,7 +1583,16 @@
        persona, dos interruptores grandes (Entrenador / Coach de
        alimentación), resumen y un solo botón «Nombrar y enviar
        correo». El contenido lo pinta apptOpen (app.js). -->
-  <div class="pend-float" id="appt-float" style="display:none" role="dialog">
+  
+<!-- ═══ PAQUETE 731 · módulo de socio (políticas, libro, puerta de pagos) ═══ -->
+<div class="pend-float" id="socio-float" style="display:none" role="dialog">
+  <div class="pend-head">
+    <h2 id="socio-float-title">Módulo de socio</h2>
+    <button class="pend-x" id="socio-float-x" type="button" aria-label="✕">✕</button>
+  </div>
+  <div id="socio-float-body"></div>
+</div>
+<div class="pend-float" id="appt-float" style="display:none" role="dialog">
     <div class="pend-head">
       <h2 data-i18n="appt.title">Appoint roles</h2>
       <button type="button" class="pend-close" id="appt-float-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
@@ -2976,6 +2985,7 @@ cuando no hay declaración legible (decisión 5). -->
         <h3 class="history-title" data-i18n="esc.membershipAdminTitle">🎟️ Trainer memberships</h3>
         <p class="progress-hint" data-i18n="esc.membershipAdminHint">A membership sets how many active students a trainer may have (Basic 5 · Premium 10 · Elite 30). Trainers request a level; only you approve it. This is separate from the account-approval limit above.</p>
         <div id="membership-admin-box"></div>
+          <div id="socio-admin-box"></div>
       </div>
     </div>
     <div id="adm597-store-trainers-trial" style="display:none">
@@ -3097,6 +3107,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div class="adm597-doors" id="adm597-clients-doors"></div>
     <div class="adm597-unit" id="adm597-unit-clients-membership" style="display:none">
       <div id="membership-box" style="display:none"></div>
+      <div id="socio-box" style="display:none"></div>
     </div>
     <div class="adm597-unit" id="adm597-unit-clients-meal" style="display:none">
       <div id="meal-trainer-box" style="display:none"></div>
@@ -4182,7 +4193,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261215-qrboton"></script>
+<script type="module" src="app.js?v=20261214-socio"></script>
 
 </body>
 </html>
