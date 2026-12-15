@@ -46650,7 +46650,7 @@ function sessFullSync(run) {
     }
     const grpKey = curGrp ? (st.plan.id + '|' + st.di + '|' + curGrp.id) : '';
     const grpOpen = !!(curGrp && SESS_GRP_OPEN && SESS_GRP_OPEN.key === grpKey);
-    const grpFront = curGrp ? curGrp.members.map(ei3 => sessSetsFrontier(((st.checks[st.di + ':' + ei3] || {}).sets) || [])).join(',') : '';
+    const grpFront = curGrp ? curGrp.members.map(ei3 => sessSetsFrontier(st.checks[st.di + ':' + ei3] || {})).join(',') : '';
     if (grpOpen && SESS_GRP_OPEN.front !== grpFront) { SESS_GRP_OPEN.front = grpFront; SESS_GRP_OPEN.lastAct = Date.now(); }
     const grpSig = curGrp ? ('G' + curGrp.id + ':' + (grpOpen ? 'o' : 'c') + ':' + grpFront + ':' + (curGrp.shared && grpAnchorChk && grpAnchorChk.warmup ? (grpAnchorChk.warmup.on ? '1' : '0') + '/' + ((grpAnchorChk.warmup.sets || []).length) : '-')) : '';
     const nameBlk = curGrp
@@ -47160,7 +47160,7 @@ function sessPanelWire(el, surface) {
         if (g) {
           const keyG = stG.plan.id + '|' + stG.di + '|' + g.id;
           if (SESS_GRP_OPEN && SESS_GRP_OPEN.key === keyG) SESS_GRP_OPEN = null;
-          else SESS_GRP_OPEN = { key: keyG, lastAct: Date.now(), front: g.members.map(ei3 => sessSetsFrontier(((stG.checks[stG.di + ':' + ei3] || {}).sets) || [])).join(',') };
+          else SESS_GRP_OPEN = { key: keyG, lastAct: Date.now(), front: g.members.map(ei3 => sessSetsFrontier(stG.checks[stG.di + ':' + ei3] || {})).join(',') };
           try { sessFullSync(sessRunning()); } catch {}
         }
       }
