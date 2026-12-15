@@ -11838,10 +11838,15 @@ function stuPlanBlockHTML(u) {
      fila queda VISIBLE fuera del pliegue, en su propio
      contenedor #stu-plan-btnrows que pinta studentsDetailHTML
      y repintan loadStudentPlans/loadStudentChal. */
+  /* 751 · PUNTO 3 DE LA CADENA DE 6 (diagnóstico 2026-12-15):
+     el botón «Revisar propuestas» SALE del final del bloque y
+     sube a la fila de acciones de la pantalla del plan
+     (stuPlanHubTopHTML, junto a «Ver su semana» y «Asignar
+     plan»); el bloque queda solo con las filas del plan
+     (stuPlanRowsHTML: ya solo la tarjeta del plan activo). */
   const inner = !loaded
     ? `<div class="wempty">${esc(t('access.loading'))}</div>`
-    : stuPlanRowsHTML(STU_PLANS.plans)
-      + `<button type="button" class="plan-review-btn" data-plan-review="${esc(u.id)}">🗳️ ${esc(t('students.reviewBtn'))}<span class="plan-review-count" data-plan-review-count style="display:none"></span></button>`;
+    : stuPlanRowsHTML(STU_PLANS.plans);
   return `<div class="stu-plan-block" id="stu-plan-block"><h3 class="history-title">${esc(t('students.planBlock'))}</h3>${inner}</div>`;
 }
 /* REORG-FICHA (orden de Ronald, 2026-11-24, sobre maquetas
@@ -13523,12 +13528,19 @@ async function loadStuDay(uid, u) {
 function stuPlanRowsHTML(plans) {
   if (!plans.length) return `<div class="wempty">${t('train.noPlan')}</div>`;
   const act = plans.filter(p => p && p.active === true);
-  const ina = plans.filter(p => !(p && p.active === true));
-  return (act.length ? stuPlanCardHTML(act[0])
+  /* 751 · PUNTO 3 DE LA CADENA DE 6: el bloque enseña SOLO la
+     tarjeta del plan activo. Los demás planes (un segundo
+     «activo» anómalo y los inactivos, que aquí se pintaban con
+     planRowsHTML y con el pliegue de H-07) se mudan al pliegue
+     único «Otros planes y retos» al final de la página
+     (stuOthersFoldHTML, al final del bloque de retos): la
+     página enseña lo que la persona TIENE, y lo demás nace
+     recogido en una línea. Sin plan activo no se pinta tarjeta
+     alguna: todos sus planes van en ese pliegue. */
+  if (!act.length) return '';
+  return stuPlanCardHTML(act[0])
       + `<button type="button" class="plan-card-hint" data-plan-hint data-plan-days-toggle="1" aria-expanded="false">${esc(t('students.planTapDays'))}</button>`
-      + `<div data-stu-days-host style="display:none">${stuPlanDaysHTML(act[0])}</div>` : '')
-    + (act.length > 1 ? planRowsHTML(act.slice(1)) : '')
-    + (ina.length ? stuPlansInactiveFoldHTML(ina) : '');
+      + `<div data-stu-days-host style="display:none">${stuPlanDaysHTML(act[0])}</div>`;
 }
 function stuPlansInactiveFoldHTML(ina) {
   const label = ina.length === 1 ? t('students.plansInactiveOne') : t('students.plansInactiveMany', { n: ina.length });
@@ -13870,6 +13882,14 @@ function stuPlanHubTopHTML(uid) {
     h += `<div class="wempty">${esc(t('train.noPlan'))}</div>`;
   }
   h += `<button type="button" class="btn-breport" data-hub-assign="1">＋ ${esc(t('students.assignPlan'))}</button>`;
+  /* 751 · PUNTO 3 DE LA CADENA DE 6: «Revisar propuestas» sube
+     a ESTA fila de acciones, junto a «Ver su semana» y «Asignar
+     plan» (vivía al final del bloque del plan, tras bajar toda
+     la página). Es el mismo botón de siempre — abre la misma
+     bandeja (stuTrayOpen) y lleva la misma pastilla con el
+     contador de pendientes (data-plan-review-count, que
+     stuTrayPaintCount busca ahora en todo el documento). */
+  h += `<button type="button" class="btn-breport" data-hub-review="1">🗳️ ${esc(t('students.reviewBtn'))}<span class="plan-review-count" data-plan-review-count style="display:none"></span></button>`;
   return h;
 }
 function stuPlanHubPaint(uid) {
@@ -13879,6 +13899,13 @@ function stuPlanHubPaint(uid) {
   if (vb) vb.onclick = () => stuPlanWalkOpen(uid);
   const ab = top.querySelector('[data-hub-assign]');
   if (ab) ab.onclick = () => { stuPlanHubClose(); openPlanEditor(uid, null); };
+  /* 751: «Revisar propuestas» se cablea aquí, en su fila nueva;
+     la bandeja se abre sobre la pantalla del plan, como se
+     abría sobre el bloque, y su contador se pinta al pintar la
+     fila (y cada vez que stuTrayPaintCount corre). */
+  const rv = top.querySelector('[data-hub-review]');
+  if (rv) rv.onclick = () => stuTrayOpen(uid);
+  try { stuTrayPaintCount(uid); } catch {}
 }
 /* Los bloques del plan y de retos viajan al cuerpo de la
    pantalla (patrón de anclas de stuSheetOpen). */
@@ -14404,8 +14431,11 @@ async function stuTrayCounts(uid) {
   return out;
 }
 function stuTrayPaintCount(uid) {
-  const blk = document.querySelector('#stu-plan-block');
-  const pill = blk ? blk.querySelector('[data-plan-review-count]') : null;
+  /* 751 · PUNTO 3: la pastilla vive ahora en el botón «Revisar
+     propuestas» de la fila de acciones de la pantalla del plan
+     (antes cerraba el bloque del plan): se busca en todo el
+     documento — solo existe una instancia a la vez. */
+  const pill = document.querySelector('[data-plan-review-count]');
   if (!pill) return;
   stuTrayCounts(uid).then(c => {
     if (!document.body.contains(pill)) return;
@@ -14592,6 +14622,18 @@ async function loadStudentPlans(uid) {
   const blk = document.querySelector('#stu-plan-block');
   /* AUTH-581 (P3): en su sitio (stuBlockPaint), nunca outerHTML. */
   if (blk) stuBlockPaint(blk, stuPlanBlockHTML({ id: uid }), () => stuPlansWireCurrent(uid));
+  /* 751 · PUNTO 3: el pliegue «Otros planes y retos» cierra el
+     bloque de retos y también pinta planes (todos menos el
+     activo, leídos de ESTA caché): cuando los planes aterrizan,
+     el bloque de retos se repinta con ellos si sus estados ya
+     están — así el pliegue nace completo llegue lo que llegue
+     primero, y tras una escritura desde el propio pliegue
+     (Activar/Eliminar de una de sus filas) vuelve fresco. */
+  const cblk = document.querySelector('#stu-chal-block');
+  if (cblk && STU_CHAL.uid === uid && STU_CHAL.states) {
+    const u3 = ((STUDENTS_LAST && STUDENTS_LAST.clients) || []).find(c => c.id === uid) || { id: uid };
+    stuBlockPaint(cblk, stuChalBlockHTML(u3), () => stuChalWireCurrent(uid));
+  }
   /* AUTH-565 → REORG-FICHA: la zona superior visible (el
      checklist «TIENE ACTIVO»; desde TARJETAS 2026-11-24 es lo
      único que vive en el contenedor — las puertas son la
@@ -14632,10 +14674,51 @@ function stuChalCanAssign(u) {
 }
 function stuChalBlockHTML(u) {
   const loaded = STU_CHAL.uid === u.id && !!STU_CHAL.states;
-  const inner = !loaded
-    ? `<div class="wempty">${esc(t('access.loading'))}</div>`
-    : (achStuVigentesList().map(v => stuChalCardHTML(u, v)).join('') || `<div class="wempty">${esc(t('chal.assign.noneLive'))}</div>`);
+  if (!loaded) return `<div class="stu-plan-block stu-chal-block" id="stu-chal-block"><h3 class="history-title">${esc(t('students.chalBlock'))}</h3><div class="wempty">${esc(t('access.loading'))}</div></div>`;
+  /* 751 · PUNTO 3 DE LA CADENA DE 6 (diagnóstico 2026-12-15):
+     el bloque enseña SOLO los retos que la persona TIENE (su
+     estado trae plan: activo, en espera de salud, enviado o
+     terminado). Las tarjetas del catálogo que NO tiene — antes
+     se pintaban las seis con su descripción completa, el 66 %
+     de la página — se mudan al pliegue único «Otros planes y
+     retos» que cierra la página (stuOthersFoldHTML), junto a
+     los planes que no son el activo. */
+  const stOf = v => (STU_CHAL.states && STU_CHAL.states[v.kind]) || { state: 'none', plan: null, dayIx: 0 };
+  const list = achStuVigentesList();
+  const mine = list.filter(v => !!stOf(v).plan);
+  const others = list.filter(v => !stOf(v).plan);
+  const inner = mine.map(v => stuChalCardHTML(u, v)).join('') + stuOthersFoldHTML(u, others)
+    || `<div class="wempty">${esc(t('chal.assign.noneLive'))}</div>`;
   return `<div class="stu-plan-block stu-chal-block" id="stu-chal-block"><h3 class="history-title">${esc(t('students.chalBlock'))}</h3>${inner}</div>`;
+}
+/* 751 · EL PLIEGUE «OTROS PLANES Y RETOS»: una sola línea al
+   final de la página del plan (cierra el bloque de retos, el
+   último de la página) que recoge TODO lo que la persona no
+   tiene activo: sus demás planes (las filas compactas de
+   siempre, planRowsHTML, con su ⋮ y sus acciones cableadas
+   por stuChalWireCurrent con el mismo wirePlanActions) y las
+   tarjetas de los retos del catálogo que no tiene (con su
+   botón «Asignar reto» cuando aplica, cableado como siempre).
+   Nace recogido; su línea es el patrón de pliegue de la casa
+   (.stu-train-row con su ›, como el de inactivos de H-07, que
+   este pliegue absorbe). Sin nada que recoger, no se pinta.
+   Los planes se leen de la MISMA caché del bloque del plan
+   (STU_PLANS): el plan activo — el primero con active — queda
+   fuera, porque su tarjeta ya se enseña en su bloque; si los
+   planes aún no aterrizaron, el pliegue nace solo con los
+   retos y loadStudentPlans repinta este bloque al aterrizar. */
+function stuOthersFoldHTML(u, otherChals) {
+  const plansLoaded = STU_PLANS.uid === u.id && !!STU_PLANS.plans;
+  let otherPlans = [];
+  if (plansLoaded) {
+    const act0 = STU_PLANS.plans.find(p => p && p.active === true) || null;
+    otherPlans = STU_PLANS.plans.filter(p => p !== act0);
+  }
+  const chals = otherChals || [];
+  if (!otherPlans.length && !chals.length) return '';
+  const det = (otherPlans.length ? planRowsHTML(otherPlans) : '')
+    + chals.map(v => stuChalCardHTML(u, v)).join('');
+  return `<button type="button" class="stu-train-row" data-stu-others-fold="1" aria-expanded="false"><span>${esc(t('students.othersFold'))}</span><span class="sx">›</span></button><div data-stu-others-fold-det style="display:none">${det}</div>`;
 }
 /* AUTH-560: el texto de estado de un reto para ESTE alumno —
    UNA sola fuente para la tarjeta del bloque «Retos» y para la
@@ -14786,6 +14869,28 @@ function stuChalWireCurrent(uid) {
     c.onclick = e => { if (e.target.closest('button, a')) return; chalEditOpen(c.dataset.chalCard); };
     c.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); chalEditOpen(c.dataset.chalCard); } };
   });
+  /* 751 · PUNTO 3: la línea del pliegue «Otros planes y retos»
+     despliega y recoge su detalle (el mismo gesto del pliegue
+     de inactivos de H-07, con su aria-expanded), y las filas
+     de planes que viven dentro del pliegue se cablean con el
+     MISMO wirePlanActions del bloque del plan — su ⋮ abre la
+     hoja de acciones de siempre y, tras una escritura, los
+     planes se recargan y ambos bloques se repintan (el de
+     retos desde loadStudentPlans, que trae el pliegue). */
+  blk.querySelectorAll('[data-stu-others-fold]').forEach(b => {
+    if (b.dataset.wired) return;
+    b.dataset.wired = '1';
+    b.onclick = () => {
+      const det = blk.querySelector('[data-stu-others-fold-det]');
+      if (!det) return;
+      const open = det.style.display === 'none';
+      det.style.display = open ? '' : 'none';
+      b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+  });
+  if (STU_PLANS.uid === uid && STU_PLANS.plans) {
+    wirePlanActions(blk, uid, STU_PLANS.plans, () => { STU_PLANS.plans = null; loadStudentPlans(uid); });
+  }
 }
 
 /* — La hoja de asignar: su propia pantalla, con volver a la

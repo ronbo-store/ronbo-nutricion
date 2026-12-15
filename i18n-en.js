@@ -2375,6 +2375,7 @@ export default {
   'students.assignPlan': 'Assign plan',
   'students.progressBtn': 'Progress',
   'students.reviewBtn': 'Review proposals',
+  'students.othersFold': 'Other plans and challenges',
   'students.reviewCount': '{n} to review',
   'students.planEndLabel': 'End date',
   'students.planProgressLine': 'Plan progress',
