@@ -13880,6 +13880,10 @@ function stuPlanHubOpen(uid) {
   if (!STU_HUB) STU_HUB = { uid, nodes: [], traveled: false };
   const ttl = $('stu-planhub-title'); if (ttl) ttl.textContent = t('reorg.hubTitle');
   const bk = $('stu-planhub-back'); if (bk) bk.onclick = () => stuPlanHubClose();
+  /* 746: el «Cerrar» (✕) de la página sale de TODA la pila —
+     cierra esta página y la ficha, de vuelta a la lista; el
+     «Volver» sigue cerrando solo esta página, como siempre. */
+  const hx = $('stu-planhub-x'); if (hx) hx.onclick = () => { stuPlanHubClose(); studentsCloseDetail(); };
   fl.style.display = '';
   try { coverSync(); } catch {}
   stuPlanHubPaint(uid);
@@ -17136,6 +17140,9 @@ function stuFichaSync(du) {
   body.innerHTML = studentsDetailHTML(du);
   const nm = $('stu-ficha-name'); if (nm) nm.textContent = stuName(du);
   const bk = $('stu-ficha-back'); if (bk) bk.onclick = () => studentsCloseDetail();
+  /* 746: la página de la ficha lleva también su «Cerrar» (✕),
+     con la misma salida que su «Volver a mis alumnos». */
+  const fx = $('stu-ficha-x'); if (fx) fx.onclick = () => studentsCloseDetail();
   if (STU_FICHA_SHOWN !== du.id) { fl.scrollTop = 0; STU_FICHA_SHOWN = du.id; }
   fl.style.display = '';
   try { coverSync(); } catch {}
@@ -31026,6 +31033,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') foodCloseAll
    nuevas. Auditoría completa en INFORME-COMIDA-FLOTANTE-DEV. */
 { const xPairs = [['btn-meal-x', 'meal-cancel'], ['btn-weight-x', 'weight-cancel'], ['btn-frame-x', 'frame-cancel'], ['btn-goals-x', 'goals-cancel'], ['btn-plan-x', 'plan-cancel'], ['btn-profile-x', 'profile-cancel']];
   for (const [x, c] of xPairs) { const b = $(x); if (b) b.onclick = () => { const k = $(c); if (k) k.click(); }; } }
+/* 746: el editor de planes es PÁGINA completa y su «‹ Volver»
+   recorre EXACTAMENTE el camino de su ✕: pulsa el «Cancelar» del
+   formulario (descartar el borrador y limpiar el contexto), sin
+   semánticas nuevas. */
+{ const bb = $('btn-plan-back'); if (bb) bb.onclick = () => { const k = $('plan-cancel'); if (k) k.click(); }; }
 
 /* «Analizar la descripción con IA» (formulario manual, Ronald
    2026-10-22): la descripción escrita pasa a ser la identificación
@@ -58028,7 +58040,9 @@ function planRepeatDaySheet(box, uid, p) {
   if (!days.length) { toast(t('train.repeat.noSource'), true); return; }
   const old = box.querySelector('.plan-sheet'); if (old) old.remove();
   const sh = document.createElement('div');
-  sh.className = 'plan-sheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-label', p.title || '');
+  /* 746: la hoja de días ya NO lleva role="dialog" — no es una
+     tapa del sistema de coberturas (ver la nota en wirePlanActions). */
+  sh.className = 'plan-sheet'; sh.setAttribute('aria-label', p.title || '');
   sh.innerHTML = `<div class="plan-sheet-t"><b>${esc(p.title || '')}</b><button type="button" class="plan-sheet-x" data-plan-sheet-close="1" aria-label="✕">✕</button></div>`
     + `<div class="muted" style="margin-bottom:4px">${t('train.repeat.dayBtn')}</div>`
     + days.map((d, di) => `<button type="button" class="plan-sheet-opt" data-plan-repeat-day-pick="${di}">${esc(trainDayLabelOf(p, di) || '—')} · ${t('train.exCount', { n: (d.exercises || []).length })}</button>`).join('');
@@ -58062,7 +58076,12 @@ function wirePlanActions(box, uid, plans, reload) {
     const p = plans.find(x => x.id === b.dataset.planMenu); if (!p) return;
     const old = box.querySelector('.plan-sheet'); if (old) old.remove();
     const sh = document.createElement('div');
-    sh.className = 'plan-sheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-label', p.title || '');
+    /* 746: la hoja de acciones ya NO lleva role="dialog": como
+       tarjeta DENTRO de su página no es una tapa del sistema de
+       coberturas — abrirla no apaga nada de la página (ni su
+       «Volver» ni su «Cerrar») y un toque fuera la cierra (el
+       vigilante tras wirePlanActions). */
+    sh.className = 'plan-sheet'; sh.setAttribute('aria-label', p.title || '');
     sh.innerHTML = `<div class="plan-sheet-t"><b>${esc(p.title || '')}</b><button type="button" class="plan-sheet-x" data-plan-sheet-close="1" aria-label="✕">✕</button></div>`
       + `<button type="button" class="plan-sheet-opt" data-plan-edit="${p.id}">✏️ ${t('client.edit')}</button>`
       + `<button type="button" class="plan-sheet-opt" data-plan-toggle="${p.id}">${p.active === true ? '⏸ ' + t('train.deactivate') : '▶ ' + t('train.activate')}</button>`
@@ -58076,6 +58095,20 @@ function wirePlanActions(box, uid, plans, reload) {
     sh.querySelectorAll('.plan-sheet-opt').forEach(o => o.addEventListener('click', () => setTimeout(() => { if (sh.parentNode) sh.remove(); }, 0)));
   });
 }
+/* 746 · EL TOQUE FUERA CIERRA LA HOJA DE ACCIONES: como la hoja
+   ya no es una tapa (fuera su role="dialog"), la página de debajo
+   sigue viva con ella abierta; este vigilante la retira cuando el
+   toque cae fuera de ella — el toque sigue su curso sobre lo
+   tocado, como en cualquier menú desplegable —. El toque sobre el
+   propio «⋮» no la cierra: ese botón la (re)abre por su onclick,
+   que corre antes de que el clic llegue al documento. */
+document.addEventListener('click', e => {
+  const sheets = document.querySelectorAll('.plan-sheet');
+  if (!sheets.length) return;
+  const tg = e.target;
+  if (tg && tg.closest && (tg.closest('.plan-sheet') || tg.closest('[data-plan-menu]'))) return;
+  sheets.forEach(sh => sh.remove());
+});
 /* CAND-530 — LA HOJA FLOTANTE «MIS PLANES» (maqueta aprobada
    por Ronald 2026-11-20 12:30 CST): velo atenuado y hoja
    inferior de la casa (la familia de .ds-float/.ex-media-pop;
@@ -58132,14 +58165,17 @@ function myPlansSheetSync() {
     });
   }
   const sorted = S.plans.slice().sort((a, b) => (b.active === true ? 1 : 0) - (a.active === true ? 1 : 0));
+  /* 746: «Mis planes» es PÁGINA completa (fuera el velo y la hoja
+     inferior de CAND-530): su cabecera lleva «‹ Volver» a la
+     izquierda y la ✕ de siempre a la derecha — ambos cierran la
+     página — y la asa de arrastre de la hoja ya no se pinta. */
   fl.innerHTML = `<div class="myplans-sheet">
-    <div class="myplans-grip" aria-hidden="true"></div>
-    <div class="myplans-head"><b>${esc(t('train.myPlansTitle'))}</b><button type="button" class="myplans-x" data-myplans-close="1" aria-label="✕">✕</button></div>
+    <div class="myplans-head"><button type="button" class="back-row myplans-back" data-myplans-close="1">‹ ${esc(t('pendact.back'))}</button><b>${esc(t('train.myPlansTitle'))}</b><button type="button" class="myplans-x" data-myplans-close="1" aria-label="✕">✕</button></div>
     <div class="myplans-list">${planRowsHTML(sorted, true)}</div>
     <button type="button" class="btn-primary myplans-newbtn" data-plan-new="1">＋ ${esc(t('train.new'))}</button>
   </div>`;
   const card = fl.querySelector('.myplans-sheet');
-  card.querySelector('[data-myplans-close]').onclick = () => myPlansSheetClose();
+  card.querySelectorAll('[data-myplans-close]').forEach(b => b.onclick = () => myPlansSheetClose());
   wirePlanActions(card, S.uid, S.plans, () => { myPlansSheetClose(); S.reload(); });
   try { coverSync(); } catch {}
 }

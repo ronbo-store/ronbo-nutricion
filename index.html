@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261215-panel">
+<link rel="stylesheet" href="styles.css?v=20261215-paginas">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1151,6 +1151,7 @@
     <div class="pend-head stu-ficha-head">
       <button type="button" class="pend-back" id="stu-ficha-back">‹ <span data-i18n="students.backToMine">Volver a mis alumnos</span></button>
       <h2 class="stu-ficha-title"><span id="stu-ficha-name"></span></h2>
+      <button type="button" class="pend-close" id="stu-ficha-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
     <div id="stu-ficha-body" class="students-col-detail"></div>
   </div>
@@ -2180,6 +2181,7 @@
     <div class="reorg-head">
       <button type="button" class="back-row" id="stu-planhub-back">‹ <span data-i18n="pendact.back">Back</span></button>
       <h2 class="reorg-title" id="stu-planhub-title"></h2>
+      <button type="button" class="act-sheet-x" id="stu-planhub-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
     <div class="acts-body" id="stu-planhub-body"><div id="stu-planhub-top"></div><div id="stu-planhub-blocks"></div></div>
   </div>
@@ -2202,18 +2204,15 @@
     <div id="stu-prog-body"></div>
   </div>
   <div class="act-float act-sheet" id="stu-qprog-float" style="display:none" role="dialog" aria-label="Student progress summary">
-    <div class="act-sheet-head"><h2 class="act-sheet-title" id="stu-qprog-title"></h2><button type="button" class="act-sheet-x" id="btn-stu-qprog-close" aria-label="Close">✕</button></div>
-    <button type="button" class="back-row" id="stu-qprog-back">‹ <span data-i18n="pendact.back">Back</span></button>
+    <div class="act-sheet-head"><button type="button" class="back-row" id="stu-qprog-back">‹ <span data-i18n="pendact.back">Back</span></button><h2 class="act-sheet-title" id="stu-qprog-title"></h2><button type="button" class="act-sheet-x" id="btn-stu-qprog-close" aria-label="Close">✕</button></div>
     <div id="stu-qprog-body"></div>
   </div>
   <div class="act-float act-sheet" id="stu-qdays-float" style="display:none" role="dialog" aria-label="Progress in this plan">
-    <div class="act-sheet-head"><h2 class="act-sheet-title" id="stu-qdays-title"></h2><button type="button" class="act-sheet-x" id="btn-stu-qdays-close" aria-label="Close">✕</button></div>
-    <button type="button" class="back-row" id="stu-qdays-back">‹ <span data-i18n="pendact.back">Back</span></button>
+    <div class="act-sheet-head"><button type="button" class="back-row" id="stu-qdays-back">‹ <span data-i18n="pendact.back">Back</span></button><h2 class="act-sheet-title" id="stu-qdays-title"></h2><button type="button" class="act-sheet-x" id="btn-stu-qdays-close" aria-label="Close">✕</button></div>
     <div id="stu-qdays-body"></div>
   </div>
   <div class="act-float act-sheet" id="stu-qday-float" style="display:none" role="dialog" aria-label="Plan day">
-    <div class="act-sheet-head"><h2 class="act-sheet-title" id="stu-qday-title"></h2><button type="button" class="act-sheet-x" id="btn-stu-qday-close" aria-label="Close">✕</button></div>
-    <button type="button" class="back-row" id="stu-qday-back">‹ <span data-i18n="pendact.back">Back</span></button>
+    <div class="act-sheet-head"><button type="button" class="back-row" id="stu-qday-back">‹ <span data-i18n="pendact.back">Back</span></button><h2 class="act-sheet-title" id="stu-qday-title"></h2><button type="button" class="act-sheet-x" id="btn-stu-qday-close" aria-label="Close">✕</button></div>
     <div id="stu-qday-body"></div>
   </div>
 
@@ -3847,7 +3846,10 @@ cuando no hay declaración legible (decisión 5). -->
 <!-- ============ PLAN MODAL (planes de entrenamiento) ============ -->
 <div id="plan-modal" class="modal-backdrop" style="display:none">
   <div class="modal">
-    <button type="button" class="pend-close modal-x" id="btn-plan-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    <div class="plan-pg-head">
+      <button type="button" class="back-row" id="btn-plan-back">‹ <span data-i18n="pendact.back">Back</span></button>
+      <button type="button" class="pend-close modal-x" id="btn-plan-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
     <!-- EDITOR DE EJERCICIOS (2026-11-25, pedido de Ronald): el
          título del editor, grande y visible al entrar, sin
          desplazamiento. Es el mismo editor de planes de siempre
@@ -4176,7 +4178,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261215-panel"></script>
+<script type="module" src="app.js?v=20261215-paginas"></script>
 
 </body>
 </html>

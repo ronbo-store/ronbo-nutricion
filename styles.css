@@ -9674,3 +9674,41 @@ body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-ale
 .socio-pol-body .socio-pol-h1 { font-size: 17px; text-align: center; margin: 4px 0 10px; }
 .socio-pol-body .socio-pol-h { font-size: 15px; margin: 16px 0 6px; }
 .socio-pol-body .socio-pol-i { color: #6b7280; }
+
+/* ═══ 746 · LA FAMILIA DE LA FICHA, A PÁGINAS COMPLETAS ═══
+   (decisión de Ronald, 2026-12-15: «Toda la familia a páginas
+   completas» — nada de hojas flotantes montadas sobre otra
+   pantalla en la ficha del alumno; cada una es página completa,
+   con CERRAR y VOLVER ATRÁS visibles. EXCEPCIÓN ÚNICA, suya del
+   mismo día: el panel azul de la sesión (#sess-full y su píldora)
+   se queda EXACTAMENTE igual — este bloque no lo toca.)
+   La receta geométrica es la de .r10-screen de la casa: la
+   página ocupa todo el lienzo, sin borde, sin radio, sin sombra.
+   Las páginas siguen siendo tapas blandas del sistema de
+   coberturas, como las demás pantallas propias; lo que cambia es
+   la geometría, la cabecera fija con sus dos botones y que el
+   menú ⋮ del plan deja de ser tapa (app.js, 746). */
+/* — Plan de entrenamiento · Progreso · Ver su semana · El día — */
+#stu-planhub-float, #stu-qprog-float, #stu-qdays-float, #stu-qday-float { left: 0; right: 0; width: auto; transform: none; border: 0; border-radius: 0; box-shadow: none; }
+/* La ✕ de la ficha cae en la tercera columna de su rejilla. */
+#stu-ficha-float .pend-close { justify-self: end; }
+/* Cabeceras fijas de Progreso / semana / día: el «‹ Volver» vive
+   ya dentro de la cabecera (index.html, 746) y la cabecera entera
+   queda pegada arriba al desplazar, como la de .r10-screen. */
+#stu-qprog-float .act-sheet-head, #stu-qdays-float .act-sheet-head, #stu-qday-float .act-sheet-head { position: sticky; top: 0; z-index: 5; background: #fff; margin: -14px -16px 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 8px; border-bottom: 1px solid rgba(15, 23, 42, .08); }
+#stu-qprog-float .act-sheet-head .back-row, #stu-qdays-float .act-sheet-head .back-row, #stu-qday-float .act-sheet-head .back-row { margin-bottom: 0; }
+/* — El editor de planes: página completa — */
+#plan-modal { padding: 0; }
+#plan-modal .modal { width: 100%; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
+/* Su cabecera de página: «‹ Volver» a la izquierda y la ✕ de
+   siempre a la derecha, fija sobre el formulario al desplazar. */
+#plan-modal .plan-pg-head { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; margin: -22px -22px 8px; padding: 12px 16px 8px; border-bottom: 1px solid rgba(15, 23, 42, .08); }
+#plan-modal .plan-pg-head .back-row { margin-bottom: 0; }
+#plan-modal .plan-pg-head .modal-x { position: static; margin: 0; }
+/* En móvil el editor respira con otro padding (18px 12px): la
+   cabecera de página se ciñe a ese mismo borde. */
+@media (max-width: 520px) { #plan-modal .plan-pg-head { margin: -18px -12px 8px; } }
+/* — «Mis planes»: página completa (fuera el velo de CAND-530) — */
+.myplans-float { background: #fff; align-items: stretch; }
+.myplans-sheet { width: 100%; max-height: none; border-radius: 0; box-shadow: none; }
+.myplans-head .back-row { margin-bottom: 0; }
