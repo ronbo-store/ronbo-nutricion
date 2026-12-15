@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261215-soloactivo">
+<link rel="stylesheet" href="styles.css?v=20261215-editarhoy">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2170,33 +2170,30 @@
     <div class="acts-body" id="stu-planhub-body"><div id="stu-planhub-top"></div><div id="stu-planhub-blocks"></div></div>
   </div>
 
-  <!-- AUTH-581 (P3) + 751 · PUNTO 3 DE LA CADENA DE 6: la
-       bandeja de propuestas y su respuesta viven ahora AQUÍ,
-       justo DESPUÉS de la pantalla «Plan de entrenamiento».
-       Nacieron antes de esa pantalla en el DOM (AUTH-581 las
-       dejó «justo antes de la respuesta: a z 49 las dos, el
-       empate se resuelve por orden de DOM»), y la pantalla —
-       también 49 y posterior — les ganaba el empate: el sistema
-       de coberturas la tomaba por tapa vigente e inertaba la
-       bandeja, que abría invisible e inalcanzable desde la
-       página (medido con toque real por la 751: su ✕ la tapaba
-       la ✕ de la propia página). Su botón vive hoy en la fila
-       de acciones de esta pantalla (751), así que las dos hojas
-       se mueven tras ella, conservando entre sí el orden de
-       siempre (la respuesta, que se abre DESDE la bandeja,
-       sigue tras ella y le gana su empate). Ninguna otra hoja
-       cambia de sitio ni de empate. -->
-  <div class="act-float act-sheet" id="stu-tray-float" style="display:none" role="dialog" aria-label="Review proposals">
-    <div class="act-sheet-head"><h2 class="act-sheet-title" id="stu-tray-title"></h2><button type="button" class="act-sheet-x" id="btn-stu-tray-close" aria-label="Close">✕</button></div>
-    <div id="stu-tray-body"></div>
-  </div>
-  <div class="pend-float pend-consult" id="treq-reply-float" style="display:none" role="dialog">
-    <div class="pend-head">
-      <h2><span data-i18n="treq.replyTitle">Reply and resolve</span></h2>
-      <button type="button" class="pend-close" id="treq-reply-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+  <!-- PAQUETE 752 · «Editar hoy»: la página que abre la puerta
+       «Editar hoy» de la pantalla «Plan de entrenamiento» — el
+       registro de hoy del alumno en el editor de día (filas
+       arrastrables de planExRow, calentamiento movible). Va
+       JUSTO DESPUÉS de la pantalla del plan: las dos son
+       .act-float a z 49 y el empate lo resuelve el orden del
+       DOM, así que esta página, que se abre DESDE aquella,
+       queda encima. Su cuerpo lo pinta app.js (hoyEditOpenPage);
+       abrirla no escribe nada. -->
+  <div class="act-float stu-prog-screen" id="hoyedit-float" style="display:none" role="dialog" aria-label="Edit today">
+    <div class="reorg-head">
+      <button type="button" class="back-row" id="hoyedit-back">‹ <span data-i18n="pendact.back">Back</span></button>
+      <h2 class="reorg-title" id="hoyedit-title"></h2>
+      <button type="button" class="act-sheet-x" id="hoyedit-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
-    <div id="treq-reply-body"></div>
-    <div class="p4-foot" id="treq-reply-foot" style="display:none"></div>
+    <div id="hoyedit-body">
+      <p class="stu-prog-sub" id="hoyedit-sub"></p>
+      <div id="hoyedit-host"></div>
+      <p class="progress-hint" id="hoyedit-empty" style="display:none"></p>
+    </div>
+    <div class="hoyedit-foot" id="hoyedit-foot">
+      <button type="button" class="btn-ghost" id="hoyedit-cancel" data-i18n="form.cancel">Cancel</button>
+      <button type="button" class="btn-primary" id="hoyedit-save">Save</button>
+    </div>
   </div>
 
   <!-- «Progreso en este plan» del detalle de «Mis alumnos»
@@ -4205,7 +4202,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261215-soloactivo"></script>
+<script type="module" src="app.js?v=20261215-editarhoy"></script>
 
 </body>
 </html>

@@ -13404,6 +13404,444 @@ document.addEventListener('click', e => {
   if (log) openLogEditSheet({ mode: 'log', role: 'student', uid: log.clientUid, log });
 });
 
+/* ═══ PAQUETE 752 · «EDITAR HOY» — EL REGISTRO DE HOY EN EL
+   EDITOR DE DÍA (orden URGENTE de Ronald, 2026-12-15 13:42 CST)
+   La puerta «Editar hoy» de la página «Plan de entrenamiento»
+   (la monta la 751 con la clave hub.editToday) abre el trabajo
+   que la persona hizo HOY — su registro guardado del día — en
+   una página completa con el ESTILO DEL EDITOR DE DÍA del
+   editor de planes: filas con foto y agarradera para arrastrar
+   y reordenar con el dedo, «Crear grupo», «+ Añadir ejercicio»
+   y el calentamiento como una fila más de la lista.
+   · REUTILIZACIÓN, SIN EDITOR PARALELO: las filas nacen de
+     planExRow (la fábrica del editor de día) y se cablean con
+     wirePlanExRows (arrastre wirePlanExDrag, borrado, medios,
+     biblioteca, grupos planGrp*): es el MISMO componente. Lo
+     que cambia es la carga: cada fila lleva su entrada del
+     registro pegada (row._hoyOrig, el patrón de la casa de
+     _extra/_dayExtra) y su franja ⋯ trae las series hechas,
+     con las entradas de la 739 (data-le-key con el índice
+     ORIGINAL de la entrada), así que el guardado aplica
+     logEditApply tal cual y hereda sus garantías.
+   · EL CALENTAMIENTO, MOVIBLE (regla de Ronald, 2026-12-15
+     13:27): en el editor de la 739 el calentamiento quedaba
+     fijo AL FINAL; aquí es una fila .pl-ex-row más de la
+     lista, arrastrable al inicio, al final o entre ejercicios.
+     Su sitio viaja DENTRO del propio bloque del registro
+     (campo pos de cardioWarmup o de la entrada warm de
+     cardioList — el interior no lo validan las reglas y la
+     rama del entrenador ya admite esos dos campos en el diff:
+     delta de reglas CERO). Sin pos guardada manda el final,
+     como siempre. Los demás lectores del bloque ignoran el
+     campo nuevo: nada más cambia de comportamiento.
+   · GUARDADO: la misma escritura de la 739 en modo entrenador
+     (updateDoc sobre training_logs con exercisesDone /
+     updatedAt / cardioWarmup / cardioList según lo que cambió;
+     sin cambios, no se escribe nada). El orden de las filas ES
+     el orden nuevo de exercisesDone; una fila borrada con su ✕
+     sale del registro; una fila nueva («+ Añadir ejercicio»)
+     entra con la marca added de siempre; los grupos se sellan
+     dentro de las entradas (grp / grpRestSeg en la primera) y
+     se releen al reabrir — el interior de exercisesDone no lo
+     validan las reglas vivas. Las entradas SIN series (no se
+     pintan como fila) se conservan en su sitio.
+   · IDENTIDAD: el nombre de un ejercicio ya registrado no se
+     reescribe desde el campo de la fila — la identidad sale
+     del registro, como en la 739, donde el nombre ni se
+     edita; el campo manda en las filas nuevas y en la cadena
+     de los grupos. Los textos de aproximación/descanso por
+     ejercicio son campos DEL PLAN y no viven en el registro:
+     la franja ⋯ de estas filas trae las series, no esos
+     textos.
+   · SIN REGISTRO HOY: la página lo dice con stuact.execNone y
+     su salida clara (Volver / ✕), sin inventar un registro.
+     Con la sesión EN VIVO manda el editor en vivo de siempre
+     (openLiveEditSheet), como en stuExecEditOpen. ═══ */
+let HOYEDIT = null;   // { uid, log, wrap, warm, rowedEis: [ei...] }
+/* La franja de series de una fila: las entradas de la 739
+   (misma marca y mismos data-le-key, con el índice ORIGINAL
+   de la entrada en exercisesDone) para que logEditApply
+   aplique sin traducción. */
+function hoyStripHTML(e, ei) {
+  return (e.sets || []).map((s, si) => {
+    const timed = trainSetHistVal(s) != null;
+    const val = timed ? String(s.secDone) : (s && s.repsDone != null && s.repsDone !== '' ? String(s.repsDone) : '');
+    return `<div class="train-set-row"><span class="train-set-n">${t('train.d.set')} ${si + 1}${(s && s.repsPlanned) ? ' · ' + esc(s.repsPlanned) : ''}</span>
+      <input type="number" inputmode="decimal" min="0" class="train-set-in" data-le-key="${ei}:${si}" data-le-f="reps" data-le-timed="${timed ? '1' : '0'}" placeholder="${esc(timed ? t('train.edit.secPh') : t('train.d.repsPh'))}" value="${esc(val)}" aria-label="${esc(timed ? t('train.edit.secPh') : t('train.d.repsPh'))}">
+      <input type="number" inputmode="decimal" min="0" step="any" class="train-set-in" data-le-key="${ei}:${si}" data-le-f="load" placeholder="${t('train.d.loadPh')}" value="${esc(logEditLoadInit(s))}" aria-label="${t('train.d.loadPh')}">
+      <span class="train-set-unit">${esc(UNIT_PREFS.mass)}</span></div>`;
+  }).join('');
+}
+/* Una fila del editor de día para una entrada del registro:
+   la fábrica de siempre (planExRow) con la síntesis de la
+   entrada (nombre resuelto, nº de series y reps planeadas) y
+   la entrada íntegra pegada a la fila. */
+function hoyExRow(e, ei) {
+  const planned = (e.sets || []).map(s => (s && s.repsPlanned) || '').find(x => x !== '') || '';
+  const synth = { name: trainExName(e) || e.name || '', sets: String((e.sets || []).length || ''), reps: planned };
+  if (e.exerciseId) synth.exerciseId = e.exerciseId;
+  if (e.photoUrl) synth.photoUrl = e.photoUrl;
+  if (e.videoUrl) synth.videoUrl = e.videoUrl;
+  if (e.note) synth.note = e.note;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = planExRow(synth);
+  const row = tmp.firstElementChild;
+  row.dataset.hoyEi = String(ei);
+  row._hoyOrig = JSON.parse(JSON.stringify(e));
+  const extra = row.querySelector('.pl-ex-extra');
+  if (extra) extra.innerHTML = `<div class="hoy-strip">${hoyStripHTML(e, ei)}</div>`;
+  return row;
+}
+/* La fila del calentamiento: los campos del bloque de la 739
+   (logEditWarmHTML) en versión por clases — la hoja de la 739
+   usa ids y las dos superficies conviven en el DOM — dentro
+   de una fila .pl-ex-row con su agarradera, para que el mismo
+   arrastre del editor de día la mueva entre ejercicios. */
+function hoyWarmRowHTML(w) {
+  const modes = w.kind === 'list' ? TRAIN_CARDIO2_MACHINES : TRAIN_CARDIO_MODES;
+  const keyP = w.kind === 'list' ? 'train.cardio2.machine.' : 'train.cardio.mode.';
+  const opts = modes.map(mo => `<option value="${esc(mo.id)}"${w.mode === mo.id ? ' selected' : ''}>${esc(t(keyP + mo.id))}</option>`).join('');
+  return `<div class="pl-ex-row hoy-warm-row">
+    <div class="pl-ex-line">
+      <button type="button" class="pl-ex-drag" title="${t('train.f.drag')}" aria-label="${t('train.f.drag')}">⠿</button>
+      <span class="hoy-warm-ico" aria-hidden="true">🔥</span>
+      <div class="pl-ex-main"><span class="hoy-warm-name">${esc(t('train.cardio.title'))}</span></div>
+      <label class="hoy-warm-on"><input type="checkbox" class="hoy-warm-on-in"${w.on ? ' checked' : ''}> ${esc(t('train.edit.warmDid'))}</label>
+    </div>
+    <div class="hoy-warm-fields">
+      <div class="train-set-row"><span class="train-set-n">${esc(t('train.cardio.title'))}</span>
+        <select class="train-set-in hoy-warm-mode">${opts}</select></div>
+      <div class="train-set-row"><span class="train-set-n">${esc(t('train.edit.warmMin'))}</span>
+        <input type="number" inputmode="decimal" min="0" step="any" class="train-set-in hoy-warm-min" value="${esc(w.minutes)}" aria-label="${esc(t('train.edit.warmMin'))}">
+        <input type="number" inputmode="decimal" min="0" step="any" class="train-set-in hoy-warm-dist" value="${esc(w.dist)}" placeholder="${esc(t('train.edit.warmDist'))}" aria-label="${esc(t('train.edit.warmDist'))}">
+        <input type="number" inputmode="decimal" min="0" step="any" class="train-set-in hoy-warm-floors" value="${esc(w.floors)}" placeholder="${esc(t('train.edit.warmFloors'))}" aria-label="${esc(t('train.edit.warmFloors'))}">
+        <input type="number" inputmode="decimal" min="0" step="any" class="train-set-in hoy-warm-kcal" value="${esc(w.kcal)}" placeholder="kcal" aria-label="kcal"></div>
+    </div>
+  </div>`;
+}
+/* El sitio guardado del calentamiento dentro del bloque del
+   registro (pos = cuántas filas de ejercicio van antes que
+   él); null si el registro no trae sitio (manda el final). */
+function hoyWarmPosOf(log) {
+  if (!log) return null;
+  if (Array.isArray(log.cardioList)) {
+    const we = log.cardioList.find(b => b && b.warm === true) || null;
+    return (we && typeof we.pos === 'number' && isFinite(we.pos)) ? Math.floor(we.pos) : null;
+  }
+  const w = log.cardioWarmup;
+  return (w && typeof w.pos === 'number' && isFinite(w.pos)) ? Math.floor(w.pos) : null;
+}
+function hoyEditShowPage() {
+  const fl = $('hoyedit-float'); if (!fl) return;
+  const sv = $('hoyedit-save'); if (sv) { sv.disabled = false; sv.textContent = t('train.edit.save'); }
+  fl.style.display = '';
+  try { coverSync(); } catch {}
+  const body = $('hoyedit-body'); if (body) body.scrollTop = 0;
+}
+function hoyEditClose() {
+  const fl = $('hoyedit-float'); if (fl) fl.style.display = 'none';
+  HOYEDIT = null;
+  try { coverSync(); } catch {}
+}
+/* La página con su estado vacío honesto: hoy no hay registro
+   guardado que editar (la sesión en curso se atiende antes,
+   en el abridor, con el editor en vivo de siempre). */
+function hoyEditOpenEmpty(uid) {
+  const ttl = $('hoyedit-title'); if (ttl) ttl.textContent = t('hub.editToday');
+  const u = ((typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && STUDENTS_LAST.clients) || []).find(x => x.id === uid) || null;
+  const sub = $('hoyedit-sub'); if (sub) sub.textContent = (u ? stuName(u) + ' · ' : '') + dateName(todayISO());
+  const host = $('hoyedit-host'); if (host) host.innerHTML = '';
+  const emp = $('hoyedit-empty'); if (emp) { emp.textContent = t('stuact.execNone'); emp.style.display = ''; }
+  const foot = $('hoyedit-foot'); if (foot) foot.style.display = 'none';
+  HOYEDIT = { uid, log: null, wrap: null, warm: null, rowedEis: [] };
+  hoyEditShowPage();
+}
+function hoyEditOpenPage(uid, log) {
+  const ttl = $('hoyedit-title'); if (ttl) ttl.textContent = t('hub.editToday');
+  const u = ((typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && STUDENTS_LAST.clients) || []).find(x => x.id === uid) || null;
+  const sub = $('hoyedit-sub'); if (sub) sub.textContent = (u ? stuName(u) + ' · ' : '') + dateName(log.date || todayISO());
+  const emp = $('hoyedit-empty'); if (emp) emp.style.display = 'none';
+  const foot = $('hoyedit-foot'); if (foot) foot.style.display = '';
+  const host = $('hoyedit-host'); if (!host) return;
+  host.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.className = 'pl-day hoy-day';
+  wrap.innerHTML = `<div class="pl-day-body">
+    <div class="pl-exs"></div>
+    <div class="pl-grp-box"></div>
+    <div class="pl-day-actions"><div class="pl-grp-bar"><button type="button" class="btn-ghost btn-sm pl-grp-create">⛓ ${t('grp.create')}</button><span class="pl-grp-pickhint" hidden>${t('grp.pickTitle')} · ${t('grp.pickHint')}</span><button type="button" class="btn-ghost btn-sm pl-grp-confirm" hidden>⛓ ${t('grp.create')}</button><button type="button" class="btn-ghost btn-sm pl-grp-pickx" hidden>✕</button></div><button type="button" class="btn-ghost btn-sm pl-ex-add">${t('train.f.addEx')}</button></div>
+    </div>`;
+  const exs = wrap.querySelector('.pl-exs');
+  const entries = Array.isArray(log.exercisesDone) ? log.exercisesDone : [];
+  const rowedEis = [];
+  entries.forEach((e, ei) => {
+    if (!e || !Array.isArray(e.sets) || !e.sets.length) return;
+    exs.appendChild(hoyExRow(e, ei));
+    rowedEis.push(ei);
+  });
+  /* El calentamiento entra en su sitio guardado (o al final,
+     como siempre, si el registro no trae sitio). */
+  const warm = logEditWarmOf(log);
+  const wtmp = document.createElement('div');
+  wtmp.innerHTML = hoyWarmRowHTML(warm);
+  const wrow = wtmp.firstElementChild;
+  const exRows = [...exs.querySelectorAll('.pl-ex-row')];
+  const pos = hoyWarmPosOf(log);
+  if (pos == null || pos >= exRows.length) exs.appendChild(wrow);
+  else exs.insertBefore(wrow, exRows[pos]);
+  host.appendChild(wrap);
+  HOYEDIT = { uid, log, wrap, warm, rowedEis };
+  /* Los grupos nacen de las marcas del registro (grp /
+     grpRestSeg), como los del plan nacen de day.groups. */
+  wrap._grpState = [];
+  { const byGrp = new Map();
+    [...wrap.querySelectorAll('.pl-ex-row')].forEach(r => {
+      if (r.dataset.hoyEi == null) return;
+      const e0 = entries[Number(r.dataset.hoyEi)];
+      if (e0 && e0.grp != null) { if (!byGrp.has(e0.grp)) byGrp.set(e0.grp, []); byGrp.get(e0.grp).push(r); }
+    });
+    byGrp.forEach(rs => { if (rs.length >= 2) wrap._grpState.push({ rows: rs, restSeg: (entries[Number(rs[0].dataset.hoyEi)] || {}).grpRestSeg || 90 }); });
+  }
+  planGrpPaint(wrap);
+  wirePlanExRows(wrap);
+  /* La barra de grupos, cableada como en planDayRow. */
+  { const crB = wrap.querySelector('.pl-grp-create'); if (crB) crB.onclick = () => planGrpPickEnter(wrap);
+    const cfB = wrap.querySelector('.pl-grp-confirm'); if (cfB) cfB.onclick = () => {
+      const rows = [...wrap.querySelectorAll('.pl-ex-row')].filter(r => wrap._grpPick && wrap._grpPick.has(r));
+      if (rows.length < 2) { toast(t('grp.pickHint'), true); return; }
+      grpCreateOpen(wrap, rows);
+    };
+    const cxB = wrap.querySelector('.pl-grp-pickx'); if (cxB) cxB.onclick = () => planGrpPickExit(wrap);
+    wrap.addEventListener('click', e => {
+      const mk = e.target.closest ? e.target.closest('.pl-ex-grpmark') : null;
+      if (mk && wrap._grpPick) {
+        const row = mk.closest('.pl-ex-row');
+        if (row) { if (wrap._grpPick.has(row)) wrap._grpPick.delete(row); else wrap._grpPick.add(row); planGrpPaint(wrap); }
+        return;
+      }
+      const un = e.target.closest ? e.target.closest('[data-grp-unmake]') : null;
+      if (un) {
+        const gi = Number(un.dataset.grpUnmake);
+        if (Array.isArray(wrap._grpState) && wrap._grpState[gi]) { wrap._grpState.splice(gi, 1); planGrpSync(wrap); planGrpPaint(wrap); }
+      }
+    });
+    const addB = wrap.querySelector('.pl-ex-add'); if (addB) addB.onclick = () => {
+      const d = document.createElement('div'); d.innerHTML = planExRow({});
+      const row = d.firstElementChild;
+      row.classList.add('hoy-new');
+      const extra = row.querySelector('.pl-ex-extra'); if (extra) extra.innerHTML = '';
+      const more = row.querySelector('.pl-ex-more'); if (more) more.style.display = 'none';
+      exs.appendChild(row);
+      wirePlanExRows(wrap);
+      setTimeout(() => planGrpPaint(wrap), 0);
+    };
+  }
+  hoyEditShowPage();
+}
+/* La puerta «Editar hoy»: con sesión en vivo manda el editor
+   en vivo de siempre; con registro guardado de hoy, esta
+   página; sin ninguno, la página lo dice. Los registros se
+   leen de la ficha si ya están; si no, se piden (fetchLogs). */
+async function stuHoyEditOpen(uid) {
+  try {
+    if (typeof STU_LIVE !== 'undefined' && STU_LIVE.uid === uid && stuLiveDocOk(STU_LIVE.doc)) { openLiveEditSheet(); return; }
+  } catch {}
+  /* Se lee SIEMPRE fresco: la caché de la ficha puede traer una
+     lectura compartida (dedupe) iniciada antes del último guardado
+     y abrir con el registro viejo borraría lo recién editado al
+     volver a guardar. La caché solo es el respaldo si la lectura
+     falla. */
+  let logs = null;
+  try { logs = await fetchLogs(uid); } catch { logs = null; }
+  if (!Array.isArray(logs)) logs = (typeof STU_TRAIN !== 'undefined' && STU_TRAIN.uid === uid && Array.isArray(STU_TRAIN.logs)) ? STU_TRAIN.logs : [];
+  const log = (logs || []).find(l => l && l.date === todayISO() && logEditHasSets(l)) || null;
+  if (log) hoyEditOpenPage(uid, log);
+  else hoyEditOpenEmpty(uid);
+}
+/* La recogida de las series: la misma forma que logEditCollect
+   pero acotada a esta página (la de la 739 lee solo su hoja). */
+function hoyEditCollect() {
+  const vals = {};
+  document.querySelectorAll('#hoyedit-float [data-le-key]').forEach(inp => {
+    const k = inp.dataset.leKey;
+    const v = vals[k] || (vals[k] = { reps: '', load: '', timed: false });
+    if (inp.dataset.leF === 'reps') { v.reps = inp.value.trim(); v.timed = inp.dataset.leTimed === '1'; }
+    else if (inp.dataset.leF === 'load') v.load = inp.value.trim();
+  });
+  return vals;
+}
+/* La línea series/reps de una fila ya registrada manda sobre
+   la PRESCRIPCIÓN del registro (repsPlanned de sus series y
+   su conteo, añadiendo o recortando series por el final); lo
+   hecho (repsDone/carga) lo aplica logEditApply desde la
+   franja. La nota de la fila se conserva en la entrada. */
+function hoySyncRowFields(row, entry, meUid) {
+  const orig = row._hoyOrig || {};
+  let changed = false;
+  const repsIn = row.querySelector('.pl-ex-reps');
+  const repsTxt = repsIn ? repsIn.value.trim() : '';
+  const origPlanned = (orig.sets || []).map(s => (s && s.repsPlanned) || '').find(x => x !== '') || '';
+  if (repsTxt !== origPlanned) {
+    entry.sets = (entry.sets || []).map(s => ({ ...s, repsPlanned: repsTxt }));
+    changed = true;
+  }
+  const setsIn = row.querySelector('.pl-ex-sets');
+  const n = parseInt(setsIn ? setsIn.value.trim() : '', 10);
+  if (isFinite(n) && n >= 1 && n <= 30 && Array.isArray(entry.sets) && n !== entry.sets.length) {
+    if (n > entry.sets.length) { while (entry.sets.length < n) entry.sets.push({ repsPlanned: repsTxt }); }
+    else entry.sets = entry.sets.slice(0, n);
+    changed = true;
+  }
+  const noteIn = row.querySelector('.pl-ex-note');
+  const noteTxt = noteIn ? noteIn.value.trim() : '';
+  if (noteTxt !== (orig.note || '')) { if (noteTxt) entry.note = noteTxt; else delete entry.note; changed = true; }
+  if (changed && entry.editedBy !== meUid) { entry.editedBy = meUid; entry.editedAt = Date.now(); }
+  return changed;
+}
+/* Una fila nueva («+ Añadir ejercicio») como entrada del
+   registro: la marca added de siempre y sus series desde la
+   línea series/reps (si las reps son un número llano, es
+   también lo hecho; si son un rango o texto, solo prescriben). */
+function hoyNewEntry(row) {
+  const nameIn = row.querySelector('.pl-ex-name');
+  const name = nameIn ? nameIn.value.trim() : '';
+  const exid = row.dataset.exid || null;
+  if (!name && !exid) return null;
+  const e = { done: true, added: true };
+  if (exid) e.exerciseId = exid; else e.name = name;
+  const setsIn = row.querySelector('.pl-ex-sets');
+  let n = parseInt(setsIn ? setsIn.value.trim() : '', 10);
+  if (!isFinite(n) || n < 1) n = 1;
+  if (n > 30) n = 30;
+  const repsIn = row.querySelector('.pl-ex-reps');
+  const repsTxt = repsIn ? repsIn.value.trim() : '';
+  const rn = Number(repsTxt);
+  const plain = repsTxt !== '' && isFinite(rn) && rn >= 0;
+  e.sets = [];
+  for (let i = 0; i < n; i++) { const s = { repsPlanned: repsTxt }; if (plain) s.repsDone = rn; e.sets.push(s); }
+  const noteIn = row.querySelector('.pl-ex-note');
+  const noteTxt = noteIn ? noteIn.value.trim() : '';
+  if (noteTxt) e.note = noteTxt;
+  return e;
+}
+/* La recogida del calentamiento: la traducción de
+   logEditWarmCollect a los campos por clase de esta página,
+   con el sitio (pos) sellado dentro del bloque. Sin sello
+   cuando el sitio es el final y el registro no traía ninguno
+   (no se escribe un cambio que no cambia nada). */
+function hoyWarmCollect() {
+  const ctx = HOYEDIT;
+  if (!ctx || !ctx.wrap) return { changed: false, payload: {} };
+  const row = ctx.wrap.querySelector('.hoy-warm-row');
+  if (!row) return { changed: false, payload: {} };
+  const log = ctx.log;
+  const w0 = ctx.warm || logEditWarmOf(log);
+  const numOr = sel => { const el = row.querySelector(sel); const v = el ? el.value.trim() : ''; const n = v === '' ? null : Number(v); return (n != null && isFinite(n) && n > 0) ? n : null; };
+  const all = [...ctx.wrap.querySelectorAll('.pl-ex-row')];
+  const pos = all.indexOf(row);
+  const exCount = all.length - 1;
+  const onEl = row.querySelector('.hoy-warm-on-in');
+  if (!onEl || !onEl.checked) {
+    if (!w0.on) return { changed: false, payload: {} };
+    if (w0.kind === 'list') return { changed: true, payload: { cardioList: (log.cardioList || []).filter(b => !(b && b.warm === true)) } };
+    return { changed: true, payload: { cardioWarmup: deleteField() } };
+  }
+  const modeEl = row.querySelector('.hoy-warm-mode');
+  const mode = modeEl ? modeEl.value : '';
+  const minutes = numOr('.hoy-warm-min');
+  if (!mode || !(minutes > 0)) return { error: true };
+  const dist = numOr('.hoy-warm-dist'), floors = numOr('.hoy-warm-floors'), kcal = numOr('.hoy-warm-kcal');
+  if (w0.kind === 'list') {
+    const meta = trainCardio2Meta(mode);
+    if (!meta) return { error: true };
+    const orig = (log.cardioList || []).find(b => b && b.warm === true) || {};
+    const entry = { ...orig, machine: mode, minutes, warm: true, st: 'd' };
+    delete entry.distanceKm; delete entry.distanceM;
+    if (meta.dist === 'km' && dist != null) entry.distanceKm = dist;
+    if (meta.dist === 'm' && dist != null) entry.distanceM = dist;
+    if (kcal != null) entry.kcal = Math.floor(kcal); else delete entry.kcal;
+    if (meta.spec && meta.spec.includes('floors')) {
+      entry.spec = { ...(orig.spec || {}) };
+      if (floors != null) entry.spec.floors = Math.floor(floors); else delete entry.spec.floors;
+    }
+    if (pos !== exCount || ('pos' in orig)) entry.pos = pos; else delete entry.pos;
+    const list = (log.cardioList || []).filter(b => !(b && b.warm === true));
+    list.push(entry);
+    return { changed: JSON.stringify(list) !== JSON.stringify(log.cardioList || []), payload: { cardioList: list } };
+  }
+  const v = trainCardioViewOf({ mode, minutes, dist, floors: floors != null ? Math.floor(floors) : null, kcal: kcal != null ? Math.floor(kcal) : null });
+  if (!v) return { error: true };
+  const block = trainCardioBlockOf(v);
+  const origB = (log.cardioWarmup && typeof log.cardioWarmup === 'object') ? log.cardioWarmup : {};
+  if (pos !== exCount || ('pos' in origB)) block.pos = pos;
+  return { changed: JSON.stringify(block) !== JSON.stringify(log.cardioWarmup || null), payload: { cardioWarmup: block } };
+}
+/* El guardado: la escritura de la 739 en modo entrenador,
+   con el orden del DOM como orden nuevo del registro. Sin
+   cambios reales no se escribe nada, como en la 739. */
+async function hoyEditSave() {
+  const ctx = HOYEDIT; if (!ctx || !ctx.log) return;
+  const me = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : '';
+  if (!me) return;
+  const btn = $('hoyedit-save');
+  if (btn) { btn.disabled = true; btn.textContent = t('msg.saving'); }
+  const restore = () => { if (btn) { btn.disabled = false; btn.textContent = t('train.edit.save'); } };
+  try {
+    const applied = logEditApply(ctx.log, hoyEditCollect(), me);
+    const wrap = ctx.wrap;
+    const exRows = [...wrap.querySelectorAll('.pl-ex-row')].filter(r => !r.classList.contains('hoy-warm-row'));
+    const final = [];
+    const byRow = new Map();
+    exRows.forEach(row => {
+      if (row.dataset.hoyEi != null) {
+        const e = applied.exercisesDone[Number(row.dataset.hoyEi)];
+        if (!e) return;
+        hoySyncRowFields(row, e, me);
+        final.push(e); byRow.set(row, e);
+      } else {
+        const e = hoyNewEntry(row);
+        if (e) { final.push(e); byRow.set(row, e); }
+      }
+    });
+    /* Las entradas sin series (sin fila) vuelven a su sitio. */
+    const rowedSet = new Set(ctx.rowedEis);
+    (ctx.log.exercisesDone || []).forEach((e0, ei) => {
+      if (rowedSet.has(ei)) return;
+      const e = applied.exercisesDone[ei];
+      if (e) final.splice(Math.min(ei, final.length), 0, e);
+    });
+    /* Los grupos se sellan dentro de las entradas. */
+    planGrpSync(wrap);
+    const groups = (wrap._dayExtra && wrap._dayExtra.groups) || [];
+    const namedRows = planGrpNamedRows(wrap);
+    final.forEach(e => { delete e.grp; delete e.grpRestSeg; });
+    groups.forEach((g, gi) => {
+      const members = (g.slots || []).map(s => namedRows[s]).filter(r => r && byRow.has(r)).map(r => byRow.get(r));
+      if (members.length < 2) return;
+      members.forEach((e, k) => { e.grp = gi + 1; if (k === 0) e.grpRestSeg = g.descansoFinalSeg || 90; });
+    });
+    const changed = JSON.stringify(final) !== JSON.stringify(ctx.log.exercisesDone || []);
+    const warmC = hoyWarmCollect();
+    if (warmC.error) { restore(); toast(t('stuact.warmNeed'), true); return; }
+    if (!changed && !warmC.changed) { hoyEditClose(); return; }
+    const payload = { updatedAt: serverTimestamp() };
+    if (changed) payload.exercisesDone = final;
+    Object.assign(payload, warmC.payload || {});
+    await updateDoc(doc(db, 'training_logs', ctx.log.id), payload);
+    const uid = ctx.uid, logId = ctx.log.id;
+    hoyEditClose();
+    toast(t('train.edit.saved'));
+    try { await stuTrainReload(uid, logId); } catch {}
+  } catch (e) {
+    restore();
+    failToast(e);
+  }
+}
+{ const hb = $('hoyedit-back'); if (hb) hb.onclick = () => hoyEditClose();
+  const hx = $('hoyedit-x'); if (hx) hx.onclick = () => hoyEditClose();
+  const hc = $('hoyedit-cancel'); if (hc) hc.onclick = () => hoyEditClose();
+  const hs = $('hoyedit-save'); if (hs) hs.onclick = () => hoyEditSave(); }
+
 /* El toque en un ejercicio de la línea abre el EDITOR DE
    SIEMPRE de ese ejercicio en ese día del plan de ese alumno
    (la misma ruta de stuQDayEdit: plan fresco, openPlanEditor
