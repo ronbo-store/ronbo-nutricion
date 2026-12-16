@@ -30666,7 +30666,7 @@ function foodSuggestPaint() {
     <div class="food-suggest-main">
       <span class="food-suggest-chip">${esc(chip)}</span>
       <span class="food-suggest-name">${esc(sug.title || mealName(sug.moment))}</span>
-      <span class="food-suggest-meta">${sug.kcal} kcal · ${esc(t('food763.protOf', { p: fmt(sug.prot) }))}</span>
+      <span class="food-suggest-meta">${esc(mealName(sug.moment))} · ${sug.kcal} kcal · ${esc(t('food763.protOf', { p: fmt(sug.prot) }))}</span>
       ${sug.recipeId ? `<button type="button" class="food-suggest-btn" id="food-suggest-recipe">${esc(t('food763.viewRecipe'))} ›</button>` : ''}
     </div></div>`;
   const b = $('food-suggest-recipe');
@@ -30818,6 +30818,7 @@ function homeNextMealPaint() {
       ${dish.photo ? `<img class="home-next-img" src="${esc(dish.photo)}" alt="">` : `<div class="home-next-img home-next-ph" aria-hidden="true">🍽️</div>`}
       <div class="home-next-main">
         <span class="home-next-t">${esc(t('home763.nextMeal'))}</span>
+        <span class="home-next-moment">${esc(mealName(dish.moment))}</span>
         <span class="home-next-name">${esc(dish.title || mealName(dish.moment))}</span>
         <span class="home-next-meta">${dish.kcal} kcal · ${esc(t('home763.registeredOf', { n: reg, m: total }))}</span>
         <button type="button" class="home-next-btn" id="home-next-btn">${esc(t('meal.title'))}</button>
@@ -30851,6 +30852,10 @@ function homeNextMealPaint() {
        se abre su hoja y, si trae la puerta del modo compra, se
        entra directo (el mismo botón que toca la persona). */
     try { await planOpenSheet(); } catch {}
+    /* La lista nace plegada (la regla de la casa): se despliega
+       con su propia cabecera y se entra con su propio botón —
+       los dos toques que haría la persona. */
+    const lo = $('plan-list-open'); if (lo) { try { lo.click(); } catch {} }
     const sb = $('plan-shop-start'); if (sb) { try { sb.click(); } catch {} }
   });
   wire('food-reg-repeat', () => { foodShowView('main'); foodSetSeg('dia'); const db = $('detailBody'); if (db) { try { db.scrollIntoView({ block: 'start' }); } catch {} } });
