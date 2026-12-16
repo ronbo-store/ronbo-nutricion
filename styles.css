@@ -10087,3 +10087,62 @@ body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-ale
 .cpub-paid { margin: 12px 0 0; font-size: 14.5px; font-weight: 700; line-height: 1.45; color: #b45309; max-width: 34em; }
 .cpub-exintro { margin: 0 4px 14px; font-size: 15px; line-height: 1.45; color: #5b6b7c; }
 .cpub-week-body.ex .cpub-day { border: 1px solid #e3ecea; border-radius: 14px; padding: 4px 10px 6px; }
+
+/* ============================================================
+   764 «PANTALLA DE ENTRADA» (2026-12-16) — la pantalla de entrada
+   pasa a ser la de la maqueta aprobada por Ronald: cabecera
+   degradada azul→verde azulado con los tres iconos de siempre y
+   la pastilla EN|ES, el logo RONBO.FIT con su lema en blanco y
+   Ronbo TRANSPARENTE (recorte maestro del paquete) a la derecha;
+   tarjeta blanca de esquinas superiores redondeadas con las
+   pestañas, el saludo, el formulario de siempre (sobre y candado
+   dentro de los campos, ojo, recuperar, botón grande «Entrar →»)
+   y el pie con la insignia de verificado y los iconos sociales
+   de línea. Todo acotado a #auth-view: ningún id, clase
+   funcional ni flujo cambia; la identidad no se rediseña.
+   ============================================================ */
+#auth-view.auth-wrap { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 0; position: relative; background: linear-gradient(155deg, #04263f 0%, #063a52 34%, #075e63 68%, #0a7a6c 100%); }
+#auth-view.auth-wrap::before { content: ""; position: absolute; inset: 0; pointer-events: none; background:
+  radial-gradient(circle at 88% -6%, transparent 118px, rgba(255,255,255,.08) 119px, rgba(255,255,255,.08) 120.5px, transparent 121.5px),
+  radial-gradient(circle at 88% -6%, transparent 168px, rgba(255,255,255,.06) 169px, rgba(255,255,255,.06) 170.5px, transparent 171.5px),
+  radial-gradient(circle at 88% -6%, transparent 224px, rgba(255,255,255,.045) 225px, rgba(255,255,255,.045) 226.5px, transparent 227.5px); }
+#auth-view .auth-hero { width: 100%; max-width: 440px; position: relative; z-index: 1; color: #fff; padding: calc(16px + env(safe-area-inset-top, 0px)) 26px 0; }
+#auth-view .auth-hero-top { display: flex; align-items: center; justify-content: space-between; }
+#auth-view .auth-logo { display: flex; align-items: center; justify-content: flex-start; gap: 22px; margin: 0; }
+#auth-view .auth-logo svg { width: 29px; height: 29px; color: #fff; }
+#auth-view #lang-toggle-auth { position: static; background: #fff; border: none; border-radius: 999px; padding: 3px; box-shadow: 0 1px 5px rgba(3,30,40,.28); overflow: hidden; }
+#auth-view #lang-toggle-auth button { padding: 5px 14px; font-size: 12.5px; font-weight: 700; border-radius: 999px; color: #5b6b7f; }
+#auth-view #lang-toggle-auth button.active { background: #0d9488; color: #fff; }
+#auth-view .auth-hero-main { position: relative; margin-top: 22px; min-height: 168px; }
+#auth-view .auth-hero-text h1 { font-size: 37px; font-weight: 800; color: #fff; line-height: 1.02; letter-spacing: 0; margin: 0; }
+#auth-view .auth-sub { font-size: 16px; font-weight: 600; color: #eafaf6; margin: 9px 0 0; max-width: 200px; line-height: 1.38; }
+#auth-view .auth-hero-ronbo { position: absolute; right: -8px; bottom: -28px; height: 168px; width: auto; z-index: 1; filter: drop-shadow(0 8px 16px rgba(2,32,36,.35)); }
+#auth-view .auth-card { position: relative; z-index: 2; width: 100%; max-width: 440px; flex: 1 0 auto; display: block; background: #fff; border-radius: 34px 34px 0 0; margin-top: 24px; padding: 24px 26px calc(30px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -10px 34px rgba(2,32,36,.20); text-align: left; }
+#auth-view .auth-tabs { display: flex; gap: 0; margin: 2px 0 0; border-bottom: 1px solid #e6ecf2; }
+#auth-view .auth-tab { flex: 1; position: relative; background: transparent; border: none; border-radius: 0; padding: 13px 6px 15px; font-size: 19px; font-weight: 700; color: #5d7185; cursor: pointer; }
+#auth-view .auth-tab.active { background: transparent; color: #0a7a6c; }
+#auth-view .auth-tab.active::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 4px; border-radius: 4px; background: #0d9488; }
+#auth-view .auth-greet { font-size: 29px; font-weight: 800; color: #0d2239; letter-spacing: -.01em; margin: 22px 0 18px; }
+#auth-view #form-login label { font-size: 15px; font-weight: 700; color: #132a44; margin-bottom: 15px; }
+#auth-view #form-login input { height: 57px; margin-top: 6px; padding: 13px 48px 13px 50px; border: 1.5px solid #d8dfe8; border-radius: 14px; font-size: 16px; background-color: #fff; background-repeat: no-repeat; background-position: 16px center; background-size: 22px 22px; }
+#auth-view #login-email { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238494a7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='5' width='19' height='14' rx='2.5'/%3E%3Cpath d='M3 7l9 6 9-6'/%3E%3C/svg%3E"); }
+#auth-view #login-password { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238494a7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='10.5' width='15' height='10' rx='2'/%3E%3Cpath d='M8 10.5V7.5a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E"); }
+#auth-view #form-login .pw-eye { font-size: 0; width: 42px; height: 42px; right: 6px; padding: 0; opacity: .55; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238494a7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: center; background-size: 24px 24px; }
+#auth-view #form-login .pw-eye.on { opacity: 1; }
+#auth-view .forgot-link { font-size: 14.5px; font-weight: 600; color: #0a7a6c; margin: 4px 0 14px; }
+#auth-view #form-login .btn-primary { width: 100%; height: 60px; border-radius: 16px; font-size: 20px; font-weight: 800; background: linear-gradient(180deg, #0d9488, #0a7c70); box-shadow: 0 8px 18px rgba(13,148,136,.32); margin-top: 2px; }
+#auth-view #form-login .btn-primary::after { content: "→"; margin-left: 10px; }
+#auth-view .auth-brand { margin-top: 28px; padding-top: 22px; border-top: 1px solid #e8edf3; text-align: center; }
+#auth-view .auth-hint { font-size: 14px; color: #7d8ea1; margin: 0; line-height: 1.55; }
+#auth-view .auth-handle { display: inline-flex; align-items: center; gap: 6px; font-size: 16.5px; font-weight: 800; color: #12283f; }
+#auth-view .auth-verified { width: 19px; height: 19px; flex: none; display: block; }
+#auth-view .auth-issa { font-size: 13.5px; color: #8494a7; }
+#auth-view .auth-social { display: flex; gap: 0; justify-content: center; align-items: center; margin-top: 16px; flex-wrap: nowrap; }
+#auth-view .auth-social a { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #12283f; text-decoration: none; padding: 4px 22px; }
+#auth-view .auth-social a svg { width: 21px; height: 21px; display: block; }
+#auth-view .auth-social a + a { border-left: 1px solid #e1e8ef; }
+#auth-view .auth-social a:hover { color: #0a7a6c; }
+@media (min-width: 560px) {
+  #auth-view .auth-hero { padding-top: 34px; }
+  #auth-view .auth-hero-ronbo { height: 188px; }
+}
