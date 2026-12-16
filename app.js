@@ -44620,6 +44620,7 @@ function sessViewSet(v) {
 }
 function sessPillTick() {
   const pill = $('sess-pill'); if (!pill) return;
+  try { reflMiniSync(); } catch {}   /* 703: el mini control de la escucha de la Reflexión se sincroniza en este latido */
   try { saveqApplyPending(); } catch {}   /* 711: si un guardado de rutina aprobado espera y su día ya consta cerrado, se aplica en este latido */
   const run = sessRunning();
   if (!run) { pill.style.display = 'none'; const b0 = $('sess-bar'); if (b0) b0.style.display = 'none'; const f0 = $('sess-full'); if (f0) f0.style.display = 'none'; document.body.classList.remove('sess-on', 'sess-view-pill', 'sess-view-bar', 'sess-view-full'); try { stuLiveStripSync(); } catch {} try { tfabSync(); } catch {} try { smsgBubbleSync(); } catch {}   /* AUTH-736: sin sesión, el disco vuelve a su sitio base y sus seguidores se re-miden */
@@ -45403,6 +45404,80 @@ function moveAudioEnded() {
 function moveAudioRepaint() {
   if (SESS_REFL_LISTEN) { SESS_REFL_LISTEN = null; try { sessPillTick(); } catch {} }
 }
+/* ═══ 703 · EL MINI CONTROL DE LA ESCUCHA DE LA REFLEXIÓN
+   (orden de Ronald, 2026-12-09 — «seguir escuchándola
+   mientras gestiona la aplicación, con un control pequeño
+   visible para pausar/detener» — con su maqueta del
+   2026-12-10: mini reproductor flotante abajo, con pausa
+   y stop; su prioridad quedó pendiente de su toque y la
+   fijó URGENTE el 2026-12-16). Lo que ya aterrizó por
+   otros paquetes: la hoja con ✕ se retiró (delia-ventana)
+   y replegar — que ES minimizar — ya no detiene la
+   escucha (texto-controles), y la pantalla de bloqueo
+   manda por Media Session (AUTH-529/531). Lo que faltaba
+   era ESTO: un control visible DENTRO de la app mientras
+   la escucha vive fuera de su despliegue. Aparece SOLO
+   si hay una escucha de la Reflexión activa (sonando o
+   en pausa; también con el respaldo de voz del teléfono)
+   Y su despliegue no está en pantalla (la vista de la
+   sesión no es la completa, o ya no hay sesión, o la
+   pantalla de acceso está fuera): con el despliegue a la
+   vista manda el «Dejar de escuchar» de siempre y esto
+   se oculta — nada duplicado. Lleva el título de la
+   pieza y dos mandos: pausar/seguir (SOLO con archivo:
+   con el respaldo de voz del teléfono no hay pausa
+   posible y solo se ofrece detener) y detener (limpia
+   SESS_REFL_LISTEN, como el botón de siempre). Su sitio:
+   sobre la píldora o la barra cuando están a la vista
+   (medido de su rectángulo en cada sincronización) y,
+   sin sesión, en su ranura base sobre el dock; el ancho
+   va acotado a la izquierda para no pisar la columna de
+   discos de la derecha. Se sincroniza en el latido de la
+   casa (sessPillTick, arriba) y en su propio oyente. ═══ */
+let REFL_MINI_SIG = '';
+function reflMiniVisible() {
+  if (!SESS_REFL_LISTEN) return false;
+  if (!(MOVE_AUDIO.st === 'playing' || MOVE_AUDIO.st === 'paused' || MOVE_AUDIO.fb)) return false;
+  try { const av = $('auth-view'); if (av && av.style.display !== 'none') return false; } catch {}
+  try { if (typeof SESS_VIEW !== 'undefined' && SESS_VIEW === 'full' && sessRunning()) return false; } catch {}
+  return true;
+}
+function reflMiniSync() {
+  const box = $('refl-mini'); if (!box) return;
+  if (!reflMiniVisible()) {
+    if (box.style.display !== 'none') { box.style.display = 'none'; box.innerHTML = ''; box.style.bottom = ''; REFL_MINI_SIG = ''; }
+    return;
+  }
+  const fb = !!MOVE_AUDIO.fb;
+  const paused = !fb && MOVE_AUDIO.st === 'paused';
+  const sig = [SESS_REFL_LISTEN, MOVE_AUDIO.st, fb ? 'F' : 'A', LANG].join('|');
+  if (sig !== REFL_MINI_SIG) {
+    REFL_MINI_SIG = sig;
+    const title = MOVE_AUDIO.title || t('sess.reflToday');
+    box.innerHTML = `<span class="rm-ic" aria-hidden="true">📖</span>`
+      + `<span class="rm-title">${esc(title)}</span>`
+      + (fb ? '' : `<button type="button" class="rm-btn" data-refl-mini="${paused ? 'resume' : 'pause'}" aria-label="${esc(t(paused ? 'sess.reflResume' : 'sess.reflPause'))}">${paused ? '▶' : '⏸'}</button>`)
+      + `<button type="button" class="rm-btn" data-refl-mini="stop" aria-label="${esc(t('sess.reflStop'))}">⏹</button>`;
+  }
+  let over = null;
+  const pill = $('sess-pill'), bar = $('sess-bar');
+  if (pill && pill.style.display !== 'none') over = pill;
+  else if (bar && bar.style.display !== 'none') over = bar;
+  if (over) {
+    const r = over.getBoundingClientRect();
+    box.style.bottom = (r && r.height > 0) ? Math.round(window.innerHeight - r.top + 8) + 'px' : '';
+  } else box.style.bottom = '';
+  if (box.style.display === 'none') box.style.display = '';
+}
+document.addEventListener('click', ev => {
+  const b = (ev.target && ev.target.closest) ? ev.target.closest('[data-refl-mini]') : null;
+  if (!b) return;
+  const act = b.dataset.reflMini;
+  if (act === 'pause') { try { moveAudioPause(); } catch {} }
+  else if (act === 'resume') { try { moveAudioResume(); } catch {} }
+  else if (act === 'stop') { SESS_REFL_LISTEN = null; try { moveAudioStop(); } catch {} try { sessPillTick(); } catch {} }
+  try { reflMiniSync(); } catch {}
+});
 /* ── LA PANTALLA COMPLETA: el reloj total en grande, la
    franja con la foto del usuario, el MENSAJE DEL DÍA (la
    misma frase de la cabecera del día, leída con su misma

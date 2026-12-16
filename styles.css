@@ -7397,6 +7397,18 @@ body.sess-on.sess-view-bar #pend-back-chip { bottom: calc(env(safe-area-inset-bo
    — 94 px — y la fila propia de botones a ≤370 px —
    148 px): una línea siempre. */
 #sess-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 88px); z-index: 44; width: min(430px, calc(100vw - 24px)); box-sizing: border-box; background: #1b2a4a; border-radius: 20px; color: #fff; font-family: inherit; padding: 8px 10px; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; box-shadow: 0 10px 26px rgba(15,23,42,.30); }
+
+/* 703: el mini control de la escucha de la Reflexión — flotante, solo
+   mientras la escucha vive fuera de su despliegue. Su ranura base es
+   la de la píldora (sobre el dock); el sincronizador (reflMiniSync)
+   lo sube sobre la píldora o la barra cuando están a la vista. El
+   ancho va acotado a la izquierda: la columna de discos de la
+   derecha (right:14px) queda libre. */
+#refl-mini { position: fixed; left: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 88px); z-index: 45; width: min(430px, calc(100vw - 96px)); box-sizing: border-box; background: #1b2a4a; border-radius: 999px; color: #fff; font-family: inherit; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; box-shadow: 0 10px 26px rgba(15, 23, 42, .30); }
+#refl-mini .rm-ic { font-size: 17px; line-height: 1; flex: none; }
+#refl-mini .rm-title { flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#refl-mini .rm-btn { flex: none; width: 44px; height: 44px; border-radius: 50%; border: none; background: rgba(255, 255, 255, .14); color: #fff; font-size: 17px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit; padding: 0; }
+
 .sb-amp { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; background: none; border: none; color: #fff; cursor: pointer; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-family: inherit; }
 .sb-amp:active { background: rgba(255,255,255,.08); }
 .sb-chev { font-size: 17px; color: #C6FF4A; line-height: 1; }
