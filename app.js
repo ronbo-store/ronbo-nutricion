@@ -29310,6 +29310,673 @@ const FOOD_REF = [
   { id: 'fresa-congelada', fdc: 168173, es: 'Fresa congelada', en: 'Frozen strawberries', re: /^(fresas? congeladas?|frozen strawberr(y|ies))$/, per100: { kcal: 35, prot: 0.4, carb: 9.1, sugar: 4.6, fat: 0.1 } },
 ];
 
+/* 767 · VALORES USDA AMPLIADOS (2026-12-16) — 652 valores por
+   100 g conseguidos con fuente verificable (USDA FoodData
+   Central) para los ingredientes que la tabla FOOD_REF no
+   cubría: la sal marina fina, la pimienta negra, el agua y
+   la capa de sazonadores que bloqueaba la revisión por
+   ingrediente de la 763. Cada fila: [nombre normalizado,
+   FDC ID, kcal, prot, carb, azúcares, grasa, fibra] por
+   100 g — la ficha de cada valor viaja en su FDC ID, como
+   en FOOD_REF. La consulta SOLO la hace el emparejador de
+   la revisión 06B (rcp763Match); lo que no está aquí ni en
+   las demás fuentes de la casa no se inventa. El sodio de
+   la fuente no viaja: la fórmula de la casa no lo usa. */
+const FOOD_REF_767 = [
+  ['sal marina fina', 173468, 0, 0, 0, 0, 0, 0],
+  ['pimienta negra', 170931, 251, 10.39, 63.95, 0.64, 3.26, 25.3],
+  ['agua', 173647, 0, 0, 0, 0, 0, 0],
+  ['cebolla amarilla', 790646, 38, 0.83, 8.61, 5.82, 0.05, 1.9],
+  ['comino molido', 170923, 375, 17.81, 44.24, 2.25, 22.27, 10.5],
+  ['perejil fresco de hoja plana', 170416, 36, 2.97, 6.33, 0.85, 0.79, 3.3],
+  ['jengibre fresco', 169231, 80, 1.82, 17.77, 1.7, 0.75, 2],
+  ['extracto de vainilla', 173471, 288, 0.06, 12.65, 12.65, 0.06, 0],
+  ['cebolla roja', 790577, 44, 0.94, 9.93, 5.76, 0.1, 2.2],
+  ['cebolletas', 170005, 32, 1.83, 7.34, 2.33, 0.19, 2.6],
+  ['pimenton ahumado', 171329, 282, 14.14, 53.99, 10.34, 12.89, 34.9],
+  ['canela molida', 171320, 247, 3.99, 80.59, 2.17, 1.24, 53.1],
+  ['oregano seco', 171328, 265, 9, 68.92, 4.09, 4.28, 42.5],
+  ['jarabe de arce', 169661, 260, 0.04, 67.04, 60.46, 0.06, 0],
+  ['mantequilla sin sal', 173430, 717, 0.85, 0.06, 0.06, 81.11, 0],
+  ['limon', 167746, 29, 1.1, 9.32, 2.5, 0.3, 2.8],
+  ['pimiento rojo', 170108, 26, 0.99, 6.03, 4.2, 0.3, 2.1],
+  ['aceite de sesamo tostado', 171016, 884, 0, 0, 0, 100, 0],
+  ['jugo de limon fresco', 167747, 22, 0.35, 6.9, 2.52, 0.24, 0.3],
+  ['jugo de lima', 168156, 25, 0.42, 8.42, 1.69, 0.07, 0.4],
+  ['curcuma molida', 172231, 312, 9.68, 67.14, 3.21, 3.25, 22.7],
+  ['cubitos de hielo', 173647, 0, 0, 0, 0, 0, 0],
+  ['almidon de maiz', 169698, 381, 0.26, 91.27, 0, 0.05, 0.9],
+  ['agua fria', 173647, 0, 0, 0, 0, 0, 0],
+  ['salsa de soja', 174277, 53, 8.14, 4.93, 0.4, 0.57, 0.8],
+  ['semillas de sesamo tostadas', 170151, 565, 16.96, 25.74, null, 48, 14],
+  ['pasta de tomate', 170459, 82, 4.32, 18.91, 12.18, 0.47, 4.1],
+  ['tomates maduros', 170457, 18, 0.88, 3.89, 2.63, 0.2, 1.2],
+  ['aguacate maduro', 171705, 160, 2, 8.53, 0.66, 14.66, 6.7],
+  ['ajo en polvo', 171325, 331, 16.55, 72.73, 2.43, 0.73, 9],
+  ['azucar granulada', 169655, 387, 0, 99.98, 99.8, 0, 0],
+  ['jugo de lima fresco', 168156, 25, 0.42, 8.42, 1.69, 0.07, 0.4],
+  ['ralladura de limon', 167749, 47, 1.5, 16, 4.17, 0.3, 10.6],
+  ['lima', 168155, 30, 0.7, 10.54, 1.69, 0.2, 2.8],
+  ['semillas de cilantro molidas', 170922, 298, 12.37, 54.99, null, 17.77, 41.9],
+  ['sal marina en escamas', 173468, 0, 0, 0, 0, 0, 0],
+  ['eneldo fresco', 172233, 43, 3.46, 7.02, null, 1.12, 2.1],
+  ['chalota', 170499, 72, 2.5, 16.8, 7.87, 0.1, 3.2],
+  ['hojas de menta fresca', 173475, 44, 3.29, 8.41, null, 0.73, 6.8],
+  ['hojas de laurel', 170917, 313, 7.61, 74.97, null, 8.36, 26.3],
+  ['hojas frescas de albahaca', 172232, 23, 3.15, 2.65, 0.3, 0.64, 1.6],
+  ['espinacas baby', 168462, 23, 2.86, 3.63, 0.42, 0.39, 2.2],
+  ['pimenton dulce', 171329, 282, 14.14, 53.99, 10.34, 12.89, 34.9],
+  ['nuez moscada molida', 171326, 525, 5.84, 49.29, 2.99, 36.31, 20.8],
+  ['vinagre de vino tinto', 172240, 19, 0.04, 0.27, 0, 0, 0],
+  ['jalapeno', 168576, 29, 0.91, 6.5, 4.12, 0.37, 2.8],
+  ['leche de almendras sin azucar', 174832, 15, 0.4, 1.31, 0.81, 0.96, 0.2],
+  ['hoja de laurel', 170917, 313, 7.61, 74.97, null, 8.36, 26.3],
+  ['calabacin', 169291, 17, 1.21, 3.11, 2.5, 0.32, 1],
+  ['cacao en polvo sin azucar', 169593, 228, 19.6, 57.9, 1.75, 13.7, 37],
+  ['polvo para hornear', 172803, 53, 0, 27.7, 0, 0, 0.2],
+  ['caldo de pollo bajo en sodio', 171609, 16, 2, 1.2, 0.13, 0.6, 0],
+  ['cebollino fresco', 169994, 30, 3.27, 4.35, 1.85, 0.73, 2.5],
+  ['hojuelas de chile rojo', 170932, 318, 12.01, 56.63, 10.34, 17.27, 27.2],
+  ['chile en polvo', 171319, 282, 13.46, 49.7, 7.19, 14.28, 34.8],
+  ['aceite de coco', 171412, 892, 0, 0, 0, 99.06, 0],
+  ['frijoles negros enlatados', 2644285, 118.36, 6.91, 19.81, null, 1.27, null],
+  ['tahini', 170189, 595, 17, 21.19, 0.49, 53.76, 9.3],
+  ['vino blanco seco', 174837, 82, 0.07, 2.6, 0.96, 0, 0],
+  ['muslos de pollo deshuesados sin piel', 173627, 121, 19.66, 0, 0, 4.12, 0],
+  ['menta fresca', 173475, 44, 3.29, 8.41, null, 0.73, 6.8],
+  ['cebolla blanca', 1104962, 35, 0.89, 7.68, 5.76, 0.13, 1.2],
+  ['harina para todo uso', 168894, 364, 10.33, 76.31, 0.27, 0.98, 2.7],
+  ['bicarbonato de sodio', 175040, 0, 0, 0, 0, 0, 0],
+  ['tomates triturados enlatados', 170501, 32, 1.64, 7.29, 4.4, 0.28, 1.9],
+  ['pechugas de pollo deshuesadas sin piel', 171077, 120, 22.5, 0, 0, 2.62, 0],
+  ['guisantes congelados', 170016, 77, 5.22, 13.62, 5, 0.4, 4.5],
+  ['salsa de pescado', 174531, 35, 5.06, 3.64, 3.64, 0.01, 0],
+  ['cebollas amarillas', 790646, 38, 0.83, 8.61, 5.82, 0.05, 1.9],
+  ['datiles medjool', 168191, 277, 1.81, 74.97, 66.47, 0.15, 6.7],
+  ['platano congelado', 173944, 89, 1.09, 22.84, 12.23, 0.33, 2.6],
+  ['linaza molida', 169414, 534, 18.29, 28.88, 1.55, 42.16, 27.3],
+  ['semillas de comino', 170923, 375, 17.81, 44.24, 2.25, 22.27, 10.5],
+  ['crema para batir', 170859, 340, 2.84, 2.84, 2.92, 36.08, 0],
+  ['agua tibia', 173647, 0, 0, 0, 0, 0, 0],
+  ['vinagre de manzana', 173469, 21, 0, 0.93, 0.4, 0, 0],
+  ['agua caliente', 173647, 0, 0, 0, 0, 0, 0],
+  ['platano maduro', 173944, 89, 1.09, 22.84, 12.23, 0.33, 2.6],
+  ['garbanzos enlatados', 173801, 138, 7.04, 22.87, 4, 2.47, 6.3],
+  ['salsa de soja baja en sodio', 172473, 57, 9.05, 5.59, 0.5, 0.3, 0.7],
+  ['hojas frescas de tomillo', 173470, 101, 5.56, 24.45, null, 1.68, 14],
+  ['pimienta de cayena', 170932, 318, 12.01, 56.63, 10.34, 17.27, 27.2],
+  ['tamari (salsa de soja sin gluten)', 174278, 60, 10.51, 5.57, 1.7, 0.1, 0.8],
+  ['leche semidesnatada (2%)', 171267, 50, 3.3, 4.8, 5.06, 1.98, 0],
+  ['alcaparras', 172238, 23, 2.36, 4.89, 0.41, 0.86, 3.2],
+  ['azucar moreno claro', 168833, 380, 0.12, 98.09, 97.02, 0, 0],
+  ['col roja', 169977, 31, 1.43, 7.37, 3.83, 0.16, 2.1],
+  ['perejil de hoja plana', 170416, 36, 2.97, 6.33, 0.85, 0.79, 3.3],
+  ['barrita de canela', 171320, 247, 3.99, 80.59, 2.17, 1.24, 53.1],
+  ['aji verde', 170497, 40, 2, 9.46, 5.1, 0.2, 1.5],
+  ['semillas de sesamo', 170150, 573, 17.73, 23.45, 0.3, 49.67, 11.8],
+  ['agua hirviendo', 173647, 0, 0, 0, 0, 0, 0],
+  ['limas', 168155, 30, 0.7, 10.54, 1.69, 0.2, 2.8],
+  ['arroz blanco de grano largo', 168878, 130, 2.69, 28.17, 0.05, 0.28, 0.4],
+  ['tomillo fresco', 173470, 101, 5.56, 24.45, null, 1.68, 14],
+  ['tallos de apio', 169988, 14, 0.69, 2.97, 1.34, 0.17, 1.6],
+  ['pimienta de jamaica molida', 171315, 263, 6.09, 72.12, null, 8.69, 21.6],
+  ['leche de coco entera', 170173, 197, 2.02, 2.81, null, 21.33, null],
+  ['extracto puro de vainilla', 173471, 288, 0.06, 12.65, 12.65, 0.06, 0],
+  ['tomillo seco', 170938, 276, 9.11, 63.94, 1.71, 7.43, 37],
+  ['edamame congelado sin cascara', 168410, 109, 11.22, 7.61, 2.48, 4.73, 4.8],
+  ['semillas de calabaza (pepitas)', 170556, 559, 30.23, 10.71, 1.4, 49.05, 6],
+  ['camarones crudos grandes', 175179, 85, 20.1, 0, null, 0.51, null],
+  ['espinacas baby frescas', 168462, 23, 2.86, 3.63, 0.42, 0.39, 2.2],
+  ['tomate maduro', 170457, 18, 0.88, 3.89, 2.63, 0.2, 1.2],
+  ['nueces en mitades', 170187, 654, 15.23, 13.71, 2.61, 65.21, 6.7],
+  ['copos de coco sin azucar', 170170, 660, 6.88, 23.65, 7.35, 64.53, 16.3],
+  ['agua helada', 173647, 0, 0, 0, 0, 0, 0],
+  ['coliflor', 169986, 25, 1.92, 4.97, 1.91, 0.28, 2],
+  ['parmesano', 171247, 420, 28.42, 13.91, 0.07, 27.84, 0],
+  ['pechugas de pollo deshuesadas y sin piel', 171077, 120, 22.5, 0, 0, 2.62, 0],
+  ['queso parmesano', 171247, 420, 28.42, 13.91, 0.07, 27.84, 0],
+  ['cebolla en polvo', 171327, 341, 10.41, 79.12, 6.63, 1.04, 15.2],
+  ['cebollas de verdeo', 170005, 32, 1.83, 7.34, 2.33, 0.19, 2.6],
+  ['garbanzos enlatados, escurridos y enjuagados', 173801, 138, 7.04, 22.87, 4, 2.47, 6.3],
+  ['yogur griego natural al 0% de grasa', 330137, 61, 10.3, 3.64, 3.27, 0.37, null],
+  ['jengibre molido', 170926, 335, 8.98, 71.62, 3.39, 4.24, 14.1],
+  ['frambuesas frescas', 167755, 52, 1.2, 11.94, 4.42, 0.65, 6.5],
+  ['muslos de pollo sin hueso y sin piel', 173627, 121, 19.66, 0, 0, 4.12, 0],
+  ['apio', 169988, 14, 0.69, 2.97, 1.34, 0.17, 1.6],
+  ['papas de textura firme', 170029, 70, 1.89, 15.9, 1.29, 0.14, 1.7],
+  ['romero fresco', 173473, 131, 3.31, 20.7, null, 5.86, 14.1],
+  ['limones', 167746, 29, 1.1, 9.32, 2.5, 0.3, 2.8],
+  ['clavo entero', 171321, 274, 5.97, 65.53, 2.38, 13, 33.9],
+  ['proteina de suero en polvo sabor vainilla', 173180, 352, 78.13, 6.25, 0, 1.56, 3.1],
+  ['cardamomo molido', 170919, 311, 10.76, 68.47, null, 6.7, 28],
+  ['queso crema ligero', 169079, 208, 7.85, 6.73, 3.3, 16.67, 0],
+  ['leche semidesnatada', 171267, 50, 3.3, 4.8, 5.06, 1.98, 0],
+  ['anacardos crudos', 170162, 553, 18.22, 30.19, 5.91, 43.85, 3.3],
+  ['pimientos rojos', 170108, 26, 0.99, 6.03, 4.2, 0.3, 2.1],
+  ['caldo de verduras', 171583, 5, 0.24, 0.93, 0.55, 0.07, 0],
+  ['coco desecado sin azucar', 170170, 660, 6.88, 23.65, 7.35, 64.53, 16.3],
+  ['harina de trigo integral', 168893, 340, 13.21, 71.97, 0.41, 2.5, 10.7],
+  ['rabanos', 169276, 16, 0.68, 3.4, 1.86, 0.1, 1.6],
+  ['sal marina gruesa', 173468, 0, 0, 0, 0, 0, 0],
+  ['sriracha', 171186, 93, 1.93, 19.16, 15.11, 0.93, 2.2],
+  ['vinagre balsamico', 172241, 88, 0.49, 17.03, 14.95, 0, null],
+  ['ejotes', 169961, 31, 1.83, 6.97, 3.26, 0.22, 2.7],
+  ['yogur griego natural con 2% de grasa', 170903, 73, 9.95, 3.94, 3.56, 1.92, 0],
+  ['cacahuates sin sal asados', 173806, 587, 24.35, 21.26, 4.9, 49.66, 8.4],
+  ['pinones', 170591, 673, 13.69, 13.08, 3.59, 68.37, 3.7],
+  ['pimienta blanca molida', 170933, 296, 10.4, 68.61, null, 2.12, 26.2],
+  ['sal gruesa para el agua de la pasta', 173468, 0, 0, 0, 0, 0, 0],
+  ['aceite de oliva', 171413, 884, 0, 0, 0, 100, 0],
+  ['semillas de calabaza', 170556, 559, 30.23, 10.71, 1.4, 49.05, 6],
+  ['mantequilla de almendras', 168588, 614, 20.96, 18.82, 4.43, 55.5, 10.3],
+  ['queso mozzarella de baja humedad', 171244, 295, 23.75, 5.58, 1.9, 19.78, 0],
+  ['floretes de brocoli', 170379, 34, 2.82, 6.64, 1.7, 0.37, 2.6],
+  ['granos de maiz congelados', 168398, 88, 3.02, 20.71, 2.5, 0.78, 2.1],
+  ['albahaca fresca', 172232, 23, 3.15, 2.65, 0.3, 0.64, 1.6],
+  ['col verde', 169975, 25, 1.28, 5.8, 3.2, 0.1, 2.5],
+  ['tomates enlatados picados', 333281, 18, 0.84, 3.32, 2.99, 0.5, null],
+  ['hilos de azafran', 170934, 310, 11.43, 65.37, null, 5.85, 3.9],
+  ['harina de trigo comun', 168894, 364, 10.33, 76.31, 0.27, 0.98, 2.7],
+  ['leche semidesnatada al 2% de grasa', 171267, 50, 3.3, 4.8, 5.06, 1.98, 0],
+  ['almendras en rodajas', 170567, 579, 21.15, 21.55, 4.35, 49.93, 12.5],
+  ['mango maduro', 169910, 60, 0.82, 14.98, 13.66, 0.38, 1.6],
+  ['pimiento amarillo', 169383, 27, 1, 6.32, null, 0.21, 0.9],
+  ['pimienta blanca', 170933, 296, 10.4, 68.61, null, 2.12, 26.2],
+  ['jarabe de arce puro', 169661, 260, 0.04, 67.04, 60.46, 0.06, 0],
+  ['pepino ingles', 168409, 15, 0.65, 3.63, 1.67, 0.11, 0.5],
+  ['salsa worcestershire', 171610, 77, 0, 19.17, 10.03, 0, 0],
+  ['espinacas tiernas', 168462, 23, 2.86, 3.63, 0.42, 0.39, 2.2],
+  ['almendras laminadas', 170567, 579, 21.15, 21.55, 4.35, 49.93, 12.5],
+  ['granos de pimienta negra', 170931, 251, 10.39, 63.95, 0.64, 3.26, 25.3],
+  ['caldo de pollo bajo en sodio (sin gluten)', 171609, 16, 2, 1.2, 0.13, 0.6, 0],
+  ['yogur griego natural al 2% de grasa', 170903, 73, 9.95, 3.94, 3.56, 1.92, 0],
+  ['jugo de lima recien exprimido', 168156, 25, 0.42, 8.42, 1.69, 0.07, 0.4],
+  ['avena laminada sin gluten certificada', 173904, 379, 13.15, 67.7, 0.99, 6.52, 10.1],
+  ['papas dulces', 168482, 86, 1.57, 20.12, 4.18, 0.05, 3],
+  ['lechuga romana', 169247, 17, 1.23, 3.29, 1.19, 0.3, 2.1],
+  ['pimenton dulce ahumado', 171329, 282, 14.14, 53.99, 10.34, 12.89, 34.9],
+  ['salsa de ostras', 174529, 51, 1.35, 10.92, 0, 0.25, 0.3],
+  ['hierba de limon', 168573, 99, 1.82, 25.31, null, 0.49, null],
+  ['queso crema entero', 173418, 350, 6.15, 5.52, 3.76, 34.44, 0],
+  ['leche de coco entera enlatada', 170173, 197, 2.02, 2.81, null, 21.33, null],
+  ['platanos muy maduros', 173944, 89, 1.09, 22.84, 12.23, 0.33, 2.6],
+  ['filetes de salmon con piel', 175167, 208, 20.42, 0, 0, 13.42, 0],
+  ['cebolleta', 170005, 32, 1.83, 7.34, 2.33, 0.19, 2.6],
+  ['chocolate negro (70%)', 170273, 598, 7.79, 45.9, 23.99, 42.63, 10.9],
+  ['queso cottage bajo en grasa (2%)', 172182, 81, 10.45, 4.76, 4, 2.27, 0],
+  ['col china napa', 169979, 16, 1.2, 3.23, 1.41, 0.2, 1.2],
+  ['tamari', 174278, 60, 10.51, 5.57, 1.7, 0.1, 0.8],
+  ['tomates enlatados en cubitos', 333281, 18, 0.84, 3.32, 2.99, 0.5, null],
+  ['harina de trigo de uso general', 168894, 364, 10.33, 76.31, 0.27, 0.98, 2.7],
+  ['yogur griego con 2% de grasa', 170903, 73, 9.95, 3.94, 3.56, 1.92, 0],
+  ['pollo molido', 171116, 143, 17.44, 0.04, 0, 8.1, 0],
+  ['cebollas verdes', 170005, 32, 1.83, 7.34, 2.33, 0.19, 2.6],
+  ['baby bok choy', 170390, 13, 1.5, 2.18, 1.18, 0.2, 1],
+  ['levadura seca instantanea', 175043, 325, 40.44, 41.22, 0, 7.61, 26.9],
+  ['jugo de naranja fresco', 169098, 45, 0.7, 10.4, 8.4, 0.2, 0.2],
+  ['yogur griego al 0% de grasa', 330137, 61, 10.3, 3.64, 3.27, 0.37, null],
+  ['chocolate negro sin lacteos (70% cacao)', 170273, 598, 7.79, 45.9, 23.99, 42.63, 10.9],
+  ['zumo de lima recien exprimido', 168156, 25, 0.42, 8.42, 1.69, 0.07, 0.4],
+  ['semillas de sesamo blanco', 170150, 573, 17.73, 23.45, 0.3, 49.67, 11.8],
+  ['pistachos sin cascara', 170184, 560, 20.16, 27.17, 7.66, 45.32, 10.6],
+  ['aji rojo', 170106, 40, 1.87, 8.81, 5.3, 0.44, 1.5],
+  ['yogur griego natural al 0%', 330137, 61, 10.3, 3.64, 3.27, 0.37, null],
+  ['tofu firme', 172475, 144, 17.27, 2.78, null, 8.72, 2.3],
+  ['yogur griego natural al 2%', 170903, 73, 9.95, 3.94, 3.56, 1.92, 0],
+  ['queso monterey jack', 170844, 373, 24.48, 0.68, 0.5, 30.28, 0],
+  ['menta seca', 172239, 285, 19.93, 52.04, null, 6.03, 29.8],
+  ['mantequilla sin sal fria', 173430, 717, 0.85, 0.06, 0.06, 81.11, 0],
+  ['tomates', 170457, 18, 0.88, 3.89, 2.63, 0.2, 1.2],
+  ['arroz de sushi japones de grano corto', 168882, 130, 2.36, 28.73, null, 0.19, null],
+  ['corazon de lechuga romana', 169247, 17, 1.23, 3.29, 1.19, 0.3, 2.1],
+  ['aguacates maduros', 171705, 160, 2, 8.53, 0.66, 14.66, 6.7],
+  ['oregano griego seco', 171328, 265, 9, 68.92, 4.09, 4.28, 42.5],
+  ['semillas de granada', 169134, 83, 1.67, 18.7, 13.67, 1.17, 4],
+  ['semillas de girasol', 170562, 584, 20.78, 20, 2.62, 51.46, 8.6],
+  ['semillas de hinojo', 171323, 345, 15.8, 52.29, null, 14.87, 39.8],
+  ['tomates secados al sol en aceite', 169384, 213, 5.06, 23.33, null, 14.08, 5.8],
+  ['vainas de cardamomo verde', 170919, 311, 10.76, 68.47, null, 6.7, 28],
+  ['clavo de olor molido', 171321, 274, 5.97, 65.53, 2.38, 13, 33.9],
+  ['anacardos crudos sin sal', 170162, 553, 18.22, 30.19, 5.91, 43.85, 3.3],
+  ['muslos de pollo sin hueso ni piel', 173627, 121, 19.66, 0, 0, 4.12, 0],
+  ['pechuga de pollo deshuesada sin piel', 171077, 120, 22.5, 0, 0, 2.62, 0],
+  ['filetes de salmon sin piel', 175167, 208, 20.42, 0, 0, 13.42, 0],
+  ['pistachos sin sal sin cascara', 170184, 560, 20.16, 27.17, 7.66, 45.32, 10.6],
+  ['salsa de pescado (sin gluten)', 174531, 35, 5.06, 3.64, 3.64, 0.01, 0],
+  ['cascara de limon', 167749, 47, 1.5, 16, 4.17, 0.3, 10.6],
+  ['naranja', 169097, 47, 0.94, 11.75, 9.35, 0.12, 2.4],
+  ['agua fria filtrada', 173647, 0, 0, 0, 0, 0, 0],
+  ['azucar extrafino', 169655, 387, 0, 99.98, 99.8, 0, 0],
+  ['semillas de cilantro', 170922, 298, 12.37, 54.99, null, 17.77, 41.9],
+  ['nueces pecanas en mitades', 170182, 691, 9.17, 13.86, 3.97, 71.97, 9.6],
+  ['azucar morena', 168833, 380, 0.12, 98.09, 97.02, 0, 0],
+  ['chile ancho en polvo', 169396, 281, 11.86, 51.42, null, 8.2, 21.6],
+  ['pan rallado seco', 174928, 395, 13.35, 71.98, 6.2, 5.3, 4.5],
+  ['aceite de aguacate', 173573, 884, 0, 0, null, 100, 0],
+  ['salsa de soja reducida en sodio', 172473, 57, 9.05, 5.59, 0.5, 0.3, 0.7],
+  ['granos de maiz dulce', 169998, 86, 3.27, 18.7, 6.26, 1.35, 2],
+  ['brotes de frijol', 169957, 30, 3.04, 5.94, 4.13, 0.18, 1.8],
+  ['mantequilla de mani natural cremosa', 172470, 598, 22.21, 22.31, 10.49, 51.36, 5],
+  ['oregano seco (mexicano si es posible)', 171328, 265, 9, 68.92, 4.09, 4.28, 42.5],
+  ['tempeh', 174272, 192, 20.29, 7.64, null, 10.8, null],
+  ['albaricoques secos', 173941, 241, 3.39, 62.64, 53.44, 0.51, 7.3],
+  ['semillas de canamo sin cascara', 170148, 553, 31.56, 8.67, 1.5, 48.75, 4],
+  ['ralladura de naranja', 169103, 97, 1.5, 25, null, 0.2, 10.6],
+  ['aceite de girasol', 171017, 884, 0, 0, 0, 100, 0],
+  ['papas harinosas (russet o maris piper)', 170027, 79, 2.14, 18.07, 0.62, 0.08, 1.3],
+  ['chiles verdes', 170497, 40, 2, 9.46, 5.1, 0.2, 1.5],
+  ['coco rallado sin azucar', 170170, 660, 6.88, 23.65, 7.35, 64.53, 16.3],
+  ['aceite de coco virgen', 171412, 892, 0, 0, 0, 99.06, 0],
+  ['queso crema', 173418, 350, 6.15, 5.52, 3.76, 34.44, 0],
+  ['mozzarella parcialmente descremada', 170847, 254, 24.26, 2.77, 1.13, 15.92, 0],
+  ['harina de trigo', 168894, 364, 10.33, 76.31, 0.27, 0.98, 2.7],
+  ['atun enlatado en agua', 171986, 116, 25.51, 0, 0, 0.82, 0],
+  ['carne molida magra (90% magra)', 174030, 176, 20, 0, 0, 10, 0],
+  ['puerro', 169246, 61, 1.5, 14.15, 3.9, 0.3, 1.8],
+  ['yogur griego al 2% de grasa', 170903, 73, 9.95, 3.94, 3.56, 1.92, 0],
+  ['agua de coco sin azucar', 174831, 18, 0.22, 4.24, 3.92, 0, 0],
+  ['harina de almendras peladas', 2139131, 600, 20, 20, 6.7, 53.3, null],
+  ['trozos de pina congelada', 169124, 50, 0.54, 13.12, 9.85, 0.12, 1.4],
+  ['trozos de mango congelado', 169910, 60, 0.82, 14.98, 13.66, 0.38, 1.6],
+  ['platanos congelados', 173944, 89, 1.09, 22.84, 12.23, 0.33, 2.6],
+  ['miel', 169640, 304, 0.3, 82.4, 82.12, 0, 0.2],
+  ['cebolla', 170000, 40, 1.1, 9.34, 4.24, 0.1, 1.7],
+  ['semillas de amapola', 171330, 525, 17.99, 28.13, 2.99, 41.56, 19.5],
+  ['queso fresco', 172223, 299, 18.09, 2.98, 2.32, 23.82, 0],
+  ['avellanas blanqueadas', 170582, 629, 13.7, 17, 3.49, 61.15, 11],
+  ['polvo de proteina de suero de vainilla', 173180, 352, 78.13, 6.25, 0, 1.56, 3.1],
+  ['cacahuates tostados', 173806, 587, 24.35, 21.26, 4.9, 49.66, 8.4],
+  ['pasas de uva', 168165, 299, 3.3, 79.32, 65.18, 0.25, 4.5],
+  ['arroz jazmin', 168878, 130, 2.69, 28.17, 0.05, 0.28, 0.4],
+  ['semillas de canamo peladas', 170148, 553, 31.56, 8.67, 1.5, 48.75, 4],
+  ['ricota parcialmente descremada', 171248, 138, 11.39, 5.14, 0.31, 7.91, 0],
+  ['claras de huevo liquidas', 172183, 52, 10.9, 0.73, 0.71, 0.17, 0],
+  ['mantequilla de mani natural', 172470, 598, 22.21, 22.31, 10.49, 51.36, 5],
+  ['tomatillos', 168566, 32, 0.96, 5.84, 3.93, 1.02, 1.9],
+  ['nueces pecanas', 170182, 691, 9.17, 13.86, 3.97, 71.97, 9.6],
+  ['calabaza butternut', 169295, 45, 1, 11.69, 2.2, 0.1, 2],
+  ['arandanos rojos secos', 171723, 308, 0.17, 82.8, 72.56, 1.09, 5.3],
+  ['camarones crudos grandes, pelados y desvenados', 175179, 85, 20.1, 0, null, 0.51, null],
+  ['filetes de salmon, sin piel', 175167, 208, 20.42, 0, 0, 13.42, 0],
+  ['lechuga mantecosa', 168429, 13, 1.35, 2.23, 0.94, 0.22, 1.1],
+  ['queso cheddar de sabor intenso', 170899, 410, 24.25, 2.13, 0.27, 33.82, 0],
+  ['pasas doradas', 168164, 301, 3.28, 80.02, 65.7, 0.2, 3.3],
+  ['pulpa de sandia sin semillas', 167765, 30, 0.61, 7.55, 6.2, 0.15, 0.4],
+  ['gajos de lima', 168155, 30, 0.7, 10.54, 1.69, 0.2, 2.8],
+  ['salsa de soja ligera', 174277, 53, 8.14, 4.93, 0.4, 0.57, 0.8],
+  ['pimenton ahumado de la vera', 171329, 282, 14.14, 53.99, 10.34, 12.89, 34.9],
+  ['col berza', 170406, 32, 3.02, 5.42, 0.46, 0.61, 4],
+  ['jalapenos', 168576, 29, 0.91, 6.5, 4.12, 0.37, 2.8],
+  ['setas shiitake frescas', 169242, 34, 2.24, 6.79, 2.38, 0.49, 2.5],
+  ['pimenton dulce ahumado de la vera', 171329, 282, 14.14, 53.99, 10.34, 12.89, 34.9],
+  ['crema agria', 171257, 198, 2.44, 4.63, 3.41, 19.35, 0],
+  ['tallo de apio', 169988, 14, 0.69, 2.97, 1.34, 0.17, 1.6],
+  ['cacahuates tostados sin sal', 173806, 587, 24.35, 21.26, 4.9, 49.66, 8.4],
+  ['tomates roma', 170457, 18, 0.88, 3.89, 2.63, 0.2, 1.2],
+  ['cebollas rojas', 790577, 44, 0.94, 9.93, 5.76, 0.1, 2.2],
+  ['sake', 167723, 134, 0.5, 5, 0, 0, 0],
+  ['queso crema ligero (neufchatel)', 171246, 253, 9.15, 3.59, 3.19, 22.78, 0],
+  ['aceite dende (palma roja)', 171015, 884, 0, 0, 0, 100, 0],
+  ['pavo molido magro, 93%', 172850, 150, 18.73, 0, 0, 8.34, 0],
+  ['vino tinto seco', 173190, 85, 0.07, 2.61, 0.62, 0, 0],
+  ['filete de salmon sin piel', 175167, 208, 20.42, 0, 0, 13.42, 0],
+  ['hojas frescas de cilantro', 169997, 23, 2.13, 3.67, 0.87, 0.52, 2.8],
+  ['mejillones vivos frescos', 174216, 86, 11.9, 3.69, 0, 2.24, 0],
+  ['camarones grandes crudos, con cascara', 175179, 85, 20.1, 0, null, 0.51, null],
+  ['setas shiitake secas', 168436, 296, 9.58, 75.37, 2.21, 0.99, 11.5],
+  ['bayas de pimienta de jamaica', 171315, 263, 6.09, 72.12, null, 8.69, 21.6],
+  ['parmesano (o queso duro vegetariano)', 171247, 420, 28.42, 13.91, 0.07, 27.84, 0],
+  ['yogur griego normal (2% de grasa)', 170903, 73, 9.95, 3.94, 3.56, 1.92, 0],
+  ['almendras enteras crudas', 170567, 579, 21.15, 21.55, 4.35, 49.93, 12.5],
+  ['parmigiano-reggiano', 171247, 420, 28.42, 13.91, 0.07, 27.84, 0],
+  ['chocolate negro (70% cacao)', 170273, 598, 7.79, 45.9, 23.99, 42.63, 10.9],
+  ['azucar de grano fino', 169655, 387, 0, 99.98, 99.8, 0, 0],
+  ['cerezas dulces oscuras, congeladas y sin hueso', 171719, 63, 1.06, 16.01, 12.82, 0.2, 2.1],
+  ['frambuesas congeladas', 168209, 56, 1.15, 12.55, 6.54, 0.81, 4.3],
+  ['mantequilla de mani de textura lisa', 172470, 598, 22.21, 22.31, 10.49, 51.36, 5],
+  ['jugo de limon recien exprimido', 167747, 22, 0.35, 6.9, 2.52, 0.24, 0.3],
+  ['aguacate', 171705, 160, 2, 8.53, 0.66, 14.66, 6.7],
+  ['salmon ahumado en frio', 171985, 117, 18.28, 0, null, 4.32, 0],
+  ['mezcla de especias para pastel de calabaza', 171332, 342, 5.76, 69.28, 7.76, 12.6, 14.8],
+  ['harina de almendras blanqueada', 2139131, 600, 20, 20, 6.7, 53.3, null],
+  ['suero de leche', 170874, 40, 3.31, 4.79, 5.36, 1.07, 0],
+  ['harina de garbanzos (besan)', 174288, 387, 22.39, 57.82, 10.85, 6.69, 10.8],
+  ['ricotta entera', 170851, 150, 7.54, 7.27, 0.27, 10.18, 0],
+  ['duraznos maduros', 169928, 39, 0.91, 9.54, 8.39, 0.25, 1.5],
+  ['kiwis', 168153, 61, 1.14, 14.66, 8.99, 0.52, 3],
+  ['papaya madura', 169926, 43, 0.47, 10.82, 7.82, 0.26, 1.7],
+  ['nueces de brasil', 170569, 659, 14.32, 11.74, 2.33, 67.1, 7.5],
+  ['tomates secos al sol envasados en aceite', 169384, 213, 5.06, 23.33, null, 14.08, 5.8],
+  ['parmesano (parmigiano-reggiano)', 171247, 420, 28.42, 13.91, 0.07, 27.84, 0],
+  ['puerros', 169246, 61, 1.5, 14.15, 3.9, 0.3, 1.8],
+  ['bacon grueso', 168277, 393, 13.66, 0, 0.35, 37.13, 0],
+  ['bacon ahumado', 168277, 393, 13.66, 0, 0.35, 37.13, 0],
+  ['pasta de miso blanco (shiro)', 172442, 198, 12.79, 25.37, 6.2, 6.01, 5.4],
+  ['arroz basmati', 168878, 130, 2.69, 28.17, 0.05, 0.28, 0.4],
+  ['pera asiatica', 168177, 42, 0.5, 10.65, 7.05, 0.23, 3.6],
+  ['queso de cabra suave', 173435, 264, 18.52, 0, 0, 21.08, 0],
+  ['arroz de coliflor', 169986, 25, 1.92, 4.97, 1.91, 0.28, 2],
+  ['garbanzos enlatados, escurridos', 173800, 139, 7.05, 22.53, 4.01, 2.77, 6.4],
+  ['pulpa de maracuya con semillas', 169108, 97, 2.2, 23.38, 11.2, 0.7, 10.4],
+  ['jugo de naranja', 169098, 45, 0.7, 10.4, 8.4, 0.2, 0.2],
+  ['corazones de lechuga romana', 169247, 17, 1.23, 3.29, 1.19, 0.3, 2.1],
+  ['mayonesa ligera', 173594, 238, 0.37, 9.23, 3.56, 22.22, 0],
+  ['manzana verde', 168203, 58, 0.44, 13.61, 9.59, 0.19, 2.8],
+  ['atun en aceite de oliva', 173708, 198, 29.13, 0, 0, 8.21, 0],
+  ['arugula baby', 2710822, 30.99, 1.65, 5.37, null, 0.33, 2.28],
+  ['pimenton de la vera dulce ahumado', 171329, 282, 14.14, 53.99, 10.34, 12.89, 34.9],
+  ['pollo molido (muslo o mixto)', 171116, 143, 17.44, 0.04, 0, 8.1, 0],
+  ['tallos de limoncillo', 168573, 99, 1.82, 25.31, null, 0.49, null],
+  ['fideos de soba secos', 168906, 336, 14.38, 74.62, null, 0.71, null],
+  ['aceitunas negras', 169094, 116, 0.84, 6.04, 0, 10.9, 1.6],
+  ['col rizada lacinato (cavolo nero)', 168421, 35, 2.92, 4.42, 0.99, 1.49, 4.1],
+  ['arroz integral de grano largo', 169704, 123, 2.74, 25.58, 0.24, 0.97, 1.6],
+  ['garbanzos secos', 173756, 378, 20.47, 62.95, 10.7, 6.04, 12.2],
+  ['semillas de alcaravea', 170918, 333, 19.77, 49.9, 0.64, 14.59, 38],
+  ['bulbos de hinojo', 169385, 31, 1.24, 7.3, 3.93, 0.2, 3.1],
+  ['cebolla amarilla grande', 790646, 38, 0.83, 8.61, 5.82, 0.05, 1.9],
+  ['almendras en bastoncitos', 170567, 579, 21.15, 21.55, 4.35, 49.93, 12.5],
+  ['lentejas secas de color marron o verde', 172420, 352, 24.63, 63.35, 2.03, 1.06, 10.7],
+  ['pimenton ahumado picante', 171329, 282, 14.14, 53.99, 10.34, 12.89, 34.9],
+  ['bollos de hamburguesa de trigo integral', 174090, 269, 12.38, 44.93, 5.92, 4.38, 6.1],
+  ['tamari sin gluten', 174278, 60, 10.51, 5.57, 1.7, 0.1, 0.8],
+  ['rama de canela', 171320, 247, 3.99, 80.59, 2.17, 1.24, 53.1],
+  ['pimenton dulce ahumado (pimenton de la vera dulce)', 171329, 282, 14.14, 53.99, 10.34, 12.89, 34.9],
+  ['calabacin mediano', 169291, 17, 1.21, 3.11, 2.5, 0.32, 1],
+  ['almendras escaldadas y peladas', 170568, 590, 21.4, 18.67, 4.63, 52.52, 9.9],
+  ['lentejas marrones o verdes', 172420, 352, 24.63, 63.35, 2.03, 1.06, 10.7],
+  ['remolacha cruda', 169145, 43, 1.61, 9.56, 6.76, 0.17, 2.8],
+  ['edamame congelado sin vaina', 168410, 109, 11.22, 7.61, 2.48, 4.73, 4.8],
+  ['ghee', 171314, 900, 0, 0, 0, 100, 0],
+  ['setas shiitake', 169242, 34, 2.24, 6.79, 2.38, 0.49, 2.5],
+  ['aceitunas verdes sin hueso', 169096, 145, 1.03, 3.84, 0.54, 15.32, 3.3],
+  ['setas de ostra', 168580, 33, 3.31, 6.09, 1.11, 0.41, 2.3],
+  ['chalotas', 170499, 72, 2.5, 16.8, 7.87, 0.1, 3.2],
+  ['espinacas tiernas frescas', 168462, 23, 2.86, 3.63, 0.42, 0.39, 2.2],
+  ['pechugas de pollo sin hueso ni piel', 171077, 120, 22.5, 0, 0, 2.62, 0],
+  ['mani tostado sin sal', 173806, 587, 24.35, 21.26, 4.9, 49.66, 8.4],
+  ['tomates enlatados cortados en cubos', 333281, 18, 0.84, 3.32, 2.99, 0.5, null],
+  ['tocino', 168277, 393, 13.66, 0, 0.35, 37.13, 0],
+  ['agua fria con gas', 174842, 0, 0, 0, 0, 0, 0],
+  ['tomates roma maduros', 170457, 18, 0.88, 3.89, 2.63, 0.2, 1.2],
+  ['calamar limpio', 174223, 92, 15.58, 3.08, 0, 1.38, 0],
+  ['chiles serranos', 169395, 32, 1.74, 6.7, 3.83, 0.44, 3.7],
+  ['bistec de res tipo sirloin', 171804, 127, 22.27, 0, 0, 3.54, 0],
+  ['bistec de falda (flank steak)', 174777, 137, 21.43, 0, 0, 5, 0],
+  ['solomillo de cerdo', 168249, 109, 20.95, 0, 0, 2.17, 0],
+  ['carne molida magra (93% magra)', 173110, 152, 20.85, 0, 0, 7, 0],
+  ['paleta de cerdo sin hueso', 167843, 236, 17.18, 0, 0, 17.99, 0],
+  ['carne magra molida (95% magra)', 171790, 137, 21.41, 0, 0, 5, 0],
+  ['arroz integral de grano corto', 169704, 123, 2.74, 25.58, 0.24, 0.97, 1.6],
+  ['frijoles rojos enlatados', 175243, 121, 8.12, 20.8, null, 0.93, 6],
+  ['carne de pavo molida magra (93% magra)', 172850, 150, 18.73, 0, 0, 8.34, 0],
+  ['maiz dulce congelado', 168398, 88, 3.02, 20.71, 2.5, 0.78, 2.1],
+  ['remolacha cocida', 169146, 44, 1.68, 9.96, 7.96, 0.18, 2],
+  ['carne molida magra (5% de grasa)', 171790, 137, 21.41, 0, 0, 5, 0],
+  ['brotes de frijol fresco', 169957, 30, 3.04, 5.94, 4.13, 0.18, 1.8],
+  ['tirabeques (guisantes de vaina plana comestible)', 170010, 42, 2.8, 7.55, 4, 0.2, 2.6],
+  ['datiles medjool sin hueso', 168191, 277, 1.81, 74.97, 66.47, 0.15, 6.7],
+  ['ricotta parcialmente descremada', 171248, 138, 11.39, 5.14, 0.31, 7.91, 0],
+  ['leche desnatada', 171269, 34, 3.37, 4.96, 5.09, 0.08, 0],
+  ['agar en polvo', 170090, 306, 6.21, 80.88, 2.97, 0.3, 7.7],
+  ['maicena, almidon de maiz', 169698, 381, 0.26, 91.27, 0, 0.05, 0.9],
+  ['naranjas', 169097, 47, 0.94, 11.75, 9.35, 0.12, 2.4],
+  ['gelatina en polvo', 169599, 335, 85.6, 0, 0, 0.1, 0],
+  ['mantequilla de almendras de textura lisa', 168588, 614, 20.96, 18.82, 4.43, 55.5, 10.3],
+  ['harina de espelta integral', 2003587, 363.68, 14.48, 70.72, null, 2.54, 9.34],
+  ['harina blanca de fuerza para pan', 168896, 361, 11.98, 72.53, 0.31, 1.66, 2.4],
+  ['rodajas de durazno congeladas', 169928, 39, 0.91, 9.54, 8.39, 0.25, 1.5],
+  ['leche de coco enlatada con toda su grasa', 170173, 197, 2.02, 2.81, null, 21.33, null],
+  ['espresso recien hecho', 171891, 9, 0.12, 1.67, 0, 0.18, 0],
+  ['cubitos de hielo (para enfriar el cafe)', 173647, 0, 0, 0, 0, 0, 0],
+  ['arroz de coliflor congelado', 169986, 25, 1.92, 4.97, 1.91, 0.28, 2],
+  ['agua caliente (80 °c / 176 °f)', 173647, 0, 0, 0, 0, 0, 0],
+  ['agua fria de soda', 174842, 0, 0, 0, 0, 0, 0],
+  ['manzana', 171688, 52, 0.26, 13.81, 10.39, 0.17, 2.4],
+  ['pepino', 168409, 15, 0.65, 3.63, 1.67, 0.11, 0.5],
+  ['leche de almendra', 174832, 15, 0.4, 1.31, 0.81, 0.96, 0.2],
+  ['miel (opcional)', 169640, 304, 0.3, 82.4, 82.12, 0, 0.2],
+  ['ajo seco picado', 171325, 331, 16.55, 72.73, 2.43, 0.73, 9],
+  ['cebolla picada seca', 171327, 341, 10.41, 79.12, 6.63, 1.04, 15.2],
+  ['aguacate maduro hass', 171706, 167, 1.96, 8.64, 0.3, 15.41, 6.8],
+  ['huevos grandes muy frescos', 171287, 143, 12.56, 0.72, 0.37, 9.51, 0],
+  ['platanos maduros', 173944, 89, 1.09, 22.84, 12.23, 0.33, 2.6],
+  ['mantequilla de mani natural suave', 172470, 598, 22.21, 22.31, 10.49, 51.36, 5],
+  ['quinoa blanca o tricolor', 168874, 368, 14.12, 64.16, null, 6.07, 7],
+  ['granos de trigo sarraceno', 170286, 343, 13.25, 71.5, null, 3.4, 10],
+  ['mantequilla salada', 173410, 717, 0.85, 0.06, 0.06, 81.11, 0],
+  ['queso gruyere', 171242, 413, 29.81, 0.36, 0.36, 32.34, 0],
+  ['azucar en polvo', 169656, 389, 0, 99.77, 97.81, 0, 0],
+  ['pan de masa madre', 172675, 272, 10.75, 51.88, 4.62, 2.42, 2.2],
+  ['2% queso cottage', 172182, 81, 10.45, 4.76, 4, 2.27, 0],
+  ['semillas de canamo', 170148, 553, 31.56, 8.67, 1.5, 48.75, 4],
+  ['espinaca picada congelada', 169287, 29, 3.63, 4.21, 0.65, 0.57, 2.9],
+  ['pimientos rojos asados en conserva', 168546, 18, 0.8, 3.9, null, 0.3, 1.2],
+  ['alcaravea molida', 170918, 333, 19.77, 49.9, 0.64, 14.59, 38],
+  ['arroz japones de grano corto', 168882, 130, 2.36, 28.73, null, 0.19, null],
+  ['pepino japones o persa', 168409, 15, 0.65, 3.63, 1.67, 0.11, 0.5],
+  ['cacahuates crudos', 172430, 567, 25.8, 16.13, 4.72, 49.24, 8.5],
+  ['guisantes verdes congelados', 170016, 77, 5.22, 13.62, 5, 0.4, 4.5],
+  ['frambuesas, frescas o congeladas', 167755, 52, 1.2, 11.94, 4.42, 0.65, 6.5],
+  ['almendras enteras', 170567, 579, 21.15, 21.55, 4.35, 49.93, 12.5],
+  ['pepino persa o ingles', 168409, 15, 0.65, 3.63, 1.67, 0.11, 0.5],
+  ['farro semiperlado', 2710828, 367.01, 12.64, 72.13, null, 3.1, 7.31],
+  ['col rizada lacinato (toscana)', 168421, 35, 2.92, 4.42, 0.99, 1.49, 4.1],
+  ['cordero molido', 174370, 282, 16.56, 0, 0, 23.41, 0],
+  ['trigo bulgur grueso', 170688, 342, 12.29, 75.87, 0.41, 1.33, 12.5],
+  ['cebada perla', 170284, 352, 9.91, 77.72, 0.8, 1.16, 15.6],
+  ['filete de salmon de grado sushi, sin piel', 175167, 208, 20.42, 0, 0, 13.42, 0],
+  ['arroz cocido de grano corto', 168882, 130, 2.36, 28.73, null, 0.19, null],
+  ['camarones pelados cocidos', 175180, 99, 23.98, 0.2, null, 0.28, null],
+  ['tamari (certificado sin gluten)', 174278, 60, 10.51, 5.57, 1.7, 0.1, 0.8],
+  ['camarones crudos, pelados y desvenados', 175179, 85, 20.1, 0, null, 0.51, null],
+  ['hojas tiernas de rucula', 2710822, 30.99, 1.65, 5.37, null, 0.33, 2.28],
+  ['queso azul', 172175, 353, 21.4, 2.34, 0.5, 28.74, 0],
+  ['yogur griego con 0% de grasa', 330137, 61, 10.3, 3.64, 3.27, 0.37, null],
+  ['eneldo seco', 171322, 253, 19.96, 55.82, null, 4.36, 13.6],
+  ['papas nuevas pequenas', 170029, 70, 1.89, 15.9, 1.29, 0.14, 1.7],
+  ['yogur griego natural con 0% de grasa', 330137, 61, 10.3, 3.64, 3.27, 0.37, null],
+  ['pepinillo encurtido con eneldo', 168558, 12, 0.5, 2.41, 1.07, 0.3, 1],
+  ['lechuga iceberg', 169248, 14, 0.9, 2.97, 1.97, 0.14, 1.2],
+  ['aceitunas verdes sin hueso (manzanilla)', 169096, 145, 1.03, 3.84, 0.54, 15.32, 3.3],
+  ['hojas de lechuga mantecosa o little gem', 168429, 13, 1.35, 2.23, 0.94, 0.22, 1.1],
+  ['pasta de miso blanco', 172442, 198, 12.79, 25.37, 6.2, 6.01, 5.4],
+  ['mantequilla de mani suave natural (sin azucar)', 172470, 598, 22.21, 22.31, 10.49, 51.36, 5],
+  ['camaron crudo', 175179, 85, 20.1, 0, null, 0.51, null],
+  ['vinagre blanco', 172237, 18, 0, 0.04, 0.04, 0, 0],
+  ['papa dulce', 168482, 86, 1.57, 20.12, 4.18, 0.05, 3],
+  ['frijoles negros enlatados, escurridos y enjuagados', 2644285, 118.36, 6.91, 19.81, null, 1.27, null],
+  ['harina de garbanzos (gram flour)', 174288, 387, 22.39, 57.82, 10.85, 6.69, 10.8],
+  ['lentejas verdes o marrones secas', 172420, 352, 24.63, 63.35, 2.03, 1.06, 10.7],
+  ['jicama', 170073, 38, 0.72, 8.82, 1.8, 0.09, 4.9],
+  ['coles de bruselas', 170383, 43, 3.38, 8.95, 2.2, 0.3, 3.8],
+  ['lentejas rojas secas', 174284, 358, 23.91, 63.1, null, 2.17, 10.8],
+  ['mostaza amarilla', 172234, 60, 3.74, 5.83, 0.92, 3.34, 4],
+  ['frijoles negros secos', 173734, 341, 21.6, 62.36, 2.12, 1.42, 15.5],
+  ['polvo de chile suave', 171319, 282, 13.46, 49.7, 7.19, 14.28, 34.8],
+  ['frijoles pinto enlatados', 174286, 114, 6.99, 20.22, 0.54, 0.9, 5.5],
+  ['aguacate maduro grande', 171705, 160, 2, 8.53, 0.66, 14.66, 6.7],
+  ['panecillos integrales para hamburguesa', 174090, 269, 12.38, 44.93, 5.92, 4.38, 6.1],
+  ['hojas de lechuga mantecosa', 168429, 13, 1.35, 2.23, 0.94, 0.22, 1.1],
+  ['yogur natural de leche entera', 171284, 61, 3.47, 4.66, 4.66, 3.25, 0],
+  ['polvo para hornear (sin gluten)', 172803, 53, 0, 27.7, 0, 0, 0.2],
+  ['sombreros grandes de setas portobello', 169255, 22, 2.11, 3.87, 2.5, 0.35, 1.3],
+  ['champinones blancos', 169251, 22, 3.09, 3.26, 1.98, 0.34, 1],
+  ['pimientos rojos asados de un frasco', 168546, 18, 0.8, 3.9, null, 0.3, 1.2],
+  ['muslos de pollo con hueso y piel', 172385, 221, 16.52, 0.25, 0, 16.61, 0],
+  ['papas de pulpa firme', 170029, 70, 1.89, 15.9, 1.29, 0.14, 1.7],
+  ['hojuelas de chile rojo triturado', 170932, 318, 12.01, 56.63, 10.34, 17.27, 27.2],
+  ['granos de maiz', 169998, 86, 3.27, 18.7, 6.26, 1.35, 2],
+  ['salsa de soja clara', 174277, 53, 8.14, 4.93, 0.4, 0.57, 0.8],
+  ['curry suave en polvo', 170924, 325, 14.29, 55.83, 2.76, 14.01, 53.2],
+  ['pavo molido magro, 93% de carne magra', 172850, 150, 18.73, 0, 0, 8.34, 0],
+  ['cheddar de sabor intenso', 170899, 410, 24.25, 2.13, 0.27, 33.82, 0],
+  ['cebolla verde', 170005, 32, 1.83, 7.34, 2.33, 0.19, 2.6],
+  ['albahaca seca', 171317, 233, 22.98, 47.75, 1.71, 4.07, 37.7],
+  ['pimiento verde o pimiento italiano para freir', 170427, 20, 0.86, 4.64, 2.4, 0.17, 1.7],
+  ['tortillas de maiz pequenas', 175036, 218, 5.7, 44.64, 0.88, 2.85, 6.3],
+  ['lomos de bacalao sin piel', 171955, 82, 17.81, 0, 0, 0.67, 0],
+  ['filetes de tilapia', 175177, 128, 26.15, 0, 0, 2.65, 0],
+  ['leche de coco', 170173, 197, 2.02, 2.81, null, 21.33, null],
+  ['penne de trigo integral', 168916, 159, 5.82, 31.51, 0.85, 1.5, 4.6],
+  ['sal para el agua de la pasta', 173468, 0, 0, 0, 0, 0, 0],
+  ['atun enlatado en agua de manantial', 171986, 116, 25.51, 0, 0, 0.82, 0],
+  ['maiz dulce enlatado', 170409, 61, 1.95, 13.86, 4.15, 0.77, 1.7],
+  ['cheddar maduro', 170899, 410, 24.25, 2.13, 0.27, 33.82, 0],
+  ['vino blanco seco (vinho verde o similar)', 174837, 82, 0.07, 2.6, 0.96, 0, 0],
+  ['tubos de calamar limpios y tentaculos', 174223, 92, 15.58, 3.08, 0, 1.38, 0],
+  ['hojuelas de chile seco', 170932, 318, 12.01, 56.63, 10.34, 17.27, 27.2],
+  ['sardinas enlatadas en aceite de oliva', 175139, 208, 24.62, 0, 0, 11.45, 0],
+  ['guisantes dulces de vaina comestible (sugar snap)', 170010, 42, 2.8, 7.55, 4, 0.2, 2.6],
+  ['aceitunas negras sin hueso', 169094, 116, 0.84, 6.04, 0, 10.9, 1.6],
+  ['harina de arroz', 169714, 366, 5.95, 80.13, 0.12, 1.42, 2.4],
+  ['tomates tipo ciruela maduros', 170457, 18, 0.88, 3.89, 2.63, 0.2, 1.2],
+  ['kimchi de napa bien fermentado', 170392, 15, 1.1, 2.4, 1.06, 0.5, 1.6],
+  ['berenjenas', 169228, 25, 0.98, 5.88, 3.53, 0.18, 3],
+  ['patatas yukon gold', 170029, 70, 1.89, 15.9, 1.29, 0.14, 1.7],
+  ['chirivias', 170417, 75, 1.2, 17.99, 4.8, 0.3, 4.9],
+  ['lomo de cerdo', 167818, 198, 19.74, 0, 0, 12.58, 0],
+  ['bistec de res tipo top sirloin', 171804, 127, 22.27, 0, 0, 3.54, 0],
+  ['muslos de pollo con hueso', 173627, 121, 19.66, 0, 0, 4.12, 0],
+  ['pan blanco rustico del dia anterior', 172675, 272, 10.75, 51.88, 4.62, 2.42, 2.2],
+  ['crema agria (smetana, 20%)', 171257, 198, 2.44, 4.63, 3.41, 19.35, 0],
+  ['lentejas rojas', 174284, 358, 23.91, 63.1, null, 2.17, 10.8],
+  ['pimenton dulce ahumado (pimenton de la vera)', 171329, 282, 14.14, 53.99, 10.34, 12.89, 34.9],
+  ['chile en polvo (mezcla suave)', 171319, 282, 13.46, 49.7, 7.19, 14.28, 34.8],
+  ['carne de res chuck', 171206, 128, 21.75, 0.16, 0, 4.48, 0],
+  ['tomates muy maduros', 170457, 18, 0.88, 3.89, 2.63, 0.2, 1.2],
+  ['yogurt de leche entera', 171284, 61, 3.47, 4.66, 4.66, 3.25, 0],
+  ['avellanas', 170581, 628, 14.95, 16.7, 4.34, 60.75, 9.7],
+  ['espagueti integral', 168916, 159, 5.82, 31.51, 0.85, 1.5, 4.6],
+  ['tomates pelados enteros enlatados', 2685578, 22.48, 0.87, 4.29, 2.61, 0.21, 0.87],
+  ['arroz bomba o calasparra', 168882, 130, 2.36, 28.73, null, 0.19, null],
+  ['arroz de grano corto (carolino o arborio)', 168882, 130, 2.36, 28.73, null, 0.19, null],
+  ['limon sin encerar', 167746, 29, 1.1, 9.32, 2.5, 0.3, 2.8],
+  ['arroz basmati integral', 169704, 123, 2.74, 25.58, 0.24, 0.97, 1.6],
+  ['caldo de pollo sin gluten bajo en sodio, caliente', 171609, 16, 2, 1.2, 0.13, 0.6, 0],
+  ['sal gruesa, para el agua de coccion', 173468, 0, 0, 0, 0, 0, 0],
+  ['pimientos rojos grandes', 170108, 26, 0.99, 6.03, 4.2, 0.3, 2.1],
+  ['crema de almendras sin trozos', 168588, 614, 20.96, 18.82, 4.43, 55.5, 10.3],
+  ['chocolate negro sin lacteos (70%)', 170273, 598, 7.79, 45.9, 23.99, 42.63, 10.9],
+  ['ricotta parcialmente desnatada', 171248, 138, 11.39, 5.14, 0.31, 7.91, 0],
+  ['cebolla amarilla pequena', 790646, 38, 0.83, 8.61, 5.82, 0.05, 1.9],
+  ['cheddar curado de sabor intenso', 170899, 410, 24.25, 2.13, 0.27, 33.82, 0],
+  ['espresso fuerte o cafe muy fuerte', 171891, 9, 0.12, 1.67, 0, 0.18, 0],
+  ['leche desnatada en polvo', 171272, 358, 35.1, 52.19, 52.19, 0.72, 0],
+  ['chocolate negro vegano (70%)', 170273, 598, 7.79, 45.9, 23.99, 42.63, 10.9],
+  ['cremor tartaro', 175041, 258, 0, 61.5, 0, 0, 0.2],
+  ['leche de coco entera (enlatada)', 170173, 197, 2.02, 2.81, null, 21.33, null],
+  ['pure de calabaza (enlatado, sin azucar)', 168450, 34, 1.1, 8.09, 3.3, 0.28, 2.9],
+  ['platanos muy maduros, congelados', 173944, 89, 1.09, 22.84, 12.23, 0.33, 2.6],
+  ['kiwi', 168153, 61, 1.14, 14.66, 8.99, 0.52, 3],
+  ['fresas maduras frescas', 167762, 32, 0.67, 7.68, 4.89, 0.3, 2],
+  ['harina integral (trigo integral)', 168893, 340, 13.21, 71.97, 0.41, 2.5, 10.7],
+  ['higos frescos maduros', 173021, 74, 0.75, 19.18, 16.26, 0.3, 2.9],
+  ['70% chocolate negro', 170273, 598, 7.79, 45.9, 23.99, 42.63, 10.9],
+  ['proteina de suero en polvo sabor chocolate', 173180, 352, 78.13, 6.25, 0, 1.56, 3.1],
+  ['pure de manzana sin azucar', 171695, 42, 0.17, 11.27, 9.39, 0.1, 1.1],
+  ['yogur griego natural desnatado', 330137, 61, 10.3, 3.64, 3.27, 0.37, null],
+  ['chips de chocolate negro (70%)', 170273, 598, 7.79, 45.9, 23.99, 42.63, 10.9],
+  ['aceite de oliva virgen extra suave', 171413, 884, 0, 0, 0, 100, 0],
+  ['chips de chocolate negro sin lacteos (70%)', 170273, 598, 7.79, 45.9, 23.99, 42.63, 10.9],
+  ['azucar glas (en polvo)', 169656, 389, 0, 99.77, 97.81, 0, 0],
+  ['almendras molidas (harina de almendras)', 2139131, 600, 20, 20, 6.7, 53.3, null],
+  ['azucar moreno claro de textura humeda', 168833, 380, 0.12, 98.09, 97.02, 0, 0],
+  ['harina de pan integral', 168893, 340, 13.21, 71.97, 0.41, 2.5, 10.7],
+  ['agua de coco', 170174, 19, 0.72, 3.71, 2.61, 0.2, 1.1],
+  ['arandanos silvestres congelados', 173950, 51, 0.42, 12.17, 8.45, 0.64, 2.7],
+  ['moras congeladas', 173946, 43, 1.39, 9.61, 4.88, 0.49, 5.3],
+  ['chispas de chocolate negro', 170273, 598, 7.79, 45.9, 23.99, 42.63, 10.9],
+  ['queso crema con toda su grasa', 173418, 350, 6.15, 5.52, 3.76, 34.44, 0],
+  ['fresas maduras', 167762, 32, 0.67, 7.68, 4.89, 0.3, 2],
+  ['crema para batir (doble crema)', 170859, 340, 2.84, 2.84, 2.92, 36.08, 0],
+  ['bolsitas de te negro', 173227, 1, 0, 0.3, 0, 0, 0],
+  ['agua no clorada', 173647, 0, 0, 0, 0, 0, 0],
+  ['tiras de cascara de naranja', 169103, 97, 1.5, 25, null, 0.2, 10.6],
+  ['azucar blanca', 169655, 387, 0, 99.98, 99.8, 0, 0],
+  ['agua para remojar', 173647, 0, 0, 0, 0, 0, 0],
+  ['semillas de mostaza amarilla', 170929, 508, 26.08, 28.09, 6.79, 36.24, 12.2],
+  ['sal marina fina, no yodada', 173468, 0, 0, 0, 0, 0, 0],
+  ['tomate', 170457, 18, 0.88, 3.89, 2.63, 0.2, 1.2],
+  ['zumo de limon', 167747, 22, 0.35, 6.9, 2.52, 0.24, 0.3],
+  ['platano', 173944, 89, 1.09, 22.84, 12.23, 0.33, 2.6],
+  ['zanahoria', 170393, 41, 0.93, 9.58, 4.74, 0.24, 2.8],
+  ['pimiento', 170427, 20, 0.86, 4.64, 2.4, 0.17, 1.7],
+  ['huevos', 171287, 143, 12.56, 0.72, 0.37, 9.51, 0],
+  ['aceite de sesamo', 171016, 884, 0, 0, 0, 100, 0],
+  ['huevo', 171287, 143, 12.56, 0.72, 0.37, 9.51, 0],
+  ['chalota pequena, finamente picada', 170499, 72, 2.5, 16.8, 7.87, 0.1, 3.2],
+  ['claras de unos 6 huevos grandes o claras liquidas envasadas', 172183, 52, 10.9, 0.73, 0.71, 0.17, 0],
+  ['sal marina fina, en dos partes', 173468, 0, 0, 0, 0, 0, 0],
+  ['pimienta negra recien molida', 170931, 251, 10.39, 63.95, 0.64, 3.26, 25.3],
+  ['queso parmesano finamente rallado', 171247, 420, 28.42, 13.91, 0.07, 27.84, 0],
+  ['cebollino fresco picado', 169994, 30, 3.27, 4.35, 1.85, 0.73, 2.5],
+  ['pan de centeno oscuro', 172684, 259, 8.5, 48.3, 3.85, 3.3, 5.8],
+  ['rabano daikon', 168451, 18, 0.6, 4.1, 2.5, 0.1, 1.6],
+  ['col rizada lacinato o de hojas rizadas', 168421, 35, 2.92, 4.42, 0.99, 1.49, 4.1],
+  ['acelga suiza', 169991, 19, 1.8, 3.74, 1.1, 0.2, 1.6],
+  ['jamon cocido', 173864, 164, 16.6, 3.63, 1, 8.8, 1.3],
+  ['manzana dulce crujiente (por ejemplo, honeycrisp, gala) ·', 171688, 52, 0.26, 13.81, 10.39, 0.17, 2.4],
+  ['mango maduro (ataulfo o kent)', 169910, 60, 0.82, 14.98, 13.66, 0.38, 1.6],
+  ['harina de linaza dorada', 169414, 534, 18.29, 28.88, 1.55, 42.16, 27.3],
+  ['cerezas dulces oscuras congeladas', 171719, 63, 1.06, 16.01, 12.82, 0.2, 2.1],
+  ['polvo de proteina de suero sin sabor', 173180, 352, 78.13, 6.25, 0, 1.56, 3.1],
+  ['peras maduras pero firmes', 169118, 57, 0.36, 15.23, 9.75, 0.14, 3.1],
+  ['mijo descascarado', 169702, 378, 11.02, 72.85, null, 4.22, 8.5],
+  ['avena en grano cortada', 173904, 379, 13.15, 67.7, 0.99, 6.52, 10.1],
+  ['pure de calabaza puro', 168450, 34, 1.1, 8.09, 3.3, 0.28, 2.9],
+  ['harina de trigo sarraceno', 170687, 335, 12.62, 70.59, 2.6, 3.1, 10],
+  ['jamon cocido en rodajas finas', 173864, 164, 16.6, 3.63, 1, 8.8, 1.3],
+  ['harina de avena', 173904, 379, 13.15, 67.7, 0.99, 6.52, 10.1],
+  ['avellanas tostadas', 170583, 646, 15.03, 17.6, 4.89, 62.4, 9.4],
+  ['pan de masa fermentada integral', 172688, 252, 12.45, 42.71, 4.34, 3.5, 6],
+  ['rabano', 169276, 16, 0.68, 3.4, 1.86, 0.1, 1.6],
+  ['higos frescos', 173021, 74, 0.75, 19.18, 16.26, 0.3, 2.9],
+  ['tomates muy maduros (en rama o de tipo pera)', 170457, 18, 0.88, 3.89, 2.63, 0.2, 1.2],
+  ['bagels sencillos o tipo everything', 174899, 264, 10.56, 52.38, 8.43, 1.32, 1.6],
+  ['salmon ahumado', 171985, 117, 18.28, 0, null, 4.32, 0],
+  ['muffins ingleses de trigo integral', 172762, 203, 8.8, 40.4, 8.09, 2.1, 6.7],
+  ['salsa picante (por ejemplo, sriracha o cholula)', 174527, 11, 0.51, 1.75, 1.26, 0.37, 0.3],
+  ['mantequilla de mani natural (sin azucar anadido)', 172470, 598, 22.21, 22.31, 10.49, 51.36, 5],
+  ['pan de molde integral (pao de forma)', 172688, 252, 12.45, 42.71, 4.34, 3.5, 6],
+  ['jamon cocido magro (fiambre)', 173863, 107, 16.85, 0.7, 0, 4.04, 0],
+  ['pan integral del dia anterior', 172688, 252, 12.45, 42.71, 4.34, 3.5, 6],
+  ['pitas de trigo integral', 174916, 262, 9.8, 55.89, 2.87, 1.71, 6.1],
+  ['manzanas firmes de sabor dulce y acido (pink lady, honeycrisp o jonagold)', 171688, 52, 0.26, 13.81, 10.39, 0.17, 2.4],
+  ['yogur griego al 2% con cultivos vivos', 170903, 73, 9.95, 3.94, 3.56, 1.92, 0],
+  ['frutas de la pasion (maracuja)', 169108, 97, 2.2, 23.38, 11.2, 0.7, 10.4],
+  ['peras maduras', 169118, 57, 0.36, 15.23, 9.75, 0.14, 3.1],
+  ['salchicha italiana de cerdo, suave o picante', 171631, 290, 13.9, 2.97, 1.19, 24.26, 0],
+  ['papas yukon gold u otras papas firmes y poco harinosas', 170029, 70, 1.89, 15.9, 1.29, 0.14, 1.7],
+  ['salchicha de pavo crudo para el desayuno', 174600, 174, 15.91, 3.18, 0, 10.39, 0],
+  ['mantequilla para engrasar', 173410, 717, 0.85, 0.06, 0.06, 81.11, 0],
+  ['granos de maiz frescos o congelados', 169998, 86, 3.27, 18.7, 6.26, 1.35, 2],
+  ['queso cotija', 170898, 366, 20, 3.97, 0, 30, 0],
+  ['queso ricotta', 170851, 150, 7.54, 7.27, 0.27, 10.18, 0],
+  ['hojas de masa filo', 172791, 299, 7.1, 52.6, 0.18, 6, 1.9],
+  ['harina de garbanzo (besan)', 174288, 387, 22.39, 57.82, 10.85, 6.69, 10.8],
+  ['rucula baby', 2710822, 30.99, 1.65, 5.37, null, 0.33, 2.28],
+  ['papas russet (harinosas)', 170027, 79, 2.14, 18.07, 0.62, 0.08, 1.3],
+  ['yogur griego de leche entera', 171304, 97, 9, 3.98, 4, 5, 0],
+  ['aceite de sesamo tostado (al final)', 171016, 884, 0, 0, 0, 100, 0],
+  ['yogur griego con toda la grasa', 171304, 97, 9, 3.98, 4, 5, 0],
+  ['papas firmes y poco harinosas (por ejemplo, yukon gold o charlotte)', 170029, 70, 1.89, 15.9, 1.29, 0.14, 1.7],
+  ['habas enlatadas (ful), con su liquido', 173754, 71, 5.47, 12.41, null, 0.22, 3.7],
+  ['hojuelas de chile o pimienta de alepo', 170932, 318, 12.01, 56.63, 10.34, 17.27, 27.2],
+  ['arroz blanco cocido del dia anterior, frio', 168878, 130, 2.69, 28.17, 0.05, 0.28, 0.4],
+  ['espresso o cafe fuerte preparado y enfriado', 171891, 9, 0.12, 1.67, 0, 0.18, 0],
+  ['salsa de tomate espesa', 170054, 24, 1.2, 5.31, 3.56, 0.3, 1.5],
+  ['queso cottage entero', 172179, 98, 11.12, 3.38, 2.67, 4.3, 0],
+  ['parmesano finamente rallado', 171247, 420, 28.42, 13.91, 0.07, 27.84, 0],
+  ['perlas de mozzarella frescas (bocconcini)', 170847, 254, 24.26, 2.77, 1.13, 15.92, 0],
+  ['almendras picadas', 170567, 579, 21.15, 21.55, 4.35, 49.93, 12.5],
+  ['jamon ahumado, en rodajas finas', 173864, 164, 16.6, 3.63, 1, 8.8, 1.3],
+  ['cheddar suave', 170899, 410, 24.25, 2.13, 0.27, 33.82, 0],
+  ['salsa picante', 174527, 11, 0.51, 1.75, 1.26, 0.37, 0.3],
+  ['ralladura de limon fresco', 167749, 47, 1.5, 16, 4.17, 0.3, 10.6],
+  ['pechuga de pavo asada en rodajas (deli, sin azucar agregada)', 172941, 106, 14.81, 2.2, 0.91, 3.77, 0]
+];
+
 /* Limpieza previa a la coincidencia: quita la medida inicial
    («tostada de…», «rebanada de…», «taza de…») y las palabras de
    preparación (revuelto, cocido, frito…) para que la coincidencia
@@ -32130,17 +32797,19 @@ let RCPF_TOKEN = 0;
    La justificación enseña lo registrado, el aporte de la
    porción, la suma prevista y la meta personal — todo con
    totals()/goalOf()/recipePortionValues(), distinguiendo la
-   previsión («sumarías») del consumo ya confirmado.
-   La revisión de cantidades (06B) ES el formulario de
-   siempre (recipeUseDraft): enseña la porción y sus valores
-   y los deja ajustar antes de confirmar. Una revisión por
-   ingrediente con recálculo exigiría los valores por 100 g
-   de cada ingrediente DENTRO de la ficha, y el catálogo vivo
-   no los trae: las 1.029 recetas con ficha llevan sus
-   ingredientes sin per100, y las 45 con ingredientes
-   anclados con per100 no tienen ficha (verificado contra la
-   colección viva el 2026-12-16). Sin esa fuente no se
-   simula: queda declarado como faltante del paquete. */
+   previsión («sumarías») del consumo ya confirmado. La
+   revisión edita los gramos por ingrediente y recalcula con
+   recipeValues() (la fórmula de la casa sobre recipeCompute);
+   al confirmar vuelca el resultado al formulario de siempre y
+   lo envía por su propio submit — su validación, su guardado
+   (con el desglose como items si cuadra, la regla
+   itemsIfSquare intacta) y su aterrizaje en las métricas. La
+   revisión por ingrediente abre solo para las recetas
+   COMPLETAS (decisión de Ronald, DECISION-06B): ancladas o
+   con el ingredientsDetail resuelto entero por el
+   emparejador de la casa (rcp763BuildIngs); las demás
+   recetas revisan en el formulario de siempre
+   (recipeUseDraft) — no se ofrece lo que no cuadra. */
 function rcpJustifyHTML(r) {
   try {
     const iso = foodCurDate();
@@ -32155,29 +32824,218 @@ function rcpJustifyHTML(r) {
   return '';
 }
 
-/* La revisión (06B) de una receta de la ficha: el
-   formulario de siempre con la receta volcada
-   (recipeUseDraft) — la persona revisa la porción y sus
-   valores y confirma con el Guardar del formulario.
-   Si la receta es la sugerencia vigente del día en
-   pantalla, su momento queda elegido en el registro
+/* ── 763+767 · EL EMPAREJADOR DE LA REVISIÓN 06B ──
+   Réplica fiel del emparejador de la casa con el que la 766
+   y la 767 midieron la cobertura (Tier A + Tier B): un solo
+   fondo de anclas con la prioridad de inserción de la
+   medición (comidas preparadas → ingredientes anclados del
+   catálogo → FOOD_REF por nombre → tabla USDA de la 767) y,
+   por cada variante del nombre (sin paréntesis, antes de la
+   coma, sin «virgen extra», sin adjetivos de tamaño,
+   singularizada), primero el fondo y después el
+   foodRefMatch de siempre. Una receta de la ficha es
+   COMPLETA — y solo entonces abre la revisión por
+   ingrediente — si TODAS las filas de su ingredientsDetail
+   tienen gramos > 0 y emparejan; los gramos de la revisión
+   son los de la porción (los del detalle ÷ servings), como
+   validó la 767 contra las fichas (102 de 111 cuadran). */
+let RCP763_POOL = null;
+function rcp763Pool() {
+  if (RCP763_POOL) return RCP763_POOL;
+  const pool = new Map();
+  const put = (a) => {
+    if (!a || !a.per100 || !a.name) return;
+    for (const nm of [a.name, a.nameEn]) {
+      const k = aiNormName(nm); if (k && !pool.has(k)) pool.set(k, { per100: a.per100 });
+    }
+    const kc = aiNormName(foodRefClean(a.name));
+    if (kc && !pool.has(kc)) pool.set(kc, { per100: a.per100 });
+  };
+  try { for (const m of (PM_LIB || [])) for (const it of (m.items || m.ingredients || [])) put(it); } catch {}
+  try { for (const r of (RECIPES_UI.list || [])) for (const g of (r.ings || [])) put(g); } catch {}
+  for (const p of FOOD_REF) put({ name: p.es, nameEn: p.en, per100: { kcal: p.per100.kcal, prot: p.per100.prot, carb: p.per100.carb, sugar: p.per100.sugar, fat: p.per100.fat, fiber: null } });
+  for (const t of FOOD_REF_767) {
+    const k = aiNormName(t[0]);
+    if (k && !pool.has(k)) pool.set(k, { per100: { kcal: t[2], prot: t[3], carb: t[4], sugar: t[5], fat: t[6], fiber: t[7] } });
+  }
+  RCP763_POOL = pool;
+  return pool;
+}
+function rcp763VariantesB(name) {
+  let v = String(name).replace(/\s*\([^)]*\)\s*/g, ' ').split(',')[0].trim();
+  v = v.replace(/\bvirgen extra\b/g, ' ').replace(/\s+/g, ' ').trim();
+  v = v.replace(/\b(grandes?|pequenas?|pequeños?|pequeñas?|medianas?|medianos?|mini)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const sing = v.split(' ').map(w => w.endsWith('es') ? w.slice(0, -2) : (w.endsWith('s') ? w.slice(0, -1) : w)).join(' ');
+  return [v, sing];
+}
+function rcp763Match(name) {
+  const pool = rcp763Pool();
+  const vars = [];
+  const push = v => { if (v && !vars.includes(v)) vars.push(v); };
+  push(name);
+  push(String(name).replace(/\s*\([^)]*\)\s*/g, ' ').trim());
+  push(String(name).split(',')[0].trim());
+  push(String(name).replace(/\s*\([^)]*\)\s*/g, ' ').split(',')[0].trim());
+  for (const v of rcp763VariantesB(name)) push(v);
+  for (const v of vars) {
+    const a = pool.get(aiNormName(v));
+    if (a) return a;
+    const fr = foodRefMatch(v);
+    if (fr) return { per100: { kcal: fr.per100.kcal, prot: fr.per100.prot, carb: fr.per100.carb, sugar: fr.per100.sugar, fat: fr.per100.fat, fiber: null } };
+  }
+  return null;
+}
+/* Los ingredientes de la revisión para una receta de la
+   ficha: null si la receta NO es completa (alguna fila sin
+   gramos o sin fuente) — la revisión no se ofrece. */
+async function rcp763BuildIngs(r) {
+  const det = Array.isArray(r && r.ingredientsDetail) ? r.ingredientsDetail : [];
+  if (!det.length) return null;
+  try { await pmLoadLib(); } catch {}
+  const serv = Math.max(1, Math.round(Number(r.servings) || 1));
+  const out = [];
+  for (const d of det) {
+    const g = Number(d && d.grams);
+    if (!(g > 0)) return null;
+    const a = rcp763Match(d.name || '');
+    if (!a) return null;
+    out.push({ name: d.name || '', per100: a.per100, grams: Math.round((g / serv) * 10) / 10 });
+  }
+  return out.length ? out : null;
+}
+
+/* La revisión (06B) de una receta de la ficha, con la
+   decisión de Ronald del 2026-12-16 (DECISION-06B): la
+   revisión POR INGREDIENTE con recálculo abre SOLO para las
+   recetas COMPLETAS — las que traen ingredientes anclados
+   (r.ings) o cuyo ingredientsDetail se resuelve ENTERO con
+   el emparejador de la casa (rcp763BuildIngs: FOOD_REF, la
+   biblioteca de comidas preparadas, los ingredientes
+   anclados del catálogo y la tabla USDA de la 767,
+   FOOD_REF_767). Para las demás, la revisión es el
+   formulario de siempre (recipeUseDraft): no se ofrece lo
+   que no cuadra. El momento es el de la SUGERENCIA vigente
    (FOOD763_REG_MEAL, el mismo estado que la vista Registro
-   escribe y foodRegMealDefault lee): sin esto el formulario
+   escribe y foodRegMealDefault lee): sin esto el registro
    nacía con el momento por hora y la comida del menú se
    registraba en el momento equivocado, dejando la
    sugerencia sin avanzar (cazado por la batería, escena B). */
-function rcpReviewOpen(r) {
+let RCP763 = null;   // { r, ings, moment, planned } de la revisión abierta
+async function rcpReviewOpen(r) {
   if (!r) return;
   try {
-    /* El momento es el de la SUGERENCIA vigente (la primera
-       comida del menú aún no registrada), no el primer plato
-       con esta receta: un mismo plato puede repetirse en
-       varios momentos del día y el primero no es el que se
-       está registrando. */
     const sug = foodSuggestionFor(foodCurDate());
     if (sug && sug.recipeId === r.id && sug.moment) FOOD763_REG_MEAL = sug.moment;
   } catch {}
-  recipeUseDraft(r);
+  let ings = null;
+  if (Array.isArray(r.ings) && r.ings.length) {
+    ings = r.ings.map(g => ({ name: g.name || '', per100: g.per100 || {}, grams: Math.max(0, Math.round(Number(g.grams) || 0)) }));
+  } else {
+    try { ings = await rcp763BuildIngs(r); } catch { ings = null; }
+  }
+  if (!ings || !ings.length) { recipeUseDraft(r); return; }
+  const body = $('rcpf-body'); if (!body) return;
+  let moment = (typeof FOOD763_REG_MEAL !== 'undefined' && FOOD763_REG_MEAL) || null, planned = false;
+  try {
+    const f = foodMenuFor(foodCurDate());
+    if (f && f.day) { const mm2 = (f.day.meals || []).find(x => x && x.recipeId === r.id); if (mm2) { moment = mm2.name || moment; planned = true; } }
+  } catch {}
+  if (!moment) moment = aiDefaultMeal();
+  RCP763 = { r, ings, moment, planned };
+  rcpReviewPaint();
+}
+function rcpReviewValues() { return recipeValues({ ings: RCP763.ings }); }
+function rcpReviewPaint() {
+  const body = $('rcpf-body'); if (!body || !RCP763) return;
+  const { r } = RCP763;
+  const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
+  const title = (r.title && (r.title[L] || r.title.es || r.title.en)) || '';
+  const v = rcpReviewValues();
+  const rows = RCP763.ings.map((g, i) => `<div class="rcpr-row">
+      <span class="rcpr-name">${esc(g.name)}</span>
+      <span class="rcpr-ctl"><button type="button" class="rcpr-step" data-rcpr-step="${i}|-1" aria-label="−">−</button><input type="number" class="rcpr-g" data-rcpr-g="${i}" value="${g.grams}" min="0" step="1" inputmode="numeric"><span class="rcpr-unit">g</span><button type="button" class="rcpr-step" data-rcpr-step="${i}|1" aria-label="+">+</button></span>
+    </div>`).join('');
+  body.innerHTML = `
+    <button type="button" class="back-row" data-rcpr-back="1">‹ ${esc(t('rcp763.backRecipe'))}</button>
+    <div class="rcpr-head"><h3 class="rcpr-moment">${esc(mealName(RCP763.moment))}</h3>${RCP763.planned ? `<span class="rcpr-chip">${esc(t('rcp763.planned'))}</span>` : ''}</div>
+    ${r.photoUrl ? `<img class="rcp-photo" src="${esc(r.photoUrl)}" alt="">` : ''}
+    <div class="rcpr-title-row"><span class="rcpr-dish">${esc(title)}</span><span class="rcpr-kcal">${v.kcal} kcal</span></div>
+    <div class="rcpr-macros"><span>${esc(t('metric.prot'))} <b>${fmt(v.prot)} g</b></span><span>${esc(t('metric.carb'))} <b>${fmt(v.carb)} g</b></span><span>${esc(t('metric.gras'))} <b>${fmt(v.gras)} g</b></span></div>
+    <div class="rcpr-card"><h4>${esc(t('rcp763.howMuch'))}</h4>${rows}
+      <div class="rcpr-add"><input type="text" id="rcpr-add-q" data-i18n-ph="rcp763.addPh" placeholder="${esc(t('rcp763.addPh'))}"><button type="button" class="rcpr-add-btn" data-rcpr-add="1">${esc(t('rcp763.addFood'))}</button></div>
+    </div>
+    <button type="button" class="btn-main rcpr-save" data-rcpr-save="1">✓ ${esc(t('rcp763.registerMeal', { meal: mealName(RCP763.moment) }))}</button>`;
+  body.querySelectorAll('[data-rcpr-step]').forEach(b => b.onclick = () => {
+    const [i, d] = String(b.dataset.rcprStep).split('|');
+    const g = RCP763.ings[Number(i)]; if (!g) return;
+    g.grams = Math.max(0, g.grams + Number(d) * (g.grams >= 100 ? 10 : 5));
+    rcpReviewPaint();
+  });
+  body.querySelectorAll('[data-rcpr-g]').forEach(inp => inp.onchange = () => {
+    const g = RCP763.ings[Number(inp.dataset.rcprG)]; if (!g) return;
+    g.grams = Math.max(0, Math.round(Number(inp.value) || 0));
+    rcpReviewPaint();
+  });
+  const back = body.querySelector('[data-rcpr-back]');
+  if (back) back.onclick = () => { const rr = RCP763.r; RCP763 = null; rcpfPaint(rr); };
+  const add = body.querySelector('[data-rcpr-add]');
+  if (add) add.onclick = () => {
+    const q = $('rcpr-add-q');
+    const p = q ? foodRefMatch(q.value || '') : null;
+    if (!p) { toast(t('scan.notFound'), true); return; }
+    const nm = (typeof LANG !== 'undefined' && LANG === 'en') ? (p.en || p.es) : (p.es || p.en);
+    const g0 = (p.measures && p.measures.unidad) || 100;
+    RCP763.ings.push({ name: nm || '', per100: p.per100 || {}, grams: g0 });
+    rcpReviewPaint();
+  };
+  const save = body.querySelector('[data-rcpr-save]');
+  if (save) save.onclick = () => { try { rcpReviewSave(); } catch { try { recipeUseDraft(RCP763.r); } catch {} } };
+}
+function rcpReviewSave() {
+  if (!RCP763) return;
+  const { r, ings, moment } = RCP763;
+  const v = rcpReviewValues();
+  const items = ings.filter(g => g.grams > 0).map(g => ({
+    name: g.name,
+    kcal: rcpR1((Number(g.per100.kcal) || 0) * g.grams / 100),
+    prot: rcpR1((Number(g.per100.prot) || 0) * g.grams / 100),
+    carb: rcpR1((Number(g.per100.carb) || 0) * g.grams / 100),
+    sugar: rcpR1((Number(g.per100.sugar) || 0) * g.grams / 100),
+    fat: rcpR1((Number(g.per100.fat) || 0) * g.grams / 100)
+  }));
+  const totG = ings.reduce((s, g) => s + g.grams, 0);
+  /* El mismo relleno que recipeUseDraft, con los totales de la
+     revisión y su desglose como candidato (recipeDraft.items). */
+  aiClearDraft();
+  if (typeof repeatClear === 'function') repeatClear();
+  const form = $('form-meal'); if (form) form.reset();
+  mealSplit = null;
+  const prev = $('m-photo-preview'); if (prev) { prev.style.display = 'none'; prev.src = ''; }
+  $('m-date').value = foodCurDate();
+  $('m-meal').value = moment;
+  const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
+  const title = (r.title && (r.title[L] || r.title.es || r.title.en)) || '';
+  $('m-food').value = title;
+  $('m-qty').value = totG + ' g';
+  const setN = (id, val) => { const el = $(id); if (el) el.value = (val == null ? '' : val); };
+  setN('m-kcal', v.kcal); setN('m-prot', v.prot); setN('m-carb', v.carb);
+  setN('m-sugar', v.azuc); setN('m-fat', v.gras);
+  setN('m-fiber', (v.fiber && v.fiber.full) ? v.fiber.val : '');
+  $('m-notes').value = '';
+  recipeDraft = { id: r.id, items };
+  const b = $('m-recipe-banner');
+  if (b) { b.style.display = ''; b.textContent = t('recipes.banner', { title }); }
+  MEAL_FORM_MANUAL_NEW = false;
+  RCP763 = null;
+  try { rcpfClose(); } catch {}
+  try { foodCloseAll(); } catch {}
+  /* El envío es el del formulario: su handler valida, guarda y
+     aterriza en las métricas (foodLandOnMetrics). Si el envío
+     programático no estuviera disponible, se abre el modal con
+     todo relleno para que la persona toque Guardar. */
+  let sent = false;
+  try { if (form && form.requestSubmit) { form.requestSubmit(); sent = true; } } catch {}
+  if (!sent) { try { aiOpenMealModal(); } catch {} }
 }
 
 async function rcpfOpen(id) {
