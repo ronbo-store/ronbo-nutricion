@@ -10555,8 +10555,15 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .plan-shop-foot { flex-direction: column; }
 .plan-shop-share { width: 100%; }
 /* ═══ 771 · APORTE DE TUS ALIMENTOS (AUTH-2026-12-16-766) ═══
+/* ═══ 779 · APORTE DE TUS ALIMENTOS (AUTH-2026-12-16-775) ═══
    Barras de aporte contra la referencia DRI, detalle por
    alimento, sugerencias y temas de hormonas y nutrientes. */
+/* La pantalla nace DENTRO de la hoja de Composición corporal
+   (.act-sheet, z 49): su flotante (.pend-float, z 45 · .pend-consult,
+   z 49) empataba o perdía contra la hoja y quedaba DEBAJO, visible
+   el dato pero intocable. z 50 la pone sobre la hoja; los modales
+   de la casa (z 50) pintan después en el DOM y quedan por encima. */
+#aporte-float { z-index: 50; }
 #aporte-body { padding: 4px 16px 20px; }
 .ap-sec { margin-top: 18px; }
 .ap-h { font-size: 17px; font-weight: 800; color: #1F2A44; margin: 0 0 8px; }
