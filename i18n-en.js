@@ -2837,6 +2837,7 @@ export default {
   'train.freeDay.assignedNote': 'Rest day assigned in your plan.',
   'train.freeDay.activate': 'Activate day',
   'train.freeDay.activateNote': 'Activating opens the editor for that day already set as a training day: plan its workout and save the plan.',
+  'plan.warmAdd': '+ Warm-up',
   'train.today.wantTitleDay': 'Want to train this day?',
   'train.f.dayType': 'Day type', 'train.f.dayRoutine': 'Routine', 'train.f.dayFree': 'Free day',
   'train.f.dayFreeNote': 'Assigned rest: this day carries no exercises.',
