@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261216-sinsello">
+<link rel="stylesheet" href="styles.css?v=20261216-reflexion">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1615,6 +1615,8 @@
   <div id="sess-bar" style="display:none" role="region"></div>
   <!-- AUTH-464 · EL PANEL DE LA SESIÓN EN PANTALLA COMPLETA: el mensaje del día en grande, la reflexión de hoy, el ejercicio actual y su Minimizar directo a la barra. -->
   <div id="sess-full" style="display:none" role="dialog" aria-modal="true"></div>
+  <!-- 703 · EL MINI CONTROL DE LA ESCUCHA DE LA REFLEXIÓN: flotante, solo mientras la escucha vive fuera de su despliegue (su pintor es reflMiniSync, en app.js). -->
+  <div id="refl-mini" style="display:none" role="region"></div>
   <!-- VENTANA (2026-12-04) · LA HOJA DEL ARTÍCULO y la hoja del mensaje se retiraron: el texto completo de la Reflexión y del Mensaje del día y la escucha de la Reflexión viven en el despliegue en el sitio de sus líneas, dentro del panel. -->
   <div id="sess-survey" style="display:none" role="dialog" aria-modal="true">
     <div class="sess-survey-veil" data-sess-skip="1"></div>
@@ -4296,7 +4298,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261216-sinsello"></script>
+<script type="module" src="app.js?v=20261216-reflexion"></script>
 
 </body>
 </html>

@@ -4354,7 +4354,7 @@ export default {
   'sess.pillNext': 'SIGUE',
   'sess.viewBar': 'Barra', 'sess.viewFull': 'Completa',
   'sess.barExpand': 'AMPLIAR', 'sess.minimize': 'MINIMIZAR',
-  'sess.dayMsg': 'MENSAJE DEL DÍA', 'sess.reflToday': 'REFLEXIÓN DE HOY',
+  'sess.dayMsg': 'MENSAJE DEL DÍA', 'sess.reflToday': 'REFLEXIÓN DE HOY', 'sess.reflPause': 'Pausar', 'sess.reflResume': 'Reanudar', 'sess.reflStop': 'Detener',
   'sess.dayDoorLab': 'DEL DÍA', 'sess.dayDoorMsg': 'mensaje', 'sess.dayDoorRefl': 'reflexión', 'sess.dayDoorRead': 'lecturas',
   'sess.articleLine': 'Artículo · leerlo o escucharlo',
   'sess.seeHow': 'Ver cómo se hace', 'sess.seeHowSub': 'Video · músculos · agarre',
