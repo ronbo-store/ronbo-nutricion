@@ -66034,6 +66034,14 @@ function e724FinHTML() {
 /* ── Ruta de reto · la portada (la misma página para quien
    llega por el enlace y para quien ya está dentro) ── */
 function e724CoverHTML(retoId, interno) {
+  /* 756 · RETO 21: la portada pública del Reto de 21 días tiene
+     su propio pintor, fiel a la maqueta aprobada por Ronald
+     (2026-12-15): sin la etiqueta «RETO · 21 DÍAS», el título
+     «PLAN 21 DÍAS PARA PRINCIPIANTES» con «21 DÍAS» en verde, los
+     dos rasgos, el botón al programa por semanas (página nueva)
+     y «Quiero unirme gratis»; debajo, el texto largo del reto.
+     Los demás retos conservan la portada genérica de siempre. */
+  if (retoId === 'plan-21') return r21PubCoverHTML(interno);
   const r = e684RetoOf(retoId); if (!r) return '';
   const meta = CHALX_META[r.chalKey];
   const more = E724.moreOpen ? `<div class="e684-more"><p><b>${esc(t('e684.moreWhat'))}</b></p><p>${esc(t('e684.more.' + retoId))}</p><p><b>${esc(t('e684.moreNeeds'))}</b></p><p>${esc(t('e684.moreNeedsBody'))}</p></div>` : '';
@@ -66051,6 +66059,93 @@ function e724CoverHTML(retoId, interno) {
   <div class="wiz-nav"><button type="button" class="btn-primary r21-big" id="e724-go">${esc(t('e724.joinReto'))}</button></div>
   ${interno ? '' : `<div class="wiz-nav"><button type="button" class="btn-ghost" id="e724-haveacct">${esc(t('e684.haveAccount'))}</button></div>`}
   <p class="wiz-note">${esc(t('e684.freeNote'))}</p>`;
+}
+/* ═══ 756 · RETO 21 — LA PORTADA Y EL PROGRAMA PÚBLICOS ═══
+   Maqueta aprobada por Ronald (2026-12-15, su especificación por
+   el chat): la portada se pinta tal cual la maqueta y «Ver
+   programa por semanas» abre una PÁGINA NUEVA (#r21prog-float,
+   patrón de página completa de la casa) con el interior de la
+   segunda maqueta y su flecha de vuelta a la portada. Las fotos
+   son las del ZIP del reto (assets r21pub-*). El visor del
+   programa personalizado (R21V) no se toca. */
+const R21PUB_ICO = {
+  login: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>',
+  dumbbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
+  calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>',
+  target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>'
+};
+function r21PubCoverHTML(interno) {
+  const logged = !!(typeof auth !== 'undefined' && auth && auth.currentUser);
+  const showLogin = !interno && !logged;
+  return `<div class="r21pub">
+  <div class="r21pub-top"><span class="r21pub-logo">RONBO<span class="r21pub-fit">.FIT</span></span>${showLogin ? `<button type="button" class="r21pub-login" id="e724-haveacct">${R21PUB_ICO.login}<span>${esc(t('r21pub.login'))}</span></button>` : ''}</div>
+  <img class="r21pub-photo" src="assets/reto-plan21.webp" alt="" loading="lazy" onerror="this.remove()">
+  <h3 class="r21pub-title"><span class="r21pub-t1">${esc(t('r21pub.titleA'))} <em>${esc(t('r21pub.titleB'))}</em></span><span class="r21pub-t2">${esc(t('r21pub.titleC'))}</span></h3>
+  <p class="r21pub-tagline">${esc(t('r21pub.tagline'))}</p>
+  <div class="r21pub-feat"><span class="r21pub-ico">${R21PUB_ICO.dumbbell}</span><span class="r21pub-feat-tx"><b>${esc(t('r21pub.feat1T'))}:</b> ${esc(t('r21pub.feat1B'))}</span></div>
+  <div class="r21pub-feat"><span class="r21pub-ico">${R21PUB_ICO.sliders}</span><span class="r21pub-feat-tx"><b>${esc(t('r21pub.feat2T'))}:</b> ${esc(t('r21pub.feat2B'))}</span></div>
+  <hr class="r21pub-div">
+  <button type="button" class="r21pub-progbtn" id="r21pub-prog">${R21PUB_ICO.calendar}<span>${esc(t('r21pub.viewProg'))}</span><span class="r21pub-chev" aria-hidden="true">⌄</span></button>
+  <div class="wiz-nav"><button type="button" class="btn-primary r21-big r21pub-join" id="e724-go">${esc(t('r21pub.join'))} <span aria-hidden="true">→</span></button></div>
+  <div class="r21pub-long"><p>${esc(t('r21pub.long1'))}</p><p>${esc(t('r21pub.long2'))}</p><p>${esc(t('r21pub.long3'))}</p></div>
+  </div>`;
+}
+let R21PUBPROG = null; /* {week} — qué semana del ejemplo está abierta */
+function r21PubProgOpen() {
+  const fl = $('r21prog-float'); if (!fl) return;
+  if (!R21PUBPROG) R21PUBPROG = { week: 0 };
+  fl.style.display = '';
+  r21PubProgPaint();
+  try { fl.scrollTop = 0; } catch {}
+}
+function r21PubProgClose() { const fl = $('r21prog-float'); if (fl) fl.style.display = 'none'; }
+function r21PubProgPaint() {
+  const body = $('r21prog-body'); if (!body) return;
+  body.innerHTML = r21PubProgHTML();
+  const bk = body.querySelector('#r21prog-back'); if (bk) bk.onclick = () => r21PubProgClose();
+  const lg = body.querySelector('#r21prog-login'); if (lg) lg.onclick = () => { r21PubProgClose(); try { e724Close(); } catch {} const tb = $('tab-login'); if (tb) { try { tb.click(); } catch {} } };
+  const jn = body.querySelector('#r21prog-join'); if (jn) jn.onclick = () => { r21PubProgClose(); try { e724Next(); } catch {} };
+  body.querySelectorAll('[data-r21prog-week]').forEach(h => { h.onclick = () => { const w = Number(h.dataset.r21progWeek); R21PUBPROG.week = (R21PUBPROG.week === w) ? -1 : w; r21PubProgPaint(); }; });
+}
+function r21PubProgHTML() {
+  const logged = !!(typeof auth !== 'undefined' && auth && auth.currentUser);
+  const names = [t('r21pub.w1name'), t('r21pub.w2name'), t('r21pub.w3name')];
+  let h = `<div class="r21pub r21pub-prog">
+  <div class="r21pub-top"><button type="button" class="r21pub-back" id="r21prog-back" aria-label="${esc(t('r10.backLbl'))}">←</button><span class="r21pub-logo">RONBO<span class="r21pub-fit">.FIT</span></span>${logged ? '' : `<button type="button" class="r21pub-login" id="r21prog-login">${R21PUB_ICO.login}<span>${esc(t('r21pub.login'))}</span></button>`}</div>
+  <div class="r21pub-banner"><img class="r21pub-banner-img" src="assets/r21pub-banner.webp" alt="" loading="lazy" onerror="this.remove()"><div class="r21pub-banner-tx"><span class="r21pub-banner-a">${esc(t('r21pub.bannerA'))}</span><span class="r21pub-banner-b">${esc(t('r21pub.bannerB'))}</span></div></div>
+  <p class="r21pub-note">${esc(t('r21pub.exampleNote'))}</p>`;
+  for (let i = 0; i < 3; i++) h += r21PubWeekHTML(i, names[i]);
+  h += `<div class="wiz-nav"><button type="button" class="btn-primary r21-big r21pub-join" id="r21prog-join">${esc(t('r21pub.join'))} <span aria-hidden="true">→</span></button></div></div>`;
+  return h;
+}
+function r21PubWeekHTML(i, name) {
+  const open = !!R21PUBPROG && R21PUBPROG.week === i;
+  let h = `<div class="r21pub-week${open ? ' open' : ''}">
+  <button type="button" class="r21pub-week-head" data-r21prog-week="${i}" aria-expanded="${open ? 'true' : 'false'}"><span class="r21pub-week-tx"><b>${esc(t('r21pub.week'))} ${i + 1}</b> <span class="r21pub-dotsep">·</span> ${esc(name)}</span><span class="r21pub-chev" aria-hidden="true">${open ? '⌃' : '⌄'}</span></button>`;
+  if (open) {
+    h += `<div class="r21pub-days">`;
+    h += (i === 0) ? r21PubMondayHTML() : r21PubDayRowHTML(t('r21pub.dayMon'), t('r21pub.torso'));
+    h += r21PubDayRowHTML(t('r21pub.dayTue'), t('r21pub.legs'));
+    h += r21PubDayRowHTML(t('r21pub.dayThu'), t('r21pub.torso'));
+    h += r21PubDayRowHTML(t('r21pub.dayFri'), t('r21pub.legs'));
+    h += `</div>`;
+  }
+  return h + `</div>`;
+}
+function r21PubDayRowHTML(day, kind) {
+  return `<div class="r21pub-dayrow"><span class="r21pub-dayrow-tx"><b>${esc(day)}</b> <span class="r21pub-dotsep">·</span> ${esc(kind)}</span><span class="r21pub-dayrow-n">${esc(t('r21pub.exCount', { n: 4 }))}</span></div>`;
+}
+function r21PubMondayHTML() {
+  const ex = [1, 2, 3, 4].map(n => `<figure class="r21pub-ex"><img src="assets/r21pub-ex${n}.webp" alt="" loading="lazy" onerror="this.remove()"><figcaption>${esc(t('r21pub.ex' + n))}</figcaption></figure>`).join('');
+  return `<div class="r21pub-day">
+    <div class="r21pub-day-head"><span class="r21pub-day-tx"><b>${esc(t('r21pub.dayMon'))}</b> <span class="r21pub-dotsep">·</span> ${esc(t('r21pub.torso'))}</span><span class="r21pub-chev" aria-hidden="true">⌃</span></div>
+    <p class="r21pub-day-sub">${esc(t('r21pub.monSub'))}</p>
+    <p class="r21pub-day-meta"><span class="r21pub-meta-i">${R21PUB_ICO.dumbbell}</span> ${esc(t('r21pub.exCount', { n: 4 }))}<span class="r21pub-meta-sep"></span><span class="r21pub-meta-i">${R21PUB_ICO.heart}</span> ${esc(t('r21pub.cardio'))}</p>
+    <div class="r21pub-exrow">${ex}</div>
+    <p class="r21pub-goal"><span class="r21pub-goal-i">${R21PUB_ICO.target}</span><span>${esc(t('r21pub.goal'))}</span></p>
+  </div>`;
 }
 /* ── Ruta de reto · el registro con el reto (resumen de lo que
    trae este registro: es el mismo, con el reto ya puesto) ── */
@@ -66365,6 +66460,7 @@ function e724Bind(body) {
   const rsw = q('#e724-remsw'); if (rsw) rsw.onclick = () => { e724Harvest(); E724.remOn = !E724.remOn; e724Paint(); };
   const mo = q('#e724-more'); if (mo) mo.onclick = () => { E724.moreOpen = !E724.moreOpen; e724Paint(); };
   const pg = q('#e724-prog'); if (pg) pg.onclick = () => { E724.progOpen = !E724.progOpen; e724Paint(); };
+  const pp = q('#r21pub-prog'); if (pp) pp.onclick = () => r21PubProgOpen();
   const st = q('#e724-start'); if (st) st.onclick = () => { e724Leave(); try { navOpenPage('challenges'); } catch {} try { r21ProgramOpen({}); } catch {} };
   const gh = q('#e724-gohome'); if (gh) gh.onclick = () => e724Leave();
   const rs = q('#e724-results'); if (rs) rs.onclick = () => e724Goto(E724.idx + 1);
