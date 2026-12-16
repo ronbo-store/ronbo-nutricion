@@ -8084,4 +8084,11 @@ export default {
   'rcp763.planned': 'Planificada',
   'rcp763.registerMeal': 'Registrar {meal}',
   'rcp763.backRecipe': 'Volver a la receta',
+  'x781.stripOk': 'Vas bien: aún puedes comer {n} kcal hoy.',
+  'x781.kcalLeft': 'kcal restantes',
+  'x781.kcalOver': 'kcal de más',
+  'x781.suggestedLine': '{m} sugerida',
+  'x781.viewPrep': '👨‍🍳 Ver preparación',
+  'x781.recipesN': '{n} recetas',
+  'x781.recipe1': '1 receta',
 };
