@@ -64028,9 +64028,12 @@ const CHALPUB_CFG = {
     feat2Ico: 'repeat', feat2TKey: 'ghpub.feat2T', feat2SKey: 'ghpub.feat2S',
     photo: 'assets/reto-gluteocasa.webp',
     titleHi: { es: 'FUERTE', en: 'STRONG' },
-    /* Título largo: baja un escalón para caber entero en
-       una línea a cualquier ancho, como Pelota (776). */
+    /* Título largo: baja un escalón, como Pelota (776), y
+       corta en dos líneas tras la palabra destacada, como
+       su maqueta aprobada («GLÚTEO FUERTE» / «EN CASA»):
+       en una sola línea se salía del móvil. */
     titleFit: true,
+    titleHiBreak: true,
     weeks: 4,
     wIcons: ['cal', 'repeat', 'trend', 'target'],
     wTitleKeys: ['ghpub.w1t', 'ghpub.w2t', 'ghpub.w3t', 'ghpub.w4t'],
@@ -64264,7 +64267,15 @@ function cpubTitleHTML() {
   if (hi) {
     const parts = nm.split(' ');
     const hx = parts.indexOf(hi);
-    if (hx >= 0) return parts.map((w, i) => i === hx ? `<span class="cpub-title-n">${esc(w)}</span>` : esc(w)).join(' ');
+    if (hx >= 0) {
+      const html = parts.map((w, i) => i === hx ? `<span class="cpub-title-n">${esc(w)}</span>` : esc(w));
+      /* 782: un reto puede pedir el corte de línea tras su
+         palabra destacada (titleHiBreak), como la maqueta
+         aprobada de Glúteo en Casa: «GLÚTEO FUERTE» /
+         «EN CASA» en dos líneas. */
+      if (CPUB.cfg.titleHiBreak && hx < parts.length - 1) return html.slice(0, hx + 1).join(' ') + '<br>' + html.slice(hx + 1).join(' ');
+      return html.join(' ');
+    }
   }
   const ix = nm.lastIndexOf(' ');
   if (ix < 0) return esc(nm);
