@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261216-gluteocasa">
+<link rel="stylesheet" href="styles.css?v=20261216-midia">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -923,6 +923,14 @@
     </div>
     <button type="button" class="back-row" id="prof595-geo-back">‹ <span data-i18n="pendact.back">Back</span></button>
     <div id="prof595-geo-body"></div>
+  </div>
+  <div class="pend-float prof595-sheet" id="prof595-midia-float" style="display:none" role="dialog">
+    <div class="pend-head">
+      <h2><span id="prof595-midia-title"></span></h2>
+      <button type="button" class="pend-close" id="prof595-midia-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <button type="button" class="back-row" id="prof595-midia-back">‹ <span data-i18n="pendact.back">Back</span></button>
+    <div id="prof595-midia-body"></div>
   </div>
 
   <!-- AUTH-597 (pliegues nº 15): las pantallas propias de
@@ -2810,6 +2818,7 @@ cuando no hay declaración legible (decisión 5). -->
          pinta mkdGeoPaint en app.js y viaja a su pantalla
          propia (PROF595.geo) tras su puerta. -->
     <div id="prof595-store-geo" style="display:none"><div id="mkd-geo-box"></div></div>
+    <div id="prof595-store-midia" style="display:none"><div id="midia-box"></div></div>
     <!-- LA RUTA COMPLETADA (órdenes de Ronald, 2026-11-08): al
          completar la ruta base, la tarjeta «Tu ruta» sale de
          Pendientes y vive aquí, plegada en su línea resumen,
@@ -4373,7 +4382,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261216-gluteocasa"></script>
+<script type="module" src="app.js?v=20261216-midia"></script>
 
 </body>
 </html>
