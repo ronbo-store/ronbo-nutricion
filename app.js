@@ -63906,6 +63906,101 @@ const CHALPUB_CFG = {
     accessMode: () => pbAccessMode(),
     accessKnown: () => (typeof PB_ACCESS !== 'undefined' && PB_ACCESS !== null),
     openInternalScreen: () => pbOpen()
+  },
+  /* PAQUETE 780: el Reto Flexibilidad se registra en el
+     MISMO pintor genérico (sin pintor nuevo), tercer
+     eslabón de la cadena de los cuatro retos. Es un reto
+     DIARIO de 21 días: cada día trae los mismos 6
+     movimientos de cadera de la plantilla real (FX_HIP,
+     con la variante 1 de E211) y 2 complementos que rotan
+     por zona (espalda → isquios → hombros) EXACTAMENTE
+     como el generador vivo (fxZoneOf/fxComplementsFor,
+     atados al índice de sesión): por eso el ejemplo trae
+     LAS TRES SEMANAS con sus 21 días reales (exampleWeeks)
+     — la rotación no se reinicia por semana, continúa por
+     sesión, y la dosis (que el ejemplo no pinta) sube un
+     escalón cada 7 sesiones. Sin días de descanso dentro
+     de la semana de ejemplo: el descanso real lo marca el
+     calendario de días declarados de cada persona. */
+  flexibilidad: {
+    id: 'flexibilidad',
+    nameKey: 'fx.name',
+    daysKey: 'fxpub.days21',
+    taglineKey: 'fxpub.tagline',
+    feat1Ico: 'target', feat1TKey: 'fxpub.feat1T', feat1SKey: 'fxpub.feat1S',
+    feat2Ico: 'trend', feat2TKey: 'fxpub.feat2T', feat2SKey: 'fxpub.feat2S',
+    photo: 'assets/reto-flexibilidad.webp',
+    weeks: 3,
+    wIcons: ['cal', 'trend', 'target'],
+    wTitleKeys: ['fxpub.w1t', 'fxpub.w2t', 'fxpub.w3t'],
+    viewBtnKey: 'fx.viewBtn',
+    paidNoteKey: 'fx.paidNote',
+    exNoteKey: 'fxpub.exNote',
+    exMetaKey: 'fxpub.exMeta',
+    exampleWeeks: [
+      [
+        { titleKey: 'fx.sessBack', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E214', 'E207'] },
+        { titleKey: 'fx.sessHam', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E212', 'E210'] },
+        { titleKey: 'fx.sessSh', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E173', 'E175'] },
+        { titleKey: 'fx.sessBack', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E207', 'E217'] },
+        { titleKey: 'fx.sessHam', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E210', 'E212'] },
+        { titleKey: 'fx.sessSh', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E175', 'E176'] },
+        { titleKey: 'fx.sessBack', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E217', 'E214'] }
+      ],
+      [
+        { titleKey: 'fx.sessHam', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E212', 'E210'] },
+        { titleKey: 'fx.sessSh', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E176', 'E173'] },
+        { titleKey: 'fx.sessBack', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E214', 'E207'] },
+        { titleKey: 'fx.sessHam', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E210', 'E212'] },
+        { titleKey: 'fx.sessSh', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E173', 'E175'] },
+        { titleKey: 'fx.sessBack', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E207', 'E217'] },
+        { titleKey: 'fx.sessHam', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E212', 'E210'] }
+      ],
+      [
+        { titleKey: 'fx.sessSh', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E175', 'E176'] },
+        { titleKey: 'fx.sessBack', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E217', 'E214'] },
+        { titleKey: 'fx.sessHam', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E210', 'E212'] },
+        { titleKey: 'fx.sessSh', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E176', 'E173'] },
+        { titleKey: 'fx.sessBack', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E214', 'E207'] },
+        { titleKey: 'fx.sessHam', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E212', 'E210'] },
+        { titleKey: 'fx.sessSh', ex: ['E258', { id: 'E211', vi: 1 }, 'E259', 'E260', 'E074', 'E216', 'E173', 'E175'] }
+      ]
+    ],
+    /* Espejo de la biblioteca para los ejercicios de la
+       plantilla (nombre ES/EN, grupo y foto de la ficha,
+       valores exactos verificados por REST el 2026-12-16;
+       la clave E211@1 es la variante 1 de E211, sin foto
+       propia: usa la de su ficha, como hace el dato vivo):
+       sin sesión las reglas no dejan leer exercise_library
+       y la vista pública quedaría con códigos en vez de
+       nombres. Con la biblioteca cargada (con sesión)
+       manda SIEMPRE el dato vivo (cpubExInfo); este espejo
+       solo cubre la visita sin sesión. */
+    exLib: {
+      E258: { es: 'Cambios 90/90 de cadera', en: '90/90 Hip Switches', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E258.gif' },
+      'E211@1': { es: 'Estiramiento de flexor de cadera en semiarrodillado', en: 'Half-kneeling hip flexor stretch', ges: 'Cuádriceps', gen: 'Quadriceps', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E211.gif' },
+      E259: { es: 'Estiramiento de rana', en: 'Frog Stretch', ges: 'Aductores', gen: 'Adductors', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E259.gif' },
+      E260: { es: 'Balanceo de aductores', en: 'Adductor Rockbacks', ges: 'Aductores', gen: 'Adductors', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E260.gif' },
+      E074: { es: 'Puente de glúteos', en: 'Glute bridge', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E074.webp' },
+      E216: { es: 'Sentadilla profunda mantenida', en: 'Deep squat hold', ges: 'Cuádriceps', gen: 'Quadriceps', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E216.gif' },
+      E214: { es: 'Gato-vaca', en: 'Cat-cow', ges: 'Espalda', gen: 'Back', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E214.gif' },
+      E207: { es: 'Rotación de columna sentado', en: 'Seated spinal twist', ges: 'Core', gen: 'Core', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E207.gif' },
+      E217: { es: 'Postura de descanso (del niño)', en: "Child's pose", ges: 'Espalda', gen: 'Back', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E217.gif' },
+      E212: { es: 'Estiramiento posterior sentado', en: 'Seated forward fold', ges: 'Isquiotibiales', gen: 'Hamstrings', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E212.gif' },
+      E210: { es: 'Perro boca abajo', en: 'Downward facing dog', ges: 'Cuerpo completo', gen: 'Full body', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E210.gif' },
+      E173: { es: 'Halo con kettlebell', en: 'Kettlebell halo', ges: 'Hombros', gen: 'Shoulders', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E173-halo.webp' },
+      E175: { es: 'Pull-apart con banda', en: 'Band pull-apart', ges: 'Hombros', gen: 'Shoulders', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E175-fedb.webp' },
+      E176: { es: 'Rotación externa con mancuerna', en: 'Dumbbell external rotation', ges: 'Hombros', gen: 'Shoulders', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E176-fedb.webp' }
+    },
+    stateOf: uid => fxStateOf(uid),
+    accessLoad: () => fxAccessLoad(),
+    accessMode: () => fxAccessMode(),
+    /* La misma regla que en Glúteo y Lumbar: el ajuste
+       SOLO se conoce si la lectura del documento tuvo
+       éxito (con sesión); sin sesión FX_ACCESS queda en
+       null y la portada no promete «gratis» sin saberlo. */
+    accessKnown: () => (typeof FX_ACCESS !== 'undefined' && FX_ACCESS !== null),
+    openInternalScreen: () => fxOpen()
   }
 };
 let CPUB = null;
@@ -66398,7 +66493,7 @@ function fxDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('fx.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="fxopen">${esc(t('fx.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('flexibilidad') : '';
-  return `<div class="chal-item chal-fx"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('flexibilidad'))} · ${esc(t('fx.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('fx.accessPaid') : t('fx.accessFree'))}</p>${inner}${cprogBtnHTML('flexibilidad')}${share}</div>`;
+  return `<div class="chal-item chal-fx"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('flexibilidad'))} · ${esc(t('fx.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('fx.accessPaid') : t('fx.accessFree'))}</p>${inner}${cprogBtnHTML('flexibilidad')}<div class="chal-actions"><button type="button" class="btn-ghost" data-chal-act="fxpub">${esc(t('cpub.coverBtn'))}</button></div>${share}</div>`;
 }
 /* ── LA PANTALLA DEL RETO FLEXIBILIDAD (#fx-float): pantalla
    propia con «Volver» fijo, como las demás de la casa. ── */
@@ -67691,6 +67786,12 @@ function retoCoverMaybeShow() {
   /* PAQUETE 776: Pelota desde Cero tiene su portada pública
      (pintor genérico cpub), como Glúteo Fuerte en la 759. */
   if (lk.id === 'pelota') { cpubOpen('pelota', { de: lk.de || '' }); if (lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && CPUB && CPUB.cfg.id === 'pelota' && !CPUB.de) { CPUB.de = uid; loadTrainerDirectory().then(() => { if (CPUB) cpubPaint(); }).catch(() => {}); } }); } catch {} } return; }
+  /* PAQUETE 780: el Reto Flexibilidad tiene su portada
+     pública en el MISMO pintor genérico cpub: SOLO este
+     reto se desvía aquí; el resto sigue al carrusel E724
+     de siempre. El alias se resuelve como en los demás,
+     SIN consumir el enlace guardado. */
+  if (lk.id === 'flexibilidad') { cpubOpen('flexibilidad', { de: lk.de || '' }); if (lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && CPUB && CPUB.cfg.id === 'flexibilidad' && !CPUB.de) { CPUB.de = uid; loadTrainerDirectory().then(() => { if (CPUB) cpubPaint(); }).catch(() => {}); } }); } catch {} } return; }
   /* PAQUETE 724: la portada del reto pasa al carrusel
      rediseñado (la cuenta nace DENTRO del reto). */
   e724OpenReto(lk.id, { de: lk.de || '' });
@@ -67724,6 +67825,11 @@ async function retoLinkApply() {
   /* PAQUETE 776: con sesión, Pelota desde Cero también abre
      su portada pública (pintor genérico). */
   if (lk.id === 'pelota') { cpubOpen('pelota', { de: lk.de || '' }); return; }
+  /* PAQUETE 780: con sesión, el enlace del Reto
+     Flexibilidad abre su portada pública del pintor
+     genérico (si ya participa, nace en modo real con
+     «Ver mi plan»). */
+  if (lk.id === 'flexibilidad') { cpubOpen('flexibilidad', { de: lk.de || '' }); return; }
   /* PAQUETE 684 (§2.1/§4.4): con la sesión abierta la app DETECTA
      a la persona — sin portada de venta ni pregunta — y entra al
      chequeo fresco del reto en el carrusel único (cualquier reto). */
@@ -97701,6 +97807,9 @@ function chalActDispatch(el) {
   /* PAQUETE 776: «Ver la portada» de la tarjeta de Pelota
      desde Cero abre su portada pública del pintor genérico. */
   else if (act === 'pbpub') { cpubOpen('pelota', {}); }
+  /* PAQUETE 780: «Ver la portada» de la tarjeta del Reto
+     Flexibilidad abre su portada pública del pintor genérico. */
+  else if (act === 'fxpub') { cpubOpen('flexibilidad', {}); }
   else if (act === 'leave') chalLeave(id);
   else if (act === 'abandon') chalAbandon(id);
   else if (act === 'delcreated') chalDeleteCreated(id);
