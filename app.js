@@ -14751,22 +14751,60 @@ function stuQDayOpen(iso) {
     const rows = (day.exercises || []).map((ex, i) => `<div class="qprog-exrow"><span class="qprog-exn">${i + 1}</span><span class="qprog-exname">${esc(trainExName(ex) || ex.name || '')}${ex.note ? ` <span class="muted">· ${esc(ex.note)}</span>` : ''}</span><span class="qprog-chip">${esc([ex.sets, ex.reps].filter(Boolean).join(' × '))}</span></div>`).join('');
     inner = `<p class="qprog-sub2">${esc(t('students.qprogDaySub'))} · <b>${esc(state)}</b></p>${rows || `<div class="wempty">${esc(t('students.qprogNoDay'))}</div>`}`;
   }
-  if (day) inner += `<button type="button" class="btn-primary qprog-edit" data-qday-edit="${idx}">✏️ ${esc(t('students.qprogEditDay'))}</button><p class="qprog-hint">${esc(t('students.qprogEditNote'))}</p>`;
+  if (day && day.freeDay === true) inner += `<button type="button" class="btn-primary qprog-edit" data-qday-activate="${idx}">🔥 ${esc(t('train.freeDay.activate'))}</button><p class="qprog-hint">${esc(t('train.freeDay.activateNote'))}</p>`;
+  else if (day) inner += `<button type="button" class="btn-primary qprog-edit" data-qday-edit="${idx}">✏️ ${esc(t('students.qprogEditDay'))}</button><p class="qprog-hint">${esc(t('students.qprogEditNote'))}</p>`;
   body.innerHTML = inner;
   const eb = body.querySelector('[data-qday-edit]');
   if (eb) eb.onclick = () => stuQDayEdit(Number(eb.dataset.qdayEdit));
+  const ab = body.querySelector('[data-qday-activate]');
+  if (ab) ab.onclick = () => stuQDayEdit(Number(ab.dataset.qdayActivate), true);
   stuQPShow('stu-qday-float');
+}
+/* 753: deja el día di del editor RECIÉN ABIERTO desplegado y,
+   si nació libre, lo pone de RUTINA pulsando el MISMO botón
+   «Tipo de día» del editor (su onclick hace la sincronía
+   completa: _freeDay, la clase, la nota y planTouched). La
+   activación no escribe nada por sí misma: queda en el editor
+   y se guarda con el guardado de siempre del plan. */
+function planDayActivateInEditor(di) {
+  const wraps = document.querySelectorAll('#pl-days .pl-day');
+  const wrap = wraps[di]; if (!wrap) return;
+  planDayOpenOnly(wrap);
+  if (wrap._freeDay === true) {
+    const btn = wrap.querySelector('[data-pl-type="routine"]');
+    if (btn) btn.click();
+  }
+}
+/* 753: el editor pinta sus días al abrir, a veces un instante
+   DESPUÉS de que la puerta lo abre (su apertura es asíncrona):
+   la activación se aplica en cuanto la fila del día existe,
+   con un sondeo acotado (6 s) que solo actúa con el editor
+   visible — sin fila pintada no hay nada que activar. */
+function planDayActivateWhenPainted(di) {
+  planDayActivateInEditor(di);
+  let n = 0;
+  const iv = setInterval(() => {
+    n++;
+    const m = document.getElementById('plan-modal');
+    const abierto = !!m && getComputedStyle(m).display !== 'none';
+    const wrap = document.querySelectorAll('#pl-days .pl-day')[di];
+    if (!abierto || (wrap && wrap._freeDay !== true) || n > 40) { clearInterval(iv); return; }
+    if (wrap) planDayActivateInEditor(di);
+  }, 150);
 }
 /* [Editar día]: el editor de planes DE SIEMPRE con el plan del
    alumno, nacido con ese día desplegado (planDayOpenOnly). El
    editor de sesión (la capa de ediciones del teléfono) NO
    interviene: el cambio se guarda en el documento del plan. */
-function stuQDayEdit(di) {
+function stuQDayEdit(di, activate) {
   const Q = STU_QP; if (!Q || !Q.data || !Q.data.plan) return;
   const plan = Q.data.plan, uid = Q.uid;
   stuQProgCloseAll();
   STU_QP = null;
   openPlanEditor(uid, plan);
+  /* 753: desde un día libre, la puerta es «Activar día»: el
+     editor nace con ese día ya de rutina (planDayActivateInEditor). */
+  if (activate === true) { planDayActivateWhenPainted(di); return; }
   const wraps = document.querySelectorAll('#pl-days .pl-day');
   if (wraps[di]) planDayOpenOnly(wraps[di]);
 }
@@ -14914,17 +14952,56 @@ function myPlanDayOpen(iso) {
   const body = $('myplan-day-body'); if (!body) return;
   let inner;
   if (!day) inner = `<div class="wempty">${esc(t('myplan.noDay'))}</div>`;
-  else if (day.freeDay === true) inner = `<p class="qprog-sub2">${esc(t('students.qprogDaySub'))} · <b>${esc(t('train.free.label'))}</b></p><div class="wempty">${esc(t('train.freeDay.assignedNote'))}</div>`;
+  else if (day.freeDay === true) inner = `<p class="qprog-sub2">${esc(t('students.qprogDaySub'))} · <b>${esc(t('train.free.label'))}</b></p><div class="wempty">${esc(t('train.freeDay.assignedNote'))}</div>` + ((idx != null && myPlanSelfWrite(plan)) ? `<button type="button" class="btn-primary qprog-edit" data-myday-activate="${idx}">🔥 ${esc(t('train.freeDay.activate'))}</button><p class="qprog-hint">${esc(t('train.freeDay.activateNote'))}</p>` : '');
   else {
     const state = done ? t('students.progDayDone') : t('myplan.dayDue');
     const rows = (day.exercises || []).map((ex, i) => `<div class="qprog-exrow"><span class="qprog-exn">${i + 1}</span><span class="qprog-exname">${esc(trainExName(ex) || ex.name || '')}${ex.note ? ` <span class="muted">· ${esc(ex.note)}</span>` : ''}</span><span class="qprog-chip">${esc([ex.sets, ex.reps].filter(Boolean).join(' × '))}</span></div>`).join('');
     inner = `<p class="qprog-sub2">${esc(t('students.qprogDaySub'))} · <b>${esc(state)}</b></p>${plan21HealthShortHTML(day)}${rows || `<div class="wempty">${esc(t('myplan.noDay'))}</div>`}${iso >= todayISO() ? `<p class="qprog-hint myplan-foot">${esc(t('myplan.dayFoot'))}</p>` : ''}`;
   }
   body.innerHTML = inner;
+  const ab = body.querySelector('[data-myday-activate]');
+  if (ab) ab.onclick = () => myPlanDayActivate(Number(ab.dataset.mydayActivate));
   fl.style.display = '';
   try { coverSync(); } catch {}
   const slot = $('myplan-slot');
   if (slot) slot.querySelectorAll('[data-myday]').forEach(b => b.classList.toggle('sel', b.dataset.myday === iso));
+}
+/* 753 · EL ESPEJO, MEDIDO CONTRA LAS REGLAS (verificado por
+   REST con el token de la propia alumna t753): escribir un
+   plan (training_plans, create/update) se lo dejan las reglas
+   a su dueño, a su entrenador asignado, o a la persona SIN
+   entrenador sobre SU plan — selfAuthorNoTrainer: aprobada (u
+   dueña) y trainerUid vacío, con el clientUid del plan igual
+   a su uid. CON entrenador, la alumna no escribe NINGÚN plan,
+   ni el creado por ella: su instantánea §6.4 (POST) y su
+   setDoc sobre su propio plan dieron 403, igual que sobre el
+   plan de su entrenador. Por eso la puerta de su semana solo
+   nace donde su guardado puede aterrizar de verdad. */
+function myPlanSelfWrite(plan) {
+  if (!plan || typeof auth === 'undefined' || !auth.currentUser) return false;
+  if (plan.clientUid !== auth.currentUser.uid) return false;
+  const u = (typeof UDATA !== 'undefined' && UDATA) ? UDATA : null;
+  if (!u) return false;
+  return (u.isOwner === true || u.approved === true) && !u.trainerUid;
+}
+/* 753 · ESPEJO DEL ALUMNO: el mismo permiso con el que la
+   alumna sin entrenador gestiona su plan (su puerta de «Mis
+   planes»: ahí marca «Día libre» y su guardado aterriza) le
+   sirve para ACTIVAR un día libre: la puerta de su semana
+   abre ESE MISMO editor sobre SU plan con el día ya de
+   rutina. Ningún permiso nuevo — y la puerta solo nace donde
+   ese permiso EXISTE de verdad (myPlanSelfWrite): con
+   entrenador, su día libre enseña la nota y nada más —
+   activarlo es de su entrenador (la puerta de su semana,
+   stuQDayOpen). */
+function myPlanDayActivate(di) {
+  const { plan } = myPlanData(); if (!plan) return;
+  if (!myPlanSelfWrite(plan)) return;
+  const uid = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : '';
+  if (!uid) return;
+  myPlanCloseAll();
+  openPlanEditor(uid, plan);
+  planDayActivateWhenPainted(di);
 }
 function myPlanDayHide() { const fl = $('myplan-day-float'); if (fl) fl.style.display = 'none'; try { coverSync(); } catch {} }
 function myPlanCloseAll() { myPlanDayHide(); try { trainSheetClose(); } catch {} }
@@ -15702,11 +15779,37 @@ function stuPlanDaysHTML(plan) {
   if (!plan || !Array.isArray(plan.days) || !plan.days.length) return '';
   return `<div class="stu-plan-days">${plan.days.map((d, di) => {
     const free = d.freeDay === true;
-    return `<div class="stu-plan-day"><button type="button" class="stu-train-row" data-stu-day="${esc(plan.id)}:${di}"><span>${esc(d.label || t('train.d.dayN', { n: di + 1 }))}</span><span class="sx">${free ? esc(t('train.free.label')) : esc(t('train.exCount', { n: (d.exercises || []).length }))} ›</span></button><div class="stu-train-det" data-stu-day-det="${esc(plan.id)}:${di}" style="display:none">${free ? `<div class="wempty">${esc(t('train.freeDay.assignedNote'))}</div>` : trainExercisesHTML(d) + (plan.active === true ? restructureStuDoorHTML(plan, di) : '')}</div></div>`;
+    return `<div class="stu-plan-day"><button type="button" class="stu-train-row" data-stu-day="${esc(plan.id)}:${di}"><span>${esc(d.label || t('train.d.dayN', { n: di + 1 }))}</span><span class="sx">${free ? esc(t('train.free.label')) : esc(t('train.exCount', { n: (d.exercises || []).length }))} ›</span></button><div class="stu-train-det" data-stu-day-det="${esc(plan.id)}:${di}" style="display:none">${free ? `<div class="wempty">${esc(t('train.freeDay.assignedNote'))}</div>` + (plan.active === true ? stuActivateDayDoorHTML(plan, di) : '') : trainExercisesHTML(d) + (plan.active === true ? restructureStuDoorHTML(plan, di) : '')}</div></div>`;
   }).join('')}</div>`;
+}
+/* 753 «ACTIVAR DÍAS DE DESCANSO» (orden URGENTE de Ronald
+   2026-12-15 13:32 CST): la puerta del día libre en el detalle
+   del plan activo — el día libre deja de ser un callejón con
+   solo la nota: el entrenador lo ACTIVA y lo planifica. La
+   puerta no escribe nada por sí misma: abre el editor de
+   planes de siempre con ese día ya puesto como RUTINA (ver
+   planDayActivateInEditor) y la activación viaja con el
+   guardado ordinario del editor, en el mismo documento del
+   plan — sin campos nuevos y sin delta de reglas. */
+function stuActivateDayDoorHTML(plan, di) {
+  return `<button type="button" class="restr-btn restr-btn-stu" data-stu-activate="1" data-act-plan="${esc(plan.id)}" data-act-di="${di}">🔥 ${esc(t('train.freeDay.activate'))}</button>`;
+}
+function stuActivateDayOpen(planId, di) {
+  const uid = (typeof STU_PLANS !== 'undefined' && STU_PLANS && STU_PLANS.uid) || (typeof STU_TRAIN !== 'undefined' && STU_TRAIN && STU_TRAIN.uid) || '';
+  const plans = (typeof STU_PLANS !== 'undefined' && STU_PLANS && Array.isArray(STU_PLANS.plans)) ? STU_PLANS.plans
+    : (typeof STU_TRAIN !== 'undefined' && STU_TRAIN && Array.isArray(STU_TRAIN.plans)) ? STU_TRAIN.plans : [];
+  const plan = plans.find(p => p && p.id === planId) || null;
+  if (!uid || !plan) return;
+  openPlanEditor(uid, plan);
+  planDayActivateWhenPainted(di);
 }
 function stuPlanDaysWire(root) {
   if (!root || typeof root.querySelectorAll !== 'function') return;
+  root.querySelectorAll('[data-stu-activate]').forEach(b => {
+    if (b.dataset.wired) return;
+    b.dataset.wired = '1';
+    b.onclick = () => stuActivateDayOpen(b.dataset.actPlan, Number(b.dataset.actDi));
+  });
   root.querySelectorAll('[data-stu-day]').forEach(b => {
     if (b.dataset.wired) return;
     b.dataset.wired = '1';

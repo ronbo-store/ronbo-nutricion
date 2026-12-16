@@ -2835,6 +2835,8 @@ export default {
   'train.trained.label': 'Trained day', 'train.trained.extra': 'extra',
   'train.extra.notInPlan': 'Extra day — not in your plan', 'train.extra.editorTitle': 'Extra days armed on this device', 'train.extra.viewCard': 'Open its day card', 'train.extra.count': '{n} exercises',
   'train.freeDay.assignedNote': 'Rest day assigned in your plan.',
+  'train.freeDay.activate': 'Activate day',
+  'train.freeDay.activateNote': 'Activating opens the editor for that day already set as a training day: plan its workout and save the plan.',
   'train.today.wantTitleDay': 'Want to train this day?',
   'train.f.dayType': 'Day type', 'train.f.dayRoutine': 'Routine', 'train.f.dayFree': 'Free day',
   'train.f.dayFreeNote': 'Assigned rest: this day carries no exercises.',
