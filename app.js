@@ -61838,6 +61838,383 @@ function p22pubPlanGo() {
   else { prog22Open(); }
 }
 
+/* ═══ PAQUETE 759 — EL PINTOR PÚBLICO GENÉRICO DE RETOS
+   (#cpub-float): la portada pública y el «Ver programa por
+   semanas» de la familia de retos, generalizados desde el
+   patrón de la 756/757 (que conservan sus pintores propios,
+   intactos). Cada reto se registra en CHALPUB_CFG con sus
+   claves de textos, su foto, su vista de ejemplo (construida
+   desde la plantilla REAL del reto) y sus funciones de
+   estado/acceso/apertura interna; el pintor es uno solo
+   para todos. La maqueta manda en el diseño; el plan real
+   manda en los datos: sin plan asignado se pinta la vista
+   de EJEMPLO honesta («Ejemplo de rutina personalizada»;
+   la meta del día solo existe ahí) y con plan, la
+   programación real de la persona. Abrir estas pantallas
+   NO inscribe a nadie, NO sustituye un plan activo y NO
+   acepta consentimientos: la inscripción sigue siendo el
+   carrusel de siempre (E724), que conserva los datos de
+   la persona y solo pide lo que le falte. El botón de
+   unión respeta el modo de acceso vigente del reto
+   (app_settings/challenges_access): «gratis» solo si el
+   modo es gratis. ═══ */
+const CHALPUB_CFG = {
+  gluteo: {
+    id: 'gluteo',
+    nameKey: 'gf.name',
+    daysKey: 'gfpub.days28',
+    taglineKey: 'gfpub.tagline',
+    feat1Ico: 'dumbbell', feat1TKey: 'gfpub.feat1T', feat1SKey: 'gfpub.feat1S',
+    feat2Ico: 'target', feat2TKey: 'gfpub.feat2T', feat2SKey: 'gfpub.feat2S',
+    photo: 'assets/reto-gluteo.webp',
+    weeks: 4,
+    wIcons: ['cal', 'target', 'trend', 'dumbbell'],
+    wTitleKeys: ['gfpub.w1t', 'gfpub.w2t', 'gfpub.w3t', 'gfpub.w4t'],
+    viewBtnKey: 'gf.viewBtn',
+    paidNoteKey: 'gf.paidNote',
+    exNoteKey: 'gfpub.exNote',
+    exMetaKey: 'gfpub.exMeta',
+    /* La semana de ejemplo es la plantilla REAL del reto
+       (GF_SESSIONS): Pesado (E071/E065/E057/E069) y Bombeo
+       (E074/E070/E069/E071/E066) en los días de siempre
+       (lunes, miércoles, viernes y sábado, como GF_PROG
+       y las sesiones del generador); el resto, descanso.
+       Las fotos y los nombres salen de la biblioteca. */
+    exampleDays: [
+      { titleKey: 'gf.sessH', ex: ['E071', 'E065', 'E057', 'E069'] },
+      { rest: true },
+      { titleKey: 'gf.sessP', ex: ['E074', 'E070', 'E069', 'E071', 'E066'] },
+      { rest: true },
+      { titleKey: 'gf.sessH', ex: ['E071', 'E065', 'E057', 'E069'] },
+      { titleKey: 'gf.sessP', ex: ['E074', 'E070', 'E069', 'E071', 'E066'] },
+      { rest: true }
+    ],
+    /* Espejo de la biblioteca para los ejercicios de la
+       plantilla (nombre ES/EN, grupo y foto de la ficha):
+       sin sesión las reglas no dejan leer exercise_library
+       y la vista pública quedaría con códigos en vez de
+       nombres. Con la biblioteca cargada (con sesión) manda
+       SIEMPRE el dato vivo (cpubExInfo); este espejo solo
+       cubre la visita sin sesión y trae los valores exactos
+       de las fichas. */
+    exLib: {
+      E071: { es: 'Hip thrust en máquina', en: 'Machine hip thrust', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E071.webp' },
+      E065: { es: 'Peso muerto rumano con barra', en: 'Romanian deadlift', ges: 'Isquiotibiales', gen: 'Hamstrings', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E065.webp' },
+      E057: { es: 'Sentadilla con barra', en: 'Barbell squat', ges: 'Cuádriceps', gen: 'Quadriceps', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E057.jpg' },
+      E069: { es: 'Patada de glúteo en máquina', en: 'Machine glute kickback', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E069.jpg' },
+      E074: { es: 'Puente de glúteos', en: 'Glute bridge', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E074.webp' },
+      E070: { es: 'Abducción en máquina', en: 'Machine hip abduction', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E070.webp' },
+      E066: { es: 'Peso muerto rumano con mancuernas', en: 'Dumbbell Romanian deadlift', ges: 'Isquiotibiales', gen: 'Hamstrings', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E066.webp' }
+    },
+    stateOf: uid => gfStateOf(uid),
+    accessLoad: () => gfAccessLoad(),
+    accessMode: () => gfAccessMode(),
+    /* El ajuste de acceso SOLO se conoce si la lectura del
+       documento tuvo éxito (con sesión): sin sesión las
+       reglas no dejan leer app_settings y GF_ACCESS queda
+       en null — el modo no se conoce y la portada no promete
+       «gratis» sin saberlo. */
+    accessKnown: () => (typeof GF_ACCESS !== 'undefined' && GF_ACCESS !== null),
+    openInternalScreen: () => gfOpen()
+  }
+};
+let CPUB = null;
+function cpubIco(kind, size) {
+  const s = size || 22;
+  const P = {
+    dumbbell: '<path d="M6.6 6.8v10.4M3.6 9.2v5.6M17.4 6.8v10.4M20.4 9.2v5.6M6.6 12h10.8"/>',
+    chart: '<path d="M4 20h16"/><path d="M5.5 20v-5M10.8 20v-8.5M16 20v-6"/><path d="M5 10.8 10.2 6.2l3.4 2.8L19 4.2"/><path d="M15.6 4.2H19v3.4"/>',
+    cal: '<rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/>',
+    target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.4"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
+    bars: '<path d="M4 20h16"/><path d="M7 20v-5M12 20V8.5M17 20v-8"/>',
+    trend: '<path d="M4 17.5 9.5 11l3.8 3.8L19.5 8"/><path d="M14.8 8h4.7v4.7"/>',
+    calchk: '<rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/><path d="m9.3 15.2 2 2 3.6-3.8"/>',
+    person: '<circle cx="12" cy="8" r="3.6"/><path d="M5.2 19.6c1.1-3.3 3.7-5 6.8-5s5.7 1.7 6.8 5"/>',
+    moon: '<path d="M19.5 13.6A7.8 7.8 0 1 1 10.4 4.5a6.3 6.3 0 0 0 9.1 9.1Z"/>',
+    pulse: '<path d="M3 12h4l2.4-6.2 4.2 12.4L16 12h5"/>',
+    arrow: '<path d="M4 12h15M13.5 6l6 6-6 6"/>',
+    back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+    chev: '<path d="m6 9 6 6 6-6"/>',
+  };
+  return `<svg class="cpub-ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[kind] || ''}</svg>`;
+}
+function cpubWeekday(iso) {
+  try { const s = new Intl.DateTimeFormat(LANG === 'es' ? 'es' : 'en', { weekday: 'long' }).format(new Date(String(iso) + 'T12:00:00')); return s.charAt(0).toUpperCase() + s.slice(1); } catch { return ''; }
+}
+function cpubExWeekday(d) {
+  /* El lunes de la semana de ejemplo: 2024-01-01 fue lunes. */
+  return cpubWeekday(planISOAddDays('2024-01-01', d));
+}
+function cpubExInfo(cfg, id) {
+  /* Nombre, foto y grupo de un ejercicio del ejemplo: manda
+     la biblioteca viva cuando está cargada; si no (la visita
+     sin sesión no puede leerla), el espejo de la plantilla. */
+  const e = (typeof LIB_BY_ID !== 'undefined' && LIB_BY_ID && LIB_BY_ID[id]) || null;
+  if (e) return { name: libNameOf(e), photo: e.foto_url || '', group: String(e['grupo_muscular_' + LANG] || e.grupo_muscular_es || '') };
+  const s = (cfg.exLib || {})[id];
+  if (s) return { name: LANG === 'en' ? s.en : s.es, photo: s.foto || '', group: LANG === 'en' ? (s.gen || s.ges || '') : (s.ges || '') };
+  return { name: id, photo: '', group: '' };
+}
+function cpubExGroups(cfg, ids) {
+  const counts = {};
+  for (const id of ids) { const g = cpubExInfo(cfg, id).group; if (g) counts[g] = (counts[g] || 0) + 1; }
+  return Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+}
+async function cpubOpen(retoId, opts) {
+  const cfg = CHALPUB_CFG[retoId]; if (!cfg) return;
+  const fl = $('cpub-float'); if (!fl) return;
+  CPUB = { cfg, view: 'cover', de: (opts && opts.de) || '', st: null, plan: null, mode: 'example', paid: false, accKnown: false, openW: new Set([0]), openD: new Set(['0:0']), coverY: 0 };
+  try { await cfg.accessLoad(); } catch {}
+  if (!CPUB) return;
+  CPUB.accKnown = !!cfg.accessKnown();
+  CPUB.paid = CPUB.accKnown && cfg.accessMode() === 'paid';
+  const u = auth.currentUser;
+  if (u) {
+    /* Con sesión, el estado manda antes de pintar: si la
+       persona ya participa, la portada nace en modo real. */
+    try {
+      const st = await cfg.stateOf(u.uid);
+      if (!CPUB) return;
+      CPUB.st = st;
+      if (st && st.plan) {
+        CPUB.mode = 'real'; CPUB.plan = st.plan;
+        const days = Array.isArray(st.plan.days) ? st.plan.days : [];
+        const first = days.slice(0, 7).findIndex(d => d && !d.freeDay);
+        CPUB.openD = new Set([first >= 0 ? '0:' + first : '0:0']);
+      }
+    } catch {}
+    if (CPUB && CPUB.de) { try { await loadTrainerDirectory(); } catch {} }
+    if (!CPUB) return;
+  }
+  /* Las fotos del ejemplo y las del plan real salen de la
+     biblioteca: se asegura cargada antes de pintar. */
+  try { await libEnsure(); } catch {}
+  if (!CPUB) return;
+  fl.style.display = '';
+  fl.scrollTop = 0;
+  cpubPaint();
+}
+function cpubClose() { const fl = $('cpub-float'); if (fl) fl.style.display = 'none'; CPUB = null; }
+function cpubPaint() {
+  const b = $('cpub-body'); if (!b || !CPUB) return;
+  const fl = $('cpub-float');
+  if (CPUB.view === 'cover') {
+    b.innerHTML = cpubCoverHTML();
+    cpubWire();
+    if (fl && CPUB.coverY) { const y = CPUB.coverY; try { fl.scrollTop = y; } catch {} requestAnimationFrame(() => { try { fl.scrollTop = y; } catch {} }); }
+  } else {
+    const y = fl ? fl.scrollTop : 0;
+    b.innerHTML = cpubProgramHTML();
+    cpubWire();
+    if (fl && CPUB.keepY) { CPUB.keepY = false; try { fl.scrollTop = y; } catch {} }
+  }
+}
+function cpubTitleHTML() {
+  const nm = t(CPUB.cfg.nameKey);
+  const ix = nm.lastIndexOf(' ');
+  if (ix < 0) return esc(nm);
+  return `${esc(nm.slice(0, ix))} <span class="cpub-title-n">${esc(nm.slice(ix + 1))}</span>`;
+}
+function cpubJoinLabel() {
+  if (!CPUB) return '';
+  if (CPUB.st && CPUB.st.plan) return t('cpub.viewPlan');
+  /* «Gratis» SOLO cuando el modo leído es gratis de verdad;
+     en pago — y cuando el modo no se pudo leer (sin sesión) —
+     el botón es el neutro «Quiero unirme». */
+  return t(CPUB.accKnown && !CPUB.paid ? 'cpub.join' : 'cpub.joinPaid');
+}
+function cpubCoverHTML() {
+  const cfg = CPUB.cfg;
+  const u = auth.currentUser;
+  const part = !!(CPUB.st && CPUB.st.plan);
+  const deName = CPUB.de ? trainerProfileNameOf(CPUB.de) : '';
+  return `<div class="cpub-cover">
+    <div class="cpub-top">
+      <span class="cpub-brand">RONBO.FIT</span>
+      <span class="cpub-top-r">
+        ${u ? '' : `<button type="button" class="cpub-login" id="cpub-login">${esc(t('cpub.login'))}</button>`}
+        <button type="button" class="cpub-x" id="cpub-x" aria-label="${esc(t('cpub.close'))}">✕</button>
+      </span>
+    </div>
+    <img class="cpub-photo" src="${esc(cfg.photo)}" alt="" loading="lazy" onerror="this.remove()">
+    <h1 class="cpub-title">${cpubTitleHTML()}</h1>
+    <p class="cpub-sub">${esc(t(cfg.daysKey))}</p>
+    <p class="cpub-tag">${esc(t(cfg.taglineKey))}</p>
+    ${deName ? `<p class="cpub-by">${esc(t('r10.invitedBy', { name: deName }))}</p>` : ''}
+    ${CPUB.paid && !part ? `<p class="cpub-paid">${esc(t(cfg.paidNoteKey))}</p>` : ''}
+    <div class="cpub-feats">
+      <div class="cpub-feat"><span class="cpub-tile">${cpubIco(cfg.feat1Ico, 24)}</span><span class="cpub-feat-tx"><b>${esc(t(cfg.feat1TKey))}</b><small>${esc(t(cfg.feat1SKey))}</small></span></div>
+      <div class="cpub-feat"><span class="cpub-tile">${cpubIco(cfg.feat2Ico, 24)}</span><span class="cpub-feat-tx"><b>${esc(t(cfg.feat2TKey))}</b><small>${esc(t(cfg.feat2SKey))}</small></span></div>
+    </div>
+    <button type="button" class="cpub-prog" id="cpub-goprog"><span class="cpub-prog-l">${cpubIco('cal', 22)}${esc(t('cpub.viewProgram'))}</span><span class="cpub-prog-c" aria-hidden="true">›</span></button>
+    <button type="button" class="cpub-join" id="cpub-join">${esc(cpubJoinLabel())} ${cpubIco('arrow', 20)}</button>
+  </div>`;
+}
+function cpubProgramHTML() {
+  const cfg = CPUB.cfg;
+  const real = CPUB.mode === 'real' && CPUB.plan;
+  const days = real && Array.isArray(CPUB.plan.days) ? CPUB.plan.days : [];
+  const totalW = real ? Math.max(1, Math.ceil(days.length / 7)) : cfg.weeks;
+  let weeks = '';
+  for (let w = 0; w < totalW; w++) weeks += real ? cpubRealWeekHTML(w) : cpubExWeekHTML(w);
+  return `<div class="cpub-program">
+    <div class="cpub-ptop">
+      <button type="button" class="cpub-back" id="cpub-back" aria-label="${esc(t('cpub.backCover'))}">${cpubIco('back', 26)}</button>
+      <span class="cpub-brand cpub-brand-c">RONBO.FIT</span>
+      <button type="button" class="cpub-x" id="cpub-x" aria-label="${esc(t('cpub.close'))}">✕</button>
+    </div>
+    <div class="cpub-banner"><img src="${esc(cfg.photo)}" alt="" loading="lazy" onerror="this.remove()"><div class="cpub-banner-sh"></div><div class="cpub-banner-tx"><span class="cpub-banner-w">${esc(t('cpub.banner1'))}</span><span class="cpub-banner-m">${esc(t('cpub.banner2'))}</span><svg class="cpub-swoosh" width="118" height="10" viewBox="0 0 118 10" fill="none" aria-hidden="true"><path d="M3 7C30 2 62 1.5 115 4.5" stroke="#17b978" stroke-width="4.5" stroke-linecap="round"/></svg></div></div>
+    <div class="cpub-ptitle"><span class="cpub-tile">${cpubIco('cal', 24)}</span><span class="cpub-ptitle-tx"><b>${esc(t(cfg.nameKey))} · ${esc(t(cfg.daysKey))}</b><small>${esc(t(real ? 'cpub.yours' : 'cpub.exampleNote'))}</small></span></div>
+    ${real ? '' : `<p class="cpub-exintro">${esc(t(cfg.exNoteKey))}</p>`}
+    <div class="cpub-weeks">${weeks}</div>
+    <button type="button" class="cpub-join" id="cpub-join2">${esc(real ? t(cfg.viewBtnKey) : cpubJoinLabel())} ${real ? '' : cpubIco('arrow', 20)}</button>
+  </div>`;
+}
+function cpubExWeekHTML(w) {
+  const cfg = CPUB.cfg;
+  const open = CPUB.openW.has(w);
+  let body = '';
+  if (open) {
+    if (w === 0) {
+      let rows = '';
+      for (let d = 0; d < 7; d++) rows += cpubExDayHTML(d);
+      body = `<div class="cpub-week-body ex">${rows}</div>`;
+    } else {
+      body = `<div class="cpub-week-body"><p class="cpub-exnote">${esc(t('cpub.exWeekNote'))}</p></div>`;
+    }
+  }
+  return `<section class="cpub-week${open ? ' open' : ''}">
+    <button type="button" class="cpub-week-head" data-cpubw="${w}" aria-expanded="${open ? 'true' : 'false'}"><span class="cpub-week-l">${cpubIco(cfg.wIcons[w], 22)}<b>${esc(t('plan21.weekN', { n: w + 1 }))} · ${esc(t(cfg.wTitleKeys[w]))}</b></span><span class="cpub-chev${open ? ' up' : ''}">${cpubIco('chev', 20)}</span></button>
+    ${body}
+  </section>`;
+}
+function cpubExDayHTML(d) {
+  const cfg = CPUB.cfg;
+  const def = cfg.exampleDays[d];
+  const wd = cpubExWeekday(d);
+  if (!def || def.rest) {
+    return `<div class="cpub-day rest"><div class="cpub-day-head st"><span class="cpub-day-l"><span class="cpub-day-tx"><b>${esc(wd)} · ${esc(t('plan21.restDay'))}</b><small>${esc(t('plan21.restDay'))}</small></span></span><span class="cpub-prog-c" aria-hidden="true">›</span></div></div>`;
+  }
+  const key = '0:' + d;
+  const open = CPUB.openD.has(key);
+  const groups = cpubExGroups(cfg, def.ex).slice(0, 3).join(' · ');
+  const count = t('rlink.sessEx', { n: def.ex.length });
+  let body = '';
+  if (open) {
+    const cards = def.ex.map(id => {
+      const info = cpubExInfo(cfg, id);
+      return `<figure class="cpub-ex">${info.photo ? `<img src="${esc(info.photo)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="cpub-ex-no">${cpubIco('dumbbell', 22)}</span>`}<figcaption>${esc(info.name)}</figcaption></figure>`;
+    }).join('');
+    body = `<div class="cpub-strip">${cards}</div>
+      ${d === 0 ? `<div class="cpub-goal"><span class="cpub-goal-ic">${cpubIco('target', 20)}</span><span class="cpub-goal-tx"><b>${esc(t('cpub.dayGoal'))}:</b> ${esc(t(cfg.exMetaKey))}</span></div>` : ''}`;
+  }
+  const head = open
+    ? `<span class="cpub-day-l">${cpubIco('dumbbell', 20)}<b>${esc(wd)} · ${esc(t(def.titleKey))}</b></span><span class="cpub-nex">${esc(count)}</span>`
+    : `<span class="cpub-day-l">${cpubIco('dumbbell', 20)}<span class="cpub-day-tx"><b>${esc(wd)} · ${esc(t(def.titleKey))}</b>${groups ? `<small>${esc(groups)} · ${esc(count)}</small>` : ''}</span></span><span class="cpub-prog-c" aria-hidden="true">›</span>`;
+  return `<div class="cpub-day">
+    <button type="button" class="cpub-day-head" data-cpubd="${key}" aria-expanded="${open ? 'true' : 'false'}">${head}</button>
+    ${open ? body : ''}
+  </div>`;
+}
+function cpubRealWeekHTML(w) {
+  const cfg = CPUB.cfg;
+  const plan = CPUB.plan;
+  const days = Array.isArray(plan.days) ? plan.days : [];
+  const open = CPUB.openW.has(w);
+  let body = '';
+  if (open) {
+    let rows = '';
+    for (let d = 0; d < 7; d++) {
+      const gIx = w * 7 + d;
+      const day = days[gIx];
+      if (!day) continue;
+      const iso = plan.startsAt ? planISOAddDays(plan.startsAt, gIx) : '';
+      rows += cpubRealDayHTML(day, w, d, iso);
+    }
+    body = `<div class="cpub-week-body">${rows}</div>`;
+  }
+  return `<section class="cpub-week${open ? ' open' : ''}">
+    <button type="button" class="cpub-week-head" data-cpubw="${w}" aria-expanded="${open ? 'true' : 'false'}"><span class="cpub-week-l">${cpubIco(cfg.wIcons[w % cfg.wIcons.length], 22)}<b>${esc(t('plan21.weekN', { n: w + 1 }))}</b></span><span class="cpub-chev${open ? ' up' : ''}">${cpubIco('chev', 20)}</span></button>
+    ${body}
+  </section>`;
+}
+function cpubRealDayHTML(day, w, d, iso) {
+  const wd = iso ? cpubWeekday(iso) : '';
+  if (day.freeDay) {
+    return `<div class="cpub-day rest"><div class="cpub-day-head st"><span class="cpub-day-l">${cpubIco('moon', 20)}<b>${esc(wd)} · ${esc(day.label || t('plan21.restDay'))}</b></span><span class="cpub-rest">${esc(t('plan21.restDay'))}</span></div></div>`;
+  }
+  const key = w + ':' + d;
+  const open = CPUB.openD.has(key);
+  const exs = Array.isArray(day.exercises) ? day.exercises : [];
+  const groups = r21DayGroups(day).slice(0, 3).join(' · ');
+  let body = '';
+  if (open) {
+    const cards = exs.map(ex => {
+      const e = (typeof LIB_BY_ID !== 'undefined' && LIB_BY_ID && LIB_BY_ID[ex.exerciseId]) || null;
+      const name = ex.name || (e ? libNameOf(e) : String(ex.exerciseId || ''));
+      const photo = ex.photoUrl || (e && e.foto_url) || '';
+      return `<figure class="cpub-ex">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="cpub-ex-no">${cpubIco('dumbbell', 22)}</span>`}<figcaption>${esc(name)}</figcaption></figure>`;
+    }).join('');
+    const cr = day.cardioReq || null;
+    const cardio = cr ? [Number(cr.warm) > 0 ? t('cpub.cardioWarm', { n: Number(cr.warm) }) : '', Number(cr.close) > 0 ? t('cpub.cardioClose', { n: Number(cr.close) }) : ''].filter(Boolean).join(' · ') : '';
+    body = `<div class="cpub-strip">${cards}</div>
+      ${day.healthShort ? plan21HealthShortHTML(day) : ''}
+      ${cardio ? `<div class="cpub-goal"><span class="cpub-goal-ic">${cpubIco('pulse', 20)}</span><span class="cpub-goal-tx">${esc(cardio)}</span></div>` : ''}`;
+  }
+  return `<div class="cpub-day">
+    <button type="button" class="cpub-day-head" data-cpubd="${key}" aria-expanded="${open ? 'true' : 'false'}"><span class="cpub-day-l">${cpubIco('dumbbell', 20)}<span class="cpub-day-tx"><b>${esc(wd)}${day.label ? ' · ' + esc(day.label) : ''}</b>${groups ? `<small>${esc(groups)}</small>` : ''}</span></span><span class="cpub-nex">${esc(t('rlink.sessEx', { n: exs.length }))}</span></button>
+    ${open ? body : ''}
+  </div>`;
+}
+function cpubWire() {
+  const b = $('cpub-body'); if (!b) return;
+  const x = b.querySelector('#cpub-x'); if (x) x.onclick = () => cpubClose();
+  const li = b.querySelector('#cpub-login'); if (li) li.onclick = () => { cpubClose(); const tb = $('tab-login'); if (tb) { try { tb.click(); } catch {} } };
+  const gp = b.querySelector('#cpub-goprog'); if (gp) gp.onclick = () => { const fl = $('cpub-float'); if (fl) CPUB.coverY = fl.scrollTop; CPUB.view = 'program'; cpubPaint(); if (fl) fl.scrollTop = 0; };
+  const bk = b.querySelector('#cpub-back'); if (bk) bk.onclick = () => { CPUB.view = 'cover'; cpubPaint(); };
+  const j1 = b.querySelector('#cpub-join'); if (j1) j1.onclick = () => cpubJoin();
+  const j2 = b.querySelector('#cpub-join2'); if (j2) j2.onclick = () => { if (CPUB.mode === 'real') cpubPlanGo(); else cpubJoin(); };
+  b.querySelectorAll('[data-cpubw]').forEach(el => { el.onclick = () => { const w = Number(el.dataset.cpubw); if (CPUB.openW.has(w)) CPUB.openW.delete(w); else CPUB.openW = new Set([w]); CPUB.keepY = true; cpubPaint(); }; });
+  b.querySelectorAll('[data-cpubd]').forEach(el => { el.onclick = () => { const k = el.dataset.cpubd; if (CPUB.openD.has(k)) CPUB.openD.delete(k); else CPUB.openD = new Set([k]); CPUB.keepY = true; cpubPaint(); }; });
+}
+async function cpubJoin() {
+  if (!CPUB) return;
+  const cfg = CPUB.cfg;
+  const u = auth.currentUser;
+  if (u && CPUB.st && CPUB.st.plan) {
+    /* Ya participa: la acción principal enseña SU programa real. */
+    const fl = $('cpub-float'); if (fl) CPUB.coverY = fl.scrollTop;
+    CPUB.view = 'program'; cpubPaint(); if (fl) fl.scrollTop = 0;
+    return;
+  }
+  const de = CPUB.de || '';
+  if (u) {
+    /* Con sesión: el carrusel interno conserva sus datos y solo
+       pide lo que le falte (e724StepsInterno). */
+    const r = e684RetoOf(cfg.id);
+    cpubClose();
+    if (r) { try { await e724OpenInternal(r.chalKey, cfg.id); } catch {} }
+    return;
+  }
+  /* Sin sesión: el carrusel del reto, saltando su paso de
+     portada genérico — esta portada lo sustituye. El enlace
+     guardado (rf-link-reto) NO se consume aquí: si la persona
+     entra con su cuenta a mitad del recorrido, retoLinkApply
+     resuelve la atribución como siempre. */
+  cpubClose();
+  try {
+    await e724OpenReto(cfg.id, { de });
+    if (typeof E724 !== 'undefined' && E724 && e724Step() === 'portada') { try { await e724Next(); } catch {} }
+  } catch {}
+}
+function cpubPlanGo() {
+  const st = CPUB && CPUB.st; if (!st) return;
+  const cfg = CPUB.cfg;
+  cpubClose();
+  if (st.state === 'active') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
+  else { try { cfg.openInternalScreen(); } catch {} }
+}
+
 /* ── LA PANTALLA DE PROGRESIÓN 22 (#p22-float): una sola
    pantalla propia con «Volver» fijo (la regla de navegación
    de la casa) y tres pinturas: la evaluación de transición,
@@ -62497,7 +62874,7 @@ function gfDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('gf.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="gfopen">${esc(t('gf.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('gluteo') : '';
-  return `<div class="chal-item chal-gf"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('gluteo'))} · ${esc(t('gf.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gf.accessPaid') : t('gf.accessFree'))}</p>${inner}${cprogBtnHTML('gluteo')}${achOwnSectionHTML(achCfgOf('gluteo'))}${share}</div>`;
+  return `<div class="chal-item chal-gf"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('gluteo'))} · ${esc(t('gf.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gf.accessPaid') : t('gf.accessFree'))}</p>${inner}${cprogBtnHTML('gluteo')}<div class="chal-actions"><button type="button" class="btn-ghost" data-chal-act="gfpub">${esc(t('cpub.coverBtn'))}</button></div>${achOwnSectionHTML(achCfgOf('gluteo'))}${share}</div>`;
 }
 /* ── LA PANTALLA DE GLÚTEO FUERTE (#gf-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
@@ -64904,6 +65281,11 @@ function retoCoverMaybeShow() {
      genérica del carrusel. El enlace guardado no se consume —
      la atribución se conserva durante todo el recorrido. */
   if (lk.id === 'prog22') { p22pubOpen({ de: lk.de || '' }); if (lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && P22PUB && !P22PUB.de) { P22PUB.de = uid; loadTrainerDirectory().then(() => { if (P22PUB) p22pubPaint(); }).catch(() => {}); } }); } catch {} } return; }
+  /* PAQUETE 759: Glúteo Fuerte tiene su portada pública
+     (pintor genérico cpub): SOLO este reto se desvía aquí;
+     el resto sigue al carrusel E724 de siempre. El alias se
+     resuelve como en prog22, SIN consumir el enlace guardado. */
+  if (lk.id === 'gluteo') { cpubOpen('gluteo', { de: lk.de || '' }); if (lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && CPUB && CPUB.cfg.id === 'gluteo' && !CPUB.de) { CPUB.de = uid; loadTrainerDirectory().then(() => { if (CPUB) cpubPaint(); }).catch(() => {}); } }); } catch {} } return; }
   /* PAQUETE 724: la portada del reto pasa al carrusel
      rediseñado (la cuenta nace DENTRO del reto). */
   e724OpenReto(lk.id, { de: lk.de || '' });
@@ -64925,6 +65307,11 @@ async function retoLinkApply() {
      participa, «Ver mi plan»); la inscripción sigue en el
      carrusel desde el botón de la portada. */
   if (lk.id === 'prog22') { p22pubOpen({ de: lk.de || '' }); return; }
+  /* PAQUETE 759: con sesión, Glúteo Fuerte también abre su
+     portada pública (pintor genérico), antes del manejo
+     genérico de E684: si ya participa, la portada nace en
+     modo real con «Ver mi plan». */
+  if (lk.id === 'gluteo') { cpubOpen('gluteo', { de: lk.de || '' }); return; }
   /* PAQUETE 684 (§2.1/§4.4): con la sesión abierta la app DETECTA
      a la persona — sin portada de venta ni pregunta — y entra al
      chequeo fresco del reto en el carrusel único (cualquier reto). */
@@ -94547,6 +94934,9 @@ function chalActDispatch(el) {
   /* PAQUETE 757: «Ver la portada» de la tarjeta del reto abre la
      portada pública de Progresión 22 (la misma del enlace). */
   else if (act === 'p22pub') { p22pubOpen({}); }
+  /* PAQUETE 759: «Ver la portada» de la tarjeta de Glúteo
+     Fuerte abre su portada pública del pintor genérico. */
+  else if (act === 'gfpub') { cpubOpen('gluteo', {}); }
   else if (act === 'leave') chalLeave(id);
   else if (act === 'abandon') chalAbandon(id);
   else if (act === 'delcreated') chalDeleteCreated(id);
