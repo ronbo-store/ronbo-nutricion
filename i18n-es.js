@@ -2834,6 +2834,7 @@ export default {
   'train.freeDay.assignedNote': 'Día de descanso asignado en tu plan.',
   'train.freeDay.activate': 'Activar día',
   'train.freeDay.activateNote': 'Al activarlo, el editor de ese día se abre ya como día de rutina: planifica su entrenamiento y guarda el plan.',
+  'plan.warmAdd': '+ Calentamiento',
   'train.today.wantTitleDay': '¿Quieres entrenar este día?',
   'train.f.dayType': 'Tipo de día', 'train.f.dayRoutine': 'Rutina', 'train.f.dayFree': 'Día libre',
   'train.f.dayFreeNote': 'Descanso asignado: este día no lleva ejercicios.',
