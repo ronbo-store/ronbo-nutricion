@@ -11,6 +11,7 @@
 export default {
   'app.title': 'RONBO.FIT · Privado',
   'auth.subtitle': 'Come bien. Entrena fuerte. Vive el presente.',
+  'auth.greet': '¡Qué bueno verte!',
   'wiz.title': 'Arranque rápido',
   'wiz.openBtn': 'Modo guiado',
   'wiz.stepOf': 'Paso {n} de {total}',
@@ -91,6 +92,7 @@ export default {
   'form.fullname': 'Nombre y apellido',
   'form.fullnamePh': 'Ej. María García',
   'form.emailLong': 'Correo electrónico',
+  'form.emailPh': 'tu@correo.com',
   'form.phone': 'Número de teléfono',
   'form.phonePh': 'Ej. +1 901 555 1234',
   'form.gender': 'Sexo / Género',
