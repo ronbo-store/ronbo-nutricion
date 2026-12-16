@@ -3302,7 +3302,8 @@ const PROF595 = {
   nutriedit: { float: 'prof595-nutriedit-float', title: 'prof595-nutriedit-title', body: 'prof595-nutriedit-body', block: 'nutri-editprof-zone', store: 'prof595-store-nutriedit', titleFn: () => t('nutri.pro.editProfile') },
   dossier:   { float: 'prof595-dossier-float',   title: 'prof595-dossier-title',   body: 'prof595-dossier-body',   block: 'dossier-editor-box',  store: 'prof595-store-dossier',   titleFn: () => t('prof595.dossier') },
   pwa:       { float: 'prof595-pwa-float',       title: 'prof595-pwa-title',       body: 'prof595-pwa-body',       block: 'pwa595-block',        store: 'pwa595-store',            titleFn: () => t('pwa.rowLabel') },
-  geo:       { float: 'prof595-geo-float',       title: 'prof595-geo-title',       body: 'prof595-geo-body',       block: 'mkd-geo-box',         store: 'prof595-store-geo',       titleFn: () => t('mkd.whereTitle') }
+  geo:       { float: 'prof595-geo-float',       title: 'prof595-geo-title',       body: 'prof595-geo-body',       block: 'mkd-geo-box',         store: 'prof595-store-geo',       titleFn: () => t('mkd.whereTitle') },
+  midia:     { float: 'prof595-midia-float',     title: 'prof595-midia-title',     body: 'prof595-midia-body',     block: 'midia-box',           store: 'prof595-store-midia',     titleFn: () => '🌙 ' + t('midia.title') }
 };
 function prof595Open(which) {
   const c = PROF595[which]; if (!c) return;
@@ -3346,6 +3347,10 @@ function prof595DoorsSync() {
      superficie de Mi perfil (decisión 1: el perfil lleva
      ciudad y país); su dato sale de la casa propia (MKD_GEO). */
   h += door('geo', '📍 ' + t('mkd.whereTitle'), mkdDoorSub());
+  /* PAQUETE 772: la puerta «Mi día» vive siempre en la superficie
+     de Mi perfil, como la de «Dónde vivo»; su dato es la hora de
+     cierre elegida (midiaDoorSub). */
+  h += door('midia', '🌙 ' + t('midia.title'), midiaDoorSub());
   const pb = $('purpose-profile-box');
   if (pb && pb.innerHTML.trim()) {
     const kind = rolPathKind(u);
@@ -6542,6 +6547,90 @@ function shortDate(iso) {
 function todayISO() {
   const t = new Date();
   return t.getFullYear() + '-' + String(t.getMonth()+1).padStart(2,'0') + '-' + String(t.getDate()).padStart(2,'0');
+}
+/* ============ PAQUETE 772 · «MI DÍA» — la hora a la que cierra
+   el día de la persona (diseño aprobado por Ronald 2026-12-07,
+   MI-DIA-PERSONAL.md; orden «para ya» del 2026-12-16) ============
+   El ajuste vive en nutrition_progress/{uid}_midia (kind 'midia'),
+   la vía de la casa para el estado propio SIN tocar el match
+   `users` ni el match `preferences` (ambos con formas cerradas):
+   delta de reglas CERO. Sin documento — o con cierre 00:00 — la
+   app se comporta EXACTAMENTE como siempre (día calendario).
+   Con un cierre elegido (p. ej. 04:00), el instante actual menos
+   esos minutos da la clave del día de VIGILIA: lo registrado antes
+   del cierre cuenta en el día anterior. La frontera manda SOLO en
+   el dominio de la comida: el ancla del selector de días de
+   Comida, los guardados de comida y agua, los totales y las metas
+   de Inicio, la racha, la adherencia del plan y el corte de los
+   recordatorios propios. El entrenamiento conserva el día
+   calendario (todayISO no se toca: sus usos quedan intactos).
+   Lo ya registrado NO se mueve: la regla vale al registrar. */
+let MIDIA_MIN = 0;
+let MIDIA_SET = false;
+function midiaSanitize(v) { const n = Math.round(Number(v)); return (isFinite(n) && n >= 0 && n < 1440) ? n : 0; }
+function miDiaISO(d) {
+  const t0 = d ? new Date(d.getTime()) : new Date();
+  if (MIDIA_MIN > 0) t0.setMinutes(t0.getMinutes() - MIDIA_MIN);
+  return t0.getFullYear() + '-' + String(t0.getMonth() + 1).padStart(2, '0') + '-' + String(t0.getDate()).padStart(2, '0');
+}
+function miDiaHM() { return pendFmtHM(MIDIA_MIN); }
+function midiaDoorSub() { return MIDIA_MIN > 0 ? t('midia.doorAt', { time: miDiaHM() }) : t('midia.doorMidnight'); }
+async function loadMyMidia() {
+  if (!auth.currentUser) return;
+  try {
+    const s = await getDoc(doc(db, 'nutrition_progress', auth.currentUser.uid + '_midia'));
+    if (s.exists()) { MIDIA_MIN = midiaSanitize(s.data().closeMin); MIDIA_SET = true; }
+  } catch {}
+  renderMidiaPanel();
+  try { prof595DoorsSync(); } catch {}
+}
+function renderMidiaPanel() {
+  const box = $('midia-box'); if (!box) return;
+  const cur = MIDIA_MIN;
+  const opt = (val, lk) => `<label class="fa-opt2"><input type="radio" name="midia-close" value="${val}"${cur === val ? ' checked' : ''}> <span>${esc(t(lk))}</span></label>`;
+  const isCustom = cur !== 0 && cur !== 120 && cur !== 240;
+  box.innerHTML = `
+    <p class="progress-hint">${esc(t('midia.sub'))}</p>
+    <p>${esc(t('midia.intro'))}</p>
+    <div class="units-group"><span class="units-glabel">${esc(t('midia.title'))}</span>
+      ${opt(0, 'midia.opt0')}${opt(120, 'midia.opt2')}${opt(240, 'midia.opt4')}
+      <label class="fa-opt2"><input type="radio" name="midia-close" value="custom"${isCustom ? ' checked' : ''}> <span>${esc(t('midia.optCustom'))}</span></label>
+      <input type="time" id="midia-custom" value="${esc(pendFmtHM(isCustom ? cur : 120))}"${isCustom ? '' : ' disabled'}>
+    </div>
+    <p class="progress-hint">${esc(t('midia.closes', { time: pendFmtHM(cur) }))}</p>
+    ${cur > 0 ? `<div class="midia-tip"><p><b>${esc(t('midia.tipTitle'))}</b></p><p>${esc(t('midia.tip'))}</p></div>` : ''}
+    <div class="midia-why"><p><b>${esc(t('midia.whyTitle'))}</b></p><p class="progress-hint">${esc(t('midia.why'))}</p></div>`;
+  box.querySelectorAll('input[name="midia-close"]').forEach(r => { r.onchange = () => {
+    if (r.value === 'custom') { const inp = $('midia-custom'); if (inp) { inp.disabled = false; inp.focus(); } return; }
+    saveMyMidia(Number(r.value));
+  }; });
+  const inp = $('midia-custom');
+  if (inp) inp.onchange = () => { if (inp.value) saveMyMidia(pendParseHM(inp.value)); };
+}
+async function saveMyMidia(mins) {
+  const uid = auth.currentUser && auth.currentUser.uid; if (!uid) return;
+  const clean = midiaSanitize(mins);
+  try {
+    await setDoc(doc(db, 'nutrition_progress', uid + '_midia'), { kind: 'midia', uid, ownerUid: uid, closeMin: clean, updatedAt: serverTimestamp() }, { merge: true });
+  } catch (e) { failToast(e); renderMidiaPanel(); return; }
+  MIDIA_MIN = clean; MIDIA_SET = true;
+  /* Lo visible se actualiza EN EL SITIO, con el guardado ya
+     confirmado: el aviso, el panel, la puerta y el selector de
+     Comida (su «hoy» pasa a ser el día de vigilia). */
+  toast(t('midia.saved', { time: pendFmtHM(clean) }));
+  renderMidiaPanel();
+  try { prof595DoorsSync(); } catch {}
+  try { buildDateSelector(); } catch {}
+  try { renderPendings(); } catch {}
+  /* Y los recordatorios siguen la MISMA frontera: si la persona
+     ya tiene su configuración de pendientes, su corte pasa a ser
+     el de «Mi día» (merge sobre su propio documento, la escritura
+     del módulo) y la copia en memoria se actualiza al momento. */
+  try {
+    if (typeof PEND_CFG !== 'undefined' && PEND_CFG) PEND_CFG = Object.assign({}, PEND_CFG, { cutoff: miDiaHM() });
+    const cs = await getDoc(pendCfgRef());
+    if (cs.exists()) await setDoc(pendCfgRef(), { cutoff: miDiaHM(), updatedAt: serverTimestamp() }, { merge: true });
+  } catch {}
 }
 
 function ageOn(dobISO, onISO) {
@@ -23783,7 +23872,7 @@ function gmiDayData() {
   try {
     if (typeof UDATA === 'undefined' || !UDATA || !UDATA.goalsProvenance) return null;
     const gv = (typeof GM_VIEW !== 'undefined' && GM_VIEW) ? GM_VIEW : { date: null, goals: null };
-    const iso = gv.date || (typeof todayISO === 'function' ? todayISO() : null);
+    const iso = gv.date || (typeof miDiaISO === 'function' ? miDiaISO() : null);
     if (!iso) return null;
     const view = (gv.date === iso && gv.goals) ? gv : goalsDayGoalsFor(iso);
     const goals = view.goals || {};
@@ -23849,7 +23938,7 @@ function gmiFiberBarHTML(d) {
   const part = st.withFiber < st.meals ? ` ${t('glance.fibPart', { n: st.withFiber, m: st.meals })}` : '';
   return `<div class="gmi-bar"><div class="gmi-bar-top">${head}<span class="gmi-bar-nums">${fmt(st.grams)} / ${fmt(goal)} g${part}</span><span class="gmi-bar-pct" style="color:#92400E">${pct}%</span></div><div class="gmi-bar-track"><div class="gmi-bar-fill" style="width:${w}%;background:#92400E"></div></div></div>`;
 }
-function gmiIsToday(iso) { return iso === (typeof todayISO === 'function' ? todayISO() : ''); }
+function gmiIsToday(iso) { return iso === (typeof miDiaISO === 'function' ? miDiaISO() : ''); }
 function gmiTitleFor(iso) { return gmiIsToday(iso) ? t('gmi.title') : t('gmi.titleDate', { date: dateName(iso) }); }
 /* Piezas compartidas cabecera/ventana (ajuste 2026-10-27): la
    ventana las pinta con div/p — su salida queda byte a byte como
@@ -23949,7 +24038,7 @@ function fusedStreakChip(streak) {
    de hoy, totales y metas se SUSTITUYEN por los del motor del día
    (gmiDayData) — las mismas cifras que pinta la cabecera. */
 function fusedTodayData(gmiD) {
-  const today = todayISO();
+  const today = miDiaISO();
   const goalFnBase = key => (key === 'carb' || key === 'gras') && typeof goalOfDay === 'function' ? goalOfDay(key, today) : goalOf(key);
   /* AUTH-533: sin metas fundadas (sin gmiD), el vistazo mide
      también contra el presupuesto: su goalFn de kcal suma el
@@ -24577,7 +24666,7 @@ let FUSED_WATER = { date: '', ml: 0 };
 async function fusedWaterPaint() {
   const lab = $('dg-water-ml'); if (!lab) return;
   const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
-  const today = todayISO();
+  const today = miDiaISO();
   if (FUSED_WATER.date === today) lab.textContent = FUSED_WATER.ml + ' ml';
   try {
     const ws = await getDoc(doc(db, 'nutrition_water', me + '_' + today));
@@ -24601,17 +24690,17 @@ async function fusedWaterPaint() {
 async function waterAddToday(addMl) {
   const uid = auth.currentUser && auth.currentUser.uid; if (!uid) return null;
   try {
-    const ref = doc(db, 'nutrition_water', uid + '_' + todayISO());
+    const ref = doc(db, 'nutrition_water', uid + '_' + miDiaISO());
     /* F-29: suma ATÓMICA — la lectura y la escritura viven dentro
        de una transacción de Firestore; dos toques casi simultáneos
        (dos superficies o dos dispositivos) ya no se pisan. */
     const total = await runTransaction(db, async tx => {
       const cur = await tx.get(ref);
       const t2 = (cur.exists() ? (Number(cur.data().ml) || 0) : 0) + addMl;
-      tx.set(ref, { studentUid: uid, date: todayISO(), ml: t2, byUid: uid, byRole: 'alumno', updatedAt: serverTimestamp() }, { merge: true });
+      tx.set(ref, { studentUid: uid, date: miDiaISO(), ml: t2, byUid: uid, byRole: 'alumno', updatedAt: serverTimestamp() }, { merge: true });
       return t2;
     });
-    FUSED_WATER = { date: todayISO(), ml: total };
+    FUSED_WATER = { date: miDiaISO(), ml: total };
     const lab = $('dg-water-ml'); if (lab) lab.textContent = total + ' ml';
     const lab2 = $('nutri-water-ml'); if (lab2) lab2.textContent = total + ' ml';
     return total;
@@ -25878,6 +25967,7 @@ async function loadAll() {
   const healthP = ucWith('otros', loadMyHealth()).catch(() => {});
   const energyP = ucWith('otros', loadMyEnergy()).catch(() => {});
   const unitsP = ucWith('otros', loadMyUnits()).catch(() => {});
+  const midiaP = ucWith('otros', loadMyMidia()).catch(() => {});
   /* P6 «ARRANQUE POR VISTAS» (auditoría de repintado, clases C2/C6):
      loadAdmin() y loadClients() SALEN del arranque. Son las dos
      cargas de personas: leen la colección users (dos veces entre
@@ -25895,7 +25985,7 @@ async function loadAll() {
      estado «aún no cargado» (guardan o degradan, como hoy toleran
      la carrera de este mismo arranque en paralelo). */
   ucWith('otros', loadPropClient());
-  await Promise.all([mealsP, weightsP]);
+  await Promise.all([mealsP, weightsP, midiaP]);
   buildDateSelector();
   renderWeight();
   /* 737 (A3): Inicio ya pintó lo suyo — la espera de la entrada
@@ -25957,7 +26047,7 @@ function buildDateSelector(keep) {
   const sel = $('dateSel');
   sel.innerHTML = '';
   const dates = Object.keys(MEALS).sort().reverse();
-  const hoy = todayISO();
+  const hoy = miDiaISO();
   {
     const o = document.createElement('option');
     o.value = hoy; o.textContent = dateName(hoy) + t('date.today');
@@ -28542,7 +28632,7 @@ function aiDraftSync() {
       if (k) {
         const st = aiState;
         const d = { v: 1, uid: auth.currentUser.uid, savedAt: Date.now(),
-          date: ($('dateSel') && $('dateSel').value) || todayISO(),
+          date: ($('dateSel') && $('dateSel').value) || miDiaISO(),
           mode: st.mode, step: st.step === 'warn' ? 'draft' : st.step,
           r1: st.r1, answers: st.answers || {}, other: st.other || {}, foods: st.foods,
           r2: st.r2 || null, meal: st.meal, metrics: st.metrics || null,
@@ -28758,7 +28848,7 @@ function pendAiConserve(state, e) {
   const kind = pendAiErrKind(e);
   if (!kind || !state || !pendUid()) return false;
   const item = { kind: 'ai', key: state.saveId, mode: state.mode, meal: state.meal,
-    date: ($('dateSel') && $('dateSel').value) || todayISO(), atMs: Date.now(), lang: LANG };
+    date: ($('dateSel') && $('dateSel').value) || miDiaISO(), atMs: Date.now(), lang: LANG };
   if (kind === 'cap') item.capDay = todayISO();
   if (state.mode === 'photo') {
     item.photos = (state.photos && state.photos.length) ? state.photos.slice() : (state.dataUrl ? [state.dataUrl] : []);
@@ -28791,7 +28881,7 @@ function pendAiConserve(state, e) {
 function pendMealConserve(docs, meal, label) {
   if (!pendUid() || !docs || !docs.length) return false;
   const item = { kind: 'meal', key: docs[0].id, docs, meal: meal || '', label: label || '',
-    date: (docs[0].data && docs[0].data.date) || todayISO(), atMs: Date.now() };
+    date: (docs[0].data && docs[0].data.date) || miDiaISO(), atMs: Date.now() };
   if (!pendAdd(item)) return false;
   pendPaintAll();
   return true;
@@ -28803,7 +28893,7 @@ function pendWaterConserve(addMl) {
   const uid = pendUid(); if (!uid) return;
   const atMs = Date.now();
   const item = { kind: 'water', key: 'water_' + uid + '_' + atMs.toString(36) + '_' + Math.random().toString(36).slice(2, 7),
-    ml: addMl, date: todayISO(), atMs };
+    ml: addMl, date: miDiaISO(), atMs };
   if (pendAdd(item)) pendPaintAll();
 }
 /* Conserva el pesaje propio cuya escritura acaba de fallar (el
@@ -28970,7 +29060,7 @@ async function pendFlush(onlyKey) {
     }
   } finally { pendFlushing = false; }
   pendPaintAll();
-  if (changed) { try { await loadAllKeepDate(($('dateSel') && $('dateSel').value) || todayISO()); } catch {} pendPaintAll(); }
+  if (changed) { try { await loadAllKeepDate(($('dateSel') && $('dateSel').value) || miDiaISO()); } catch {} pendPaintAll(); }
   if (onlyKey) {
     if (uploaded) toast(t('pendUp.uploadedOne', { when: lastWhen }));
     else {
@@ -29047,7 +29137,7 @@ function pendNoticeSync() {
 }
 function pendPaintAll() {
   try { pendNoticeSync(); } catch {}
-  try { pendDiarySync(($('dateSel') && $('dateSel').value) || todayISO()); } catch {}
+  try { pendDiarySync(($('dateSel') && $('dateSel').value) || miDiaISO()); } catch {}
 }
 /* «Revisarla»: el servicio no reconoció la comida al reintentar — el
    pendiente se carga en el panel vivo con SU MISMA clave (si la
@@ -30177,7 +30267,7 @@ function aiContinueManual() {
   /* Esta salida rellena nombre y cantidad SIN par de métricas: ninguna
      densidad de un episodio anterior puede sobrevivirle (2026-10-30). */
   mealScaleClear();
-  $('m-date').value = $('dateSel').value || todayISO();
+  $('m-date').value = $('dateSel').value || miDiaISO();
   if (foods.length) {
     /* Misma fuente única de nombre y cantidad que el resultado. */
     $('m-food').value = aiSuggestedName();
@@ -30785,7 +30875,7 @@ function scanPrefill(d) {
   const form = $('form-meal'); if (form) form.reset();
   mealSplit = null;
   const prev = $('m-photo-preview'); if (prev) { prev.style.display = 'none'; prev.src = ''; }
-  $('m-date').value = ($('dateSel') && $('dateSel').value) || todayISO();
+  $('m-date').value = ($('dateSel') && $('dateSel').value) || miDiaISO();
   $('m-meal').value = aiDefaultMeal();
   $('m-food').value = d.name || '';
   $('m-qty').value = pair.qtyText;
@@ -31033,7 +31123,7 @@ function recipeUseDraft(r) {
   const form = $('form-meal'); if (form) form.reset();
   mealSplit = null;
   const prev = $('m-photo-preview'); if (prev) { prev.style.display = 'none'; prev.src = ''; }
-  $('m-date').value = ($('dateSel') && $('dateSel').value) || todayISO();
+  $('m-date').value = ($('dateSel') && $('dateSel').value) || miDiaISO();
   $('m-meal').value = aiDefaultMeal();
   const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
   const title = (r.title && (r.title[L] || r.title.es || r.title.en)) || '';
@@ -32230,7 +32320,7 @@ function asstEnsureData() {
    ayudante dirá que no lo tiene, jamás lo inventa). El Worker lo
    vuelve a validar campo a campo antes de entrar al prompt. */
 function asstContextBuild() {
-  const today = todayISO();
+  const today = miDiaISO();
   const ctx = { date: today };
   try {
     const det = goalsDayGoalsFor(today);
@@ -33210,7 +33300,7 @@ function aiUseDraft(r1, r2) {
     const mealSel = (typeof aiState !== 'undefined' && aiState && aiState.meal) || null;
     const mvals = (typeof aiState !== 'undefined' && aiState && aiState.metrics) || {};
     const mval = k => (mvals[k] != null && mvals[k] !== '') ? Math.round(num(mvals[k])) : Math.round(tot[k] || 0);
-    set('m-date', ($('dateSel') && $('dateSel').value) || todayISO());
+    set('m-date', ($('dateSel') && $('dateSel').value) || miDiaISO());
     if (mealSel) set('m-meal', mealSel);
     /* FUENTE ÚNICA: el formulario recibe el nombre y la cantidad TAL
        COMO se vieron y editaron en el resultado (aiRecordName /
@@ -33315,7 +33405,7 @@ async function aiSaveDirect() {
   const val = k => Math.max(0, num((m[k] != null && m[k] !== '') ? m[k] : (tot[k] || 0)));
   const data = {
     ownerUid: auth.currentUser.uid,
-    date: ($('dateSel') && $('dateSel').value) || todayISO(),
+    date: ($('dateSel') && $('dateSel').value) || miDiaISO(),
     meal: aiState.meal || aiDefaultMeal(),
     /* FUENTE ÚNICA: el nombre y la cantidad son los del panel de
        resultado (vistos y editables allí), no una derivación oculta. */
@@ -78422,7 +78512,7 @@ function glanceRingSVG(c) {
   </svg>`;
 }
 function glanceOpenFood(mealName) {
-  const today = todayISO();
+  const today = miDiaISO();
   const sel = $('dateSel');
   if (sel && [...sel.options].some(o => o.value === today)) sel.value = today;
   try { render(today); } catch {}
@@ -83119,7 +83209,7 @@ function mealManualOpen() {
   mealSplit = null;
   const prev = $('m-photo-preview');
   if (prev) { prev.style.display = 'none'; prev.src = ''; }
-  $('m-date').value = ($('dateSel') && $('dateSel').value) || todayISO();
+  $('m-date').value = ($('dateSel') && $('dateSel').value) || miDiaISO();
   $('m-meal').value = aiDefaultMeal();
   /* Espejo de borrador (REC-D D3): la vía manual ARMA el espejo —
      si ya había un borrador sin guardar, el formulario lo restaura
@@ -83339,7 +83429,7 @@ function openRepeatMeal(rec, viewDate) {
   mealSplit = null;
   const prev = $('m-photo-preview');
   if (prev) { prev.style.display = 'none'; prev.src = ''; }
-  $('m-date').value = viewDate || ($('dateSel') && $('dateSel').value) || todayISO();
+  $('m-date').value = viewDate || ($('dateSel') && $('dateSel').value) || miDiaISO();
   const sel = $('m-meal');
   if (sel && [...sel.options].some(o => o.value === rec.meal)) sel.value = rec.meal;
   $('m-food').value = rec.food || '';
@@ -83408,7 +83498,7 @@ function openEditMeal(rec, viewDate) {
     if (rec.photoURL) { prev.src = rec.photoURL; prev.style.display = 'block'; }
     else { prev.removeAttribute('src'); prev.style.display = 'none'; }
   }
-  $('m-date').value = viewDate || ($('dateSel') && $('dateSel').value) || todayISO();
+  $('m-date').value = viewDate || ($('dateSel') && $('dateSel').value) || miDiaISO();
   const sel = $('m-meal'); if (sel && [...sel.options].some(o => o.value === rec.meal)) sel.value = rec.meal;
   $('m-food').value = rec.food || '';
   $('m-qty').value = rec.qty || '';
@@ -84546,6 +84636,10 @@ function pendDaysBetween(a, b) { return Math.round((new Date(b + 'T12:00:00') - 
 /* El día de registro empieza a la hora de corte confirmada por el
    usuario: antes del corte, «hoy» (a efectos de registro) es el día
    que empezó la víspera. */
+/* PAQUETE 772: el corte EFECTIVO de los recordatorios propios:
+   si la persona fijó «Mi día», manda su hora de cierre; si no,
+   el corte de su configuración de pendientes, como siempre. */
+function pendCutoffEff(cfg) { return MIDIA_SET ? miDiaHM() : ((cfg && cfg.cutoff) || '04:00'); }
 function pendRegDay(now, cutoff) {
   const mins = now.getHours() * 60 + now.getMinutes();
   const today = pendISOof(now);
@@ -84585,6 +84679,17 @@ async function loadPendings() {
 async function pendSaveCfg(cfg) {
   await setDoc(pendCfgRef(), Object.assign({ kind: 'pendConfig', uid: auth.currentUser.uid, ownerUid: auth.currentUser.uid, updatedAt: serverTimestamp() }, cfg), { merge: true });
   PEND_CFG = Object.assign(pendDefaults(), cfg);
+  /* PAQUETE 772: si el corte se edita desde Pendientes, «Mi día»
+     sigue al corte — una sola frontera con dos puertas: el espejo
+     deja ambos guardados con el mismo valor. */
+  try {
+    if (cfg && cfg.cutoff && pendParseHM(cfg.cutoff) !== MIDIA_MIN) {
+      MIDIA_MIN = pendParseHM(cfg.cutoff); MIDIA_SET = true;
+      setDoc(doc(db, 'nutrition_progress', auth.currentUser.uid + '_midia'), { kind: 'midia', uid: auth.currentUser.uid, ownerUid: auth.currentUser.uid, closeMin: MIDIA_MIN, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
+      renderMidiaPanel();
+      try { prof595DoorsSync(); } catch {}
+    }
+  } catch {}
   trainAlignRender();
 }
 async function pendMark(id, mark) {
@@ -84609,15 +84714,15 @@ function pendCompute() {
      los campos obligatorios del dossier. */
   try {
     const pit = (typeof dosProfilePendItem === 'function') ? dosProfilePendItem() : null;
-    if (pit) { pit.date = pendRegDay(now, (cfg && cfg.cutoff) || '04:00'); out.items.push(pit); }
+    if (pit) { pit.date = pendRegDay(now, pendCutoffEff(cfg)); out.items.push(pit); }
   } catch {}
   /* Mapa de pendientes por rol: también de PROCEDIMIENTO — mismo
      criterio, antes de la puerta de activación. */
   try {
-    if (typeof rolePendItems === 'function') for (const rit of rolePendItems()) { rit.date = pendRegDay(now, (cfg && cfg.cutoff) || '04:00'); out.items.push(rit); }
+    if (typeof rolePendItems === 'function') for (const rit of rolePendItems()) { rit.date = pendRegDay(now, pendCutoffEff(cfg)); out.items.push(rit); }
   } catch {}
   if (!cfg || !cfg.activated) return out;
-  const regDay = pendRegDay(now, cfg.cutoff);
+  const regDay = pendRegDay(now, pendCutoffEff(cfg));
   out.regDay = regDay;
   const marks = (PEND_STATE && PEND_STATE.marks) || {};
   const winStart = addDaysISO(regDay, -30);
@@ -84649,7 +84754,7 @@ function pendCompute() {
      contador; sus marcas quedan en el estado, sin efecto visible. */
   (cfg.meals || []).filter(m => m && m.on && PEND_MAIN_MEALS.includes(m.name)).forEach(m => {
     for (let d = regDay; d <= regDay; d = addDaysISO(d, 1)) {
-      if (pendMealWhen(d, m.time, cfg.cutoff) > now) continue;
+      if (pendMealWhen(d, m.time, pendCutoffEff(cfg)) > now) continue;
       const it = { id: `meal|${m.name}|${d}`, type: 'meal', meal: m.name, time: m.time, date: d, overdue: d < regDay, age: pendDaysBetween(d, regDay) };
       if ((MEALS[d] || []).some(x => x.meal === m.name)) {
         if (d === regDay) out.traces.push({ kind: 'done', item: it, label: labelOf(it) });
@@ -85218,9 +85323,9 @@ function renderPendings() {
          procedimiento del alumno salen en sus bandas. */
       const preItems = [];
       const pit = (typeof dosProfilePendItem === 'function') ? dosProfilePendItem() : null;
-      if (pit) { pit.date = pendRegDay(new Date(), cfg.cutoff || '04:00'); preItems.push(pit); }
-      if (typeof rolePendItems === 'function') for (const rit of rolePendItems()) { rit.date = pendRegDay(new Date(), cfg.cutoff || '04:00'); preItems.push(rit); }
-      pre += pendItemsGroupedHTML(preItems, pendRegDay(new Date(), cfg.cutoff || '04:00'));
+      if (pit) { pit.date = pendRegDay(new Date(), pendCutoffEff(cfg)); preItems.push(pit); }
+      if (typeof rolePendItems === 'function') for (const rit of rolePendItems()) { rit.date = pendRegDay(new Date(), pendCutoffEff(cfg)); preItems.push(rit); }
+      pre += pendItemsGroupedHTML(preItems, pendRegDay(new Date(), pendCutoffEff(cfg)));
       /* F-17: el número del flotante se pinta siempre que haya
          ítems (los de rol existen sin activar el módulo), no solo
          en la rama activada. */
@@ -85304,7 +85409,7 @@ function pendMealsChecklistHTML(regDay, now) {
   };
   const rowObjs = PEND_MAIN_MEALS.map(name => {
     const logged = (MEALS[regDay] || []).some(x => x.meal === name);
-    if (!logged && pendMealWhen(regDay, timeOf(name), cfg.cutoff) > now) return null;
+    if (!logged && pendMealWhen(regDay, timeOf(name), pendCutoffEff(cfg)) > now) return null;
     const st = logged ? 'done' : 'missed';
     const mark = logged ? '✓' : '✗';
     return { logged, html: `<li class="pend-meal-row pend-meal-${st}"><span class="pend-meal-mark">${mark}</span> ${esc(t('pend.mealName.' + name))}</li>` };
@@ -85779,7 +85884,7 @@ function streakSumWith(valueFn, today) {
   while (n < 3660) { const v = valueFn(d); if (!(v > 0)) break; sum += v; d = addDaysISO(d, -1); n++; }
   return sum;
 }
-function streakWeighted() { return streakSumWith(streakDayValue, todayISO()); }
+function streakWeighted() { return streakSumWith(streakDayValue, miDiaISO()); }
 /* Presentación de la suma: el entero tal cual; con medios, una
    cifra decimal con la coma del idioma (3,5 en español). */
 function streakFmt(v) {
@@ -86003,7 +86108,7 @@ document.addEventListener('click', e => {
 });
 
 function shareDayData() {
-  const iso = todayISO();
+  const iso = miDiaISO();
   const tot = totals(iso);
   /* F-14: el % de la tarjeta «día» va contra las metas del TIPO
      de día (goalsDayGoalsFor, la misma lectura de su hermana
@@ -91204,7 +91309,7 @@ function nutriApplyPlanGoals() {
   if (!g || !g.kcal) return;
   try {
     GOALS = { kcal: g.kcal, prot: g.prot || 0, carb: g.carb || 0, azuc: g.azuc || 0, gras: g.gras || 0 };
-    if (typeof render === 'function' && $('dateSel')) { try { render($('dateSel').value || todayISO()); } catch {} }
+    if (typeof render === 'function' && $('dateSel')) { try { render($('dateSel').value || miDiaISO()); } catch {} }
   } catch {}
 }
 /* Adherencia del día — DERIVADA, nunca tecleada (preámbulo §4):
@@ -91266,8 +91371,8 @@ function nutriGoalsChips(g) {
 function nutriPlanActiveHTML(plan) {
   let h = `<div class="nutri-sub"><b>${esc(t('nutri.planTitle'))}</b> <span class="muted">${esc(plan.startsOn || '')} → ${esc(plan.endsOn || '')}</span></div>`;
   if (plan.goals) { h += nutriGoalsChips(plan.goals); h += `<p class="progress-hint">${esc(t('nutri.planGoalsFrom'))}</p>`; }
-  const mealsToday = (typeof MEALS !== 'undefined' && MEALS[todayISO()]) || [];
-  h += `<p class="myprof-row"><span class="myprof-k">${esc(t('nutri.adherence'))}</span><span class="myprof-v">${nutriAdhChip(nutriAdherenceState(mealsToday, plan.goals, todayISO()))}</span></p>`;
+  const mealsToday = (typeof MEALS !== 'undefined' && MEALS[miDiaISO()]) || [];
+  h += `<p class="myprof-row"><span class="myprof-k">${esc(t('nutri.adherence'))}</span><span class="myprof-v">${nutriAdhChip(nutriAdherenceState(mealsToday, plan.goals, miDiaISO()))}</span></p>`;
   h += `<div class="eval-actions"><button type="button" class="btn-ghost btn-sm" id="nutri-btn-suggest">${esc(t('nutri.suggestGoals'))}</button></div><div id="nutri-suggest-zone"></div>`;
   return h;
 }
@@ -91489,7 +91594,7 @@ async function renderWaterCard() {
   }
   waterFoldSync();
   let waterMl = 0;
-  try { const ws = await getDoc(doc(db, 'nutrition_water', me + '_' + todayISO())); if (ws.exists()) waterMl = Number(ws.data().ml) || 0; } catch {}
+  try { const ws = await getDoc(doc(db, 'nutrition_water', me + '_' + miDiaISO())); if (ws.exists()) waterMl = Number(ws.data().ml) || 0; } catch {}
   const lab = $('nutri-water-ml'); if (lab) lab.textContent = waterMl + ' ml';
   const btn = $('nutri-water-add');
   if (btn && !btn.dataset.wired) {
