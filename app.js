@@ -80025,31 +80025,71 @@ function wtgModel(inp) {
     objective: ['bajar', 'ganar', 'mantener'].includes(inp && inp.objective) ? inp.objective : '',
     fat: num(inp && inp.fat) > 0 ? num(inp.fat) : null };
 }
+/* ════════ PAQUETE 761 — «TU PESO SALUDABLE» (punto 6 de la
+   cadena de 6; maqueta aprobada por Ronald 2026-12-15 10:41 CST)
+   ════════ La tarjeta de la 715 nace PLEGADA EN UNA SOLA LÍNEA
+   (~64 px en vez del muro de ~380 px nacido desplegado): un
+   cabezal-botón con el nombre nuevo, el dato verdadero de la
+   persona (wtg.lineLose / wtg.lineGain / wtg.lineIn, con SU cifra
+   real) y el chevron — el patrón mpw de la casa (aria-expanded,
+   chevron que rota, estado del pliegue en memoria de la sesión:
+   WTG_OPEN). Al tocarla despliega el contenido científico
+   ÍNTEGRO de la 715: el chip con lo que falta o sobra (la frase
+   larga del encabezado, wtg.lose/gain/inRange, queda como
+   fundamento asentado de la 715; el chip porta el mismo dato en
+   corto, como la maqueta), la línea del rango con estatura, peso
+   e IMC, la nota de enfoque cuando aplica, el ritmo seguro, la
+   salvedad del IMC, las fuentes (OMS · CDC) y la recomendación
+   de consultar a su médico o nutricionista. Los estados sin
+   pesajes o sin estatura nacen también plegados: la línea lleva
+   solo el nombre y su nota de siempre queda dentro — nunca se
+   inventa una cifra. El pliegue es del ÚNICO pintor (wtgCardHTML),
+   así que nace igual en sus tres superficies: la vista del propio
+   alumno (Progreso → Medidas), la ficha del alumno (#stu-wtarget)
+   y los resultados del carrusel E724. */
+let WTG_OPEN = false;
+function wtgSetOpen(open) {
+  WTG_OPEN = !!open;
+  document.querySelectorAll('.wtg-card').forEach(c => {
+    const b = c.querySelector('.wtg-body');
+    const h = c.querySelector('.wtg-headbtn');
+    if (b) b.hidden = !WTG_OPEN;
+    if (h) h.setAttribute('aria-expanded', WTG_OPEN ? 'true' : 'false');
+  });
+}
+document.addEventListener('click', e => {
+  const b = e.target && e.target.closest ? e.target.closest('[data-wtg-fold]') : null;
+  if (b) wtgSetOpen(!WTG_OPEN);
+});
+function wtgHeadHTML(line) {
+  return `<button type="button" class="wtg-headbtn" data-wtg-fold aria-expanded="${WTG_OPEN ? 'true' : 'false'}"><span class="wtg-title">${esc(t('wtg.title'))}</span>${line ? `<span class="wtg-delta">${esc(line)}</span>` : ''}<span class="wtg-chev" aria-hidden="true">▾</span></button>`;
+}
+function wtgBodyOpen() { return WTG_OPEN ? '' : ' hidden'; }
 function wtgCardHTML(m) {
   if (!m) return '';
-  const title = `<div class="wtg-title">${esc(t('wtg.title'))}</div>`;
-  if (m.state === 'no-weight') return `<div class="wtg-card">${title}<p class="wtg-note">${esc(t('wtg.noWeight'))}</p></div>`;
-  if (m.state === 'no-height') return `<div class="wtg-card">${title}<p class="wtg-note">${esc(t('wtg.noHeight'))}</p></div>`;
+  if (m.state === 'no-weight') return `<div class="wtg-card">${wtgHeadHTML('')}<div class="wtg-body"${wtgBodyOpen()}><p class="wtg-note">${esc(t('wtg.noWeight'))}</p></div></div>`;
+  if (m.state === 'no-height') return `<div class="wtg-card">${wtgHeadHTML('')}<div class="wtg-body"${wtgBodyOpen()}><p class="wtg-note">${esc(t('wtg.noHeight'))}</p></div></div>`;
   if (m.state !== 'ok') return '';
-  let head;
-  if (m.pos === 'above') head = t('wtg.lose', { x: fmtMass(m.delta) });
-  else if (m.pos === 'below') head = t('wtg.gain', { x: fmtMass(m.delta) });
-  else head = t('wtg.inRange');
+  let line;
+  if (m.pos === 'above') line = t('wtg.lineLose', { x: fmtMass(m.delta) });
+  else if (m.pos === 'below') line = t('wtg.lineGain', { x: fmtMass(m.delta) });
+  else line = t('wtg.lineIn');
+  const chip = line.charAt(0).toUpperCase() + line.slice(1);
   let focus = '';
   if (m.pos === 'in' && m.objective === 'bajar') focus = `<p class="wtg-note">${esc(t('wtg.focusLoseIn', { lo: fmtMass(m.lo) }))}</p>`;
   else if (m.pos === 'in' && m.objective === 'ganar') focus = `<p class="wtg-note">${esc(t('wtg.focusGainIn', { hi: fmtMass(m.hi) }))}</p>`;
   else if (m.pos === 'above' && m.objective === 'ganar') focus = `<p class="wtg-note">${esc(t('wtg.conflictGain'))}</p>`;
   else if (m.pos === 'below' && m.objective === 'bajar') focus = `<p class="wtg-note">${esc(t('wtg.conflictLose'))}</p>`;
   const caveat = m.fat ? t('mr.bmiNoteFatPlain', { f: fmt(m.fat) }) : t('mr.bmiNoteNoFat');
-  return `<div class="wtg-card">${title}
-    <p class="wtg-head">${esc(head)}</p>
+  return `<div class="wtg-card">${wtgHeadHTML(line)}<div class="wtg-body"${wtgBodyOpen()}>
+    <span class="wtg-chip">${esc(chip)}</span>
     <p class="wtg-line">${esc(t('wtg.range', { h: fmtMeasureCm(m.H), lo: fmtMass(m.lo), hi: fmtMass(m.hi), now: fmtMass(m.W), bmi: String(Math.round(m.bmi * 10) / 10) }))}</p>
     ${focus}
     ${m.pace ? `<p class="wtg-note">${esc(t('wtg.pace', { a: m.pace.a, b: m.pace.b }))}</p>` : ''}
     <p class="wtg-note">${esc(caveat)}</p>
     <p class="wtg-src">${esc(t('wtg.src'))}</p>
     <p class="wtg-rec">${esc(t('wtg.rec'))}</p>
-  </div>`;
+  </div></div>`;
 }
 /* La tarjeta del PROPIO alumno: su último pesaje (WEIGHTS, la misma
    memoria de renderWeight), la estatura de SU evaluación
