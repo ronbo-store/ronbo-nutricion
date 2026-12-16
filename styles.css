@@ -10146,3 +10146,39 @@ body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-ale
   #auth-view .auth-hero { padding-top: 34px; }
   #auth-view .auth-hero-ronbo { height: 188px; }
 }
+
+/* ============================================================
+   768 «LA ENTRADA SIN HUMO» — corrección de UN SOLO DEFECTO de
+   la 764 (orden de Ronald, 2026-12-16 08:04 CST, con su captura
+   del iPhone sobre lo vivo: «No me gustan esas cosas blancas
+   que parecen humo arriba y abajo»):
+   (1) LA BANDA DE ABAJO — causa medida: el .dock-scrim de la
+   cáscara (velo fijo de 168px en el color de fondo de la app,
+   #f1f5f9, pensado para difuminar el contenido tras el dock
+   inferior DENTRO de la app) se pintaba también sobre la
+   pantalla de entrada, donde no hay dock: velaba el pie de la
+   tarjeta (los enlaces sociales salían lavados) y dejaba una
+   franja blanco hueso bajo ella. La vista de entrada es opaca
+   (degradado + tarjeta) y pasa a apilarse POR ENCIMA del velo
+   (z-index 40 > 39): los carruseles de registro (45+), la
+   tarjeta de registro (80), los avisos (99), el velo de
+   arranque (4000) y las capas de instalación/actualización
+   quedan por encima, como antes. Al entrar, la vista se
+   oculta (display:none) y el velo vuelve a mandar dentro de
+   la app, intacto.
+   (2) LA BANDA DE ARRIBA — lo que el sistema pinta fuera de
+   la página (barra de estado / rebote del scroll en iOS) toma
+   el color del lienzo del documento, que era el claro
+   #f1f5f9 de la app: por eso el borde superior salía blanco
+   sobre la cabecera oscura. Mientras la entrada es visible,
+   el fondo del documento es el azul profundo del propio
+   degradado de la entrada (#04263f, su primera parada): el
+   degradado queda limpio de borde a borde, arriba y abajo,
+   también durante el scroll en pantallas bajas. Al entrar,
+   la condición deja de cumplirse y el fondo de la app vuelve
+   a ser el de siempre.
+   Todo lo demás queda como la 764 lo dejó.
+   ============================================================ */
+#auth-view.auth-wrap { z-index: 40; }
+html:has(> body > #auth-view:not([style*="display: none"])),
+body:has(> #auth-view:not([style*="display: none"])) { background-color: #04263f; }
