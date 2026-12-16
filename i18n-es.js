@@ -7908,10 +7908,4 @@ export default {
   'rcp763.justifyKcal': 'Llevas {a} de tu meta de {g} kcal. Esta porción aporta {p} kcal: sumarías {s} kcal.',
   'rcp763.change': 'Cambiar receta',
   'rcp763.reviewGo': 'Revisar y registrar',
-  'rcp763.howMuch': '¿Cuánto comiste?',
-  'rcp763.addFood': '+ Añadir alimento',
-  'rcp763.addPh': 'Escribe un alimento…',
-  'rcp763.planned': 'Planificada',
-  'rcp763.registerMeal': 'Registrar {meal}',
-  'rcp763.backRecipe': 'Volver a la receta',
 };

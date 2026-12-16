@@ -32113,15 +32113,17 @@ let RCPF_TOKEN = 0;
    La justificación enseña lo registrado, el aporte de la
    porción, la suma prevista y la meta personal — todo con
    totals()/goalOf()/recipePortionValues(), distinguiendo la
-   previsión («sumarías») del consumo ya confirmado. La
-   revisión edita los gramos por ingrediente y recalcula con
-   recipeValues() (la fórmula de la casa sobre recipeCompute);
-   al confirmar vuelca el resultado al formulario de siempre y
-   lo envía por su propio submit — su validación, su guardado
-   (con el desglose como items si cuadra, la regla
-   itemsIfSquare intacta) y su aterrizaje en las métricas. Las
-   recetas sin ingredientes anclados no pueden recalcularse:
-   su revisión es el formulario de siempre (recipeUseDraft). */
+   previsión («sumarías») del consumo ya confirmado.
+   La revisión de cantidades (06B) ES el formulario de
+   siempre (recipeUseDraft): enseña la porción y sus valores
+   y los deja ajustar antes de confirmar. Una revisión por
+   ingrediente con recálculo exigiría los valores por 100 g
+   de cada ingrediente DENTRO de la ficha, y el catálogo vivo
+   no los trae: las 1.029 recetas con ficha llevan sus
+   ingredientes sin per100, y las 45 con ingredientes
+   anclados con per100 no tienen ficha (verificado contra la
+   colección viva el 2026-12-16). Sin esa fuente no se
+   simula: queda declarado como faltante del paquete. */
 function rcpJustifyHTML(r) {
   try {
     const iso = foodCurDate();
@@ -32136,113 +32138,13 @@ function rcpJustifyHTML(r) {
   return '';
 }
 
-let RCP763 = null;   // { r, ings, moment, planned } de la revisión abierta
+/* La revisión (06B) de una receta de la ficha: el
+   formulario de siempre con la receta volcada
+   (recipeUseDraft) — la persona revisa la porción y sus
+   valores y confirma con el Guardar del formulario. */
 function rcpReviewOpen(r) {
   if (!r) return;
-  if (!Array.isArray(r.ings) || !r.ings.length) { recipeUseDraft(r); return; }
-  const body = $('rcpf-body'); if (!body) return;
-  const ings = r.ings.map(g => ({ name: g.name || '', per100: g.per100 || {}, grams: Math.max(0, Math.round(Number(g.grams) || 0)) }));
-  let moment = (typeof FOOD763_REG_MEAL !== 'undefined' && FOOD763_REG_MEAL) || null, planned = false;
-  try {
-    const f = foodMenuFor(foodCurDate());
-    if (f && f.day) { const mm2 = (f.day.meals || []).find(x => x && x.recipeId === r.id); if (mm2) { moment = mm2.name || moment; planned = true; } }
-  } catch {}
-  if (!moment) moment = aiDefaultMeal();
-  RCP763 = { r, ings, moment, planned };
-  rcpReviewPaint();
-}
-function rcpReviewValues() { return recipeValues({ ings: RCP763.ings }); }
-function rcpReviewPaint() {
-  const body = $('rcpf-body'); if (!body || !RCP763) return;
-  const { r } = RCP763;
-  const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
-  const title = (r.title && (r.title[L] || r.title.es || r.title.en)) || '';
-  const v = rcpReviewValues();
-  const rows = RCP763.ings.map((g, i) => `<div class="rcpr-row">
-      <span class="rcpr-name">${esc(g.name)}</span>
-      <span class="rcpr-ctl"><button type="button" class="rcpr-step" data-rcpr-step="${i}|-1" aria-label="−">−</button><input type="number" class="rcpr-g" data-rcpr-g="${i}" value="${g.grams}" min="0" step="1" inputmode="numeric"><span class="rcpr-unit">g</span><button type="button" class="rcpr-step" data-rcpr-step="${i}|1" aria-label="+">+</button></span>
-    </div>`).join('');
-  body.innerHTML = `
-    <button type="button" class="back-row" data-rcpr-back="1">‹ ${esc(t('rcp763.backRecipe'))}</button>
-    <div class="rcpr-head"><h3 class="rcpr-moment">${esc(mealName(RCP763.moment))}</h3>${RCP763.planned ? `<span class="rcpr-chip">${esc(t('rcp763.planned'))}</span>` : ''}</div>
-    ${r.photoUrl ? `<img class="rcp-photo" src="${esc(r.photoUrl)}" alt="">` : ''}
-    <div class="rcpr-title-row"><span class="rcpr-dish">${esc(title)}</span><span class="rcpr-kcal">${v.kcal} kcal</span></div>
-    <div class="rcpr-macros"><span>${esc(t('metric.prot'))} <b>${fmt(v.prot)} g</b></span><span>${esc(t('metric.carb'))} <b>${fmt(v.carb)} g</b></span><span>${esc(t('metric.gras'))} <b>${fmt(v.gras)} g</b></span></div>
-    <div class="rcpr-card"><h4>${esc(t('rcp763.howMuch'))}</h4>${rows}
-      <div class="rcpr-add"><input type="text" id="rcpr-add-q" data-i18n-ph="rcp763.addPh" placeholder="${esc(t('rcp763.addPh'))}"><button type="button" class="rcpr-add-btn" data-rcpr-add="1">${esc(t('rcp763.addFood'))}</button></div>
-    </div>
-    <button type="button" class="btn-main rcpr-save" data-rcpr-save="1">✓ ${esc(t('rcp763.registerMeal', { meal: mealName(RCP763.moment) }))}</button>`;
-  body.querySelectorAll('[data-rcpr-step]').forEach(b => b.onclick = () => {
-    const [i, d] = String(b.dataset.rcprStep).split('|');
-    const g = RCP763.ings[Number(i)]; if (!g) return;
-    g.grams = Math.max(0, g.grams + Number(d) * (g.grams >= 100 ? 10 : 5));
-    rcpReviewPaint();
-  });
-  body.querySelectorAll('[data-rcpr-g]').forEach(inp => inp.onchange = () => {
-    const g = RCP763.ings[Number(inp.dataset.rcprG)]; if (!g) return;
-    g.grams = Math.max(0, Math.round(Number(inp.value) || 0));
-    rcpReviewPaint();
-  });
-  const back = body.querySelector('[data-rcpr-back]');
-  if (back) back.onclick = () => { const rr = RCP763.r; RCP763 = null; rcpfPaint(rr); };
-  const add = body.querySelector('[data-rcpr-add]');
-  if (add) add.onclick = () => {
-    const q = $('rcpr-add-q');
-    const p = q ? foodRefMatch(q.value || '') : null;
-    if (!p) { toast(t('scan.notFound'), true); return; }
-    const nm = (typeof LANG !== 'undefined' && LANG === 'en') ? (p.en || p.es) : (p.es || p.en);
-    const g0 = (p.measures && p.measures.unidad) || 100;
-    RCP763.ings.push({ name: nm || '', per100: p.per100 || {}, grams: g0 });
-    rcpReviewPaint();
-  };
-  const save = body.querySelector('[data-rcpr-save]');
-  if (save) save.onclick = () => { try { rcpReviewSave(); } catch { try { recipeUseDraft(RCP763.r); } catch {} } };
-}
-function rcpReviewSave() {
-  if (!RCP763) return;
-  const { r, ings, moment } = RCP763;
-  const v = rcpReviewValues();
-  const items = ings.filter(g => g.grams > 0).map(g => ({
-    name: g.name,
-    kcal: rcpR1((Number(g.per100.kcal) || 0) * g.grams / 100),
-    prot: rcpR1((Number(g.per100.prot) || 0) * g.grams / 100),
-    carb: rcpR1((Number(g.per100.carb) || 0) * g.grams / 100),
-    sugar: rcpR1((Number(g.per100.sugar) || 0) * g.grams / 100),
-    fat: rcpR1((Number(g.per100.fat) || 0) * g.grams / 100)
-  }));
-  const totG = ings.reduce((s, g) => s + g.grams, 0);
-  /* El mismo relleno que recipeUseDraft, con los totales de la
-     revisión y su desglose como candidato (recipeDraft.items). */
-  aiClearDraft();
-  if (typeof repeatClear === 'function') repeatClear();
-  const form = $('form-meal'); if (form) form.reset();
-  mealSplit = null;
-  const prev = $('m-photo-preview'); if (prev) { prev.style.display = 'none'; prev.src = ''; }
-  $('m-date').value = foodCurDate();
-  $('m-meal').value = moment;
-  const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
-  const title = (r.title && (r.title[L] || r.title.es || r.title.en)) || '';
-  $('m-food').value = title;
-  $('m-qty').value = totG + ' g';
-  const setN = (id, val) => { const el = $(id); if (el) el.value = (val == null ? '' : val); };
-  setN('m-kcal', v.kcal); setN('m-prot', v.prot); setN('m-carb', v.carb);
-  setN('m-sugar', v.azuc); setN('m-fat', v.gras);
-  setN('m-fiber', (v.fiber && v.fiber.full) ? v.fiber.val : '');
-  $('m-notes').value = '';
-  recipeDraft = { id: r.id, items };
-  const b = $('m-recipe-banner');
-  if (b) { b.style.display = ''; b.textContent = t('recipes.banner', { title }); }
-  MEAL_FORM_MANUAL_NEW = false;
-  RCP763 = null;
-  try { rcpfClose(); } catch {}
-  try { foodCloseAll(); } catch {}
-  /* El envío es el del formulario: su handler valida, guarda y
-     aterriza en las métricas (foodLandOnMetrics). Si el envío
-     programático no estuviera disponible, se abre el modal con
-     todo relleno para que la persona toque Guardar. */
-  let sent = false;
-  try { if (form && form.requestSubmit) { form.requestSubmit(); sent = true; } } catch {}
-  if (!sent) { try { aiOpenMealModal(); } catch {} }
+  recipeUseDraft(r);
 }
 
 async function rcpfOpen(id) {

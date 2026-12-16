@@ -7910,10 +7910,4 @@ export default {
   'rcp763.justifyKcal': 'You are at {a} of your {g} kcal goal. This portion adds {p} kcal: you would reach {s} kcal.',
   'rcp763.change': 'Change recipe',
   'rcp763.reviewGo': 'Review and log',
-  'rcp763.howMuch': 'How much did you eat?',
-  'rcp763.addFood': '+ Add food',
-  'rcp763.addPh': 'Type a food…',
-  'rcp763.planned': 'Planned',
-  'rcp763.registerMeal': 'Log {meal}',
-  'rcp763.backRecipe': 'Back to the recipe',
 };
