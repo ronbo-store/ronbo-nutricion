@@ -30576,7 +30576,16 @@ function foodShowView(v) {
   if (v === 'registro') { try { foodRegSync(); } catch {} }
   if (v === 'main') { try { foodSuggestPaint(); } catch {} }
 }
-function foodViewSync() { foodShowView(FOOD763_VIEW || 'main'); foodSetSeg(FOOD763_SEG || 'dia'); }
+function foodViewSync() {
+  /* Al ABRIR la ventana se aterriza siempre en la pantalla
+     integrada (la principal): el detalle y el registro son
+     destinos de un toque dentro de la visita, no el sitio
+     donde la ventana reaparece — el mismo aterrizaje que
+     foodLandOnMetrics ha hecho siempre tras guardar. */
+  FOOD763_VIEW = 'main';
+  foodShowView('main');
+  foodSetSeg(FOOD763_SEG || 'dia');
+}
 
 /* El segmentado Día/Semana/Galería de la maqueta 03. */
 function foodSetSeg(s) {
@@ -30855,6 +30864,14 @@ function homeNextMealPaint() {
     /* La lista nace plegada (la regla de la casa): se despliega
        con su propia cabecera y se entra con su propio botón —
        los dos toques que haría la persona. */
+    /* La lista vive en la vista Semana de la hoja: se entra
+       por su pestaña, se despliega la lista con su cabecera
+       y se entra a comprar con su botón — los toques que
+       haría la persona, en su orden. Si la hoja no abrió el
+       planificador (la cocina aún sin responder abre su
+       propia hoja), no hay nada que recorrer: esa hoja es
+       el paso de la persona y queda abierta. */
+    const vw = document.querySelector('[data-plan-view="semana"]'); if (vw) { try { vw.click(); } catch {} }
     const lo = $('plan-list-open'); if (lo) { try { lo.click(); } catch {} }
     const sb = $('plan-shop-start'); if (sb) { try { sb.click(); } catch {} }
   });
