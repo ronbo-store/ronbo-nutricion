@@ -57961,6 +57961,14 @@ async function trainViewPaint(light) {
      esta tarjeta. */
   const dayCompactHTML = (day, di, mode, log, tailHTML) => {
     const label = day.label || ('Día ' + (di + 1));
+    /* 765: selIsoC se declara A LA CABEZA de la función: el
+       bloque de edición de la 755 (materializar el calentamiento
+       del plan y pintar su tarjeta intercalada) lo usa al pintar,
+       y su declaración tardía — junto a cardioHtml, más abajo —
+       lo dejaba en zona muerta temporal: la vista «Todos los
+       ejercicios» moría con ReferenceError antes de pintar nada
+       y el calentamiento no salía en esa vista. */
+    const selIsoC = (typeof TRAIN_VIEW !== 'undefined' && TRAIN_VIEW) ? TRAIN_VIEW.sel : undefined;
     let exHtml;
     let grpBar = '';   /* 747: la barra de creación del grupo (solo en edición y sin ruta viva) */
     let wPosC = null;   /* 755: la posición del calentamiento del plan en esta tarjeta (null = como hoy) */
@@ -58044,7 +58052,6 @@ async function trainViewPaint(light) {
        las filas y la línea del día tras los puntos; en día
        cerrado manda el pintor de lectura de siempre (que ya
        sabe leer el bloque «cardioList» nuevo). */
-    const selIsoC = (typeof TRAIN_VIEW !== 'undefined' && TRAIN_VIEW) ? TRAIN_VIEW.sel : undefined;
     const cardioHtml = mode === 'done' ? trainCardioWarmHTML(plan, di, selIsoC, log)
       : mode === 'edit' ? trainCardio2WarmHTML(plan, di, selIsoC, wInterC ? { label: true, labelOnly: true } : { label: true }) : '';
     let cardioTail = '';
