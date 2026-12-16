@@ -10203,3 +10203,171 @@ body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-ale
 html:has(> body > #auth-view:not([style*="display: none"])),
 body:has(> #auth-view:not([style*="display: none"])) { background-color: #04263f; }
 body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none; }
+/* ════════════════════════════════════════════════════════════
+   763 · «INICIO Y COMIDA» (AUTH-2026-12-16-757) — la presentación
+   de las maquetas 01–09 de Ronald sobre las superficies de
+   siempre: fondo gris azulado claro, tarjetas blancas redondeadas,
+   tinta azul marino de la casa y el verde azulado de marca.
+   Todo vive bajo #food-float / #home-nextmeal / #rcpf-body para
+   no tocar ninguna otra superficie. ════════════════════════ */
+#food-float { background: #edf3f6; }
+#food-float .pend-head h2 { color: #0a1f44; font-size: 24px; font-weight: 800; }
+#food-main .food-date-row { background: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: 0 1px 3px rgba(0,0,0,.06); margin-bottom: 12px; }
+#food-main .food-date-row select { border: 0; background: transparent; font-weight: 700; color: #0a1f44; font-size: 15px; }
+
+/* — la tarjeta de balance (02) — */
+.food-balance { background: #fff; border-radius: 18px; box-shadow: 0 2px 10px rgba(10,31,68,.07); padding: 16px 14px 14px; margin-bottom: 14px; }
+.food-balance-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.food-balance-head h3 { margin: 0; font-size: 19px; font-weight: 800; color: #0a1f44; }
+.food-detail-link { background: none; border: 0; color: #0aa17e; font-weight: 700; font-size: 14.5px; cursor: pointer; font-family: inherit; padding: 6px 2px; }
+#food-float .rings { background: transparent; box-shadow: none; border-radius: 0; padding: 4px 0 2px; margin-bottom: 4px; }
+#food-float .ring-mini-svg { width: 62px; height: 62px; }
+#food-float .ring-mini-name { font-size: 11px; color: #0a1f44; }
+#food-float .ring-mini-sub { font-size: 10.5px; }
+.food-fiber-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid #e6edf2; padding-top: 10px; margin-top: 6px; }
+.food-fiber-row .fiber-line { margin: 0; font-size: 14.5px; font-weight: 600; color: #0a1f44; }
+.food-meals-count { font-size: 13px; color: #64748b; white-space: nowrap; }
+#food-float .water-card { margin-top: 12px; border: 0; background: #e7f3fd; border-radius: 12px; padding: 10px 12px; }
+.water-head-row { display: flex; align-items: center; gap: 8px; }
+.water-head-row .water-fold-head { flex: 1 1 auto; background: none; border: 0; display: flex; align-items: center; gap: 8px; font-family: inherit; cursor: pointer; padding: 2px 0; text-align: left; }
+.water-head-row .water-t { font-weight: 700; color: #0a1f44; font-size: 14.5px; }
+.water-head-row .water-v { font-weight: 800; color: #0a1f44; font-size: 14.5px; }
+.water-head-row .water-fold-chev { color: #64748b; }
+.water-quick { flex: none; background: #d7ebfb; color: #0a8a6d; border: 0; border-radius: 9px; font-weight: 800; font-size: 14px; padding: 8px 12px; cursor: pointer; font-family: inherit; }
+
+/* — el botón grande de registro y la línea del planificador — */
+.food-register-btn { display: block; width: 100%; border: 0; border-radius: 13px; padding: 15px; margin: 0 0 12px; background: linear-gradient(90deg, #0aa17e, #07949e); color: #fff; font-size: 17.5px; font-weight: 800; cursor: pointer; font-family: inherit; box-shadow: 0 4px 12px rgba(7,148,158,.28); }
+#food-float #plan-card { margin-bottom: 12px; }
+
+/* — la tira de días y el segmentado (03) — */
+.food-daystrip { display: flex; background: #fff; border-radius: 13px; box-shadow: 0 1px 3px rgba(0,0,0,.06); padding: 6px; gap: 2px; margin-bottom: 10px; }
+.food-day { flex: 1 1 0; min-width: 0; border: 0; background: none; border-radius: 9px; padding: 7px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; font-family: inherit; color: #0a1f44; }
+.food-day-l { font-size: 12.5px; font-weight: 700; }
+.food-day-n { font-size: 14.5px; font-weight: 600; }
+.food-day.on { background: #0aa17e; color: #fff; }
+.food-seg { display: flex; background: #e3ebef; border-radius: 12px; padding: 4px; gap: 4px; margin-bottom: 14px; }
+.food-seg-btn { flex: 1 1 0; border: 0; background: none; border-radius: 9px; padding: 9px 0; font-size: 15px; font-weight: 700; color: #0a1f44; cursor: pointer; font-family: inherit; }
+.food-seg-btn.active { background: #0aa17e; color: #fff; box-shadow: 0 2px 6px rgba(10,161,126,.35); }
+
+/* — la sugerencia (03) y las registradas — */
+.food-suggest-card { display: flex; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(10,31,68,.07); margin-bottom: 16px; }
+.food-suggest-img { width: 42%; min-height: 118px; object-fit: cover; flex: none; }
+.food-suggest-ph { display: flex; align-items: center; justify-content: center; font-size: 40px; background: #e6f4f1; }
+.food-suggest-main { padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; }
+.food-suggest-chip { background: #d9f2e7; color: #0a7a5c; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; }
+.food-suggest-name { font-size: 18.5px; font-weight: 800; color: #0a1f44; line-height: 1.15; }
+.food-suggest-meta { font-size: 13.5px; color: #475569; }
+.food-suggest-btn { margin-top: 6px; background: #0aa17e; color: #fff; border: 0; border-radius: 9px; padding: 8px 14px; font-weight: 700; font-size: 14px; cursor: pointer; font-family: inherit; }
+.food-reg-title { font-size: 19px; font-weight: 800; color: #0a1f44; margin: 0 0 10px; }
+#food-view-dia .panel.food-diary-panel { background: transparent; box-shadow: none; padding: 0; }
+#food-view-dia .meal-row { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(10,31,68,.06); padding: 11px 13px; margin-bottom: 9px; }
+
+/* — el panel Semana (07) — */
+.food-week-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.food-week-arrow { width: 40px; height: 40px; border: 0; border-radius: 10px; background: #0aa17e; color: #fff; font-size: 20px; font-weight: 800; cursor: pointer; }
+.food-week-range { font-size: 16.5px; font-weight: 800; color: #0a1f44; }
+.food-week-title { font-size: 17px; font-weight: 800; color: #0a1f44; margin: 0 0 10px; }
+.food-week-row { display: flex; align-items: center; gap: 12px; width: 100%; background: #fff; border: 0; border-radius: 13px; box-shadow: 0 1px 4px rgba(10,31,68,.06); padding: 9px 13px 9px 9px; margin-bottom: 8px; cursor: pointer; font-family: inherit; text-align: left; color: #0a1f44; }
+.food-week-row.today { background: #e2f5ec; }
+.food-week-img { width: 74px; height: 52px; border-radius: 9px; object-fit: cover; flex: none; }
+.food-week-ph { display: flex; align-items: center; justify-content: center; background: #e6f4f1; font-size: 22px; }
+.food-week-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.food-week-day { font-size: 12.5px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: #0a1f44; }
+.food-week-dish { font-size: 15.5px; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.food-shop-btn { display: block; width: 100%; border: 0; border-radius: 13px; padding: 15px; margin-top: 6px; background: linear-gradient(90deg, #0aa17e, #07949e); color: #fff; font-size: 17px; font-weight: 800; cursor: pointer; font-family: inherit; box-shadow: 0 4px 12px rgba(7,148,158,.28); }
+
+/* — la Galería (09): el diario visual de siempre, en tarjetas
+     de día con su rejilla de fotos a dos columnas — */
+#foodWeekDiary .fwd-grid { display: flex; flex-direction: column; gap: 12px; flex-wrap: nowrap; }
+#foodWeekDiary .fwd-day { flex: none; background: #fff; border: 0; border-radius: 16px; box-shadow: 0 2px 10px rgba(10,31,68,.07); padding: 13px; }
+#foodWeekDiary .fwd-day-name { color: #0a1f44; font-size: 16.5px; text-transform: none; letter-spacing: 0; }
+#foodWeekDiary .fwd-day-num { color: #0a1f44; font-size: 16.5px; font-weight: 800; }
+#foodWeekDiary .fwd-cells { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#foodWeekDiary .fwd-cell { border: 0; background: none; padding: 0; text-align: left; font-family: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+#foodWeekDiary .fwd-cell img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 11px; display: block; }
+#foodWeekDiary .fwd-cell-lab { font-size: 12.5px; color: #475569; font-weight: 600; }
+#foodWeekDiary .fwd-cell-name { font-size: 14px; color: #0a1f44; font-weight: 700; }
+#foodWeekDiary .fwd-day-foot { margin-top: 9px; font-size: 12.5px; color: #64748b; }
+.food-gal-hint { text-align: center; font-style: italic; color: #475569; font-size: 13.5px; margin: 12px 0 2px; }
+
+/* — 04 · el detalle nutricional — */
+#food-detail .back-row, #food-register .back-row { margin-bottom: 8px; }
+.food-detail-title, .food-reg-h { font-size: 22px; font-weight: 800; color: #0a1f44; margin: 2px 0 12px; }
+.food-detail-top { display: flex; align-items: center; gap: 14px; background: #fff; border-radius: 16px; box-shadow: 0 2px 10px rgba(10,31,68,.07); padding: 14px; margin-bottom: 12px; }
+.food-detail-ring .ring-svg { width: 118px; height: 118px; }
+.food-detail-left { font-size: 21px; font-weight: 800; color: #0a1f44; line-height: 1.15; }
+.food-detail-of { font-size: 13.5px; color: #64748b; margin-top: 3px; }
+.food-detail-obj { background: #fff; border-radius: 13px; box-shadow: 0 1px 4px rgba(10,31,68,.06); padding: 12px 14px; font-weight: 700; color: #0a7a5c; margin-bottom: 12px; font-size: 14.5px; }
+.food-nuts { background: #fff; border-radius: 16px; box-shadow: 0 2px 10px rgba(10,31,68,.07); padding: 8px 14px; margin-bottom: 12px; }
+.food-nut-row { border-bottom: 1px solid #eef2f6; padding: 10px 0; }
+.food-nut-row:last-child { border-bottom: 0; }
+.food-nut-main { display: block; width: 100%; background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; text-align: left; }
+.food-nut-top { display: flex; align-items: baseline; gap: 8px; }
+.food-nut-name { font-size: 15.5px; font-weight: 700; color: #0a1f44; }
+.food-nut-vals { margin-left: auto; font-size: 14px; color: #475569; white-space: nowrap; }
+.food-nut-bar { display: block; height: 9px; border-radius: 99px; background: #e8eef3; margin-top: 7px; overflow: hidden; }
+.food-nut-bar i { display: block; height: 100%; border-radius: 99px; }
+.food-nut-over { display: block; width: 100%; margin-top: 8px; background: #fdf3e0; color: #8a5a12; border: 0; border-radius: 9px; padding: 8px 11px; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; font-family: inherit; }
+.food-door-row { display: flex; align-items: center; gap: 10px; width: 100%; background: #fff; border: 0; border-radius: 13px; box-shadow: 0 1px 4px rgba(10,31,68,.06); padding: 14px; font-size: 15px; font-weight: 700; color: #0a1f44; cursor: pointer; font-family: inherit; margin-bottom: 12px; }
+.food-door-row span:last-child { margin-left: auto; }
+.food-big-btn { display: block; width: 100%; border: 0; border-radius: 13px; padding: 15px; background: linear-gradient(90deg, #0aa17e, #07949e); color: #fff; font-size: 16.5px; font-weight: 800; cursor: pointer; font-family: inherit; }
+
+/* — 06 · la cuadrícula de registro — */
+.food-reg-sels { display: flex; gap: 10px; margin-bottom: 14px; }
+.food-reg-sels select { flex: 1 1 0; min-width: 0; background: #fff; border: 0; border-radius: 11px; box-shadow: 0 1px 3px rgba(0,0,0,.07); padding: 12px; font-size: 15px; font-weight: 700; color: #0a1f44; font-family: inherit; }
+.food-reg-q { font-size: 18.5px; font-weight: 800; color: #0a1f44; margin: 0 0 12px; }
+#food-register .meal-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-bottom: 12px; }
+#food-register .act-chip { background: #fff; border: 0; border-radius: 16px; box-shadow: 0 2px 8px rgba(10,31,68,.07); padding: 18px 10px 15px; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; font-family: inherit; }
+#food-register .act-chip-ico { width: 62px; height: 62px; border-radius: 50%; background: #dcf2ea; display: flex; align-items: center; justify-content: center; font-size: 28px; margin-bottom: 5px; }
+#food-register .act-chip-lab { font-size: 16.5px; font-weight: 800; color: #0a1f44; }
+#food-register .act-chip-sub { font-size: 12.5px; color: #64748b; }
+#food-register .act-chip.scan-wide { grid-column: auto; }
+.food-repeat-row { display: flex; align-items: center; gap: 10px; width: 100%; background: #fff; border: 0; border-radius: 14px; box-shadow: 0 1px 4px rgba(10,31,68,.06); padding: 13px 15px; cursor: pointer; font-family: inherit; text-align: left; color: #0a1f44; margin-bottom: 10px; }
+.food-repeat-main { flex: 1 1 auto; display: flex; flex-direction: column; }
+.food-repeat-t { font-size: 16px; font-weight: 800; }
+.food-repeat-s { font-size: 13px; color: #64748b; }
+#food-register .food-assigned-row { display: flex; align-items: center; gap: 10px; width: 100%; background: #fff; border: 0; border-radius: 14px; box-shadow: 0 1px 4px rgba(10,31,68,.06); padding: 13px 15px; cursor: pointer; font-family: inherit; color: #0a1f44; }
+#food-register .food-assigned-row .act-chip-lab { font-size: 15.5px; font-weight: 700; }
+
+/* — 05/06B · la ficha y la revisión de la receta — */
+.rcpf-justify { background: #d9f2e7; color: #0a5c46; border-radius: 11px; padding: 11px 13px; font-size: 14px; font-weight: 600; margin: 12px 0 4px; }
+.rcpf-actions { display: flex; gap: 10px; margin: 12px 0 4px; }
+.rcpf-actions .btn-secondary, .rcpf-actions .btn-main { flex: 1 1 0; padding: 12px 8px; font-size: 15px; }
+.rcpr-head { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; }
+.rcpr-moment { font-size: 21px; font-weight: 800; color: #0a1f44; margin: 0; }
+.rcpr-chip { background: #d9f2e7; color: #0a7a5c; font-size: 12.5px; font-weight: 700; border-radius: 999px; padding: 4px 11px; }
+.rcpr-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 10px 0 2px; }
+.rcpr-dish { font-size: 19px; font-weight: 800; color: #0a1f44; }
+.rcpr-kcal { font-size: 18px; font-weight: 800; color: #0a8a6d; white-space: nowrap; }
+.rcpr-macros { display: flex; gap: 8px; margin-bottom: 14px; }
+.rcpr-macros span { flex: 1 1 0; text-align: center; font-size: 12.5px; color: #64748b; border-left: 1px solid #e6edf2; padding: 2px 0; }
+.rcpr-macros span:first-child { border-left: 0; }
+.rcpr-macros b { display: block; font-size: 16.5px; color: #0a1f44; }
+.rcpr-card { background: #fff; border-radius: 16px; box-shadow: 0 2px 10px rgba(10,31,68,.07); padding: 14px; margin-bottom: 14px; }
+.rcpr-card h4 { margin: 0 0 8px; font-size: 16.5px; font-weight: 800; color: #0a1f44; }
+.rcpr-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eef2f6; }
+.rcpr-name { font-size: 15px; font-weight: 600; color: #0a1f44; min-width: 0; }
+.rcpr-ctl { display: flex; align-items: center; gap: 6px; flex: none; }
+.rcpr-step { width: 34px; height: 34px; border: 0; border-radius: 9px; background: #d9f2e7; color: #0a7a5c; font-size: 18px; font-weight: 800; cursor: pointer; font-family: inherit; }
+.rcpr-g { width: 64px; text-align: center; border: 1.5px solid #dbe4ea; border-radius: 9px; padding: 7px 2px; font-size: 15px; font-weight: 700; color: #0a1f44; font-family: inherit; }
+.rcpr-unit { font-size: 13.5px; color: #64748b; font-weight: 600; }
+.rcpr-add { display: flex; gap: 8px; margin-top: 12px; }
+.rcpr-add input { flex: 1 1 auto; min-width: 0; border: 1.5px solid #dbe4ea; border-radius: 9px; padding: 9px 11px; font-size: 14.5px; font-family: inherit; }
+.rcpr-add-btn { flex: none; background: none; border: 0; color: #0a8a6d; font-weight: 800; font-size: 14.5px; cursor: pointer; font-family: inherit; }
+.rcpr-save { display: block; width: 100%; padding: 15px; font-size: 16.5px; border-radius: 13px; }
+
+/* — 01 · la tarjeta «Próxima comida» de Inicio — */
+.home-next-card { display: flex; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(10,31,68,.08); margin-bottom: 14px; }
+.home-next-img { width: 42%; min-height: 118px; object-fit: cover; flex: none; }
+.home-next-ph { display: flex; align-items: center; justify-content: center; font-size: 40px; background: #e6f4f1; }
+.home-next-main { padding: 13px 15px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; flex: 1 1 auto; }
+.home-next-t { font-size: 18.5px; font-weight: 800; color: #0a1f44; }
+.home-next-name { font-size: 16px; color: #334155; }
+.home-next-meta { font-size: 13.5px; color: #64748b; }
+.home-next-btn { margin-top: 7px; background: #0aa17e; color: #fff; border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 800; font-size: 15px; cursor: pointer; font-family: inherit; }
+
+/* tableta y escritorio: la ventana conserva su ancho de la casa;
+   la rejilla de registro y la galería respiran a dos columnas */
+@media (min-width: 700px) {
+  #foodWeekDiary .fwd-cells { grid-template-columns: 1fr 1fr 1fr; }
+}

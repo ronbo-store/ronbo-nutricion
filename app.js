@@ -29414,6 +29414,9 @@ function aiFoodQtyLabel(f) {
    captura del DOM antes de cada acción — nunca se hereda en silencio
    el «Desayuno» del formulario. */
 const AI_MEALS = ['Desayuno', 'Almuerzo', 'Cena', 'Merienda', 'Snack'];
+/* 763: el momento elegido en la vista Registro de Comida manda
+   sobre el de por defecto en las vías de registro de siempre. */
+function foodRegMealDefault() { return (typeof FOOD763_REG_MEAL !== 'undefined' && FOOD763_REG_MEAL) || aiDefaultMeal(); }
 function aiDefaultMeal() {
   const h = new Date().getHours();
   if (h < 11) return 'Desayuno';
@@ -29422,7 +29425,7 @@ function aiDefaultMeal() {
   return 'Merienda';
 }
 function aiMealSelectHTML() {
-  const cur = (aiState && aiState.meal) || aiDefaultMeal();
+  const cur = (aiState && aiState.meal) || (typeof FOOD763_REG_MEAL !== 'undefined' && FOOD763_REG_MEAL) || aiDefaultMeal();
   return `<label class="ai-meal-row"><span>${t('ai.mealPrompt')}</span><select id="ai-meal">${AI_MEALS.map(v => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(mealName(v))}</option>`).join('')}</select></label>`;
 }
 function aiCaptureMeal() {
@@ -30495,7 +30498,7 @@ function foodShowOnly(which) {
   /* Puerta del planificador semanal (variante C): al abrir la
      ventana de Comida se pinta su tarjeta con la semana
      construida de verdad (renderPlanCard). */
-  if (which === 'float') { try { renderPlanCard(); } catch {} }
+  if (which === 'float') { try { renderPlanCard(); } catch {} try { foodViewSync(); } catch {} }
 }
 function foodCloseAll() { foodShowOnly(null); }
 /* AUTH-568 (auditoría de pliegues, Comida): la explicación larga
@@ -30537,17 +30540,338 @@ function foodOpenRecipes() { foodShowOnly('recipes'); recipesPaint(); }
    ventana — cambiarla repinta anillos y diario a la vez porque
    render() ya pinta los dos. */
 let FOOD_SUB = 'resumen';
-function foodSetSub(name) {
-  FOOD_SUB = name;
-  const r = $('food-view-resumen'), c = $('food-view-consumido');
-  if (r) r.style.display = name === 'resumen' ? '' : 'none';
-  if (c) c.style.display = name === 'consumido' ? '' : 'none';
-  const br = $('food-tab-resumen'), bc = $('food-tab-consumido');
-  if (br) { br.classList.toggle('active', name === 'resumen'); br.setAttribute('aria-selected', name === 'resumen' ? 'true' : 'false'); }
-  if (bc) { bc.classList.toggle('active', name === 'consumido'); bc.setAttribute('aria-selected', name === 'consumido' ? 'true' : 'false'); }
+/* ════════════════════════════════════════════════════════════
+   763 · «INICIO Y COMIDA» (AUTH-2026-12-16-757; maquetas 01–09
+   de Ronald en su correo del 2026-12-15 23:42 CST; su condición
+   expresa: revisa el resultado ANTES de publicar).
+   SOLO presentación, orden y navegación sobre las funciones y
+   los datos de siempre — ningún cálculo nuevo: el balance sale
+   de render()/totals()/goalOf(), la fibra de fiberDayStats() y
+   su meta de fiberGoalFromKcal(), el agua de renderWaterCard()/
+   waterAddToday(), la sugerencia y la semana del menú real
+   (planResolveMenu/mmLoadMenus, los totales de mmMealTotals/
+   planAutoDayTotals), la galería del modelo foodWeekDiaryModel,
+   el detalle por métrica de openRingDetail() y el fundamento de
+   metas de openGmiDetail(). El planificador y su lista de
+   compras NO se duplican: son la hoja #plan-float de siempre.
+   ════════════════════════════════════════════════════════════ */
+let FOOD763_VIEW = 'main';        // 'main' | 'detalle' | 'registro'
+let FOOD763_SEG = 'dia';          // 'dia' | 'semana' | 'galeria'
+let FOOD763_WEEK = null;          // lunes ISO de la semana en Semana/Galería
+let FOOD763_REG_MEAL = null;      // momento elegido en la vista Registro
+let FOOD763_MENUS_WANTED = false;
+
+function foodCurDate() { const s = $('dateSel'); return (s && s.value) || todayISO(); }
+
+/* La vista interna de la ventana: principal / detalle (04) /
+   registro (06). Al volver a la principal se repinta la
+   sugerencia con los datos del día elegido. */
+function foodShowView(v) {
+  FOOD763_VIEW = v;
+  const m = $('food-main'), d = $('food-detail'), r = $('food-register');
+  if (m) m.style.display = v === 'main' ? '' : 'none';
+  if (d) d.style.display = v === 'detalle' ? '' : 'none';
+  if (r) r.style.display = v === 'registro' ? '' : 'none';
+  if (v === 'detalle') { try { foodDetailPaint(foodCurDate()); } catch {} }
+  if (v === 'registro') { try { foodRegSync(); } catch {} }
+  if (v === 'main') { try { foodSuggestPaint(); } catch {} }
 }
-{ const br = $('food-tab-resumen'); if (br) br.onclick = () => foodSetSub('resumen'); }
-{ const bc = $('food-tab-consumido'); if (bc) bc.onclick = () => foodSetSub('consumido'); }
+function foodViewSync() { foodShowView(FOOD763_VIEW || 'main'); foodSetSeg(FOOD763_SEG || 'dia'); }
+
+/* El segmentado Día/Semana/Galería de la maqueta 03. */
+function foodSetSeg(s) {
+  FOOD763_SEG = s;
+  for (const k of ['dia', 'semana', 'galeria']) {
+    const p = $('food-view-' + k), b = $('food-seg-' + k);
+    if (p) p.style.display = s === k ? '' : 'none';
+    if (b) { b.classList.toggle('active', s === k); b.setAttribute('aria-selected', s === k ? 'true' : 'false'); }
+  }
+  if (s === 'semana') { try { foodWeekPaint(); } catch {} }
+  if (s === 'galeria') { try { renderFoodWeekDiary(foodCurDate()); foodGalRangePaint(); } catch {} }
+}
+
+/* El menú resuelto de la semana de una fecha (la misma
+   resolución de planCardHTML: propio, del coach o automático). */
+function foodMenuFor(iso) {
+  const me = auth.currentUser && auth.currentUser.uid;
+  if (!me) return null;
+  const wk = mmMondayOf(iso);
+  const { own, coachVig, auto } = planResolveMenu(NUTRI.myMenus || [], wk, me);
+  const menu = auto || own || coachVig;
+  if (!menu) return null;
+  return { menu, isAuto: !!auto && menu === auto, day: (menu.days || []).find(d => d.date === iso) || null };
+}
+/* El plato de una comida del menú, con los datos que el propio
+   menú ya trae (automático: título/foto/valores; de ítems: sus
+   totales de mmMealTotals y el primer alimento como nombre). */
+function foodDishOf(meal, isAuto) {
+  if (!meal) return null;
+  if (isAuto) {
+    const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
+    return {
+      moment: meal.name || '', recipeId: meal.recipeId || null,
+      title: (meal.title && (meal.title[L] || meal.title.es || meal.title.en)) || '',
+      photo: meal.photoUrl || '',
+      kcal: Math.round(Number((meal.values || {}).kcal) || 0),
+      prot: rcpR1(Number((meal.values || {}).prot) || 0)
+    };
+  }
+  const mt = mmMealTotals(meal);
+  const first = (meal.items || [])[0];
+  return {
+    moment: meal.name || '', recipeId: meal.recipeId || null,
+    title: (first && first.name) || '', photo: '',
+    kcal: Math.round(mt.kcal || 0), prot: rcpR1(mt.prot || 0)
+  };
+}
+/* La sugerencia de una fecha: la primera comida de su menú que
+   aún no está registrada ese día (previsión, nunca consumo
+   confirmado: lo registrado manda en MEALS). */
+function foodSuggestionFor(iso) {
+  const f = foodMenuFor(iso);
+  if (!f || !f.day) return null;
+  const done = new Set((MEALS[iso] || []).map(m => m.meal));
+  for (const meal of (f.day.meals || [])) {
+    if (!meal || !meal.name || done.has(meal.name)) continue;
+    const dish = foodDishOf(meal, f.isAuto);
+    if (dish) return dish;
+  }
+  return null;
+}
+
+/* La tira de días de la semana de la fecha elegida (maqueta 03):
+   los mismos weekDates() de la gráfica semanal. */
+function foodDayStripPaint(date) {
+  const box = $('food-daystrip'); if (!box) return;
+  const names = DAYNAMES[LANG] || DAYNAMES.en;
+  box.innerHTML = weekDates(date).map((iso, i) =>
+    `<button type="button" class="food-day${iso === date ? ' on' : ''}" data-food-day="${iso}" role="tab" aria-selected="${iso === date ? 'true' : 'false'}"><span class="food-day-l">${esc(names[i].charAt(0))}</span><span class="food-day-n">${Number(iso.slice(8, 10))}</span></button>`
+  ).join('');
+  box.querySelectorAll('[data-food-day]').forEach(b => b.onclick = () => {
+    const sel = $('dateSel'); if (!sel) return;
+    if ([...sel.options].some(o => o.value === b.dataset.foodDay)) { sel.value = b.dataset.foodDay; render(sel.value); }
+  });
+}
+
+/* La tarjeta de sugerencia del panel Día (maqueta 03). */
+function foodSuggestPaint() {
+  const box = $('food-suggest'); if (!box) return;
+  const iso = foodCurDate();
+  const sug = foodSuggestionFor(iso);
+  if (!sug) { box.innerHTML = ''; box.style.display = 'none'; return; }
+  box.style.display = '';
+  const chip = iso === todayISO() ? t('food763.suggestToday') : t('food763.suggestDay');
+  box.innerHTML = `<div class="food-suggest-card">
+    ${sug.photo ? `<img class="food-suggest-img" src="${esc(sug.photo)}" alt="">` : `<div class="food-suggest-img food-suggest-ph" aria-hidden="true">🍽️</div>`}
+    <div class="food-suggest-main">
+      <span class="food-suggest-chip">${esc(chip)}</span>
+      <span class="food-suggest-name">${esc(sug.title || mealName(sug.moment))}</span>
+      <span class="food-suggest-meta">${sug.kcal} kcal · ${esc(t('food763.protOf', { p: fmt(sug.prot) }))}</span>
+      ${sug.recipeId ? `<button type="button" class="food-suggest-btn" id="food-suggest-recipe">${esc(t('food763.viewRecipe'))} ›</button>` : ''}
+    </div></div>`;
+  const b = $('food-suggest-recipe');
+  if (b) b.onclick = () => { try { rcpfOpen(sug.recipeId); } catch { try { foodOpenRecipes(); } catch {} } };
+}
+
+/* El panel Semana (maqueta 07): el menú sugerido de la semana
+   elegida, en lectura — el plato de cada día sale del menú real;
+   tocar un día lo abre en el panel Día. La lista de compras es
+   la del planificador de siempre (botón bajo el panel). */
+function foodWeekPaint() {
+  const box = $('food-week'); if (!box) return;
+  const wk = FOOD763_WEEK || mmMondayOf(foodCurDate());
+  const rg = $('food-week-range'); if (rg) rg.textContent = planWeekRange(wk);
+  const me = auth.currentUser && auth.currentUser.uid;
+  const { own, coachVig, auto } = planResolveMenu(NUTRI.myMenus || [], wk, me);
+  const menu = auto || own || coachVig;
+  const isAuto = !!auto && menu === auto;
+  const names = DAYNAMES[LANG] || DAYNAMES.en;
+  const days = weekDates(wk);
+  if (!menu) { box.innerHTML = `<p class="progress-hint">${esc(t('food763.noMenuWeek'))}</p>`; return; }
+  const byDate = {}; (menu.days || []).forEach(d => { byDate[d.date] = d; });
+  box.innerHTML = days.map((iso, i) => {
+    const day = byDate[iso];
+    const first = day && (day.meals || []).length ? foodDishOf(day.meals[0], isAuto) : null;
+    return `<button type="button" class="food-week-row${iso === todayISO() ? ' today' : ''}" data-food-week-day="${iso}">
+      ${first && first.photo ? `<img class="food-week-img" src="${esc(first.photo)}" alt="">` : `<span class="food-week-img food-week-ph" aria-hidden="true">🍽️</span>`}
+      <span class="food-week-main"><span class="food-week-day">${esc(names[i])} ${Number(iso.slice(8, 10))}</span><span class="food-week-dish">${esc(first ? (first.title || mealName(first.moment)) : t('food763.noDish'))}</span></span>
+      <span aria-hidden="true">›</span></button>`;
+  }).join('');
+  box.querySelectorAll('[data-food-week-day]').forEach(b => b.onclick = () => {
+    const sel = $('dateSel'); if (!sel) return;
+    if ([...sel.options].some(o => o.value === b.dataset.foodWeekDay)) { sel.value = b.dataset.foodWeekDay; render(sel.value); }
+    foodSetSeg('dia');
+  });
+}
+function foodWeekShift(dir) {
+  const base = FOOD763_WEEK || mmMondayOf(foodCurDate());
+  FOOD763_WEEK = planISOAddDays(base, dir * 7);
+  if (FOOD763_SEG === 'semana') foodWeekPaint();
+  if (FOOD763_SEG === 'galeria') { try { renderFoodWeekDiary(FOOD763_WEEK); foodGalRangePaint(); } catch {} }
+}
+function foodGalRangePaint() {
+  const rg = $('food-gal-range'); if (!rg) return;
+  rg.textContent = planWeekRange(FOOD763_WEEK || mmMondayOf(foodCurDate()));
+}
+
+/* 04 · El detalle nutricional: anillo maestro de kcal, la línea
+   del objetivo real (plan.whyGoal sobre gmFocusEffective) y las
+   barras de nutrientes con su meta — todo de totals()/goalOf()
+   y fiberGoalFromKcal(); el exceso enlaza al detalle por
+   métrica de siempre (openRingDetail) y el fundamento al
+   detalle de metas de siempre (openGmiDetail). */
+function foodDetailPaint(date) {
+  const body = $('food-detail-body'); if (!body) return;
+  const tot = totals(date);
+  const kcalGoalRaw = goalOf('kcal');
+  const kcalGoal = kcalGoalRaw != null ? kcalGoalRaw + cardioBudgetKcal(date) : null;
+  const pct = kcalGoal ? Math.round(tot.kcal / kcalGoal * 100) : null;
+  const left = kcalGoal != null ? Math.max(0, Math.round(kcalGoal - tot.kcal)) : null;
+  let obj = '';
+  try {
+    const fx = gmFocusEffective(UDATA || {});
+    if (fx && fx.objective && t('plan.whyGoal.' + fx.objective) !== 'plan.whyGoal.' + fx.objective) obj = t('plan.whyGoal.' + fx.objective);
+  } catch {}
+  const bar = (m, val, goal, label) => {
+    const p = goal ? Math.min(100, Math.round(val / goal * 100)) : null;
+    const pTxt = goal ? Math.round(val / goal * 100) : null;
+    const over = !!(m && m.max && goal && val > goal);
+    return `<div class="food-nut-row">
+      <button type="button" class="food-nut-main" ${m ? `data-food-nut="${m.key}"` : ''}>
+        <span class="food-nut-top"><span class="food-nut-name">${esc(label || t('metric.' + m.key))}</span><span class="food-nut-vals">${fmt(val)}${goal != null ? ' / ' + fmt(goal) : ''} g${pTxt != null ? ` <b style="color:${m ? m.color : '#0d9488'}">${pTxt}%</b>` : ''}</span>${m ? '<span aria-hidden="true">›</span>' : ''}</span>
+        <span class="food-nut-bar"><i style="width:${p == null ? 0 : p}%;background:${m ? m.color : '#0d9488'}"></i></span>
+      </button>
+      ${over ? `<button type="button" class="food-nut-over" data-food-nut="${m.key}">⚠ ${esc(t('food763.overGoal', { n: fmt(Math.round((val - goal) * 10) / 10) }))} · ${esc(t('food763.seeSources', { name: t('metric.' + m.key) }))} ›</button>` : ''}
+    </div>`;
+  };
+  const fib = fiberDayStats(MEALS[date]);
+  const fibGoal = (kcalGoalRaw != null ? fiberGoalFromKcal(kcalGoalRaw) : null) || ((typeof UDATA !== 'undefined' && UDATA && Number(UDATA.goalsFib) > 0) ? Number(UDATA.goalsFib) : null);
+  body.innerHTML = `
+    <div class="food-detail-top">
+      <div class="food-detail-ring">${ringSVG(METRICS[0], tot.kcal, kcalGoal == null ? undefined : kcalGoal)}</div>
+      <div class="food-detail-kcal">
+        ${left != null ? `<div class="food-detail-left">${esc(t('food763.kcalLeft', { n: fmt(left) }))}</div><div class="food-detail-of">${esc(t('food763.consumedOf', { a: fmt(Math.round(tot.kcal)), b: fmt(Math.round(kcalGoal)) }))}</div>` : `<div class="food-detail-left">${fmt(Math.round(tot.kcal))} kcal</div>`}
+      </div>
+    </div>
+    ${obj ? `<div class="food-detail-obj">🎯 ${esc(obj)}</div>` : ''}
+    <div class="food-nuts">
+      ${METRICS.filter(m => m.key !== 'kcal').map(m => bar(m, tot[m.key], (m.key === 'carb' || m.key === 'gras') && typeof goalOfDay === 'function' ? goalOfDay(m.key, date) : goalOf(m.key))).join('')}
+      ${fib.meals ? bar(null, fib.grams, fibGoal, t('food763.fiber')) : ''}
+    </div>
+    <button type="button" class="food-door-row" id="food-detail-goals">📖 <span>${esc(t('food763.howGoals'))}</span><span aria-hidden="true">›</span></button>`;
+  body.querySelectorAll('[data-food-nut]').forEach(b => b.onclick = () => { try { openRingDetail(b.dataset.foodNut, date); } catch {} });
+  const g = $('food-detail-goals'); if (g) g.onclick = () => { try { openGmiDetail(); } catch {} };
+}
+
+/* 06 · La vista Registro: sus selectores espejo de los de
+   siempre (la fecha manda en #dateSel; el momento queda en
+   FOOD763_REG_MEAL y las vías lo leen vía foodRegMealDefault). */
+function foodRegSync() {
+  const ds = $('food-reg-date'), ms = $('food-reg-meal'), sel = $('dateSel');
+  if (ds && sel) {
+    ds.innerHTML = [...sel.options].map(o => `<option value="${esc(o.value)}"${o.value === sel.value ? ' selected' : ''}>${esc(o.textContent)}</option>`).join('');
+    ds.onchange = () => { if ([...sel.options].some(o => o.value === ds.value)) { sel.value = ds.value; render(sel.value); } };
+  }
+  if (ms) {
+    const cur = FOOD763_REG_MEAL || aiDefaultMeal();
+    ms.innerHTML = AI_MEALS.map(v => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(mealName(v))}</option>`).join('');
+    ms.onchange = () => { FOOD763_REG_MEAL = ms.value || null; };
+  }
+}
+
+/* Al guardar / cambiar de día: repintar lo nuevo con los datos
+   de este render (lo llama render() al final). */
+function food763OnRender(date) {
+  const mc = $('food-meals-count');
+  if (mc) { const n = (MEALS[date] || []).length; mc.textContent = n ? t(n === 1 ? 'food763.mealsCount1' : 'food763.mealsCountN', { n }) : ''; }
+  foodDayStripPaint(date);
+  if (FOOD763_VIEW === 'main') foodSuggestPaint();
+  if (FOOD763_VIEW === 'detalle') foodDetailPaint(date);
+  homeNextMealPaint();
+}
+
+/* 01 · La tarjeta «Próxima comida» de Inicio: el plato siguiente
+   del menú real de hoy y cuántas van registradas (MEALS); su
+   botón abre la ventana de Comida de siempre. Sin menú, la
+   tarjeta es solo la puerta de registro — ningún plato
+   inventado. Los menús se piden una vez con el cargador de
+   siempre (mmLoadMenus) si aún no están. */
+function homeNextMealPaint() {
+  const box = $('home-nextmeal'); if (!box) return;
+  const me = auth.currentUser && auth.currentUser.uid;
+  if (!me) { box.innerHTML = ''; return; }
+  if (!NUTRI.myMenus && !FOOD763_MENUS_WANTED) {
+    FOOD763_MENUS_WANTED = true;
+    mmLoadMenus(me).then(menus => { NUTRI.myMenus = menus; try { homeNextMealPaint(); } catch {} try { foodSuggestPaint(); } catch {} }).catch(() => {});
+  }
+  const today = todayISO();
+  const f = foodMenuFor(today);
+  const reg = (MEALS[today] || []).length;
+  let dish = null, total = 0;
+  if (f && f.day) {
+    total = (f.day.meals || []).length;
+    const done = new Set((MEALS[today] || []).map(m => m.meal));
+    for (const meal of (f.day.meals || [])) { if (meal && meal.name && !done.has(meal.name)) { dish = foodDishOf(meal, f.isAuto); break; } }
+  }
+  if (dish) {
+    box.innerHTML = `<div class="home-next-card">
+      ${dish.photo ? `<img class="home-next-img" src="${esc(dish.photo)}" alt="">` : `<div class="home-next-img home-next-ph" aria-hidden="true">🍽️</div>`}
+      <div class="home-next-main">
+        <span class="home-next-t">${esc(t('home763.nextMeal'))}</span>
+        <span class="home-next-name">${esc(dish.title || mealName(dish.moment))}</span>
+        <span class="home-next-meta">${dish.kcal} kcal · ${esc(t('home763.registeredOf', { n: reg, m: total }))}</span>
+        <button type="button" class="home-next-btn" id="home-next-btn">${esc(t('meal.title'))}</button>
+      </div></div>`;
+  } else if (f && f.day && total && reg >= total) {
+    box.innerHTML = `<div class="home-next-card"><div class="home-next-main"><span class="home-next-t">${esc(t('home763.nextMeal'))}</span><span class="home-next-meta">${esc(t('home763.allDone'))}</span><button type="button" class="home-next-btn" id="home-next-btn">${esc(t('meal.title'))}</button></div></div>`;
+  } else {
+    box.innerHTML = `<div class="home-next-card"><div class="home-next-main"><span class="home-next-t">${esc(t('home763.nextMeal'))}</span><button type="button" class="home-next-btn" id="home-next-btn">${esc(t('meal.title'))}</button></div></div>`;
+  }
+  const b = $('home-next-btn');
+  if (b) b.onclick = () => { try { foodOpenFloat(); } catch {} };
+}
+
+/* Cableado de las vistas nuevas (una sola vez, al cargar). */
+{
+  const wire = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+  wire('food-detail-open', () => foodShowView('detalle'));
+  wire('food-detail-back', () => foodShowView('main'));
+  wire('food-detail-today', () => { foodShowView('main'); foodSetSeg('dia'); });
+  wire('btn-food-register', () => foodShowView('registro'));
+  wire('food-register-back', () => foodShowView('main'));
+  wire('food-seg-dia', () => foodSetSeg('dia'));
+  wire('food-seg-semana', () => foodSetSeg('semana'));
+  wire('food-seg-galeria', () => foodSetSeg('galeria'));
+  wire('food-week-prev', () => foodWeekShift(-1));
+  wire('food-week-next', () => foodWeekShift(1));
+  wire('food-gal-prev', () => foodWeekShift(-1));
+  wire('food-gal-next', () => foodWeekShift(1));
+  wire('food-shop-open', async () => {
+    /* La lista de compras es la del planificador de siempre:
+       se abre su hoja y, si trae la puerta del modo compra, se
+       entra directo (el mismo botón que toca la persona). */
+    try { await planOpenSheet(); } catch {}
+    const sb = $('plan-shop-start'); if (sb) { try { sb.click(); } catch {} }
+  });
+  wire('food-reg-repeat', () => { foodShowView('main'); foodSetSeg('dia'); const db = $('detailBody'); if (db) { try { db.scrollIntoView({ block: 'start' }); } catch {} } });
+  const qa = $('water-quick-add');
+  if (qa) qa.onclick = async () => { const total = await waterAddToday(250); toast(total == null ? t('err.createFail') : t('nutri.saved'), total == null); try { renderWaterCard(); } catch {} };
+}
+
+function foodSetSub(name) {
+  /* 763: las sub-vistas Resumen/Consumido de AUTH-115 viven ahora
+     en la pantalla integrada: «resumen» = la vista principal (el
+     balance manda, arriba) y «consumido» = la misma pantalla con
+     el diario a la vista. Los llamadores de siempre (al guardar,
+     el diario visual, las rutas de notificaciones) no cambian. */
+  FOOD_SUB = name;
+  try { foodShowView('main'); } catch {}
+  try { foodSetSeg('dia'); } catch {}
+  if (name === 'consumido') {
+    const db = $('detailBody');
+    if (db) { try { db.scrollIntoView({ block: 'start' }); } catch {} }
+  }
+}
 /* La línea plegada del diario visual en Comida (AUTH-452): su
    cabecera despliega y pliega el panel en el sitio; el estado
    vive en FWD_OPEN junto a su pintor (renderFoodWeekDiary). */
@@ -30786,7 +31110,7 @@ function scanPrefill(d) {
   mealSplit = null;
   const prev = $('m-photo-preview'); if (prev) { prev.style.display = 'none'; prev.src = ''; }
   $('m-date').value = ($('dateSel') && $('dateSel').value) || todayISO();
-  $('m-meal').value = aiDefaultMeal();
+  $('m-meal').value = foodRegMealDefault();
   $('m-food').value = d.name || '';
   $('m-qty').value = pair.qtyText;
   const setN = (id, val) => { const el = $(id); if (el) el.value = (val == null ? '' : val); };
@@ -31034,7 +31358,7 @@ function recipeUseDraft(r) {
   mealSplit = null;
   const prev = $('m-photo-preview'); if (prev) { prev.style.display = 'none'; prev.src = ''; }
   $('m-date').value = ($('dateSel') && $('dateSel').value) || todayISO();
-  $('m-meal').value = aiDefaultMeal();
+  $('m-meal').value = foodRegMealDefault();
   const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
   const title = (r.title && (r.title[L] || r.title.es || r.title.en)) || '';
   $('m-food').value = title;
@@ -31762,6 +32086,143 @@ function recipesBookOpen() {
    sugerencias) — de solo lectura; las acciones (porciones,
    Registrar) quedan en la tarjeta, sin duplicar. ── */
 let RCPF_TOKEN = 0;
+/* ═══ 763 · LA JUSTIFICACIÓN DE LA SUGERENCIA Y LA REVISIÓN
+   DE CANTIDADES DE LA RECETA (maquetas 05 y 06B) ═══
+   La justificación enseña lo registrado, el aporte de la
+   porción, la suma prevista y la meta personal — todo con
+   totals()/goalOf()/recipePortionValues(), distinguiendo la
+   previsión («sumarías») del consumo ya confirmado. La
+   revisión edita los gramos por ingrediente y recalcula con
+   recipeValues() (la fórmula de la casa sobre recipeCompute);
+   al confirmar vuelca el resultado al formulario de siempre y
+   lo envía por su propio submit — su validación, su guardado
+   (con el desglose como items si cuadra, la regla
+   itemsIfSquare intacta) y su aterrizaje en las métricas. Las
+   recetas sin ingredientes anclados no pueden recalcularse:
+   su revisión es el formulario de siempre (recipeUseDraft). */
+function rcpJustifyHTML(r) {
+  try {
+    const iso = foodCurDate();
+    const tot = totals(iso);
+    const serv = (typeof RECIPES_UI !== 'undefined' && RECIPES_UI.servings && RECIPES_UI.servings[r.id]) || 1;
+    const v = recipePortionValues(r, serv);
+    const gp = goalOf('prot');
+    if (gp) return `<p class="rcpf-justify">🎯 ${esc(t('rcp763.justifyProt', { a: fmt(Math.round(tot.prot)), g: fmt(Math.round(gp)), p: fmt(Math.round(Number(v.prot) || 0)), s: fmt(Math.round(tot.prot + (Number(v.prot) || 0))) }))}</p>`;
+    const gk = goalOf('kcal');
+    if (gk) return `<p class="rcpf-justify">🎯 ${esc(t('rcp763.justifyKcal', { a: fmt(Math.round(tot.kcal)), g: fmt(Math.round(gk)), p: fmt(Math.round(Number(v.kcal) || 0)), s: fmt(Math.round(tot.kcal + (Number(v.kcal) || 0))) }))}</p>`;
+  } catch {}
+  return '';
+}
+
+let RCP763 = null;   // { r, ings, moment, planned } de la revisión abierta
+function rcpReviewOpen(r) {
+  if (!r) return;
+  if (!Array.isArray(r.ings) || !r.ings.length) { recipeUseDraft(r); return; }
+  const body = $('rcpf-body'); if (!body) return;
+  const ings = r.ings.map(g => ({ name: g.name || '', per100: g.per100 || {}, grams: Math.max(0, Math.round(Number(g.grams) || 0)) }));
+  let moment = (typeof FOOD763_REG_MEAL !== 'undefined' && FOOD763_REG_MEAL) || null, planned = false;
+  try {
+    const f = foodMenuFor(foodCurDate());
+    if (f && f.day) { const mm2 = (f.day.meals || []).find(x => x && x.recipeId === r.id); if (mm2) { moment = mm2.name || moment; planned = true; } }
+  } catch {}
+  if (!moment) moment = aiDefaultMeal();
+  RCP763 = { r, ings, moment, planned };
+  rcpReviewPaint();
+}
+function rcpReviewValues() { return recipeValues({ ings: RCP763.ings }); }
+function rcpReviewPaint() {
+  const body = $('rcpf-body'); if (!body || !RCP763) return;
+  const { r } = RCP763;
+  const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
+  const title = (r.title && (r.title[L] || r.title.es || r.title.en)) || '';
+  const v = rcpReviewValues();
+  const rows = RCP763.ings.map((g, i) => `<div class="rcpr-row">
+      <span class="rcpr-name">${esc(g.name)}</span>
+      <span class="rcpr-ctl"><button type="button" class="rcpr-step" data-rcpr-step="${i}|-1" aria-label="−">−</button><input type="number" class="rcpr-g" data-rcpr-g="${i}" value="${g.grams}" min="0" step="1" inputmode="numeric"><span class="rcpr-unit">g</span><button type="button" class="rcpr-step" data-rcpr-step="${i}|1" aria-label="+">+</button></span>
+    </div>`).join('');
+  body.innerHTML = `
+    <button type="button" class="back-row" data-rcpr-back="1">‹ ${esc(t('rcp763.backRecipe'))}</button>
+    <div class="rcpr-head"><h3 class="rcpr-moment">${esc(mealName(RCP763.moment))}</h3>${RCP763.planned ? `<span class="rcpr-chip">${esc(t('rcp763.planned'))}</span>` : ''}</div>
+    ${r.photoUrl ? `<img class="rcp-photo" src="${esc(r.photoUrl)}" alt="">` : ''}
+    <div class="rcpr-title-row"><span class="rcpr-dish">${esc(title)}</span><span class="rcpr-kcal">${v.kcal} kcal</span></div>
+    <div class="rcpr-macros"><span>${esc(t('metric.prot'))} <b>${fmt(v.prot)} g</b></span><span>${esc(t('metric.carb'))} <b>${fmt(v.carb)} g</b></span><span>${esc(t('metric.gras'))} <b>${fmt(v.gras)} g</b></span></div>
+    <div class="rcpr-card"><h4>${esc(t('rcp763.howMuch'))}</h4>${rows}
+      <div class="rcpr-add"><input type="text" id="rcpr-add-q" data-i18n-ph="rcp763.addPh" placeholder="${esc(t('rcp763.addPh'))}"><button type="button" class="rcpr-add-btn" data-rcpr-add="1">${esc(t('rcp763.addFood'))}</button></div>
+    </div>
+    <button type="button" class="btn-main rcpr-save" data-rcpr-save="1">✓ ${esc(t('rcp763.registerMeal', { meal: mealName(RCP763.moment) }))}</button>`;
+  body.querySelectorAll('[data-rcpr-step]').forEach(b => b.onclick = () => {
+    const [i, d] = String(b.dataset.rcprStep).split('|');
+    const g = RCP763.ings[Number(i)]; if (!g) return;
+    g.grams = Math.max(0, g.grams + Number(d) * (g.grams >= 100 ? 10 : 5));
+    rcpReviewPaint();
+  });
+  body.querySelectorAll('[data-rcpr-g]').forEach(inp => inp.onchange = () => {
+    const g = RCP763.ings[Number(inp.dataset.rcprG)]; if (!g) return;
+    g.grams = Math.max(0, Math.round(Number(inp.value) || 0));
+    rcpReviewPaint();
+  });
+  const back = body.querySelector('[data-rcpr-back]');
+  if (back) back.onclick = () => { const rr = RCP763.r; RCP763 = null; rcpfPaint(rr); };
+  const add = body.querySelector('[data-rcpr-add]');
+  if (add) add.onclick = () => {
+    const q = $('rcpr-add-q');
+    const p = q ? foodRefMatch(q.value || '') : null;
+    if (!p) { toast(t('scan.notFound'), true); return; }
+    const nm = (typeof LANG !== 'undefined' && LANG === 'en') ? (p.en || p.es) : (p.es || p.en);
+    const g0 = (p.measures && p.measures.unidad) || 100;
+    RCP763.ings.push({ name: nm || '', per100: p.per100 || {}, grams: g0 });
+    rcpReviewPaint();
+  };
+  const save = body.querySelector('[data-rcpr-save]');
+  if (save) save.onclick = () => { try { rcpReviewSave(); } catch { try { recipeUseDraft(RCP763.r); } catch {} } };
+}
+function rcpReviewSave() {
+  if (!RCP763) return;
+  const { r, ings, moment } = RCP763;
+  const v = rcpReviewValues();
+  const items = ings.filter(g => g.grams > 0).map(g => ({
+    name: g.name,
+    kcal: rcpR1((Number(g.per100.kcal) || 0) * g.grams / 100),
+    prot: rcpR1((Number(g.per100.prot) || 0) * g.grams / 100),
+    carb: rcpR1((Number(g.per100.carb) || 0) * g.grams / 100),
+    sugar: rcpR1((Number(g.per100.sugar) || 0) * g.grams / 100),
+    fat: rcpR1((Number(g.per100.fat) || 0) * g.grams / 100)
+  }));
+  const totG = ings.reduce((s, g) => s + g.grams, 0);
+  /* El mismo relleno que recipeUseDraft, con los totales de la
+     revisión y su desglose como candidato (recipeDraft.items). */
+  aiClearDraft();
+  if (typeof repeatClear === 'function') repeatClear();
+  const form = $('form-meal'); if (form) form.reset();
+  mealSplit = null;
+  const prev = $('m-photo-preview'); if (prev) { prev.style.display = 'none'; prev.src = ''; }
+  $('m-date').value = foodCurDate();
+  $('m-meal').value = moment;
+  const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
+  const title = (r.title && (r.title[L] || r.title.es || r.title.en)) || '';
+  $('m-food').value = title;
+  $('m-qty').value = totG + ' g';
+  const setN = (id, val) => { const el = $(id); if (el) el.value = (val == null ? '' : val); };
+  setN('m-kcal', v.kcal); setN('m-prot', v.prot); setN('m-carb', v.carb);
+  setN('m-sugar', v.azuc); setN('m-fat', v.gras);
+  setN('m-fiber', (v.fiber && v.fiber.full) ? v.fiber.val : '');
+  $('m-notes').value = '';
+  recipeDraft = { id: r.id, items };
+  const b = $('m-recipe-banner');
+  if (b) { b.style.display = ''; b.textContent = t('recipes.banner', { title }); }
+  MEAL_FORM_MANUAL_NEW = false;
+  RCP763 = null;
+  try { rcpfClose(); } catch {}
+  try { foodCloseAll(); } catch {}
+  /* El envío es el del formulario: su handler valida, guarda y
+     aterriza en las métricas (foodLandOnMetrics). Si el envío
+     programático no estuviera disponible, se abre el modal con
+     todo relleno para que la persona toque Guardar. */
+  let sent = false;
+  try { if (form && form.requestSubmit) { form.requestSubmit(); sent = true; } } catch {}
+  if (!sent) { try { aiOpenMealModal(); } catch {} }
+}
+
 async function rcpfOpen(id) {
   const r = (RECIPES_UI.list || []).find(x => x.id === id); if (!r) return;
   const bd = $('rcpf-backdrop'), f = $('rcpf-float'); if (!bd || !f) return;
@@ -31797,7 +32258,9 @@ function rcpfClose() {
   if (f) f.style.display = 'none';
   try { coverSync(); } catch {}
 }
+let RCPF_CUR = null;
 function rcpfPaint(r) {
+  RCPF_CUR = r;
   const body = $('rcpf-body'); if (!body) return;
   const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
   const f = r.ficha || {};
@@ -31856,6 +32319,8 @@ function rcpfPaint(r) {
     ${pick(f.description) ? foldSec('desc', 'food568.desc', `<p class="rcpf-txt">${esc(pick(f.description))}</p>`) : ''}
     ${ingHtml}
     ${stepsHtml}
+    ${rcpJustifyHTML(r)}
+    <div class="rcpf-actions"><button type="button" class="btn-secondary" data-rcpf-change="1">${esc(t('rcp763.change'))}</button><button type="button" class="btn-main" data-rcpf-review="1">${esc(t('rcp763.reviewGo'))}</button></div>
     ${secList('utensils', 'recipes.utensils', Array.isArray(f.utensils) ? f.utensils : [])}
     ${secList('tips', 'recipes.tips', pickArr(f.tips))}
     ${secList('substitutions', 'recipes.substitutions', pickArr(f.substitutions))}
@@ -31870,6 +32335,10 @@ function rcpfPaint(r) {
      cuerpo se repinta entero con cada receta). */
   const rb = $('rcpf-body');
   if (rb) rb.addEventListener('click', e => {
+    const ch = e.target && e.target.closest ? e.target.closest('[data-rcpf-change]') : null;
+    if (ch) { rcpfClose(); try { foodOpenRecipes(); } catch {} return; }
+    const rv = e.target && e.target.closest ? e.target.closest('[data-rcpf-review]') : null;
+    if (rv && RCPF_CUR) { try { rcpReviewOpen(RCPF_CUR); } catch {} return; }
     const b = e.target && e.target.closest ? e.target.closest('[data-rcpf-fold]') : null;
     if (!b) return;
     const wrap = b.closest('.rcpf-fold'); if (!wrap) return;
@@ -78642,6 +79111,10 @@ function fwdSetOpen(open) {
 function renderFoodWeekDiary(date) {
   const el = $('foodWeekDiary');
   if (!el) return;
+  /* 763: en la Galería la semana que manda es la navegada
+     (FOOD763_WEEK); el modelo y el destino del toque (ese
+     registro en el diario) son los de siempre. */
+  if (typeof FOOD763_WEEK !== 'undefined' && FOOD763_WEEK) date = FOOD763_WEEK;
   el.innerHTML = foodWeekDiaryHTML(date);
   el.querySelectorAll('[data-fwd-meal]').forEach(b => b.onclick = () => {
     const iso = String(b.dataset.fwdMeal || '').split('|')[0];
@@ -79893,6 +80366,10 @@ function render(date) {
       toast(t('msg.mealDeleted'));
       await loadAllKeepDate(date);
     });
+  /* 763: las superficies nuevas de Comida (tira de días,
+     sugerencia, detalle si está abierto, conteo de registradas) y
+     la tarjeta de Inicio se repintan con ESTOS mismos datos. */
+  try { food763OnRender(date); } catch {}
   renderActivity(date);
   /* FUSIÓN DE LA PORTADA (2026-11-06): la tarjeta única de Inicio
      se repinta con renderGoalsEngine() — llamada en este mismo
@@ -83195,7 +83672,7 @@ function mealManualOpen() {
   const prev = $('m-photo-preview');
   if (prev) { prev.style.display = 'none'; prev.src = ''; }
   $('m-date').value = ($('dateSel') && $('dateSel').value) || todayISO();
-  $('m-meal').value = aiDefaultMeal();
+  $('m-meal').value = foodRegMealDefault();
   /* Espejo de borrador (REC-D D3): la vía manual ARMA el espejo —
      si ya había un borrador sin guardar, el formulario lo restaura
      en vez de abrir en blanco. */
@@ -84145,7 +84622,7 @@ $('form-meal').addEventListener('submit', async e => {
        su suma sigue igualando los totales FINALES del formulario —
        cualquier edición que descuadre lo descarta en silencio y el
        registro queda en el modo por registro de siempre. */
-    const candItems = (aiDraft && aiDraft.items) || (repeatCtx && repeatCtx.items) || (mealEditCtx && !aiDraft && mealEditCtx.rec && mealEditCtx.rec.items) || null;
+    const candItems = (aiDraft && aiDraft.items) || (repeatCtx && repeatCtx.items) || (mealEditCtx && !aiDraft && mealEditCtx.rec && mealEditCtx.rec.items) || (recipeDraft && recipeDraft.items) || null;
     const formIts = itemsIfSquare(candItems, data);
     if (formIts) data.items = formIts;
     /* Edición de un registro guardado (AUTH-2026-11-06-291): el
@@ -100476,6 +100953,10 @@ function renderPlanCard() {
     NUTRI.myMenus = menus;
     const ff = $('food-float');
     if (ff && ff.style.display !== 'none' && $('plan-card')) slot.innerHTML = planCardHTML();
+    /* 763: con los menús frescos se repintan la sugerencia del día
+       y la tarjeta «Próxima comida» de Inicio. */
+    try { foodSuggestPaint(); } catch {}
+    try { homeNextMealPaint(); } catch {}
   }).catch(() => {});
 }
 
