@@ -64006,6 +64006,81 @@ const CHALPUB_CFG = {
     accessKnown: () => (typeof FX_ACCESS !== 'undefined' && FX_ACCESS !== null),
     openInternalScreen: () => fxOpen()
   },
+  /* PAQUETE 782: Glúteo Fuerte en Casa se registra en el
+     MISMO pintor genérico (sin pintor nuevo), cuarto y
+     último eslabón de la cadena de los cuatro retos. Es un
+     reto de 28 días, 4 días por semana, SIN equipo: dos
+     circuitos (A y B) que se alternan en los días de
+     siempre (lunes, miércoles, viernes y sábado, como
+     GH_PROG y las sesiones del generador); la progresión
+     es de rondas y repeticiones (2×10 → 3×12 → 3×15 →
+     4×15, GH_PROG), que el ejemplo no pinta: como en
+     Glúteo gimnasio (759), solo la primera semana del
+     ejemplo trae días y el resto enseña la nota honesta.
+     Su título destaca «FUERTE» (titleHi), como la maqueta
+     aprobada, y no la última palabra. */
+  gluteoCasa: {
+    id: 'gluteoCasa',
+    nameKey: 'gh.name',
+    daysKey: 'ghpub.days28',
+    taglineKey: 'ghpub.tagline',
+    feat1Ico: 'home', feat1TKey: 'ghpub.feat1T', feat1SKey: 'ghpub.feat1S',
+    feat2Ico: 'repeat', feat2TKey: 'ghpub.feat2T', feat2SKey: 'ghpub.feat2S',
+    photo: 'assets/reto-gluteocasa.webp',
+    titleHi: { es: 'FUERTE', en: 'STRONG' },
+    weeks: 4,
+    wIcons: ['cal', 'repeat', 'trend', 'target'],
+    wTitleKeys: ['ghpub.w1t', 'ghpub.w2t', 'ghpub.w3t', 'ghpub.w4t'],
+    viewBtnKey: 'gh.viewBtn',
+    paidNoteKey: 'gh.paidNote',
+    exNoteKey: 'ghpub.exNote',
+    exMetaKey: 'ghpub.exMeta',
+    /* La semana de ejemplo es la plantilla REAL del reto
+       (GH_SESSIONS): circuito A (E159 variante 0, E254,
+       E076 variante 0, E257) y circuito B (E074 variante
+       5, E255, E256, E213 variante 2) en los días de
+       siempre (lunes, miércoles, viernes y sábado);
+       el resto, descanso. Las fotos y los nombres salen
+       de la biblioteca. */
+    exampleDays: [
+      { titleKey: 'gh.sess', ex: [{ id: 'E159', vi: 0 }, 'E254', { id: 'E076', vi: 0 }, 'E257'] },
+      { rest: true },
+      { titleKey: 'gh.sess', ex: [{ id: 'E074', vi: 5 }, 'E255', 'E256', { id: 'E213', vi: 2 }] },
+      { rest: true },
+      { titleKey: 'gh.sess', ex: [{ id: 'E159', vi: 0 }, 'E254', { id: 'E076', vi: 0 }, 'E257'] },
+      { titleKey: 'gh.sess', ex: [{ id: 'E074', vi: 5 }, 'E255', 'E256', { id: 'E213', vi: 2 }] },
+      { rest: true }
+    ],
+    /* Espejo de la biblioteca para los ejercicios de la
+       plantilla (nombre ES/EN, grupo y foto de la ficha o
+       de la variante, valores exactos verificados por REST
+       el 2026-12-16; las variantes sin foto propia usan la
+       de su ficha, como hace el dato vivo): sin sesión las
+       reglas no dejan leer exercise_library y la vista
+       pública quedaría con códigos en vez de nombres. Con
+       la biblioteca cargada (con sesión) manda SIEMPRE el
+       dato vivo (cpubExInfo); este espejo solo cubre la
+       visita sin sesión. */
+    exLib: {
+      'E159@0': { es: 'Peso muerto a una pierna sin carga', en: 'Bodyweight single-leg deadlift', ges: 'Isquiotibiales', gen: 'Hamstrings', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E159-fedb.webp' },
+      E254: { es: 'Puente en pared con abducción de cadera', en: 'Wall bridge with hip abduction', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E254.gif' },
+      'E076@0': { es: 'Patada de glúteo sin banda', en: 'Glute kickback', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E076.jpg' },
+      E257: { es: 'Empuje de cadera de rodillas', en: 'Kneeling hip thrust', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E257.gif' },
+      'E074@5': { es: 'Puente de glúteos con marcha', en: 'Glute bridge march', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E074.webp' },
+      E255: { es: 'Patada de rana', en: 'Frog kick', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E255.gif' },
+      E256: { es: 'Elevación lateral de pierna recta en cuadrupedia', en: 'Quadruped straight-leg lateral raise', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E256.gif' },
+      'E213@2': { es: 'Patada trasera dinámica con pierna recta', en: 'Dynamic straight-leg kickback', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E213.gif' }
+    },
+    stateOf: uid => ghStateOf(uid),
+    accessLoad: () => ghAccessLoad(),
+    accessMode: () => ghAccessMode(),
+    /* La misma regla que en Glúteo: el ajuste SOLO se
+       conoce si la lectura del documento tuvo éxito (con
+       sesión); sin sesión GH_ACCESS queda en null y la
+       portada no promete «gratis» sin saberlo. */
+    accessKnown: () => (typeof GH_ACCESS !== 'undefined' && GH_ACCESS !== null),
+    openInternalScreen: () => ghOpen()
+  },
   yoga: {
     id: 'yoga',
     nameKey: 'yg.name',
@@ -64073,6 +64148,8 @@ function cpubIco(kind, size) {
     person: '<circle cx="12" cy="8" r="3.6"/><path d="M5.2 19.6c1.1-3.3 3.7-5 6.8-5s5.7 1.7 6.8 5"/>',
     moon: '<path d="M19.5 13.6A7.8 7.8 0 1 1 10.4 4.5a6.3 6.3 0 0 0 9.1 9.1Z"/>',
     pulse: '<path d="M3 12h4l2.4-6.2 4.2 12.4L16 12h5"/>',
+    home: '<path d="M4 11.2 12 4l8 7.2"/><path d="M6.4 9.6V20h11.2V9.6"/><path d="M10 20v-4.6h4V20"/>',
+    repeat: '<path d="M17 2.8 20.8 6.6 17 10.4"/><path d="M3.2 12.4v-2a4 4 0 0 1 4-4h13.6"/><path d="m7 21.2-3.8-3.8L7 13.6"/><path d="M20.8 11.6v2a4 4 0 0 1-4 4H3.2"/>',
     arrow: '<path d="M4 12h15M13.5 6l6 6-6 6"/>',
     back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
     chev: '<path d="m6 9 6 6 6-6"/>',
@@ -64176,6 +64253,16 @@ function cpubPaint() {
 }
 function cpubTitleHTML() {
   const nm = t(CPUB.cfg.nameKey);
+  /* PAQUETE 782: un reto puede declarar la palabra destacada
+     de su título por idioma (titleHi, como la maqueta
+     aprobada de Glúteo en Casa: «FUERTE»); sin declaración,
+     la destacada es la última palabra, como siempre. */
+  const hi = CPUB.cfg.titleHi && CPUB.cfg.titleHi[LANG];
+  if (hi) {
+    const parts = nm.split(' ');
+    const hx = parts.indexOf(hi);
+    if (hx >= 0) return parts.map((w, i) => i === hx ? `<span class="cpub-title-n">${esc(w)}</span>` : esc(w)).join(' ');
+  }
   const ix = nm.lastIndexOf(' ');
   if (ix < 0) return esc(nm);
   return `${esc(nm.slice(0, ix))} <span class="cpub-title-n">${esc(nm.slice(ix + 1))}</span>`;
@@ -65407,7 +65494,7 @@ function ghDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('gh.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ghopen">${esc(t('gh.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('gluteocasa') : '';
-  return `<div class="chal-item chal-gh"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('gluteoCasa'))} · ${esc(t('gh.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gh.accessPaid') : t('gh.accessFree'))}</p>${inner}${cprogBtnHTML('gluteoCasa')}${achOwnSectionHTML(achCfgOf('gluteocasa'))}${share}</div>`;
+  return `<div class="chal-item chal-gh"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('gluteoCasa'))} · ${esc(t('gh.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('gh.accessPaid') : t('gh.accessFree'))}</p>${inner}${cprogBtnHTML('gluteoCasa')}${achOwnSectionHTML(achCfgOf('gluteocasa'))}<div class="chal-actions"><button type="button" class="btn-ghost" data-chal-act="ghpub">${esc(t('cpub.coverBtn'))}</button></div>${share}</div>`;
 }
 /* ── LA PANTALLA DE GLÚTEO EN CASA (#gh-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
@@ -68231,6 +68318,12 @@ function retoCoverMaybeShow() {
      de siempre. El alias se resuelve como en los demás,
      SIN consumir el enlace guardado. */
   if (lk.id === 'flexibilidad') { cpubOpen('flexibilidad', { de: lk.de || '' }); if (lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && CPUB && CPUB.cfg.id === 'flexibilidad' && !CPUB.de) { CPUB.de = uid; loadTrainerDirectory().then(() => { if (CPUB) cpubPaint(); }).catch(() => {}); } }); } catch {} } return; }
+  /* PAQUETE 782: Glúteo Fuerte en Casa tiene su portada
+     pública en el MISMO pintor genérico cpub: SOLO este
+     reto se desvía aquí; el resto sigue al carrusel E724
+     de siempre. El alias se resuelve como en los demás,
+     SIN consumir el enlace guardado. */
+  if (lk.id === 'gluteoCasa') { cpubOpen('gluteoCasa', { de: lk.de || '' }); if (lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && CPUB && CPUB.cfg.id === 'gluteoCasa' && !CPUB.de) { CPUB.de = uid; loadTrainerDirectory().then(() => { if (CPUB) cpubPaint(); }).catch(() => {}); } }); } catch {} } return; }
   /* PAQUETE 724: la portada del reto pasa al carrusel
      rediseñado (la cuenta nace DENTRO del reto). */
   e724OpenReto(lk.id, { de: lk.de || '' });
@@ -68272,6 +68365,11 @@ async function retoLinkApply() {
      genérico (si ya participa, nace en modo real con
      «Ver mi plan»). */
   if (lk.id === 'flexibilidad') { cpubOpen('flexibilidad', { de: lk.de || '' }); return; }
+  /* PAQUETE 782: con sesión, el enlace de Glúteo Fuerte
+     en Casa abre su portada pública del pintor genérico
+     (si ya participa, nace en modo real con «Ver mi
+     plan»). */
+  if (lk.id === 'gluteoCasa') { cpubOpen('gluteoCasa', { de: lk.de || '' }); return; }
   /* PAQUETE 684 (§2.1/§4.4): con la sesión abierta la app DETECTA
      a la persona — sin portada de venta ni pregunta — y entra al
      chequeo fresco del reto en el carrusel único (cualquier reto). */
@@ -98283,6 +98381,7 @@ function chalActDispatch(el) {
   /* PAQUETE 780: «Ver la portada» de la tarjeta del Reto
      Flexibilidad abre su portada pública del pintor genérico. */
   else if (act === 'fxpub') { cpubOpen('flexibilidad', {}); }
+  else if (act === 'ghpub') { cpubOpen('gluteoCasa', {}); }
   else if (act === 'leave') chalLeave(id);
   else if (act === 'abandon') chalAbandon(id);
   else if (act === 'delcreated') chalDeleteCreated(id);
