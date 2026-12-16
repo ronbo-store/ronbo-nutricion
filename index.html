@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261216-10puntos">
+<link rel="stylesheet" href="styles.css?v=20261216-aporte">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1316,6 +1316,12 @@
     <div class="p4-foot" id="tmeas-foot" style="display:none"></div>
   </div>
 
+  <!-- 771 · APORTE DE TUS ALIMENTOS (diseño aprobado 2026-12-07;
+       asiento AUTH-2026-12-16-766): pantalla completa propia con
+       «‹ Volver» fijo en la cabecera y «Cerrar» visible al pie —
+       sin modales. La puerta vive en Progreso, al nivel de los
+       grupos Medidas y Fotos (#aporte-door en #mp-x-body). -->
+
   <!-- AUTH-586 (punto 10): los informes de composición corporal del
        alumno — foto, imagen o PDF guardados como archivo en su
        historial, junto a «Tomar medidas». El contenido lo pinta
@@ -2536,6 +2542,7 @@
     <div id="progress-history" class="progress-history"><div class="wempty" data-i18n="progress.loading">Loading photos…</div></div>
     <div id="eval-root"></div>
     </div>
+    <button type="button" class="mpg-head" id="aporte-door" aria-haspopup="dialog"><span class="mpg-txt" data-i18n="aporte.door">🥦 Aporte de tus alimentos</span><span class="mpg-chev" aria-hidden="true">›</span></button>
   </div>
   <div id="mp-x-train" style="display:none">
     <!-- Tarjetas de reconocimiento ENTERAS (AUTH-339): «Tu semana»
@@ -2550,6 +2557,16 @@
     <div id="month-card-box"></div>
   </div>
 </div>
+  <div class="pend-float pend-consult r10-screen" id="aporte-float" style="display:none" role="dialog">
+    <div class="pend-head">
+      <button type="button" class="pend-back" id="aporte-back">‹ <span data-i18n="r10.backLbl">Back</span></button>
+      <h2><span data-i18n="aporte.title">🥦 Aporte de tus alimentos</span></h2>
+    </div>
+    <div id="aporte-body"></div>
+    <div class="p4-foot" id="aporte-foot">
+      <button type="button" class="btn-ghost" id="aporte-close" data-i18n="aporte.close">Cerrar</button>
+    </div>
+  </div>
 <div class="act-float act-sheet" id="mp-report" style="display:none" role="dialog" aria-label="Body composition report">
   <div class="pend-head"><h2>📄 <span data-i18n="mr.title">Mi reporte de composición</span></h2><button type="button" class="pend-close" data-mp-act="close" data-sheet="mp-report" aria-label="Close">✕</button></div>
   <div id="mp-report-body" class="act-body"></div>
@@ -4331,7 +4348,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261216-10puntos"></script>
+<script type="module" src="app.js?v=20261216-aporte"></script>
 
 </body>
 </html>
