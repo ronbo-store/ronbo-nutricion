@@ -30679,7 +30679,24 @@ function foodSuggestPaint() {
       ${sug.recipeId ? `<button type="button" class="food-suggest-btn" id="food-suggest-recipe">${esc(t('food763.viewRecipe'))} ›</button>` : ''}
     </div></div>`;
   const b = $('food-suggest-recipe');
-  if (b) b.onclick = () => { try { rcpfOpen(sug.recipeId); } catch { try { foodOpenRecipes(); } catch {} } };
+  if (b) b.onclick = async () => {
+    /* rcpfOpen busca la receta en RECIPES_UI.list, que solo
+       se carga al abrir el recetario (recipesPaint). Desde la
+       sugerencia la lista puede no existir todavía: se trae el
+       documento de la receta por su id — la misma colección y
+       la misma lectura puntual que rcpfOpen hace de la ficha —
+       y se deja en la lista antes de abrir. */
+    try {
+      if (!((RECIPES_UI.list || []).some(x => x.id === sug.recipeId))) {
+        const s = await getDoc(doc(db, 'recipes', sug.recipeId));
+        if (s.exists()) {
+          RECIPES_UI.list = RECIPES_UI.list || [];
+          RECIPES_UI.list.push({ id: s.id, ...s.data() });
+        }
+      }
+      rcpfOpen(sug.recipeId);
+    } catch { try { foodOpenRecipes(); } catch {} }
+  };
 }
 
 /* El panel Semana (maqueta 07): el menú sugerido de la semana
