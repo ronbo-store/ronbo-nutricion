@@ -39854,18 +39854,18 @@ function grpDayBarHTML(plan, day, di, effL) {
    siempre. Cada tarjeta suelta nace PRE-SELLADA con su índice
    efectivo (el patrón de AUTH-462 para la ruta): dressExRows
    no la cuenta y el toque de la fila abre SU ejercicio. */
-function grpDayUnitsHTML(plan, day, di, effL, canMv) {
+function grpDayUnitsHTML(plan, day, di, effL, canMv, warmIns) {
   const picking = !!(GRP_DAY_PICK && GRP_DAY_PICK.planId === plan.id && GRP_DAY_PICK.di === di);
   const seen0 = new Set(); let totalUnits = 0;
   effL.forEach(it => { if (it.grp) { if (!seen0.has(it.grp.id)) { seen0.add(it.grp.id); totalUnits++; } } else totalUnits++; });
   const seen = new Set();
   let spot = 0;
-  return effL.map((it, ei) => {
+  const parts = effL.map((it, ei) => {
     if (it.grp) {
-      if (seen.has(it.grp.id)) return '';
+      if (seen.has(it.grp.id)) return null;
       seen.add(it.grp.id);
       spot++;
-      return grpDayBlockHTML(plan, day, di, effL, it.grp, spot);
+      return { start: ei, html: grpDayBlockHTML(plan, day, di, effL, it.grp, spot) };
     }
     spot++;
     const mv = (!picking && canMv && effL.length > 1) ? { first: spot === 1, last: spot === totalUnits, pos: spot - 1 } : null;
@@ -39876,8 +39876,16 @@ function grpDayUnitsHTML(plan, day, di, effL, canMv) {
       const btn = `<button type="button" class="grp-pick${ord >= 0 ? ' on' : ''}" data-grp-pick="${di}:${it.slot}" aria-pressed="${ord >= 0 ? 'true' : 'false'}">${ord >= 0 ? '✓' : ''}${ord >= 0 ? `<span class="grp-pick-n">${ord + 1}</span>` : ''}</button>`;
       card = card.replace(/^(<div[^>]*>)/, '$1' + btn);
     }
-    return card;
-  }).join('');
+    return { start: ei, html: card };
+  }).filter(Boolean);
+  /* 755: el calentamiento del plan se intercala entre las
+     unidades en su posición (antes de la unidad que empieza
+     en su pos o la contiene — un grupo nunca se parte). */
+  if (warmIns && warmIns.html) {
+    const at = parts.findIndex(p => p.start >= warmIns.pos);
+    if (at < 0) parts.push({ start: 1e9, html: warmIns.html }); else parts.splice(at, 0, { start: warmIns.pos, html: warmIns.html });
+  }
+  return parts.map(p => p.html).join('');
 }
 /* ── LA PANTALLA DEL GRUPO (página completa, receta de la 746):
    los miembros con su foto y su «Ver cómo se hace», cada uno
@@ -43994,6 +44002,11 @@ function guideTimesHTML(ex, chk, di, focusIdx) {
     + `</div><div class="guide-times-note">${esc(t('train.guide.timesNote', { mins: minW, secs: secW }))}</div>`;
 }
 function trainGuidedHTML(plan, day, di) {
+  /* 755: el calentamiento del plan se materializa en el
+     borrador local ANTES de pintar (la doctrina de AUTH-584:
+     los pintores no escriben; esto corre antes de sus
+     lecturas). Sin calentamiento en el plan, no cambia nada. */
+  planWarmMaterialize(plan, di, todayISO());
   const eff = trainEffectiveList(plan, di);
   const label = day.label || ('Día ' + (di + 1));
   const M = eff.length;
@@ -44043,6 +44056,13 @@ function trainGuidedHTML(plan, day, di) {
   else if (elapsed != null) metaLine = t('train.guide.elapsed', { min: elapsed });
   else metaLine = t('train.guide.estTotal', { min: sumEst });
   const posText = focus != null ? t('train.guide.pos', { n: G.order.indexOf(focus) + 1, m: M }) : t('train.guide.complete');
+  /* 755: la posición del calentamiento en la ruta de puntos.
+     Solo ocupa punto cuando su tarjeta se pinta numerada (hay
+     entrada con registro válido); su pos manda dónde se
+     intercala. Sin pos sellada (el calentamiento propio de
+     siempre) vale 0: la composición de hoy, intacta. */
+  const wView755 = trainWarmViewOf(plan, di, todayISO());
+  const warmPos = (wView755.w && trainCardio2ViewOf(wView755.w)) ? Math.min(wView755.pos == null ? 0 : wView755.pos, M) : null;
   /* AUTH-406 · EL RECORRIDO AL NACER (maqueta G1 aprobada):
      el día sin empezar — sin cronómetro, sin marcas y sin hechos —
      se presenta como su ruta: las paradas en orden con la FOTO
@@ -44074,21 +44094,29 @@ function trainGuidedHTML(plan, day, di) {
        desplazadas; en «No» no ocupa punto y la numeración es
        la de siempre. El contador «Ejercicio N de M» (posText)
        no se toca: cuenta ejercicios, no puntos. */
-    const c2Off = trainCardio2ViewOf(trainCardio2Read(plan.id).warm) ? 1 : 0;
-    const stops = eff.map((it, ei2) => {
+    const c2Off = warmPos != null ? (warmPos > 0 ? 0 : 1) : (trainCardio2ViewOf(trainCardio2Read(plan.id).warm) ? 1 : 0);
+    const stopsArr = eff.map((it, ei2) => {
       const photo = trainExPhoto(it.ex);
       const thumb = !photo ? ytThumbOf(trainExVideo(it.ex)) : '';
       const spec = [it.ex.sets, it.ex.reps].filter(Boolean).join(' × ');
       const isNow = ei2 === focus;
-      return `<div class="guide-stop${isNow ? ' is-now' : ''}${it.grp ? ' is-grp' : ''}"><span class="guide-stop-n">${ei2 + 1 + c2Off}</span>${photo ? `<img class="guide-stop-photo" src="${esc(photo)}" alt="" loading="lazy">` : (thumb ? `<img class="guide-stop-photo" src="${esc(thumb)}" alt="" loading="lazy">` : '')}<span class="guide-stop-mid"><span class="guide-stop-name">${esc(trainExName(it.ex))}</span>${spec ? `<span class="guide-stop-spec">${esc(spec)}</span>` : ''}${it.grp ? `<span class="guide-stop-grp">⛓ ${esc(trainGrpName(it.grp.n))} · ${esc(t('grp.ofN', { pos: it.grp.pos + 1, n: it.grp.n }))}</span>` : ''}${isNow ? `<span class="guide-stop-tag">${t('train.flow.nowFirst')}</span>` : ''}</span>${canDrag ? `<button type="button" class="guide-stop-grip" data-guide-grip="${di}:${ei2}" aria-label="${esc(t('train.custom.move'))}">⠿</button>` : ''}</div>`;
-    }).join('');
+      /* 755: con el calentamiento intercalado, las paradas
+         tras su posición se numeran una más — la secuencia de
+         puntos es continua. */
+      const stopN = ei2 + 1 + c2Off + ((warmPos != null && warmPos > 0 && ei2 >= warmPos) ? 1 : 0);
+      return `<div class="guide-stop${isNow ? ' is-now' : ''}${it.grp ? ' is-grp' : ''}"><span class="guide-stop-n">${stopN}</span>${photo ? `<img class="guide-stop-photo" src="${esc(photo)}" alt="" loading="lazy">` : (thumb ? `<img class="guide-stop-photo" src="${esc(thumb)}" alt="" loading="lazy">` : '')}<span class="guide-stop-mid"><span class="guide-stop-name">${esc(trainExName(it.ex))}</span>${spec ? `<span class="guide-stop-spec">${esc(spec)}</span>` : ''}${it.grp ? `<span class="guide-stop-grp">⛓ ${esc(trainGrpName(it.grp.n))} · ${esc(t('grp.ofN', { pos: it.grp.pos + 1, n: it.grp.n }))}</span>` : ''}${isNow ? `<span class="guide-stop-tag">${t('train.flow.nowFirst')}</span>` : ''}</span>${canDrag ? `<button type="button" class="guide-stop-grip" data-guide-grip="${di}:${ei2}" aria-label="${esc(t('train.custom.move'))}">⠿</button>` : ''}</div>`;
+    });
+    /* 755: la tarjeta del calentamiento se intercala en la
+       ruta en su posición; arriba queda solo el rótulo. */
+    if (warmPos != null && warmPos > 0) stopsArr.splice(warmPos, 0, trainCardio2WarmHTML(plan, di, undefined, { label: false, num: warmPos + 1 }));
+    const stops = stopsArr.join('');
     return `<h4>${esc(label)}</h4>`
-      + trainCardio2WarmHTML(plan, di, undefined, { label: true })
+      + trainCardio2WarmHTML(plan, di, undefined, (warmPos != null && warmPos > 0) ? { label: true, labelOnly: true } : { label: true })
       + `<div class="guide-head"><div class="guide-pos">${esc(posText)}<span class="guide-meta"> · ${esc(metaLine)}</span></div><div class="guide-bar"><div style="width:${M ? Math.round(100 * doneCount / M) : 0}%"></div></div></div>`
       + trainCardio2LineHTML(plan.id, undefined)
       + (canDrag ? `<div class="guide-drag-hint">${t('train.flow.dragHint')}</div>` : '')
       + `<div class="guide-route">${stops}</div>`
-      + trainCardio2ExtrasHTML(plan, di, undefined, c2Off + M + 1)
+      + trainCardio2ExtrasHTML(plan, di, undefined, c2Off + M + 1 + ((warmPos != null && warmPos > 0) ? 1 : 0))
       + `<button type="button" class="guide-start-btn" data-train-start="${di}">${t('train.flow.beginDay')}</button>`
       + trainGuidePreTailHTML(di)
       + `<p class="guide-route-note">${t('train.flow.beginNote')}</p>`
@@ -44156,12 +44184,18 @@ function trainGuidedHTML(plan, day, di) {
         ? `<button type="button" class="guide-next guide-next-btn" data-guide-next-open="${di}">${esc(nextInGrp ? t('grp.nextInGroup', { name: trainExName(eff[nextEi].ex) }) : t('train.guide.next', { name: trainExName(eff[nextEi].ex) }))} <span class="guide-next-chev" aria-hidden="true">›</span></button></div>`
         : `<div class="guide-next">${esc(t('train.guide.endNext'))}</div></div>`);
   }
-  const c2OffS = trainCardio2ViewOf(trainCardio2Read(plan.id).warm) ? 1 : 0;   /* AUTH-481: desplazamiento del punto del calentamiento, como en la ruta sin empezar */
+  const c2OffS = warmPos != null ? 1 : (trainCardio2ViewOf(trainCardio2Read(plan.id).warm) ? 1 : 0);   /* AUTH-481: desplazamiento del punto del calentamiento, como en la ruta sin empezar · 755: con posición en el plan, el punto cuenta igual — lo que cambia es dónde se pinta */
+  /* 755: en el día empezado, la tarjeta del calentamiento se
+     pinta arriba si su turno ya llegó (los ejercicios que la
+     preceden están hechos) y tras las líneas hechas si aún no
+     le toca — su sitio en el orden del día, también en curso. */
+  const warmTurnCame = warmPos == null || warmPos === 0 || doneCount >= warmPos;
   return `<h4>${esc(label)}</h4>`
-    + trainCardio2WarmHTML(plan, di, undefined, { label: true })
+    + trainCardio2WarmHTML(plan, di, undefined, warmTurnCame ? { label: true } : { label: true, labelOnly: true })
     + `<div class="guide-head"><div class="guide-pos">${esc(posText)}<span class="guide-meta"> · ${esc(metaLine)}</span></div><div class="guide-bar"><div style="width:${M ? Math.round(100 * doneCount / M) : 0}%"></div></div></div>`
     + trainCardio2LineHTML(plan.id, undefined)
     + (doneLines ? `<div class="guide-done-title">${t('train.guide.doneTitle')}</div>${doneLines}` : '')
+    + (!warmTurnCame ? trainCardio2WarmHTML(plan, di, undefined, { label: false, num: warmPos + 1 }) : '')
     + focusHTML
     + trainCardio2ExtrasHTML(plan, di, undefined, c2OffS + M + 1)
     + trainRemovedLineHTML(plan, di)
@@ -47310,6 +47344,16 @@ function sessFullSync(run) {
     const endZero = !!(endCd && endCd.f === 1);
     const endPending = !!eT && !endZero;
     const endAssigned = sessCEndAssigned(dc.plan.id);
+    /* 755: el calentamiento del plan EN SU SITIO — si su
+       posición es el final del día (pos >= ejercicios del
+       día), su etapa cierra la jornada como el cardio final
+       de CAND-523: cuenta en el total del resumen y la
+       celebración espera mientras siga pendiente. */
+    const wvEnd = trainWarmViewOf(dc.plan, dc.di, todayISO());
+    const wEndPos = (wvEnd.w && Number.isFinite(Number(wvEnd.w.pos))) ? Math.max(0, Math.floor(Number(wvEnd.w.pos))) : (wvEnd.pw ? wvEnd.pw.pos : null);
+    const wEndAssigned = !!(wvEnd.w && wEndPos != null && wEndPos >= totalD);
+    const wEndPending = wEndAssigned && !!sessCStageWarmT(dc.plan.id);
+    const endPendingAll = endPending || wEndPending;
     const endRemain = endCd ? sessCStageCdRemain(endCd) : null;
     const endWarn = endPending && endRemain != null && endRemain > 0 && endRemain <= 30;
     /* L8 cubre la composición de cierre ENTERA (con el
@@ -47322,9 +47366,9 @@ function sessFullSync(run) {
        del cardio se pasa 11 px a 667 px de alto. Medido
        en la batería de este paquete. */
     l8On = true;
-    const totD = totalD + (endAssigned ? 1 : 0);
-    const doneD = totalD + (endAssigned && !endPending ? 1 : 0);
-    const headDone = endPending
+    const totD = totalD + (endAssigned ? 1 : 0) + (wEndAssigned ? 1 : 0);
+    const doneD = totalD + (endAssigned && !endPending ? 1 : 0) + (wEndAssigned && !wEndPending ? 1 : 0);
+    const headDone = endPendingAll
       ? `<div class="sf-head"><span class="sess-pill-dot" aria-hidden="true"></span><span class="sf-training">${esc(t('sess.pillPlain'))}</span>${run.label ? `<span class="sf-day">${esc(run.label)}</span>` : ''}<span class="sf-head-clock" aria-hidden="true">00:00:00</span></div>`
       : `<div class="sf-head"><span class="sess-pill-dot" aria-hidden="true"></span><span class="sf-training">${esc(t('sess.dayDone'))}</span>${run.label ? `<span class="sf-day">${esc(run.label)}</span>` : ''}<span class="sf-head-clock" aria-hidden="true">00:00:00</span></div>`;
     const pctD = Math.round(sessDayFracFine(dc.plan, dc.di, dc.checks, dc.eff) * 100);   /* AUTH-526: en el cierre manda la misma fracción fina — con una etapa de cardio asignada aún sin hacer, la barra enseña su rebanada pendiente en vez de un 100 % que todavía no es; sin cardio pendiente (o ya hecho) vale 100, como siempre */
@@ -47348,6 +47392,8 @@ function sessFullSync(run) {
     let doneInner;
     if (eT) {
       doneInner = sessCStageHTML(dc.plan, eT, 'end');
+    } else if (wEndPending) {
+      doneInner = sessCStageHTML(dc.plan, 'warm', 'warm');   /* 755: el calentamiento al final del día cierra la jornada desde su etapa */
     } else if (SESS_CSTAGE_END_DONE) {
       doneInner = `<div class="sf-done-q">${esc(t('sess.cstage.endDone'))}</div>${doneForm}`;
     } else if (askCardio) {
@@ -47382,9 +47428,9 @@ function sessFullSync(run) {
        responder, la composición vuelve a ser la de siempre.
        Con el cardio final pendiente no hay celebración que
        adelantar: la pregunta espera a que se resuelva. */
-    const saveqMode = endPending ? null : saveqEval(dc);
+    const saveqMode = endPendingAll ? null : saveqEval(dc);
     const saveqPending = !!saveqMode && SESS_SAVEQ === '';
-    const celebBlk = saveqPending ? saveqQuestionHTML(saveqMode) : (endPending ? (endWarn ? sessCelebWarnHTML() : sessTpHTML(dc)) : sessCelebHTML());
+    const celebBlk = saveqPending ? saveqQuestionHTML(saveqMode) : (endPendingAll ? (endWarn ? sessCelebWarnHTML() : sessTpHTML(dc)) : sessCelebHTML());
     /* LA VOZ DEL BOCADILLO (paquete «voz de la mascota»,
        2026-12-04): al entrar el aviso de los 30 s o la
        celebración en la composición, la mascota dice el
@@ -47394,7 +47440,7 @@ function sessFullSync(run) {
        no gana voz aquí. */
     if (!saveqPending) {
       if (endPending && endWarn) { try { mascotSay('warn30|' + dc.plan.id + '|' + todayISO() + '|' + eT, t('sess.celebWarn30')); } catch {} }
-      else if (!endPending) { try { mascotSay('daydone|' + dc.plan.id + '|' + todayISO(), t('sess.dayDone')); } catch {} }
+      else if (!endPendingAll) { try { mascotSay('daydone|' + dc.plan.id + '|' + todayISO(), t('sess.dayDone')); } catch {} }
     }
     /* VISTA EN UNA PANTALLA · L3: título y resumen del cierre
        en UNA línea («🎉 Día completado · 2 de 2 · 00:00:11»);
@@ -47403,18 +47449,21 @@ function sessFullSync(run) {
        con el cardio pendiente, la línea del resumen queda
        como estaba — ahí no hay título que fundir. */
     const doneSumIn = `${esc(t('sess.dayDoneSum', { n: doneD, m: totD }))} · <span class="sf-done-clock">00:00:00</span>`;
-    const doneTitle = saveqPending ? '' : (endPending ? '' : `<div class="sf-done-title">🎉 ${esc(t('sess.dayDone'))} · <span class="sf-done-sum">${doneSumIn}</span></div>`);
-    const doneBlk = `<div class="sf-done">${doneTitle}${endPending || saveqPending ? `<div class="sf-done-sum">${doneSumIn}</div>` : ''}${celebBlk}${saveqPending ? '' : progAnn}${saveqPending ? '' : doneInner}</div>`;
-    sig = ['fdone', dc.di, totalD, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, SESS_DONE_FORM ? 'F' : 'f', 'K' + (SESS_DONE_CARDIO || '-') + (cardioValid ? 'V' : 'v'), 'CE' + sessCStageSig(dc.plan.id, eT) + '/' + (SESS_CSTAGE_END_DONE || '-'), 'P' + pctD, 'CC' + (endPending ? (endWarn ? 'W' : 'P') : 'R'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'PG' + progCloseKeys(dc).join(','), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l'), 'SQ' + (saveqPending ? 'Q' : (saveqMode ? SESS_SAVEQ : '-'))].join('|');   /* VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */   /* SQ (711): la pregunta de guardar la rutina — pendiente (Q) o ya respondida — repinta el bloque al cambiar */   /* CC: la puerta de la ranura tras el cardio — pendiente con teleprompter (P) / ventana del aviso de 30 s (W) / resuelta con celebración (R): entrar en los últimos 30 s o resolver el cardio repinta una vez */   /* AUTH-540 */   /* CAND-523: la etapa final (su punto, su máquina, sus minutos y la fase de su cuenta) entra en la firma · AUTH-526: el % fino también — cuando la etapa se marca hecha, la barra repinta a su valor */
+    const doneTitle = saveqPending ? '' : (endPendingAll ? '' : `<div class="sf-done-title">🎉 ${esc(t('sess.dayDone'))} · <span class="sf-done-sum">${doneSumIn}</span></div>`);
+    const doneBlk = `<div class="sf-done">${doneTitle}${endPendingAll || saveqPending ? `<div class="sf-done-sum">${doneSumIn}</div>` : ''}${celebBlk}${saveqPending ? '' : progAnn}${saveqPending ? '' : doneInner}</div>`;
+    sig = ['fdone', dc.di, totalD, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, SESS_DONE_FORM ? 'F' : 'f', 'K' + (SESS_DONE_CARDIO || '-') + (cardioValid ? 'V' : 'v'), 'CE' + sessCStageSig(dc.plan.id, eT) + '/' + (SESS_CSTAGE_END_DONE || '-'), 'CW' + sessCStageSig(dc.plan.id, 'warm'), 'P' + pctD, 'CC' + (endPendingAll ? (endWarn ? 'W' : 'P') : 'R'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'PG' + progCloseKeys(dc).join(','), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l'), 'SQ' + (saveqPending ? 'Q' : (saveqMode ? SESS_SAVEQ : '-'))].join('|');   /* VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */   /* SQ (711): la pregunta de guardar la rutina — pendiente (Q) o ya respondida — repinta el bloque al cambiar */   /* CC: la puerta de la ranura tras el cardio — pendiente con teleprompter (P) / ventana del aviso de 30 s (W) / resuelta con celebración (R): entrar en los últimos 30 s o resolver el cardio repinta una vez */   /* AUTH-540 */   /* CAND-523: la etapa final (su punto, su máquina, sus minutos y la fase de su cuenta) entra en la firma · AUTH-526: el % fino también — cuando la etapa se marca hecha, la barra repinta a su valor */
     if (!SESS_FULL_SIG.startsWith('fdone')) sessDayDoneHook(dc);   /* AUTH-507: la celebración se engancha a la ENTRADA en el estado, no a cada latido */
     html = `<div class="sf-col"><div class="sf-body">${headDone}${clockBlk}${franjaDone}${msgBlk}${sessReflHTML()}${doneBlk}</div>${minBtn}</div>`;
-  } else if (sessCStageWarmT(run.planId)) {
+  } else if (sessCStageWarmT(run.planId) && sessWarmTurn(run, st)) {
     /* CAND-523 · LA ETAPA DE CALENTAMIENTO: con cardio de
        calentamiento ASIGNADO, el panel lo trae DE UNA VEZ
        en su puesto — la primera parada, en vez de las
        series del ejercicio en curso — con su tiempo y su
        edición ahí mismo. Solo su «✓ Hecho» (o quitarlo)
-       devuelve el panel a los ejercicios. */
+       devuelve el panel a los ejercicios.
+       755: con posición en el plan, la etapa espera su
+       turno (sessWarmTurn): los ejercicios que la preceden
+       van primero, como en la ruta del día. */
     const planCS = (typeof MY_PLAN !== 'undefined' && MY_PLAN && MY_PLAN.id === run.planId) ? MY_PLAN : { id: run.planId };
     sig = ['cstage', 'warm', run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, 'CW' + sessCStageSig(run.planId, 'warm'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l')].join('|');   /* AUTH-540 · VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */
     html = `<div class="sf-col"><div class="sf-body">${head}${clockBlk}${sessCStageHTML(planCS, 'warm', 'warm')}${msgBlk}${sessReflHTML()}</div>${minBtn}</div>`;
@@ -49189,6 +49238,26 @@ function sessCStageWarmT(planId) {
   const doc = trainCardio2Read(planId);
   return (trainCardio2ViewOf(doc.warm) && trainCardio2StOf(doc.warm) !== 'd') ? 'warm' : '';
 }
+/* 755: el turno del calentamiento en el panel — con posición
+   sellada (la del plan, materializada en el borrador), su
+   etapa solo pre-empta cuando los ejercicios que la preceden
+   están hechos y el foco ya los pasó; sin posición (el
+   calentamiento de siempre), manda CAND-523: de una vez,
+   primero. */
+function sessWarmTurn(run, st) {
+  try {
+    const plan = (typeof MY_PLAN !== 'undefined' && MY_PLAN && MY_PLAN.id === run.planId) ? MY_PLAN : null;
+    if (!plan || !st) return true;
+    const wv = trainWarmViewOf(plan, st.di, todayISO());
+    let pos = null;
+    if (wv.w && Number.isFinite(Number(wv.w.pos))) pos = Math.max(0, Math.floor(Number(wv.w.pos)));
+    else if (wv.pw) pos = wv.pw.pos;
+    if (pos == null || pos <= 0) return true;
+    let done = 0;
+    for (let i = 0; i < st.eff.length; i++) { const c = st.checks[st.di + ':' + i]; if (c && c.done === true) done++; }
+    return done >= pos && st.cur >= pos;
+  } catch { return true; }
+}
 function sessCStageEndT(planId) {
   const doc = trainCardio2Read(planId);
   const xs = doc.extras || [];
@@ -49281,7 +49350,14 @@ function sessCStageSetDone(plan, T) {
 }
 function sessCStageRemove(plan, T) {
   const doc = trainCardio2Read(plan.id);
-  if (T === 'warm') doc.warm = null;
+  if (T === 'warm') {
+    /* 755: quitar en la etapa una copia DEL PLAN deja la marca
+       del «No» — la materialización no la resucita al repintar;
+       es la misma respuesta que el «No» de la vista del día. */
+    const wasPlan = !!(doc.warm && doc.warm.pw === 1);
+    doc.warm = null;
+    if (wasPlan) doc.warmOff = true;
+  }
   else { const i = Number(String(T).slice(1)); if (doc.extras && doc.extras[i]) doc.extras.splice(i, 1); }
   trainCardio2Write(plan.id, doc);
   if (SESS_CSTAGE_CD && SESS_CSTAGE_CD.T === T) SESS_CSTAGE_CD = null;
@@ -54153,6 +54229,13 @@ function trainCardio2San(v) {
   }
   if (typeof v.photo === 'string' && v.photo.startsWith('data:image/') && v.photo.length <= 700000) out.photo = v.photo;
   if (typeof v.lm === 'string' && trainCardioMeta(v.lm)) out.lm = v.lm;
+  /* 755: la posición del calentamiento en el orden del día y su
+     procedencia del plan sobreviven al saneado (pw + huella pwv:
+     la copia materializada del plan se reconoce intacta; si la
+     alumna la edita, la huella deja de coincidir y la copia pasa
+     a ser suya). Sin procedencia, los campos no nacen. */
+  if (Number.isFinite(Number(v.pos)) && Number(v.pos) >= 0) out.pos = Math.floor(Number(v.pos));
+  if (v.pw === 1 && typeof v.pwv === 'string' && v.pwv) { out.pw = 1; out.pwv = v.pwv; }
   return out;
 }
 function trainCardio2SanDoc(v) {
@@ -54364,7 +54447,12 @@ function trainCardio2ForClose(planId) {
      HECHO en el panel — lo asignado y no ejecutado no se
      cuela en el cierre. */
   const w = trainCardio2DoneViewOf(doc.warm);
-  if (w) { warmLegacy = trainCardio2LegacyBlock(w); list.push({ ...trainCardio2BlockOf(w), warm: true }); }
+  if (w) { warmLegacy = trainCardio2LegacyBlock(w); const wb = { ...trainCardio2BlockOf(w), warm: true };
+    /* 755: el sitio del calentamiento en el orden del día viaja
+       al registro, para que el espejo de «Editar hoy» (la 752)
+       lo enseñe donde de verdad fue. */
+    if (doc.warm && Number.isFinite(Number(doc.warm.pos))) wb.pos = Math.max(0, Math.floor(Number(doc.warm.pos)));
+    list.push(wb); }
   doc.extras.forEach(e => { const v = trainCardio2DoneExtraValid(e); if (v) list.push(trainCardio2BlockOf(v)); });
   return { warmLegacy, list: list.length ? list : null };
 }
@@ -54458,6 +54546,65 @@ function trainCardio2FormHTML(T, e, isWarm, assign, noDel) {
   const del = (isWarm || noDel) ? '' : `<button type="button" class="cardio2-del" data-cardio2-del="${T}">${esc(t('train.cardio2.remove'))}</button>`;   /* AUTH-584: un punto obligatorio del plan no trae botón de quitar */
   return `<div class="cardio-pills">${pills}</div><div class="cardio2-fields">${F.join('')}</div>${specHTML}${dose}${photo}${save}${del}`;
 }
+/* ═══ 755 · EL CALENTAMIENTO DEL PLAN, MATERIALIZADO ═══
+   El día del plan puede traer su calentamiento (day.warmup
+   {machine, minutes, pos}, la fila movible del editor). Como el
+   cardio obligatorio de AUTH-584, el pintor no escribe: la
+   materialización corre ANTES de que las vistas lean el
+   borrador y lo deja como entrada ASIGNADA (st 'a') con su
+   posición sellada y su marca de procedencia (pw + huella
+   pwv = máquina|minutos|pos). Reglas: si la alumna ya ejecutó
+   su calentamiento (st 'd') manda el suyo; si tiene el suyo
+   propio (sin pw) manda el suyo; si respondió «No» (warmOff)
+   manda su respuesta; si ella editó la copia (la huella ya no
+   coincide con sus valores) la copia pasa a ser suya y el plan
+   deja de empujarla; si el plan cambió, la copia intacta se
+   refresca; si el plan lo retiró, la copia intacta se retira. */
+function planDayWarmupOf(plan, di) {
+  if (!plan || di == null || di < 0 || !Array.isArray(plan.days)) return null;
+  const d = plan.days[di];
+  if (!d || d.freeDay === true) return null;
+  return planWarmSan(d.warmup);
+}
+function planWarmFingerprint(w) { return w.machine + '|' + w.minutes + '|' + w.pos; }
+function planWarmMaterialize(plan, di, iso) {
+  if (!plan || !plan.id || di == null || di < 0) return;
+  if (!auth.currentUser) return;
+  const pw = planDayWarmupOf(plan, di);
+  const doc = trainCardio2Read(plan.id, iso);
+  const cur = doc.warm;
+  const curIsPlan = !!(cur && cur.pw === 1);
+  const curIntact = curIsPlan && cur.pwv === planWarmFingerprint({ machine: cur.machine, minutes: cur.minutes, pos: (cur.pos == null ? 0 : cur.pos) });
+  if (cur && cur.st === 'd') return;                    /* ejecutado: manda lo hecho */
+  if (cur && !curIsPlan) return;                        /* suyo propio: manda el suyo */
+  if (curIsPlan && !curIntact) {                        /* lo editó: pasa a ser suyo */
+    const own = { ...cur }; delete own.pw; delete own.pwv;
+    doc.warm = own; trainCardio2Write(plan.id, doc, iso); return;
+  }
+  if (!pw) {                                            /* el plan ya no lo trae */
+    if (curIsPlan) { doc.warm = null; trainCardio2Write(plan.id, doc, iso); }
+    return;
+  }
+  if (doc.warmOff === true && !cur) return;             /* respondió «No»: manda su respuesta */
+  const fp = planWarmFingerprint(pw);
+  if (curIsPlan && cur.pwv === fp) return;              /* ya está, intacto */
+  doc.warm = { machine: pw.machine, minutes: pw.minutes, kcal: null, dist: null, hr: null, spec: {}, photo: null, folded: true, st: 'a', pos: pw.pos, pw: 1, pwv: fp };
+  delete doc.warmOff;
+  trainCardio2Write(plan.id, doc, iso);
+}
+/* La vista del calentamiento de un día: lo que el plan trae,
+   fusionado con el borrador — la posición efectiva (la del
+   plan si la copia sigue intacta; la sellada en el borrador
+   en cualquier otro caso) y si hay calentamiento que enseñar. */
+function trainWarmViewOf(plan, di, iso) {
+  const doc = trainCardio2Read(plan.id, iso);
+  const w = doc.warm;
+  const pw = planDayWarmupOf(plan, di);
+  let pos = null;
+  if (w && Number.isFinite(Number(w.pos))) pos = Math.max(0, Math.floor(Number(w.pos)));
+  else if (pw) pos = pw.pos;
+  return { doc, w, pw, pos };
+}
 /* EL PUNTO DEL CALENTAMIENTO. En «No»: la línea compacta con
    su interruptor, sin número — no ocupa punto. En «Sí»: el
    punto n.º 1 (o el número que le pase la vista) con el
@@ -54478,6 +54625,9 @@ function trainCardio2WarmHTML(plan, di, iso, opts) {
   const view = trainCardio2ViewOf(w);
   const num = view ? (o.num != null ? o.num : 1) : null;
   const label = o.label ? `<p class="cardio2-label">${esc(t('train.cardio2.points'))}</p>` : '';
+  /* 755: solo el rótulo — la tarjeta del calentamiento va
+     intercalada en la ruta, en su posición del plan. */
+  if (o.labelOnly) return label;
   const head = `<div class="cardio-warm-head"><span class="cardio-warm-title">🔥 ${num != null ? num + ' · ' : ''}${esc(t('train.cardio.title'))}</span></div>`;
   const seg = `<div class="cardio-seg" role="group"><button type="button" data-cardio2-tog="0" aria-pressed="${w ? 'false' : 'true'}" class="${w ? '' : 'is-on'}">${esc(t('train.start.no'))}</button><button type="button" data-cardio2-tog="1" aria-pressed="${w ? 'true' : 'false'}" class="${w ? 'is-on' : ''}">${esc(t('train.start.yes'))}</button></div>`;
   const wrap = inner => `<div class="cardio-warm cardio2-point" data-cardio2-plan="${esc(plan.id)}" data-cardio2-iso="${esc(iso || todayISO())}">${head}${seg}${inner}</div>`;
@@ -57718,8 +57868,15 @@ async function trainViewPaint(light) {
     const label = day.label || ('Día ' + (di + 1));
     let exHtml;
     let grpBar = '';   /* 747: la barra de creación del grupo (solo en edición y sin ruta viva) */
+    let wPosC = null;   /* 755: la posición del calentamiento del plan en esta tarjeta (null = como hoy) */
+    let wInterC = false;   /* 755: la tarjeta del calentamiento quedó intercalada entre las unidades */
     let nEx = (day.exercises || []).length;   /* AUTH-481: los ejercicios pintados mandan en la numeración de los puntos de cardio */
     if (mode === 'edit') { const effL = trainEffectiveList(plan, di); const canMv = trainReorderAllowed(); nEx = effL.length;
+      /* 755: el calentamiento del plan se materializa en el
+         borrador de la fecha vista ANTES de pintar la tarjeta. */
+      planWarmMaterialize(plan, di, selIsoC);
+      { const wvC = trainWarmViewOf(plan, di, selIsoC);
+        if (wvC.w && trainCardio2ViewOf(wvC.w)) wPosC = Math.min(wvC.pos == null ? 0 : wvC.pos, nEx); }
       /* 653 (D8): la marca de grupo de la lista — el contexto
          de pintado vive solo durante este pintado de tarjetas. */
       const grpMapL = {}; effL.forEach((it, ei) => { const gi = trainGrpPaintInfo(it, di); if (gi) grpMapL[ei] = gi; });
@@ -57746,7 +57903,9 @@ async function trainViewPaint(light) {
       const ordNat = !ordL || ordL.every((v, i2) => v === i2);
       if (ordL && !ordNat) exHtml = ordL.map((ei, pos) => trainExCompactHTML(effL[ei].ex, di, ei, 'edit', null, canMv && effL.length > 1 ? { first: pos === 0, last: pos === effL.length - 1, pos } : null)
         .replace('<div class="train-ex-card', `<div data-train-row="${di}:${ei}:edit" style="--stripe:${SHARE_W_PALETTE[ei % SHARE_W_PALETTE.length]}" class="train-ex-card`)).join('');
-      else exHtml = grpDayUnitsHTML(plan, day, di, effL, canMv);
+      else { const wInsC = (wPosC != null && wPosC > 0) ? { html: trainCardio2WarmHTML(plan, di, selIsoC, { label: false, num: wPosC + 1 }), pos: wPosC } : null;
+        exHtml = grpDayUnitsHTML(plan, day, di, effL, canMv, wInsC);
+        wInterC = !!wInsC; }
       grpBar = ordNat ? grpDayBarHTML(plan, day, di, effL) : '';
       GRP_PAINT = null; }
     else if (mode === 'ficha') exHtml = (day.exercises || []).map((ex, ei) => trainExCompactHTML(ex, di, ei, 'ficha', null)).join('');
@@ -57792,7 +57951,7 @@ async function trainViewPaint(light) {
        sabe leer el bloque «cardioList» nuevo). */
     const selIsoC = (typeof TRAIN_VIEW !== 'undefined' && TRAIN_VIEW) ? TRAIN_VIEW.sel : undefined;
     const cardioHtml = mode === 'done' ? trainCardioWarmHTML(plan, di, selIsoC, log)
-      : mode === 'edit' ? trainCardio2WarmHTML(plan, di, selIsoC, { label: true }) : '';
+      : mode === 'edit' ? trainCardio2WarmHTML(plan, di, selIsoC, wInterC ? { label: true, labelOnly: true } : { label: true }) : '';
     let cardioTail = '';
     if (mode === 'edit') {
       const docC = trainCardio2Read(plan.id, selIsoC);
@@ -73363,6 +73522,7 @@ async function tplApply(id) {
       sessionBlocks: blocksByDay[Number(d.dia_num)] || [],
       exercises: tplDedup.kept,
       groups: tplGroups,
+      warmup: planWarmSan(d.warmup) || undefined,
     }));
   });
   $('pl-title').value = tplField(tpl, 'nombre');
@@ -73806,7 +73966,7 @@ function tplCollectDraft() {
   document.querySelectorAll('#pl-days .pl-day').forEach((dEl, di) => {
     const label = dEl.querySelector('.pl-day-label').value.trim();
     const exercises = [];
-    dEl.querySelectorAll('.pl-ex-row').forEach(r => {
+    dEl.querySelectorAll('.pl-ex-row:not(.pl-warm-row)').forEach(r => {
       const name = r.querySelector('.pl-ex-name').value.trim();
       if (!name) return;
       const te = { exerciseId: r.dataset.exid || '', series: r.querySelector('.pl-ex-sets').value.trim(), repeticiones: r.querySelector('.pl-ex-reps').value.trim() };
@@ -73829,6 +73989,8 @@ function tplCollectDraft() {
     const num = di + 1;
     const tplDay = { dia_num: num, dia_nombre_es: LANG === 'es' ? label : '', dia_nombre_en: LANG === 'en' ? label : '', exercises: dEl._freeDay === true ? [] : exercises };
     if (dEl._freeDay === true) tplDay.libre = true;
+    /* 755: el calentamiento del día viaja también a la plantilla. */
+    { const wT = planWarmFromRow(dEl); if (wT && dEl._freeDay !== true) tplDay.warmup = wT; }
     /* 653 (R2): los grupos del día viajan a la plantilla. */
     const ggC = planGrpTplDayGroups(dEl); if (ggC.length) tplDay.groups = ggC;
     days.push(tplDay);
@@ -73901,7 +74063,7 @@ function edexTplCollectDay(dEl) {
   const labelEl = dEl.querySelector('.pl-day-label');
   const label = labelEl ? labelEl.value.trim() : '';
   const exercises = [];
-  dEl.querySelectorAll('.pl-ex-row').forEach(r => {
+  dEl.querySelectorAll('.pl-ex-row:not(.pl-warm-row)').forEach(r => {
     const name = r.querySelector('.pl-ex-name').value.trim();
     if (!name) return;
     const te = { exerciseId: r.dataset.exid || '', series: r.querySelector('.pl-ex-sets').value.trim(), repeticiones: r.querySelector('.pl-ex-reps').value.trim() };
@@ -73927,6 +74089,8 @@ function edexTplCollectDay(dEl) {
   });
   const tplDay = { dia_num: 1, dia_nombre_es: label, dia_nombre_en: label, exercises: dEl._freeDay === true ? [] : exercises };
   if (dEl._freeDay === true) tplDay.libre = true;
+  /* 755: el calentamiento del día viaja también a la plantilla. */
+  { const wD = planWarmFromRow(dEl); if (wD && dEl._freeDay !== true) tplDay.warmup = wD; }
   /* 653 (R2): los grupos del día viajan a la plantilla de un día. */
   const ggD = planGrpTplDayGroups(dEl); if (ggD.length) tplDay.groups = ggD;
   const session = [];
@@ -74654,7 +74818,7 @@ let planCtx = null;
    _dayExtra) y el guardado lo restituye — la copia que viaja por
    el editor es GENÉRICA (objeto entero), no una lista blanca. */
 const PLAN_EX_KNOWN = ['name', 'sets', 'reps', 'note', 'exerciseId', 'photoUrl', 'videoUrl', 'rest', 'rest_en', 'warmup', 'warmup_en', 'method'];
-const PLAN_DAY_KNOWN = ['label', 'exercises', 'sessionBlocks', 'freeDay'];
+const PLAN_DAY_KNOWN = ['label', 'exercises', 'sessionBlocks', 'freeDay', 'warmup'];
 function wirePlanExDel(scope) { scope.querySelectorAll('.pl-ex-del').forEach(b => b.onclick = () => b.closest('.pl-ex-row').remove()); }
 /* FUNCIÓN DE VARIANTES · RECETA EN EL PLAN (V-4, 2026-10-30): la
    fila vinculada a una ficha con variantes gana un selector de
@@ -74905,7 +75069,7 @@ function planDaySumText(wrap) {
   const inp = wrap.querySelector('.pl-day-label');
   const name = (inp && inp.value.trim()) || t('train.viz.dayN', { n: planDayIndex(wrap) + 1 });
   if (wrap._freeDay === true) return name + ' · ' + t('train.f.dayFree');
-  return name + ' · ' + t('train.exCount', { n: wrap.querySelectorAll('.pl-ex-row').length });
+  return name + ' · ' + t('train.exCount', { n: wrap.querySelectorAll('.pl-ex-row:not(.pl-warm-row)').length });
 }
 function planDayIndex(wrap) {
   const i = [...document.querySelectorAll('#pl-days .pl-day')].indexOf(wrap);
@@ -75192,6 +75356,49 @@ function planGrpPickExit(wrap) {
   const gc = $('grp-cancel'); if (gc) gc.onclick = () => grpCreateClose();
   const gf = $('grp-confirm'); if (gf) gf.onclick = () => grpCreateConfirm();
   const gb = $('grp-backdrop'); if (gb) gb.onclick = () => grpCreateClose(); }
+/* 755: EL CALENTAMIENTO DEL DÍA, EN EL PLAN — el día lleva su
+   calentamiento (modalidad + minutos) como UNA FILA MÁS del orden
+   del día: nace donde el entrenador la ponga, se arrastra con la
+   agarradera de siempre (el mismo motor que las filas de ejercicio)
+   y se guarda DENTRO del día como day.warmup {machine, minutes,
+   pos} — pos = cuántas filas de ejercicio van antes que él (la
+   misma semántica del «pos» de la 752 en el registro). Viaja en el
+   campo days del documento del plan: sin campos nuevos de nivel
+   superior y sin delta de reglas. */
+function planWarmSan(w) {
+  if (!w || typeof w !== 'object') return null;
+  const machine = String(w.machine || '');
+  if (!TRAIN_CARDIO2_MACHINES.some(m => m.id === machine)) return null;
+  const minutes = Math.round(Number(w.minutes));
+  if (!(minutes > 0)) return null;
+  const pos = Math.max(0, Math.floor(Number(w.pos) || 0));
+  return { machine, minutes, pos };
+}
+function planWarmRowHTML(w) {
+  const opts = TRAIN_CARDIO2_MACHINES.map(m => `<option value="${m.id}"${m.id === w.machine ? ' selected' : ''}>${t('train.cardio2.machine.' + m.id)}</option>`).join('');
+  return `<div class="pl-ex-row pl-warm-row"><div class="pl-ex-top"><span class="pl-ex-drag" aria-hidden="true">⠿</span><span class="pl-warm-t">🔥 ${t('train.cardio.title')}</span><select class="pl-warm-machine">${opts}</select><button type="button" class="btn-ghost btn-sm pl-warm-del" aria-label="✕">✕</button></div><div class="pl-ex-fields"><label class="pl-f"><span>${t('train.cardio.minutes')}</span><input type="number" class="pl-warm-min" min="1" max="240" step="1" value="${w.minutes}"></label></div></div>`;
+}
+function planWarmFromRow(wrap) {
+  const row = wrap && wrap.querySelector ? wrap.querySelector('.pl-warm-row') : null;
+  if (!row) return null;
+  const sel = row.querySelector('.pl-warm-machine');
+  const inp = row.querySelector('.pl-warm-min');
+  const w = planWarmSan({ machine: sel ? sel.value : '', minutes: inp ? inp.value : '' });
+  if (!w) return null;
+  let pos = 0;
+  for (const sib of row.parentElement.children) { if (sib === row) break; if (sib.classList && sib.classList.contains('pl-ex-row') && !sib.classList.contains('pl-warm-row')) pos++; }
+  w.pos = pos;
+  return w;
+}
+function planWarmDoorSync(wrap) {
+  const add = wrap.querySelector('.pl-warm-add');
+  if (add) add.hidden = !!wrap.querySelector('.pl-warm-row');
+}
+function planWarmWireRow(wrap, row) {
+  const del = row.querySelector('.pl-warm-del');
+  if (del) del.onclick = () => { row.remove(); planWarmDoorSync(wrap); planDaySumSync(wrap); planTouched = true; };
+  row.querySelectorAll('select, input').forEach(el => el.addEventListener('change', () => { planTouched = true; }));
+}
 function planDayRow(day) {
   day = day || { label: '', exercises: [{}] };
   const wrap = document.createElement('div');
@@ -75207,7 +75414,7 @@ function planDayRow(day) {
     <div class="pl-day-blocks"></div>
     <div class="pl-exs">${(day.exercises && day.exercises.length ? day.exercises : [{}]).map(planExRow).join('')}</div>
     <div class="pl-grp-box"></div>
-    <div class="pl-day-actions"><div class="pl-grp-bar"><button type="button" class="btn-ghost btn-sm pl-grp-create">⛓ ${t('grp.create')}</button><span class="pl-grp-pickhint" hidden>${t('grp.pickTitle')} · ${t('grp.pickHint')}</span><button type="button" class="btn-ghost btn-sm pl-grp-confirm" hidden>⛓ ${t('grp.create')}</button><button type="button" class="btn-ghost btn-sm pl-grp-pickx" hidden>✕</button></div><button type="button" class="btn-ghost btn-sm pl-ex-add">${t('train.f.addEx')}</button></div>
+    <div class="pl-day-actions"><div class="pl-grp-bar"><button type="button" class="btn-ghost btn-sm pl-grp-create">⛓ ${t('grp.create')}</button><span class="pl-grp-pickhint" hidden>${t('grp.pickTitle')} · ${t('grp.pickHint')}</span><button type="button" class="btn-ghost btn-sm pl-grp-confirm" hidden>⛓ ${t('grp.create')}</button><button type="button" class="btn-ghost btn-sm pl-grp-pickx" hidden>✕</button></div><button type="button" class="btn-ghost btn-sm pl-ex-add">${t('train.f.addEx')}</button><button type="button" class="btn-ghost btn-sm pl-warm-add">${t('plan.warmAdd')}</button></div>
     <button type="button" class="btn-ghost pl-day-tpl">${t('edex.saveDayTpl')}</button>
     </div>`;
   wrap._sessionBlocks = Array.isArray(day.sessionBlocks) ? day.sessionBlocks.map(b => ({ ...b })) : [];
@@ -75230,11 +75437,37 @@ function planDayRow(day) {
   };
   wrap.querySelectorAll('[data-pl-type]').forEach(b => b.onclick = () => { wrap._freeDay = b.dataset.plType === 'free'; plTypeSync(); planTouched = true; });
   plTypeSync();
+  /* 755: el calentamiento del día nace como fila de la lista, en su
+     posición guardada (pos = filas de ejercicio antes que él);
+     la puerta de añadirlo solo se enseña mientras el día no lo
+     lleva. */
+  { const wSan = planWarmSan(day.warmup);
+    if (wSan) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = planWarmRowHTML(wSan);
+      const row = tmp.firstElementChild;
+      const exsEl = wrap.querySelector('.pl-exs');
+      const exRows = [...exsEl.querySelectorAll('.pl-ex-row')];
+      if (wSan.pos >= exRows.length) exsEl.appendChild(row); else exsEl.insertBefore(row, exRows[wSan.pos]);
+      planWarmWireRow(wrap, row);
+    }
+    const addB = wrap.querySelector('.pl-warm-add');
+    if (addB) addB.onclick = () => {
+      if (wrap.querySelector('.pl-warm-row')) return;
+      const tmp = document.createElement('div');
+      tmp.innerHTML = planWarmRowHTML({ machine: TRAIN_CARDIO2_MACHINES[0].id, minutes: 10, pos: 0 });
+      const row = tmp.firstElementChild;
+      const exsEl = wrap.querySelector('.pl-exs');
+      exsEl.insertBefore(row, exsEl.firstElementChild);
+      planWarmWireRow(wrap, row);
+      planWarmDoorSync(wrap); planDaySumSync(wrap); planTouched = true;
+    };
+    planWarmDoorSync(wrap); }
   /* REPETIR: campos no conocidos del día y de sus ejercicios quedan
      pegados a su elemento DOM (ver PLAN_EX_KNOWN arriba). */
   { const dex = {}; Object.keys(day || {}).forEach(k => { if (!PLAN_DAY_KNOWN.includes(k)) dex[k] = day[k]; });
     if (Object.keys(dex).length) wrap._dayExtra = dex;
-    const rowEls = wrap.querySelectorAll('.pl-ex-row');
+    const rowEls = wrap.querySelectorAll('.pl-ex-row:not(.pl-warm-row)');
     const srcExs = (day.exercises && day.exercises.length) ? day.exercises : [];
     srcExs.forEach((ex, ei) => { const rowEl = rowEls[ei]; if (!rowEl || !ex) return;
       const x = {}; Object.keys(ex).forEach(k => { if (!PLAN_EX_KNOWN.includes(k)) x[k] = ex[k]; });
@@ -75244,7 +75477,7 @@ function planDayRow(day) {
      viaja de vuelta por _dayExtra vía planGrpSync. */
   wrap._grpState = [];
   if (Array.isArray(day.groups)) {
-    const rowElsG = [...wrap.querySelectorAll('.pl-ex-row')];
+    const rowElsG = [...wrap.querySelectorAll('.pl-ex-row:not(.pl-warm-row)')];
     day.groups.forEach(g => {
       if (!g || !Array.isArray(g.slots)) return;
       const rows = g.slots.map(s => rowElsG[s]).filter(Boolean);
@@ -75573,14 +75806,17 @@ function planSignature() {
   const days = [];
   document.querySelectorAll('#pl-days .pl-day').forEach(dEl => {
     const exs = [];
-    dEl.querySelectorAll('.pl-ex-row').forEach(r => {
+    dEl.querySelectorAll('.pl-ex-row:not(.pl-warm-row)').forEach(r => {
       const q = s => { const i = r.querySelector(s); return i ? i.value : ''; };
       exs.push([q('.pl-ex-name'), q('.pl-ex-sets'), q('.pl-ex-reps'), q('.pl-ex-note'), q('.pl-ex-rest'), q('.pl-ex-warmup'), r.dataset.exid || '', r.dataset.rest || '', r.dataset.restEn || '', r.dataset.warmup || '', r.dataset.warmupEn || ''].join('|'));
     });
     const dl = dEl.querySelector('.pl-day-label');
     /* 653: los grupos del día también firman — crear, deshacer
        o cambiar un descanso cuenta como cambio sin guardar. */
-    days.push([(dl ? dl.value : ''), (dEl._sessionBlocks || []).length, planGrpSig(dEl)].join('#') + ':' + exs.join(';'));
+    /* 755: la fila del calentamiento también firma (modalidad,
+       minutos y su posición en el orden del día). */
+    const wSig755 = planWarmFromRow(dEl);
+    days.push([(dl ? dl.value : ''), (dEl._sessionBlocks || []).length, planGrpSig(dEl), wSig755 ? (wSig755.machine + '|' + wSig755.minutes + '|' + wSig755.pos) : ''].join('#') + ':' + exs.join(';'));
   });
   return JSON.stringify([v('pl-title'), v('pl-notes'), v('pl-active'), v('pl-autoact'), v('pl-start'), v('pl-end'), v('pl-preset'), planCtx && planCtx.tplSource ? planCtx.tplSource.id : '', days.join('~')]);
 }
@@ -75688,7 +75924,7 @@ $('form-plan').addEventListener('submit', async e => {
   document.querySelectorAll('#pl-days .pl-day').forEach(dEl => {
     const label = dEl.querySelector('.pl-day-label').value.trim();
     const exercises = [];
-    dEl.querySelectorAll('.pl-ex-row').forEach(r => {
+    dEl.querySelectorAll('.pl-ex-row:not(.pl-warm-row)').forEach(r => {
       const name = r.querySelector('.pl-ex-name').value.trim();
       if (!name) return;
       const ex = { name, sets: r.querySelector('.pl-ex-sets').value.trim(), reps: r.querySelector('.pl-ex-reps').value.trim(), note: r.querySelector('.pl-ex-note').value.trim() };
@@ -75728,6 +75964,10 @@ $('form-plan').addEventListener('submit', async e => {
       /* PLANTILLAS (§4.2/§4.6): los bloques de sesión del día se
          persisten como copia en el plan, sin referencia viva. */
       if (dEl._sessionBlocks && dEl._sessionBlocks.length) dayObj.sessionBlocks = dEl._sessionBlocks.map(b => ({ ...b }));
+      /* 755: el calentamiento del día — la fila movible del editor —
+         se cosecha DENTRO del día (modalidad, minutos y su posición
+         entre las filas); en día libre no se escribe. */
+      if (dEl._freeDay !== true) { const w755 = planWarmFromRow(dEl); if (w755) dayObj.warmup = w755; }
       if (dEl._dayExtra) Object.keys(dEl._dayExtra).forEach(k => { if (!(k in dayObj)) dayObj[k] = JSON.parse(JSON.stringify(dEl._dayExtra[k])); });
       days.push(dayObj);
     }
@@ -76871,7 +77111,7 @@ function repeatDayFromRow(dEl) {
   if (dEl && dEl._grpState) planGrpSync(dEl);
   const label = dEl.querySelector('.pl-day-label').value.trim();
   const exercises = [];
-  dEl.querySelectorAll('.pl-ex-row').forEach(r => {
+  dEl.querySelectorAll('.pl-ex-row:not(.pl-warm-row)').forEach(r => {
     const name = r.querySelector('.pl-ex-name').value.trim();
     if (!name) return;
     const ex = { name, sets: r.querySelector('.pl-ex-sets').value.trim(), reps: r.querySelector('.pl-ex-reps').value.trim(), note: r.querySelector('.pl-ex-note').value.trim() };
@@ -76897,6 +77137,9 @@ function repeatDayFromRow(dEl) {
   });
   const day = { label, exercises };
   if (dEl._freeDay === true) day.freeDay = true;
+  /* 755: Repetir día lleva también el calentamiento del día, con
+     su posición (la misma cosecha del guardado). */
+  { const wR = planWarmFromRow(dEl); if (wR && dEl._freeDay !== true) day.warmup = wR; }
   if (dEl._sessionBlocks && dEl._sessionBlocks.length) day.sessionBlocks = repeatClone(dEl._sessionBlocks);
   if (dEl._dayExtra) Object.keys(dEl._dayExtra).forEach(k => { if (!(k in day)) day[k] = repeatClone(dEl._dayExtra[k]); });
   return day;
