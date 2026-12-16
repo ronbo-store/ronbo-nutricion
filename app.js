@@ -32158,9 +32158,21 @@ function rcpJustifyHTML(r) {
 /* La revisión (06B) de una receta de la ficha: el
    formulario de siempre con la receta volcada
    (recipeUseDraft) — la persona revisa la porción y sus
-   valores y confirma con el Guardar del formulario. */
+   valores y confirma con el Guardar del formulario.
+   Si la receta es el plato planificado de un momento del
+   día en pantalla, ese momento queda elegido en el
+   registro (FOOD763_REG_MEAL, el mismo estado que la vista
+   Registro escribe y foodRegMealDefault lee): sin esto el
+   formulario nacía con el momento por hora y la comida del
+   menú se registraba en el momento equivocado, dejando la
+   sugerencia sin avanzar (cazado por la batería, escena B). */
 function rcpReviewOpen(r) {
   if (!r) return;
+  try {
+    const f = foodMenuFor(foodCurDate());
+    const mm2 = f && f.day ? (f.day.meals || []).find(x => x && x.recipeId === r.id) : null;
+    if (mm2 && mm2.name) FOOD763_REG_MEAL = mm2.name;
+  } catch {}
   recipeUseDraft(r);
 }
 
