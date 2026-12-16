@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261215-calentamiento">
+<link rel="stylesheet" href="styles.css?v=20261215-correccion">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1250,6 +1250,7 @@
     <button type="button" class="back-row stu-sheet-back" id="stu-sheet-back">‹ <span data-i18n="pendact.back">Back</span></button>
     <div id="stu-sheet-body"></div>
   </div>
+
 
   <!-- «Análisis corporal» del detalle de «Mis alumnos» (paquete
        2026-11-24, orden directa de Ronald): la ficha deja de
@@ -3161,9 +3162,15 @@ cuando no hay declaración legible (decisión 5). -->
   </div><!-- /tab-clients -->
   <div class="tab-pane" id="tab-students" style="display:none">
   <div class="admin-section" id="students-section" style="display:none">
-    <h2><span data-i18n="students.title">🎓 My students</span> <span class="h2-sub" data-i18n="students.sub">· my trainer view</span></h2>
-    <button type="button" class="prog569-line stu589-hintline" id="stu589-hint-btn" aria-expanded="false"><span class="p569-tx" data-i18n="stu589.whatIs">What is this view?</span><span class="p569-chev" aria-hidden="true">▾</span></button>
-    <p class="progress-hint" id="stu589-hint-body" data-i18n="students.hint" style="display:none">Only the students assigned to you as their trainer — your trainer hat, and your single work surface for them. Your own training and meals stay in "Home".</p>
+    <!-- 760 (correo de Ronald 2026-12-15, puntos 7 y 10): la vista
+         de alumnos lleva UN SOLO título centrado, «GESTOR DE
+         ALUMNOS», en el estilo gráfico de RONBO FIT — fuera el
+         subtítulo «mi vista de entrenador» y el desplegable «Qué
+         es esta vista» — y bajo el título, la barra blanca con el
+         nombre del plan al que está suscrito el entrenador
+         (stuPlanBarPaint la pinta desde su membresía). -->
+    <h2 class="stu756-title"><span data-i18n="students.managerTitle">STUDENT MANAGER</span></h2>
+    <div class="stu-planbar" id="stu-planbar" style="display:none"></div>
     <div id="students-viewbar"></div>
     <div id="students-list"><div class="wempty" data-i18n="access.loading">Loading…</div></div>
     <!-- AUTH-649 (G4): bandeja «Te eligieron» del entrenador, solo
@@ -4026,6 +4033,12 @@ cuando no hay declaración legible (decisión 5). -->
           <div id="pl-viz-empty" class="pl-viz-empty" style="display:none" data-i18n="train.viz.empty">No exercises match this filter.</div>
         </div>
       </div>
+      <!-- 760 (correo de Ronald 2026-12-15, punto 2): el
+           CONSTRUCTOR VISUAL — la franja de semanas y días en
+           carrusel de los planes nacidos de un reto; la pinta
+           planVizWeeksPaint sin tocar el DOM de #pl-days (el
+           guardado y la firma leen los días como siempre). -->
+      <div id="pl-viz-weeks" style="display:none"></div>
       <div id="pl-days"></div>
       <button type="button" class="btn-ghost btn-sm" id="pl-add-day" data-i18n="train.f.addDay">＋ Add day</button>
       <!-- GUARDAR SIN CERRAR (2026-10-26): confirmación visible del
@@ -4057,6 +4070,24 @@ cuando no hay declaración legible (decisión 5). -->
       <button type="button" class="btn-primary" id="edex-tpl-save" data-i18n="edex.tplSave">Save template</button>
     </div>
   </div>
+</div>
+
+<!-- 760 (correo de Ronald 2026-12-15, punto 4): «Asignar
+     automáticamente» de un día del constructor visual — pantalla
+     COMPLETA propia (regla de la casa: nada de modales nuevos),
+     con Cerrar y Volver visibles; pregunta los músculos (máximo
+     2) y si quiere calentamiento, y asigna con el motor de la
+     casa (restrBuildDay) sobre el día abierto del editor. Vive
+     DESPUÉS de #plan-modal en el DOM, como #edex-tpl-sheet:
+     al abrirse sobre el editor, ella es la tapa del sistema de
+     tapas y el editor queda inerte debajo, como manda la casa. -->
+<div class="pend-float" id="pl-auto-page" style="display:none" role="dialog">
+  <div class="pend-head">
+    <h2><span data-i18n="auto.dayTitle">Assign automatically</span></h2>
+    <button type="button" class="pend-close" id="pl-auto-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+  </div>
+  <button type="button" class="back-row" id="pl-auto-back">‹ <span data-i18n="pendact.back">Back</span></button>
+  <div id="pl756-auto-body"></div>
 </div>
 
 <!-- ============ FLOTANTE MULTIMEDIA DEL EJERCICIO (editor de planes) ============ -->
@@ -4252,7 +4283,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261215-calentamiento"></script>
+<script type="module" src="app.js?v=20261215-correccion"></script>
 
 </body>
 </html>

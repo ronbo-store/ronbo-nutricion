@@ -11811,12 +11811,24 @@ function studentsListSectionHTML() {
      rejilla — sin buscarla en otras pantallas. */
   return STUDENTS_VIEW === 'grid'
     ? `<div class="cgrid">${list.map(u => `<div class="cgrid-cellwrap">${studentsGridCellHTML(u)}${studentsUntrainRowHTML(u)}</div>`).join('')}</div>`
-    : `<div class="students-rows">${list.map(u => studentsRowHTML(u) + studentsUntrainRowHTML(u)).join('')}</div>`;
+    : `<div class="students-rows">${list.map(u => studentsRowCardHTML(u)).join('')}</div>`;
 }
 function studentsUntrainRowHTML(u) {
   const me = auth.currentUser && auth.currentUser.uid;
   if (!me || !u || String(u.trainerUid || '') !== me) return '';
   return `<div class="stu-untrain-row"><button type="button" class="btn-untrain" data-stu-untrain="${u.id}">${esc(t('r10.untrainBtn'))}</button></div>`;
+}
+/* 760 (correo de Ronald 2026-12-15, punto 9): en la LISTA, la
+   tarjeta del alumno es UNA sola pieza — la fila de siempre y,
+   cuando el que mira es su entrenador, el botón «Dejar de ser
+   su entrenador» DENTRO de la tarjeta, en su franja inferior
+   (la zona que Ronald marcó en rojo en su captura), no como
+   una fila suelta bajo la tarjeta. La envoltura (.srow-card)
+   lleva el marco de la tarjeta; la fila conserva su [data-stu]
+   y su toque de siempre, y el botón su [data-stu-untrain] con
+   su stopPropagation de siempre. */
+function studentsRowCardHTML(u) {
+  return `<div class="srow-card">${studentsRowHTML(u)}${studentsUntrainRowHTML(u)}</div>`;
 }
 /* AUTH-341 (orden de Ronald, 2026-11-09 10:44 CST): el plan de
    entrenamiento del alumno vive TAMBIÉN en la primera pantalla de
@@ -11958,12 +11970,15 @@ function stuDoorsGridHTML(u) {
   const pv = th && th.lastText
     ? ((th.lastFrom && th.lastFrom !== u.id) ? t('chat.youPrefix') + ' ' : '') + th.lastText
     : t('chat.noConvs');
-  const chatTile = `<button type="button" class="reorg-tile reorg-tile-chat${un ? ' unread' : ''}" data-stu-chat="${esc(u.id)}"><span class="reorg-tile-ic" aria-hidden="true">💬</span><span class="reorg-tile-chat-main"><span class="reorg-tile-lb">${esc(t('chat.cardTitle'))}</span><span class="reorg-tile-pv">${esc(pv)}</span></span>${un ? `<span class="chat-badge">${un}</span>` : ''}</button>`;
+  /* 760 (correo de Ronald 2026-12-15, punto 6): la tarjeta «Chat»
+     SALE de la ficha — ya está al alcance antes (la señal 💬 de su
+     fila y la lista de conversaciones) y aquí se repetía. La
+     parrilla vuelve a ser SOLO las tres puertas de siempre. El
+     cálculo de no leídos (th/un/pv) ya no se necesita aquí. */
   return `<div class="reorg-grid ficha-doors">`
     + tile(`data-stu-planhub="${esc(u.id)}"`, '🏋️', t('reorg.hubTitle'))
     + tile(`data-plan-progress="${esc(u.id)}"`, '📈', t('students.progressBtn'))
     + tile(`data-stu-bana="${esc(u.id)}"`, '🧬', t('bana.title'))
-    + chatTile
     + `</div>`;
 }
 /* EL BLOQUE «METAS DEL ALUMNO» (añadido de Ronald, 2026-11-24
@@ -17919,19 +17934,20 @@ function studentsDetailHTML(u) {
     + `</div>`;
   if (!err) {
     h += stuAdminStepRowHTML(u.id);
-    h += studentsEqRowHTML(u.id, (L.chkByUid || {})[u.id]);
-    /* ASIGNACIONES (este paquete): quién es su entrenador y su
-       coach, con la gestión completa para el administrador. */
-    h += stuAssignFoldHTML(u, { trainerUid: u.trainerUid || null, coachUid: (L.coachByUid || {})[u.id] || null, coachKnown: !!(L.coachByUid && (u.id in L.coachByUid)) });
+    /* 760 (correo de Ronald 2026-12-15, punto 6): la fila «Ver y
+       editar Métricas» y la fila «Entrenador» SALEN de la ficha —
+       ya están al alcance antes (las métricas, en su expediente;
+       la asignación, en su fila y en la gestión de personas) y
+       aquí se repetían. Sus funciones (studentsEqRowHTML,
+       stuAssignFoldHTML) quedan intactas para sus otras
+       superficies (el expediente completo y la lista). */
     if (!pend.items.length && !pend.traces.length) h += `<p class="pend-none">${esc(t('students.detailClear'))}</p>`;
   }
-  /* COMUNICACIÓN DE UN TOQUE (2026-11-25, maqueta 1 aprobada
-     por Ronald): el botón grande «💬 Comunicación» va ENCIMA
-     del de ver su ficha, al pie de la tarjeta — solo para su
-     entrenador asignado, que es quien puede enviarle por el
-     canal interno (la misma puerta de los comentarios del
-     entrenador en «Mi progreso»). */
-  h += smsgDoorHTML(u);
+  /* 760 (correo de Ronald 2026-12-15, punto 6): el botón grande
+     «💬 Comunicación» SALE de la ficha — la comunicación con el
+     alumno ya está al alcance antes (Conversaciones) y aquí se
+     repetía. smsgDoorHTML queda intacta para sus otras
+     superficies. */
   h += `<button type="button" class="btn-ficha" data-stu-ficha="${u.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>${esc(t('students.viewFull'))}</button>
   </div>`;
   return h;
@@ -18175,6 +18191,7 @@ function renderStudentsViewbar() {
     + (L ? `<div class="libcat-chips" role="group">
       <button type="button" class="libcat-chip${STUDENTS_SEL === 'asignados' && !STUDENTS_FILTERS ? ' on' : ''}" data-stu-pill="asignados">${esc(t('students.pillAssigned'))}<span class="libcat-n">${total}</span></button>
       <button type="button" class="libcat-chip${STUDENTS_SEL === 'pendientes' && !STUDENTS_FILTERS ? ' on' : ''}" data-stu-pill="pendientes">${esc(t('students.pillPending'))}<span class="libcat-n">${withPend}</span></button>
+      <button type="button" class="libcat-chip${CHOSEN_OPEN ? ' on' : ''}" data-stu-chosen-pill="1">${esc(t('students.pillWaiting'))}<span class="libcat-n">${(typeof CHOSEN_LAST !== 'undefined' && CHOSEN_LAST) ? CHOSEN_LAST.length : 0}</span></button>
       <button type="button" class="libcat-chip${filtersOn ? ' on' : ''}" data-stu-pill="filtros"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3H2l8 9.5V19l4 2v-8.5z"/></svg>${esc(t('students.moreFilters'))}</button>
     </div>` : '');
   if (L) { const totChat = chatTotalUnread(); const bChat = document.createElement('button'); bChat.type = 'button'; bChat.id = 'sv-chats'; bChat.className = 'chat-convs-btn'; bChat.textContent = t('chat.conversations') + (totChat ? ' (' + totChat + ')' : ''); bChat.onclick = () => switchTab('chats'); bar.appendChild(bChat); }
@@ -18189,6 +18206,18 @@ function renderStudentsViewbar() {
     else { STUDENTS_SEL = p; STUDENTS_FILTERS = false; }
     renderStudentsViewbar(); renderStudentsBody();
   });
+  /* 760 (correo de Ronald 2026-12-15, punto 8): la pastilla
+     «En espera» — la antigua línea «Te eligieron (N)» — vive
+     ahora ENTRE «Alertas» y «Más filtros» y abre/cierra la
+     misma bandeja de siempre (#chosen-box, bajo la lista);
+     la bandeja ya no lleva su propio botón de pliegue. */
+  const cpill = bar.querySelector('[data-stu-chosen-pill]');
+  if (cpill) cpill.onclick = () => {
+    CHOSEN_OPEN = !CHOSEN_OPEN;
+    if (typeof CHOSEN_LAST_USERS !== 'undefined' && CHOSEN_LAST_USERS && auth.currentUser) renderChosenTray(CHOSEN_LAST_USERS, auth.currentUser.uid);
+    renderStudentsViewbar();
+  };
+  stuPlanBarPaint();
   /* AUTH-589 (pliegues nº 9): la línea «Qué es esta vista» de la
      cabecera (botón estático de index.html) despliega el texto
      explicativo de siempre, que nace oculto. Se cablea una sola
@@ -19025,18 +19054,57 @@ function chosenWaitingOf(users, me) {
     && u.trainerUid === me
     && !(u.approved === true && u.assignmentStatus === 'assigned'));
 }
+let CHOSEN_LAST_USERS = null;
 function renderChosenTray(users, me) {
   const box = $('chosen-box'); if (!box) return;
+  CHOSEN_LAST_USERS = users;
   CHOSEN_LAST = chosenWaitingOf(users, me);
   const n = CHOSEN_LAST.length;
+  /* 760 (correo de Ronald 2026-12-15, punto 8): la bandeja ya
+     NO lleva su botón «Te eligieron (N)» — esa puerta es ahora
+     la pastilla «En espera» de la barra de filtros, entre
+     «Alertas» y «Más filtros». Cerrada, la caja no pinta nada;
+     abierta, pinta su contenido de siempre. */
+  if (!CHOSEN_OPEN) { box.style.display = 'none'; box.innerHTML = ''; return; }
   box.style.display = '';
-  box.innerHTML = `<button type="button" class="prog569-line" id="chosen-fold-btn" aria-expanded="${CHOSEN_OPEN ? 'true' : 'false'}"><span class="p569-tx">${esc(t('chosen.title'))} (${n})</span><span class="p569-chev" aria-hidden="true">${CHOSEN_OPEN ? '▾' : '▸'}</span></button>`
-    + (CHOSEN_OPEN ? `<div id="chosen-body"><p class="progress-hint">${esc(t('chosen.hint'))}</p>`
-      + (n ? CHOSEN_LAST.map(u => `<div class="user-row"><div><b>${esc(u.name || '—')}</b><br><span class="muted">${esc(u.email || '')}</span></div></div>`).join('')
-           : `<div class="wempty">${esc(t('chosen.none'))}</div>`)
-      + `</div>` : '');
-  const fb = $('chosen-fold-btn');
-  if (fb) fb.onclick = () => { CHOSEN_OPEN = !CHOSEN_OPEN; renderChosenTray(CHOSEN_LAST.concat(), me); };
+  box.innerHTML = `<div id="chosen-body"><p class="progress-hint">${esc(t('chosen.hint'))}</p>`
+    + (n ? CHOSEN_LAST.map(u => `<div class="user-row"><div><b>${esc(u.name || '—')}</b><br><span class="muted">${esc(u.email || '')}</span></div></div>`).join('')
+         : `<div class="wempty">${esc(t('chosen.none'))}</div>`)
+    + `</div>`;
+}
+/* 760 (correo de Ronald 2026-12-15, punto 10): la barra blanca
+   bajo el título del Gestor lleva el nombre del plan al que
+   está suscrito el entrenador que mira (su membresía activa,
+   la misma que lee renderMembershipBox de memberships/{uid}),
+   centrado y en el estilo de la casa. Sin membresía activa, la
+   barra dice la verdad («Aún sin membresía») en vez de
+   esconderse: la barra existe siempre en la vista. */
+let STU_PLANBAR_LEVEL = undefined;   // nivel efectivo del que mira (undefined = aún sin leer)
+let STU_PLANBAR_LOADING = false;
+function stuPlanBarPaint() {
+  const bar = $('stu-planbar'); if (!bar) return;
+  /* La fuente es el standing de la casa (escTrainerStanding:
+     lee memberships/{uid} directamente, como la bandeja de
+     membresía de «Mis clientes») — MY_MEMB solo se carga para
+     el rol entrenador y el dueño/administrador quedaría fuera.
+     Se pinta al momento con lo que haya (MY_MEMB o la lectura
+     anterior) y la lectura fresca repinta al llegar. */
+  if (STU_PLANBAR_LEVEL === undefined) {
+    const m = (typeof MY_MEMB !== 'undefined') ? MY_MEMB : null;
+    if (m && m.status === 'activa' && m.level) STU_PLANBAR_LEVEL = m.level;
+    if (auth.currentUser && !STU_PLANBAR_LOADING) {
+      STU_PLANBAR_LOADING = true;
+      escTrainerStanding(auth.currentUser.uid, !!IS_OWNER).then(st => {
+        STU_PLANBAR_LEVEL = (st && st.level) || null;
+        stuPlanBarPaint();
+      }).catch(() => { if (STU_PLANBAR_LEVEL === undefined) { STU_PLANBAR_LEVEL = null; stuPlanBarPaint(); } });
+    }
+  }
+  const tx = STU_PLANBAR_LEVEL
+    ? t('students.planPrefix', { plan: escLevelLabel(STU_PLANBAR_LEVEL) })
+    : t('esc.levelNone');
+  bar.style.display = '';
+  bar.innerHTML = `<span class="stu-planbar-tx">${esc(tx)}</span>`;
 }
 /* La ficha del cliente vive en «Clientes» (#client-detail y sus
    ids únicos de documento): desde «Mis alumnos» se salta a esa
@@ -75852,6 +75920,177 @@ function planDaySetFold(wrap, folded) {
   if (!wrap) return;
   wrap.classList.toggle('is-folded', !!folded);
   planDaySumSync(wrap);
+  vizGateSync756();
+}
+/* 760 (correo de Ronald 2026-12-15, punto 3): el botón
+   «Explorar la biblioteca» NO vive en la vista normal del
+   editor — solo aparece cuando la edición de un día ha
+   COMENZADO (hay un día abierto). Con todos los días plegados,
+   el panel visual entero se esconde y su cuerpo se cierra;
+   al abrirse un día, el botón vuelve (el panel sigue naciendo
+   cerrado, como siempre). planDaySetFold es el único camino
+   de pliegue/despliegue de días: la sincronía es total. */
+function vizGateSync756() {
+  const viz = $('pl-viz'); if (!viz) return;
+  const anyOpen = !!document.querySelector('#pl-days .pl-day:not(.is-folded)');
+  viz.style.display = anyOpen ? '' : 'none';
+  if (!anyOpen) { const body = $('pl-viz-body'); if (body) body.style.display = 'none'; }
+}
+/* ═══ 760 · EL CONSTRUCTOR VISUAL POR SEMANAS (punto 2 del
+   correo de Ronald 2026-12-15) ═══
+   El plan que nace con formato previo de reto (genSource /
+   sourceRoutineId en su documento, o la plantilla recién
+   aplicada en esta sesión del editor) se presenta además
+   organizado por SEMANAS: «Semana 1» y debajo el CARRUSEL
+   horizontal con sus días, y así cada semana. Cada día enseña
+   su fecha según el inicio que la persona seleccionó: día de
+   la semana y mes EN LETRAS y día del mes EN NÚMERO. Pinchar
+   un día lo abre para editar por el camino de siempre
+   (planDayOpenOnly: un solo día abierto, sin páginas nuevas
+   ni sobrecarga visual). La franja es SOLO presentación: no
+   toca el DOM de #pl-days, del que el guardado y la firma
+   siguen leyendo como siempre; y solo vive en el editor de
+   ESE plan — ningún otro usuario ni plan la ve. */
+let PL756_WK_SIG = '';
+function planVizWeeksGate() {
+  const pd = (typeof planCtx !== 'undefined' && planCtx) ? planCtx : null;
+  if (!pd) return false;
+  if (pd.tplSource || pd.genSource) return true;
+  const src = pd.planData || null;
+  return !!(src && ((src.genSource && src.genSource.kind) || src.sourceRoutineId));
+}
+function planVizWeeksPaint() {
+  const host = $('pl-viz-weeks'); if (!host) return;
+  const days = [...document.querySelectorAll('#pl-days .pl-day')];
+  if (!planVizWeeksGate() || !days.length) { host.style.display = 'none'; host.innerHTML = ''; PL756_WK_SIG = ''; return; }
+  const startEl = $('pl-start');
+  const startISO = (startEl && startEl.value) || (planCtx.planData && planCtx.planData.startsAt) || todayISO();
+  const sig = startISO + '|' + days.length + '|' + LANG + '|' + days.map(d => ((d.querySelector('.pl-day-label') || {}).value || '') + (d._freeDay ? 'L' : 'R')).join(',');
+  if (sig === PL756_WK_SIG && host.style.display !== 'none') return;
+  PL756_WK_SIG = sig;
+  const loc = LANG === 'en' ? 'en-US' : 'es-ES';
+  const base = new Date(startISO + 'T12:00:00');
+  const fmtDow = new Intl.DateTimeFormat(loc, { weekday: 'long' });
+  const fmtMon = new Intl.DateTimeFormat(loc, { month: 'long' });
+  let html = `<div class="pl756-wk-title">${esc(t('train.viz.title'))}</div>`;
+  for (let w = 0; w * 7 < days.length; w++) {
+    html += `<div class="pl756-wk"><div class="pl756-wk-h">${esc(t('viz756.week', { n: w + 1 }))}</div><div class="pl756-wk-row">`;
+    for (let i = w * 7; i < Math.min(days.length, w * 7 + 7); i++) {
+      const d = new Date(base.getTime() + i * 86400000);
+      const label = (days[i].querySelector('.pl-day-label') || {}).value || '';
+      const free = days[i]._freeDay === true;
+      html += `<button type="button" class="pl756-chip${free ? ' is-free' : ''}" data-pl756-day="${i}"><span class="pl756-chip-dow">${esc(fmtDow.format(d))}</span><span class="pl756-chip-num">${d.getDate()}</span><span class="pl756-chip-mon">${esc(fmtMon.format(d))}</span>${label ? `<span class="pl756-chip-lb">${esc(label)}</span>` : ''}${free ? `<span class="pl756-chip-free">${esc(t('train.f.dayFree'))}</span>` : ''}</button>`;
+    }
+    html += `</div></div>`;
+  }
+  host.innerHTML = html;
+  host.style.display = '';
+  host.querySelectorAll('[data-pl756-day]').forEach(b => b.onclick = () => {
+    const dayEl = document.querySelectorAll('#pl-days .pl-day')[Number(b.dataset.pl756Day)];
+    if (!dayEl) return;
+    planDayOpenOnly(dayEl);
+    try { dayEl.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch {}
+  });
+}
+let PL756_WK_WIRED = false;
+function planVizWeeksWire() {
+  if (PL756_WK_WIRED) return; PL756_WK_WIRED = true;
+  const daysBox = $('pl-days');
+  if (daysBox && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => planVizWeeksPaint()).observe(daysBox, { childList: true });
+  }
+  const st = $('pl-start');
+  if (st) st.addEventListener('change', () => { PL756_WK_SIG = ''; planVizWeeksPaint(); });
+}
+/* ═══ 760 · «ASIGNAR AUTOMÁTICAMENTE» EN EL DÍA (punto 4) ═══
+   Al abrir un día del constructor, su botón «Asignar
+   automáticamente» abre la pantalla completa #pl-auto-page:
+   pregunta QUÉ MÚSCULOS quiere trabajar ese día (máximo 2) y
+   SI QUIERE CALENTAMIENTO, y asigna con el motor de la casa
+   (restrBuildDay: el mismo de «Reestructura tu día», que ya
+   pondera sus métricas, su nivel, su salud y su historial),
+   insertando las filas por el mismo camino del constructor
+   visual (planExRow + libLinkRow, con su candado de
+   duplicados). El calentamiento, si lo pide, entra por la
+   fila nativa del plan (755, .pl-warm-row → day.warmup en el
+   guardado de siempre): el mismo mecanismo que la persona
+   usa a mano, sin vías paralelas. */
+let PL756_AUTO = null;
+function plAutoOpen(dayEl) {
+  const page = $('pl-auto-page'), body = $('pl756-auto-body');
+  if (!page || !body || !dayEl) return;
+  PL756_AUTO = { dayEl, groups: new Set(), warmup: false };
+  const grpName = g => LANG === 'en' ? ((typeof AUTO_GROUP_EN !== 'undefined' && AUTO_GROUP_EN[g]) || g) : g;
+  body.innerHTML = `<p class="pl756-auto-q">${esc(t('auto.musclesQ'))}</p>
+    <div class="pl756-auto-chips">${RESTR_GROUP_ORDER.map(g => `<button type="button" class="libcat-chip" data-plauto-grp="${esc(g)}">${esc(grpName(g))}</button>`).join('')}</div>
+    <p class="pl756-auto-q">${esc(t('auto.warmupQ'))}</p>
+    <div class="pl756-auto-chips">
+      <button type="button" class="libcat-chip" data-plauto-warm="1">${esc(t('train.start.yes'))}</button>
+      <button type="button" class="libcat-chip on" data-plauto-warm="0">${esc(t('train.start.no'))}</button>
+    </div>
+    <button type="button" class="btn-primary pl756-auto-go" id="pl756-auto-go">${esc(t('auto.assign'))}</button>`;
+  body.querySelectorAll('[data-plauto-grp]').forEach(b => b.onclick = () => {
+    const g = b.dataset.plautoGrp;
+    if (PL756_AUTO.groups.has(g)) { PL756_AUTO.groups.delete(g); b.classList.remove('on'); return; }
+    if (PL756_AUTO.groups.size >= 2) { toast(t('auto.maxTwo'), true); return; }
+    PL756_AUTO.groups.add(g); b.classList.add('on');
+  });
+  body.querySelectorAll('[data-plauto-warm]').forEach(b => b.onclick = () => {
+    PL756_AUTO.warmup = b.dataset.plautoWarm === '1';
+    body.querySelectorAll('[data-plauto-warm]').forEach(x => x.classList.toggle('on', x === b));
+  });
+  $('pl756-auto-go').onclick = () => plAutoRun();
+  const close = () => { page.style.display = 'none'; };
+  $('pl-auto-x').onclick = close;
+  $('pl-auto-back').onclick = close;
+  page.style.display = '';
+  try { page.scrollTop = 0; } catch {}
+}
+async function plAutoRun() {
+  const A = PL756_AUTO; if (!A) return;
+  if (!A.groups.size) { toast(t('auto.needMuscle'), true); return; }
+  await libEnsure();
+  if (typeof LIB === 'undefined' || !LIB || !LIB.length) { toast(t('auto.noLib'), true); return; }
+  const uid = (typeof planCtx !== 'undefined' && planCtx) ? planCtx.clientUid : null;
+  if (!uid) { toast(t('auto.noLib'), true); return; }
+  const ctx = await restrLoadCtx(uid, 'stu').catch(() => null);
+  if (!ctx || !ctx.ok) { toast(t('auto.ctxFail'), true); return; }
+  const hp = autoHealthPlan(ctx.conditions || []);
+  const built = restrBuildDay({ chosen: [...A.groups], level: ctx.levelInf ? ctx.levelInf.level : null, hp, pains: [], painKnown: false, hist: restrHistIndex(ctx.logs || []), objective: ctx.eff ? ctx.eff.objective : '', lib: LIB });
+  const dayEl = A.dayEl;
+  const box = dayEl.querySelector('.pl-exs');
+  if (!box) return;
+  let added = 0;
+  (built.rows || []).forEach(r => {
+    const d = document.createElement('div'); d.innerHTML = planExRow({});
+    const row = d.firstElementChild;
+    box.appendChild(row);
+    wirePlanExRows(dayEl);
+    if (libLinkRow(row, r.entry) === false) { row.remove(); return; }
+    const sIn = row.querySelector('.pl-ex-sets'); if (sIn) sIn.value = r.sets;
+    const rIn = row.querySelector('.pl-ex-reps'); if (rIn) rIn.value = r.reps;
+    const restIn = row.querySelector('.pl-ex-rest'); if (restIn && r.rest) restIn.value = r.rest;
+    added++;
+  });
+  if (A.warmup && !dayEl.querySelector('.pl-warm-row')) {
+    /* El calentamiento entra por el mecanismo NATIVO del plan
+       (755): su fila .pl-warm-row en el editor, que el guardado
+       de siempre cosecha como day.warmup {machine, minutes,
+       pos}. Nada de bloques paralelos: la misma fila que la
+       persona puede añadir, arrastrar o quitar a mano. */
+    const tmp = document.createElement('div');
+    tmp.innerHTML = planWarmRowHTML({ machine: TRAIN_CARDIO2_MACHINES[0].id, minutes: 5, pos: 0 });
+    const wrow = tmp.firstElementChild;
+    if (wrow) {
+      box.insertBefore(wrow, box.firstElementChild);
+      planWarmWireRow(dayEl, wrow);
+      planWarmDoorSync(dayEl);
+    }
+  }
+  planTouched = true;
+  planDaySumSync(dayEl);
+  const page = $('pl-auto-page'); if (page) page.style.display = 'none';
+  toast(t('auto.done', { n: added }));
 }
 function planDayOpenOnly(wrap) {
   document.querySelectorAll('#pl-days .pl-day').forEach(d => planDaySetFold(d, d !== wrap));
@@ -76179,7 +76418,7 @@ function planDayRow(day) {
     <div class="pl-day-blocks"></div>
     <div class="pl-exs">${(day.exercises && day.exercises.length ? day.exercises : [{}]).map(planExRow).join('')}</div>
     <div class="pl-grp-box"></div>
-    <div class="pl-day-actions"><div class="pl-grp-bar"><button type="button" class="btn-ghost btn-sm pl-grp-create">⛓ ${t('grp.create')}</button><span class="pl-grp-pickhint" hidden>${t('grp.pickTitle')} · ${t('grp.pickHint')}</span><button type="button" class="btn-ghost btn-sm pl-grp-confirm" hidden>⛓ ${t('grp.create')}</button><button type="button" class="btn-ghost btn-sm pl-grp-pickx" hidden>✕</button></div><button type="button" class="btn-ghost btn-sm pl-ex-add">${t('train.f.addEx')}</button><button type="button" class="btn-ghost btn-sm pl-warm-add">${t('plan.warmAdd')}</button></div>
+    <div class="pl-day-actions"><div class="pl-grp-bar"><button type="button" class="btn-ghost btn-sm pl-grp-create">⛓ ${t('grp.create')}</button><span class="pl-grp-pickhint" hidden>${t('grp.pickTitle')} · ${t('grp.pickHint')}</span><button type="button" class="btn-ghost btn-sm pl-grp-confirm" hidden>⛓ ${t('grp.create')}</button><button type="button" class="btn-ghost btn-sm pl-grp-pickx" hidden>✕</button></div><button type="button" class="btn-ghost btn-sm pl-ex-add">${t('train.f.addEx')}</button><button type="button" class="btn-ghost btn-sm pl-warm-add">${t('plan.warmAdd')}</button><button type="button" class="btn-ghost btn-sm pl-auto-add">✦ ${t('auto.dayBtn')}</button></div>
     <button type="button" class="btn-ghost pl-day-tpl">${t('edex.saveDayTpl')}</button>
     </div>`;
   wrap._sessionBlocks = Array.isArray(day.sessionBlocks) ? day.sessionBlocks.map(b => ({ ...b })) : [];
@@ -76279,6 +76518,8 @@ function planDayRow(day) {
       if (e.target.closest && e.target.closest('.pl-ex-del')) { setTimeout(() => { planGrpSync(wrap); planGrpPaint(wrap); }, 0); }
     }); }
   wrap.querySelector('.pl-day-repeat').onclick = () => repeatDayInEditor(wrap);
+  /* 760 (punto 4): «Asignar automáticamente» de este día. */
+  { const ab = wrap.querySelector('.pl-auto-add'); if (ab) ab.onclick = () => plAutoOpen(wrap); }
   wrap.querySelector('.pl-day-tpl').onclick = () => edexTplOpen(wrap);
   renderDayBlocks(wrap);
   wrap.querySelector('.pl-day-del').onclick = () => wrap.remove();
@@ -76546,6 +76787,12 @@ function openPlanEditor(clientUid, plan) {
   /* CONSTRUCTOR VISUAL (§5.1): el panel nace cerrado y con el día
      destino en el primer día en cada apertura del editor. */
   vizOnEditorOpen();
+  /* 760 (puntos 2 y 3): la franja de semanas del constructor
+     visual se pinta al abrir, y la biblioteca nace escondida —
+     sus días nacen plegados y la edición aún no ha comenzado. */
+  planVizWeeksPaint();
+  planVizWeeksWire();
+  vizGateSync756();
   /* GUARDAR SIN CERRAR (2026-10-26): el estado recién abierto es la
      línea base del aviso de descarte, y la nota de guardado nace
      oculta en cada apertura. */
