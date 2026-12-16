@@ -15456,6 +15456,7 @@ async function loadStudentChal(uid) {
       else if (v.kind === 'gluteo') states.gluteo = await gfStateOf(uid, plans);
       else if (v.kind === 'gluteocasa') states.gluteocasa = await ghStateOf(uid, plans);
       else if (v.kind === 'lumbar14') states.lumbar14 = await lbStateOf(uid, plans);
+      else if (v.kind === 'pelota') states.pelota = await pbStateOf(uid, plans);
       else if (v.kind === 'flexibilidad') states.flexibilidad = await fxStateOf(uid, plans);
       else if (v.kind === 'prog22') states.prog22 = await prog22StateOf(uid, plans);
     } catch { states[v.kind] = { state: 'none', plan: null, dayIx: 0 }; }
@@ -60498,6 +60499,7 @@ function propDetailLine(p) {
   if (p.type === 'gfStart') return t('gf.trayStart');
   if (p.type === 'ghStart') return t('gh.trayStart');
   if (p.type === 'lbStart') return t('lb.trayStart');
+  if (p.type === 'pbStart') return t('pb.trayStart');
   if (p.type === 'fxStart') return t('fx.trayStart');
   if (p.type === 'prog22Review') return t('prog22.trayReview', { n: p.week || '' });
   return p.type === 'change'
@@ -60760,6 +60762,7 @@ async function loadClientProposals(uid, plans, host) {
   box.querySelectorAll('[data-prop-gfapply]').forEach(b => b.onclick = async () => { await gfApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-ghapply]').forEach(b => b.onclick = async () => { await ghApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-lbapply]').forEach(b => b.onclick = async () => { await lbApplyForStudent(PROP_TRAY.uid); });
+  box.querySelectorAll('[data-prop-pbapply]').forEach(b => b.onclick = async () => { await pbApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-fxapply]').forEach(b => b.onclick = async () => { await fxApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-p21next]').forEach(b => b.onclick = () => { openPlanEditor(PROP_TRAY.uid, null); toast(t('plan21.trayNext')); });
   box.querySelectorAll('[data-prop-open]').forEach(b => b.onclick = () => {
@@ -60814,6 +60817,7 @@ function propTrayCardHTML(p) {
       : p.type === 'gfStart' ? `<button class="btn-primary btn-sm" data-prop-gfapply="${esc(p.id)}">${t('gf.trayApply')}</button>`
       : p.type === 'ghStart' ? `<button class="btn-primary btn-sm" data-prop-ghapply="${esc(p.id)}">${t('gh.trayApply')}</button>`
       : p.type === 'lbStart' ? `<button class="btn-primary btn-sm" data-prop-lbapply="${esc(p.id)}">${t('lb.trayApply')}</button>`
+      : p.type === 'pbStart' ? `<button class="btn-primary btn-sm" data-prop-pbapply="${esc(p.id)}">${t('pb.trayApply')}</button>`
       : p.type === 'fxStart' ? `<button class="btn-primary btn-sm" data-prop-fxapply="${esc(p.id)}">${t('fx.trayApply')}</button>`
       : p.type === 'plan21Next' ? `<button class="btn-primary btn-sm" data-prop-p21next="${esc(p.id)}">${t('plan21.trayOpenEditor')}</button>`
       : (plan ? `<button class="btn-ghost btn-sm" data-prop-open="${esc(p.id)}">${t('train.prop.openEditor')}</button>` : `<span class="muted">${t('train.prop.planGone')}</span>`)) : ''}
@@ -63592,6 +63596,54 @@ const CHALPUB_CFG = {
        portada no promete «gratis» sin saberlo. */
     accessKnown: () => (typeof LB_ACCESS !== 'undefined' && LB_ACCESS !== null),
     openInternalScreen: () => lbOpen()
+  },
+  pelota: {
+    id: 'pelota',
+    nameKey: 'pb.name',
+    daysKey: 'pbpub.days14',
+    taglineKey: 'pbpub.tagline',
+    feat1Ico: 'pulse', feat1TKey: 'pbpub.feat1T', feat1SKey: 'pbpub.feat1S',
+    feat2Ico: 'calchk', feat2TKey: 'pbpub.feat2T', feat2SKey: 'pbpub.feat2S',
+    photo: 'assets/reto-pelota.webp',
+    titleFit: true,
+    weeks: 2,
+    wIcons: ['cal', 'target'],
+    wTitleKeys: ['pbpub.w1t', 'pbpub.w2t'],
+    viewBtnKey: 'pb.viewBtn',
+    paidNoteKey: 'pb.paidNote',
+    exNoteKey: 'pbpub.exNote',
+    exMetaKey: 'pbpub.exMeta',
+    /* PAQUETE 776: el ejemplo enseña LAS DOS semanas del
+       diseño (la 1 de familiarización y la 2 con el core
+       completo), con disponibilidad de ejemplo de 3 días por
+       semana (lunes, miércoles y viernes). Las entradas con
+       variante ({ id, vi }) nombran la variante viva de
+       la biblioteca, no la ficha madre. */
+    exampleWeeks: [
+      [{ titleKey: 'pb.sessW1', ex: [{ id: 'E089', vi: 4 }, { id: 'E074', vi: 2 }, { id: 'E093', vi: 1 }] }, { rest: true }, { titleKey: 'pb.sessW1', ex: ['E157', { id: 'E068', vi: 1 }, { id: 'E089', vi: 4 }] }, { rest: true }, { titleKey: 'pb.sessW1', ex: [{ id: 'E089', vi: 4 }, { id: 'E074', vi: 2 }, { id: 'E093', vi: 1 }] }, { rest: true }, { rest: true }],
+      [{ titleKey: 'pb.sessW2', ex: [{ id: 'E089', vi: 4 }, { id: 'E140', vi: 4 }, { id: 'E140', vi: 7 }, { id: 'E166', vi: 2 }] }, { rest: true }, { titleKey: 'pb.sessW2', ex: [{ id: 'E087', vi: 4 }, { id: 'E201', vi: 1 }, { id: 'E140', vi: 8 }, { id: 'E092', vi: 6 }] }, { rest: true }, { titleKey: 'pb.sessW2', ex: [{ id: 'E088', vi: 3 }, { id: 'E093', vi: 1 }, { id: 'E091', vi: 3 }, { id: 'E068', vi: 1 }] }, { rest: true }, { rest: true }]
+    ],
+    exLib: {
+      'E089@4': { es: "Crunch en pelota de ejercicio", en: "Exercise ball crunch", ges: "Core", gen: "Core", foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E089.jpg' },
+      'E074@2': { es: "Puente de cadera sobre pelota", en: "Physioball hip bridge", ges: "Glúteos", gen: "Glutes", foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E074.webp' },
+      'E093@1': { es: "Dead bug con pelota de estabilidad", en: "Stability ball dead bug", ges: "Core", gen: "Core", foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E093.webp' },
+      'E157': { es: "Curl femoral con pelota suiza", en: "Swiss ball leg curl", ges: "Isquiotibiales", gen: "Hamstrings", foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E157-fedb.webp' },
+      'E068@1': { es: "Hiperextensión sobre pelota de estabilidad", en: "Stability ball back extension", ges: "Isquiotibiales", gen: "Hamstrings", foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E068.png' },
+      'E140@4': { es: "Encogimiento con pelota desde plancha", en: "Exercise ball pull-in", ges: "Core", gen: "Core", foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E140-fedb.webp' },
+      'E140@7': { es: "Pica con pelota de estabilidad", en: "Stability ball pike", ges: "Core", gen: "Core", foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E140-fedb.webp' },
+      'E140@8': { es: "Crunch inverso con pelota entre las piernas", en: "Reverse crunch holding a stability ball", ges: "Core", gen: "Core", foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E140-fedb.webp' },
+      'E166@2': { es: "Rodada con pelota de estabilidad", en: "Stability ball rollout", ges: "Core", gen: "Core", foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E166-fedb.webp' },
+      'E087@4': { es: "Revolver la olla sobre pelota de estabilidad", en: "Stir the pot on a stability ball", ges: "Core", gen: "Core", foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E087.jpg' },
+      'E201@1': { es: "Pase en V con pelota de estabilidad", en: "Stability ball V-pass", ges: "Core", gen: "Core", foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E201-fedb.webp' },
+      'E092@6': { es: "Giro ruso sobre pelota de estabilidad", en: "Stability ball Russian twist", ges: "Core", gen: "Core", foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E092.gif' },
+      'E088@3': { es: "Plancha lateral con pies sobre pelota", en: "Side plank with feet on a stability ball", ges: "Core", gen: "Core", foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E088.jpg' },
+      'E091@3': { es: "Escaladores con manos sobre pelota", en: "Mountain climbers with hands on a stability ball", ges: "Core", gen: "Core", foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E091.jpg' }
+    },
+    stateOf: uid => pbStateOf(uid),
+    accessLoad: () => pbAccessLoad(),
+    accessMode: () => pbAccessMode(),
+    accessKnown: () => (typeof PB_ACCESS !== 'undefined' && PB_ACCESS !== null),
+    openInternalScreen: () => pbOpen()
   }
 };
 let CPUB = null;
@@ -63622,27 +63674,35 @@ function cpubExWeekday(d) {
   /* El lunes de la semana de ejemplo: 2024-01-01 fue lunes. */
   return cpubWeekday(planISOAddDays('2024-01-01', d));
 }
-function cpubExInfo(cfg, id, vi) {
+function cpubExRef(x) {
+  /* Una entrada del ejemplo: el id de la ficha o { id, vi }
+     cuando el ejercicio es una VARIANTE de la ficha (776:
+     los ejercicios con pelota viven como variantes). */
+  return typeof x === 'string' ? { id: x, vi: null } : { id: x.id, vi: (x.vi != null ? x.vi : null) };
+}
+function cpubExInfo(cfg, x, viArg) {
   /* Nombre, foto y grupo de un ejercicio del ejemplo: manda
      la biblioteca viva cuando está cargada; si no (la visita
-     sin sesión no puede leerla), el espejo de la plantilla. */
-  const e = (typeof LIB_BY_ID !== 'undefined' && LIB_BY_ID && LIB_BY_ID[id]) || null;
+     sin sesión no puede leerla), el espejo de la plantilla.
+     Con variante, manda el nombre de la variante. Acepta la
+     entrada completa ({ id, vi } o el id suelto) y también
+     la llamada (id, vi) de la 762: ambas resuelven la misma
+     variante, y el espejo se busca con las dos claves de la
+     casa ('@' de la 776 y 'v' de la 762). */
+  const ref = (typeof x === 'string' && viArg !== undefined) ? { id: x, vi: (viArg != null ? viArg : null) } : cpubExRef(x);
+  const e = (typeof LIB_BY_ID !== 'undefined' && LIB_BY_ID && LIB_BY_ID[ref.id]) || null;
   if (e) {
-    /* 762: una entrada del ejemplo puede pedir una VARIANTE
-       de la ficha (así la trae la plantilla real de Lumbar:
-       E211 con vi 0); el nombre es el de la variante, como
-       lo pinta el generador real (lbSessionDay), y la foto
-       y el grupo siguen siendo los de la ficha. */
-    let name = libNameOf(e);
-    if (vi != null) {
-      const v = Array.isArray(e.variantes) ? e.variantes[vi] : null;
-      if (v && !v.es_estandar) name = (LANG === 'es' ? v.nombre_es : v.nombre_en) || name;
+    let name = libNameOf(e), photo = e.foto_url || '';
+    if (ref.vi != null) {
+      const v = Array.isArray(e.variantes) ? e.variantes[ref.vi] : null;
+      if (v && !v.es_estandar) { name = (LANG === 'es' ? v.nombre_es : v.nombre_en) || name; if (v.foto_url) photo = v.foto_url; }
     }
-    return { name, photo: e.foto_url || '', group: String(e['grupo_muscular_' + LANG] || e.grupo_muscular_es || '') };
+    return { name, photo, group: String(e['grupo_muscular_' + LANG] || e.grupo_muscular_es || '') };
   }
-  const s = (cfg.exLib || {})[vi != null ? id + 'v' + vi : id] || (cfg.exLib || {})[id];
+  const lib = cfg.exLib || {};
+  const s = (ref.vi != null ? (lib[ref.id + '@' + ref.vi] || lib[ref.id + 'v' + ref.vi]) : null) || lib[ref.id];
   if (s) return { name: LANG === 'en' ? s.en : s.es, photo: s.foto || '', group: LANG === 'en' ? (s.gen || s.ges || '') : (s.ges || '') };
-  return { name: id, photo: '', group: '' };
+  return { name: ref.id, photo: '', group: '' };
 }
 function cpubExGroups(cfg, ids) {
   const counts = {};
@@ -63730,7 +63790,7 @@ function cpubCoverHTML() {
       </span>
     </div>
     <img class="cpub-photo" src="${esc(cfg.photo)}" alt="" loading="lazy" onerror="this.remove()">
-    <h1 class="cpub-title">${cpubTitleHTML()}</h1>
+    <h1 class="cpub-title${cfg.titleFit ? ' cpub-title-fit' : ''}">${cpubTitleHTML()}</h1>
     <p class="cpub-sub">${esc(t(cfg.daysKey))}</p>
     <p class="cpub-tag">${esc(t(cfg.taglineKey))}</p>
     ${deName ? `<p class="cpub-by">${esc(t('r10.invitedBy', { name: deName }))}</p>` : ''}
@@ -63768,14 +63828,17 @@ function cpubExWeekHTML(w) {
   const open = CPUB.openW.has(w);
   let body = '';
   if (open) {
-    /* 762: en un reto de sesión diaria idéntica (Lumbar 14)
-       la configuración declara exSameAllWeeks y TODAS las
-       semanas del ejemplo enseñan la misma semana real; en
-       los demás retos solo la primera trae días y el resto
+    /* 762 + 776: si el reto declara exampleWeeks, CADA
+       semana del ejemplo trae sus días (Pelota: la semana 2
+       es el core completo y también se enseña); en un reto
+       de sesión diaria idéntica (Lumbar 14, exSameAllWeeks)
+       todas las semanas enseñan la misma semana real; en
+       los demás, solo la primera trae días y el resto
        enseña la nota honesta, sin inventar ejercicios. */
-    if (w === 0 || cfg.exSameAllWeeks) {
+    const exDays = cfg.exampleWeeks ? cfg.exampleWeeks[w] : ((w === 0 || cfg.exSameAllWeeks) ? cfg.exampleDays : null);
+    if (exDays) {
       let rows = '';
-      for (let d = 0; d < 7; d++) rows += cpubExDayHTML(d, w);
+      for (let d = 0; d < 7; d++) rows += cpubExDayHTML(w, exDays, d);
       body = `<div class="cpub-week-body ex">${rows}</div>`;
     } else {
       body = `<div class="cpub-week-body"><p class="cpub-exnote">${esc(t('cpub.exWeekNote'))}</p></div>`;
@@ -63786,15 +63849,14 @@ function cpubExWeekHTML(w) {
     ${body}
   </section>`;
 }
-function cpubExDayHTML(d, w) {
+function cpubExDayHTML(w, exDays, d) {
   const cfg = CPUB.cfg;
-  const wk = w || 0;
-  const def = cfg.exampleDays[d];
+  const def = exDays[d];
   const wd = cpubExWeekday(d);
   if (!def || def.rest) {
     return `<div class="cpub-day rest"><div class="cpub-day-head st"><span class="cpub-day-l"><span class="cpub-day-tx"><b>${esc(wd)} · ${esc(t('plan21.restDay'))}</b><small>${esc(t('plan21.restDay'))}</small></span></span><span class="cpub-prog-c" aria-hidden="true">›</span></div></div>`;
   }
-  const key = wk + ':' + d;
+  const key = w + ':' + d;
   const open = CPUB.openD.has(key);
   /* 762: una entrada del ejemplo puede ser el id de la
      ficha o { id, vi } cuando la plantilla pide una
@@ -63810,7 +63872,7 @@ function cpubExDayHTML(d, w) {
       return `<figure class="cpub-ex">${info.photo ? `<img src="${esc(info.photo)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="cpub-ex-no">${cpubIco('dumbbell', 22)}</span>`}<figcaption>${esc(info.name)}</figcaption></figure>`;
     }).join('');
     body = `<div class="cpub-strip">${cards}</div>
-      ${wk === 0 && d === 0 ? `<div class="cpub-goal"><span class="cpub-goal-ic">${cpubIco('target', 20)}</span><span class="cpub-goal-tx"><b>${esc(t('cpub.dayGoal'))}:</b> ${esc(t(cfg.exMetaKey))}</span></div>` : ''}`;
+      ${(w === 0 && d === 0) ? `<div class="cpub-goal"><span class="cpub-goal-ic">${cpubIco('target', 20)}</span><span class="cpub-goal-tx"><b>${esc(t('cpub.dayGoal'))}:</b> ${esc(t(cfg.exMetaKey))}</span></div>` : ''}`;
   }
   const head = open
     ? `<span class="cpub-day-l">${cpubIco('dumbbell', 20)}<b>${esc(wd)} · ${esc(t(def.titleKey))}</b></span><span class="cpub-nex">${esc(count)}</span>`
@@ -65478,6 +65540,372 @@ async function lbApplyForStudent(uid) {
   await lbDumpToEditor(uid, built);
 }
 
+
+/* ════════════════════════════════════════════════════════════
+   PAQUETE 776 · RETO «PELOTA DESDE CERO» — sobre el mismo
+   patrón de la 637/638/643/644: puerta fantasma en Retos
+   visible para todos, acceso GRATIS/PAGO configurable desde
+   el nacimiento (app_settings/challenges_access, clave propia
+   'pelota'; sin ajuste = gratis — el diseño cerrado por
+   Ronald el 2026-11-28 lo dejó ABIERTO A TODOS, reto
+   independiente), asignación por entrenador por la propuesta
+   de siempre (nutrition_progress) y plan propio autogestionado
+   para quien no tiene entrenador. Construcción ordenada por
+   Ronald el 2026-12-16 («Quiero esto para ya») con su palabra
+   expresa del mismo día («Sí, adelante con Pelota desde
+   Cero») para trabajar dentro de este repositorio.
+   EL RETO (diseño cerrado el 2026-11-28 en el chat de RETOS,
+   decisiones D1–D3 de Ronald): iniciación con pelota de
+   estabilidad — 14 días · nivel PRINCIPIANTE · equipo: solo
+   pelota de estabilidad. D1 ESTRUCTURA POR SEMANAS: semana 1
+   «conocer la pelota» (equilibrio y ejercicios apoyados y
+   seguros) y semana 2 el core completo de la lámina
+   «Stability Ball Core Workout». El programa dura 2 semanas
+   de calendario y las sesiones caen en los días declarados
+   de la persona (la regla de la casa: cuestionario de tiempo
+   días + minutos), rotando las sesiones de cada semana.
+   MATERIAL (todo vivo en la biblioteca, verificado contra el
+   manifiesto el 2026-12-16): semana 1 — crunch en pelota
+   (E089, variante 4), puente de cadera sobre pelota (E074,
+   variante 2), dead bug con pelota (E093, variante 1), curl
+   femoral con pelota suiza (E157, forma base) e
+   hiperextensión sobre pelota (E068, variante 1). Semana 2 —
+   los 12 de la lámina en tres sesiones de cuatro: crunch en
+   pelota (E089·4), encogimiento con pelota desde plancha
+   (E140·4), pica con pelota (E140·7) y rodada con pelota
+   (E166·2) · revolver la olla (E087·4), pase en V (E201·1),
+   crunch inverso con pelota (E140·8) y giro ruso sobre
+   pelota (E092·6) · plancha lateral con pies sobre pelota
+   (E088·3), dead bug con pelota (E093·1), escaladores con
+   manos sobre pelota (E091·3) e hiperextensión sobre pelota
+   (E068·1).
+   DOSIS (regla adoptada y declarada, patrón de la casa para
+   principiantes): 10 min → 2 series × 8 repeticiones;
+   15 min → 2 × 10; 20 min → 3 × 10; 30 min → 3 × 12. La
+   plancha lateral se sostiene por tiempo: 20 s (10 min),
+   25 s (15 min) o 30 s (20–30 min) por lado.
+   PRUEBA DE CRECIMIENTO: la misma caja de la 637/638/643
+   («Tomar medidas» → Progreso → Medidas; «Mis fotos» →
+   Progreso → Fotos). Sin sistema nuevo y SIN comida. Nombre
+   de sesión claro, sin argot: «Conoce la pelota N» en la
+   semana 1 y «Core con pelota N» en la semana 2, numerados
+   a lo largo del reto. Sin colecciones nuevas y con delta
+   CERO de reglas: el plan es un training_plans más
+   (genSource.kind 'pelota', sourceRoutineId 'PELOTA14') y la
+   propuesta viaja por nutrition_progress. Logros: registrado
+   en achChallengesList con la base común SOLO (sin hito
+   propio), como Lumbar. ════════════════════════════════ */
+const PB_TPL_ID = 'PELOTA14';
+const PB_VERSION = 'v1';
+const PB_W1 = [
+  [ { id: 'E089', vi: 4 }, { id: 'E074', vi: 2 }, { id: 'E093', vi: 1 } ],
+  [ { id: 'E157' }, { id: 'E068', vi: 1 }, { id: 'E089', vi: 4 } ]
+];
+const PB_W2 = [
+  [ { id: 'E089', vi: 4 }, { id: 'E140', vi: 4 }, { id: 'E140', vi: 7 }, { id: 'E166', vi: 2 } ],
+  [ { id: 'E087', vi: 4 }, { id: 'E201', vi: 1 }, { id: 'E140', vi: 8 }, { id: 'E092', vi: 6 } ],
+  [ { id: 'E088', vi: 3 }, { id: 'E093', vi: 1 }, { id: 'E091', vi: 3 }, { id: 'E068', vi: 1 } ]
+];
+const PB_MINS = [10, 15, 20, 30];
+let PB_ACCESS = undefined;   /* undefined = sin leer · null = lectura fallida · objeto = datos del documento ({} = sin ajuste: gratis) */
+async function pbAccessLoad() {
+  if (PB_ACCESS !== undefined && PB_ACCESS !== null) return PB_ACCESS;
+  try { const s = await getDoc(doc(db, 'app_settings', 'challenges_access')); PB_ACCESS = s.exists() ? (s.data() || {}) : {}; }
+  catch { PB_ACCESS = null; }
+  return PB_ACCESS;
+}
+function pbAccessMode() {
+  const m = PB_ACCESS && PB_ACCESS.pelota && PB_ACCESS.pelota.mode;
+  return m === 'paid' ? 'paid' : 'free';
+}
+async function pbSetAccess(mode) {
+  const me = chalMe(); if (!me) return false;
+  try {
+    await setDoc(doc(db, 'app_settings', 'challenges_access'), { pelota: { mode: mode === 'paid' ? 'paid' : 'free', updatedBy: me, updatedAt: serverTimestamp() } }, { merge: true });
+    PB_ACCESS = { ...(PB_ACCESS || {}), pelota: { mode: mode === 'paid' ? 'paid' : 'free' } };
+    return true;
+  } catch { return false; }
+}
+async function pbPaidOk(uid) {
+  if (pbAccessMode() === 'free') return true;
+  try { const s = await getDoc(doc(db, 'memberships', uid)); return s.exists() && (s.data() || {}).status === 'activa'; } catch { return false; }
+}
+function pbDose(mins) {
+  if (mins >= 30) return { sets: 3, reps: 12, hold: 30 };
+  if (mins >= 20) return { sets: 3, reps: 10, hold: 30 };
+  if (mins >= 15) return { sets: 2, reps: 10, hold: 25 };
+  return { sets: 2, reps: 8, hold: 20 };
+}
+function pbExFromSlot(slot, dose, first) {
+  const e2 = LIB_BY_ID[slot.id] || null; if (!e2) return null;
+  let name = libNameOf(e2);
+  const isHold = slot.id === 'E088';
+  const ex = { name, sets: dose.sets, reps: isHold ? dose.hold + ' seg' : String(dose.reps),
+    note: first ? t('plan21.noteCalib') : '',
+    exerciseId: slot.id, photoUrl: e2.foto_url || '', videoUrl: (e2.video_youtube_url || e2.video_url) || '',
+    rest: '20 s', rest_en: '20 s', repsMin: isHold ? dose.hold : dose.reps, repsMax: isHold ? dose.hold : dose.reps, repsKind: isHold ? 'time' : 'reps',
+    warmup: '', warmup_en: '' };
+  if (slot.vi != null) {
+    const v = Array.isArray(e2.variantes) ? e2.variantes[slot.vi] : null;
+    if (v && !v.es_estandar) { ex.variantIndex = slot.vi; ex.name = (LANG === 'es' ? v.nombre_es : v.nombre_en) || name; if (v.foto_url) ex.photoUrl = v.foto_url; }
+  }
+  return ex;
+}
+function pbSlotsOf(tplList) {
+  return (tplList || []).map(e => ({ id: e.exerciseId, vi: (e.variantIndex != null ? e.variantIndex : null) }));
+}
+function pbSessionDay(sessIx, weekIx, sessInWeek, mins, first) {
+  /* 732: el programa editado de la plantilla, por posición
+     de sesión global (sin reserva de la primera: cada sesión
+     de Pelota es distinta y la posición manda). */
+  const __ovpb = chalxTplProgSess('pelota', typeof sessIx === 'number' && sessIx >= 0 ? sessIx : 0);
+  if (__ovpb) return { exs: __ovpb.exercises || [] };
+  const dose = pbDose(mins);
+  const __tpl = chalxTplOf('pelota');
+  if (__tpl) {
+    const lists = weekIx === 0 ? [__tpl.w1a, __tpl.w1b] : [__tpl.w2a, __tpl.w2b, __tpl.w2c];
+    const list = lists[sessInWeek % lists.length];
+    if (Array.isArray(list) && list.length) return { exs: pbSlotsOf(list).map(s => pbExFromSlot(s, dose, false)).filter(Boolean) };
+  }
+  const temps = weekIx === 0 ? PB_W1 : PB_W2;
+  const slots = temps[sessInWeek % temps.length];
+  return { exs: slots.map((s, i) => pbExFromSlot(s, dose, first && i === 0)).filter(Boolean) };
+}
+function pbBuild(inp, opts) {
+  opts = opts || {};
+  const mins = PB_MINS.includes(opts.mins) ? opts.mins : 15;
+  const avail = chalDeclAvail(inp, opts);
+  const startISO = opts.startISO || plan21StartISO({ ...inp, udata: { ...(inp.udata || {}), availDays: avail } });
+  const days = [], notes = [];
+  let sessIx = 0;
+  const inWeek = [0, 0];
+  /* El programa son 2 SEMANAS DE CALENDARIO (14 días): las
+     sesiones caen en los días declarados de la persona y el
+     resto son descansos. La semana 1 rota sus dos sesiones
+     de familiarización; la semana 2, sus tres sesiones del
+     core completo de la lámina. */
+  for (let i = 0; i < 14; i++) {
+    const iso = planISOAddDays(startISO, i);
+    const weekIx = i < 7 ? 0 : 1;
+    if (!avail.includes(plan21Weekday(iso))) { days.push({ label: t('plan21.restDay'), exercises: [], freeDay: true }); continue; }
+    const built = pbSessionDay(sessIx, weekIx, inWeek[weekIx], mins, sessIx === 0);
+    days.push({ label: (weekIx === 0 ? t('pb.sessW1') : t('pb.sessW2')) + ' ' + (sessIx + 1), exercises: built.exs });
+    inWeek[weekIx]++; sessIx++;
+  }
+  notes.push(t('pb.noteTrim'));
+  notes.push(t('pb.noteProg'));
+  notes.push(t('pb.circuitNote'));
+  notes.push(t('pb.noteWeeks'));
+  return { days, startsAt: startISO, endsAt: planISOAddDays(startISO, 13), notes: notes.join(' · '),
+    hp: inp.hp, equipAssumed: false, availDays: avail, minsPerDay: mins };
+}
+async function pbCreatePlan(uid, built, birth) {
+  const gate = await planGateState(uid);
+  const hold = gate !== 'valid';
+  const data = {
+    clientUid: uid, title: t('pb.planTitle'), notes: built.notes, days: built.days,
+    active: false, startsAt: built.startsAt, endsAt: built.endsAt, sessionsPerWeek: (built.availDays || []).length || 7, durationPreset: null,
+    createdBy: (birth && birth.createdBy) || uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    healthHold: hold, holdAuto: hold,
+    sourceRoutineId: PB_TPL_ID, sourceRoutineVersion: PB_VERSION,
+    genSource: { kind: 'pelota', version: PB_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay },
+    daysAlign662: true,
+    pbState: 'proposed' };
+  { const __tv = chalxGenTv('pelota'); if (__tv) data.genSource.templateVersion = __tv; }
+  { const __pv = chalxProgTv('pelota'); if (__pv) data.genSource.tplProgVersion = __pv; }
+  if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
+  if (built.markedShift) data.markedShift = built.markedShift;
+  if (hold) data.holdSince = serverTimestamp();
+  const ref = await addDoc(collection(db, 'training_plans'), data);
+  return { id: ref.id, hold };
+}
+async function pbActivate(planId, uid) {
+  await setDoc(doc(db, 'training_plans', planId), { active: true, pbState: 'active', healthHold: false, holdAuto: false, updatedAt: serverTimestamp() }, { merge: true });
+  const others = await fetchPlans(uid);
+  for (const o of others) if (o.id !== planId && o.active === true) {
+    try { await setDoc(doc(db, 'training_plans', o.id), { active: false, updatedAt: serverTimestamp() }, { merge: true }); } catch {}
+  }
+}
+async function pbStateOf(uid, plansPre) {
+  /* 749: plansPre, como en chalPlan21State (AUTH-559). */
+  let plans = plansPre || [];
+  if (!plansPre) { try { plans = await fetchPlans(uid); } catch {} }
+  const mine = plans.filter(p => p && p.genSource && p.genSource.kind === 'pelota');
+  const today = todayISO();
+  for (const p of mine) {
+    if (p.active === true && p.healthHold !== true) return { state: 'active', plan: p };
+  }
+  for (const p of mine) {
+    if (p.healthHold === true) return { state: 'hold', plan: p };
+    if ((p.pbState || 'proposed') === 'proposed' && String(p.endsAt || '') >= today) return { state: 'proposed', plan: p };
+  }
+  if (mine.length) return { state: 'done', plan: mine[0] };
+  try {
+    const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
+    let pend = false;
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'pbStart' && v.status === 'pending') pend = true; });
+    if (pend) return { state: 'review', plan: null };
+  } catch {}
+  return { state: 'none', plan: null };
+}
+function pbDoorHTML() {
+  const st = (typeof CHAL !== 'undefined' && CHAL.pb) || { state: 'none' };
+  const mode = pbAccessMode();
+  let inner = '';
+  if (st.state === 'active' && st.plan) {
+    const dn = Math.max(1, Math.min(14, chalSessionsDue(st.plan)));
+    inner = `<p class="p21-progress"><b>${esc(t('pb.stateActive', { n: dn }))}</b></p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="pbview">${esc(t('pb.viewBtn'))}</button><button type="button" class="btn-ghost" data-chal-act="pbopen">${esc(t('pb.growthTitle'))}</button></div>`;
+  } else if (st.state === 'proposed') {
+    inner = `<p class="progress-hint">${esc(t('pb.stateProposed'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="pbopen">${esc(t('pb.activateBtn'))}</button></div>`;
+  } else if (st.state === 'review') {
+    inner = `<p class="progress-hint">${esc(t('pb.stateReview'))}</p>`;
+  } else if (st.state === 'hold') {
+    inner = `<p class="progress-hint">${esc(t('pb.stateHold'))}</p>`;
+  } else if (st.state === 'done') {
+    inner = `<p class="chal-metric">${esc(t('pb.stateDone'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="pbopen">${esc(t('pb.growthTitle'))}</button></div>`;
+  } else {
+    inner = `<p class="chal-metric">${esc(t('pb.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="pbopen">${esc(t('pb.enterBtn'))}</button></div>`;
+  }
+  const share = chalCanManage() ? retoShareCardHTML('pelota') : '';
+  return `<div class="chal-item chal-pb"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('pelota'))} · ${esc(t('pb.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('pb.accessPaid') : t('pb.accessFree'))}</p>${inner}${cprogBtnHTML('pelota')}<div class="chal-actions"><button type="button" class="btn-ghost" data-chal-act="pbpub">${esc(t('cpub.coverBtn'))}</button></div>${achOwnSectionHTML(achCfgOf('pelota'))}${share}</div>`;
+}
+/* ── LA PANTALLA DE PELOTA DESDE CERO (#pb-float): pantalla
+   propia con «Volver» fijo, como las demás de la casa. ── */
+let PB_UI = null;
+function pbClose() { const fl = $('pb-float'); if (fl) fl.style.display = 'none'; PB_UI = null; try { if (typeof NAV_TAB !== 'undefined' && NAV_TAB === 'challenges') chalLoad(true).then(() => { try { chalRenderPaint(); } catch {} }); } catch {} }
+async function pbOpen() {
+  const fl = $('pb-float'); if (!fl) return;
+  fl.style.display = '';
+  const bk = $('pb-back'); if (bk) bk.onclick = () => pbClose();
+  const body = $('pb-body'); if (body) body.innerHTML = `<div class="wempty compact">${esc(t('train.loading'))}</div>`;
+  const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  await libEnsure();
+  try { await chalxLoad(); } catch {}
+  await pbAccessLoad();
+  const inp = await plan21FetchInputs(me);
+  const st = await pbStateOf(me);
+  const avail = plan21AvailDays(inp);
+  PB_UI = { inp, state: st, days: new Set(avail), declMissing: !avail.length, mins: 15, mkd: null, built: null, paidOk: await pbPaidOk(me) };
+  PB_UI.built = pbBuild(inp, { days: [...PB_UI.days], mins: PB_UI.mins });
+  PB_UI.mkd = mkdStepNew(me, inp.mkd, PB_UI.built);
+  PB_UI.mkd.avail = [...PB_UI.days];
+  pbPaint();
+}
+function pbGrowthHTML() {
+  return `<div class="p22-box"><p class="p22-route-n">${esc(t('pb.growthTitle'))}</p><p class="wiz-body">${esc(t('pb.growthBody'))}</p>
+  <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn-primary" id="pb-meas">${esc(t('pb.measBtn'))}</button><button type="button" class="btn-ghost" id="pb-photos">${esc(t('pb.photosBtn'))}</button></div></div>`;
+}
+function pbWireGrowth(body) {
+  const m = body.querySelector('#pb-meas'); if (m) m.onclick = () => { pbClose(); try { navOpenPage('progress'); progSetSub('medidas'); } catch {} };
+  const p = body.querySelector('#pb-photos'); if (p) p.onclick = () => { pbClose(); try { navOpenPage('progress'); progSetSub('fotos'); } catch {} };
+}
+function pbPaint() {
+  const body = $('pb-body'); if (!body || !PB_UI) return;
+  const U = PB_UI, st = U.state || { state: 'none' };
+  const tt = $('pb-title'); if (tt) tt.textContent = t('pb.sheetTitle');
+  if (st.state === 'proposed' && st.plan) {
+    body.innerHTML = `<div class="p22-box"><p class="p22-route-n">${esc(t('pb.planTitle'))}</p>
+      <p class="wiz-body">${esc(t('pb.proposedBody'))}</p>
+      <p class="progress-hint">${esc(t('plan21.sheetStart', { date: plan21DateLabel(st.plan.startsAt), date2: plan21DateLabel(st.plan.endsAt) }))}</p>
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="pb-activate">${esc(t('pb.activateBtn'))}</button></div></div>` + pbGrowthHTML() + `<div data-ach-float="pelota"></div>`;
+    try { achFillFloat('pelota', st.plan); } catch {}
+    const ab = $('pb-activate');
+    if (ab) ab.onclick = async () => { ab.disabled = true; const me = auth.currentUser && auth.currentUser.uid; try { await pbActivate(st.plan.id, me); toast(t('pb.activatedOk')); pbClose(); try { loadMyTraining(); } catch {} } catch { toast(t('train.saveError'), true); ab.disabled = false; } };
+    pbWireGrowth(body);
+    return;
+  }
+  if (st.state === 'review') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('pb.sentReview'))}</p></div>`; return; }
+  if (st.state === 'hold') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('plan21.startedHold'))}</p></div>` + pbGrowthHTML() + `<div data-ach-float="pelota"></div>`; pbWireGrowth(body); try { achFillFloat('pelota', st.plan); } catch {} return; }
+  if (st.state === 'active') { pbClose(); try { navOpenPage('train'); } catch {} return; }
+  if (st.state === 'done') { body.innerHTML = pbGrowthHTML() + `<div data-ach-float="pelota"></div>`; pbWireGrowth(body); try { achFillFloat('pelota', st.plan); } catch {} return; }
+  const lvl = lvlDeclaredOf(U.inp.udata);
+  const minBtns = PB_MINS.map(m => `<button type="button" class="wiz-chip${U.mins === m ? ' sel' : ''}" data-pb-min="${m}" aria-pressed="${U.mins === m}">${esc(t('pb.minOpt', { n: m }))}</button>`).join('');
+  const dayBtns = [1, 2, 3, 4, 5, 6, 0].map(wd => `<button type="button" class="wiz-chip${U.days.has(wd) ? ' sel' : ''}" data-pb-day="${wd}" aria-pressed="${U.days.has(wd)}">${esc(plan21DayName(wd))}</button>`).join('');
+  const daysBlock = U.declMissing
+    ? `<h3 class="wiz-h">${esc(t('chal.daysPickQ'))}</h3><div class="wiz-chips">${dayBtns}</div>`
+    : `<p class="wiz-body">${esc(t('chal.declDays', { days: chalDeclNames(U.days) }))}</p>`;
+  const sessList = (U.built ? U.built.days.filter(d => !d.freeDay) : []).map(d => `<p class="wiz-body">${esc(d.label)} · ${esc((d.exercises || []).map(e => e.name).join(' · '))}</p>`).join('');
+  const paidBlock = pbAccessMode() === 'paid' && !U.paidOk ? `<p class="wiz-body" style="color:#b45309">${esc(t('pb.paidNote'))}</p>` : '';
+  body.innerHTML = `
+    <p class="wiz-body">${esc(t('pb.intro'))}</p>
+    <p class="wiz-body">${esc(t('pb.levelLine', { lvl: lvl ? t('train.auto.lvl.' + lvl) : t('pb.levelAny') }))}</p>
+    <p class="wiz-body">${esc(t('pb.dailyLine'))}</p>
+    ${daysBlock}
+    <h3 class="wiz-h">${esc(t('pb.minsQ'))}</h3><div class="wiz-chips">${minBtns}</div>
+    <div id="pb-mkd"></div>
+    <div class="p22-box"><p class="p22-route-n">${esc(t('pb.planTitle'))}</p>${sessList}</div>
+    ${pbGrowthHTML()}
+    ${paidBlock}
+    <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="pb-create"${pbAccessMode() === 'paid' && !U.paidOk ? ' disabled' : ''}>${esc(t('pb.createBtn'))}</button></div>`;
+  body.querySelectorAll('[data-pb-min]').forEach(b => b.onclick = () => { U.mins = Number(b.dataset.pbMin); pbRebuild(); pbPaint(); });
+  body.querySelectorAll('[data-pb-day]').forEach(b => b.onclick = () => { const wd = Number(b.dataset.pbDay); if (U.days.has(wd)) U.days.delete(wd); else U.days.add(wd); pbRebuild(); pbPaint(); });
+  const mkdBox = $('pb-mkd'); if (mkdBox && U.mkd) { mkdBox.innerHTML = mkdStepHTML(U.mkd); mkdStepWire(mkdBox, U.mkd, pbPaint); }
+  pbWireGrowth(body);
+  const cb = $('pb-create'); if (cb) cb.onclick = () => pbCreate();
+}
+function pbRebuild() {
+  const U = PB_UI; if (!U) return;
+  U.built = pbBuild(U.inp, { days: [...U.days], mins: U.mins });
+  if (U.mkd) { U.mkd.built = U.built; U.mkd.avail = [...U.days]; }
+}
+async function pbCreate() {
+  const U = PB_UI; if (!U) return;
+  const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  if (!U.days.size) { toast(t('chal.daysNeed1'), true); return; }
+  const btn = $('pb-create'); if (btn) { btn.disabled = true; btn.textContent = t('pb.creating'); }
+  try {
+    if (!plan21SelfManaged()) {
+      await setDoc(doc(db, 'nutrition_progress', `${me}_pbstart_${Date.now()}`), {
+        kind: 'planProposal', ownerUid: me, uid: me, planId: '', planTitle: t('pb.planTitle'),
+        type: 'pbStart', sourceTemplateId: PB_TPL_ID, mins: U.mins,
+        ...(U.declMissing ? { days: [...U.days].sort((a, b) => a - b) } : {}),
+        note: '', status: 'pending', createdAt: serverTimestamp() });
+      U.state = { state: 'review', plan: null };
+      toast(t('pb.sentReview'));
+      pbPaint();
+      return;
+    }
+    if (U.declMissing) {
+      const arr = [...U.days].sort((a, b) => a - b);
+      try { await setDoc(doc(db, 'users', me), { availDays: arr }, { merge: true }); if (typeof UDATA !== 'undefined' && UDATA) UDATA.availDays = arr; if (U.inp && U.inp.udata) U.inp.udata.availDays = arr; U.declMissing = false; } catch {}
+    }
+    let built = pbBuild(U.inp, { days: [...U.days], mins: U.mins });
+    try { built = mkdAdjust(built, mkdBlockedDates(U.mkd), [...U.days]); } catch {}
+    const res = await pbCreatePlan(me, built, {});
+    U.state = { state: res.hold ? 'hold' : 'proposed', plan: { id: res.id, startsAt: built.startsAt, endsAt: built.endsAt } };
+    pbPaint();
+  } catch { toast(t('train.saveError'), true); if (btn) { btn.disabled = false; btn.textContent = t('pb.createBtn'); } }
+}
+async function pbDumpToEditor(uid, built) {
+  openPlanEditor(uid, null);
+  await libEnsure();
+  const daysBox = $('pl-days');
+  if (daysBox) { daysBox.innerHTML = ''; built.days.forEach(d => daysBox.appendChild(planDayRow(d))); }
+  if ($('pl-title')) $('pl-title').value = t('pb.planTitle');
+  if ($('pl-notes')) $('pl-notes').value = built.notes || '';
+  if ($('pl-start')) $('pl-start').value = built.startsAt;
+  if ($('pl-end')) $('pl-end').value = built.endsAt;
+  planCtx.genSource = { kind: 'pelota', version: PB_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay };
+  { const __tv = chalxGenTv('pelota'); if (__tv) planCtx.genSource.templateVersion = __tv; }
+  { const __pv = chalxProgTv('pelota'); if (__pv) planCtx.genSource.tplProgVersion = __pv; }
+  planCtx.tplSource = { id: PB_TPL_ID, version: PB_VERSION };
+  planCtx.plan21Spw = 7;
+  planTouched = true;
+}
+async function pbApplyForStudent(uid) {
+  await libEnsure();
+  try { await chalxLoad(); } catch {}
+  const inp = await plan21FetchInputs(uid);
+  let mins = 15, marked = null, propDays = null;
+  try {
+    const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'pbStart' && v.status === 'pending') { if (PB_MINS.includes(v.mins)) mins = v.mins; if (Array.isArray(v.days) && v.days.length) propDays = v.days; if (v.marked && Array.isArray(v.marked.blocked) && v.marked.blocked.length) marked = v.marked; } });
+  } catch {}
+  let days = plan21AvailDays(inp); if (!days.length && propDays) days = propDays;
+  let built = pbBuild(inp, { days, mins });
+  if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), days); } catch {} }
+  await pbDumpToEditor(uid, built);
+}
 /* ════════════════════════════════════════════════════════════
    AUTH-644 · RETO «FLEXIBILIDAD» — sobre el mismo patrón de la
    637/638/643: puerta fantasma en Retos visible para todos,
@@ -65886,7 +66314,7 @@ async function fxApplyForStudent(uid) {
    hay CERO planes vivos de estos cuatro retos: el mecanismo
    nace probado sobre fixtures fieles y realineará el primer
    plan viejo que aparezca. ════════════════════════════ */
-const CHAL_ALIGN_KINDS = ['gluteo', 'gluteocasa', 'lumbar14', 'flexibilidad'];
+const CHAL_ALIGN_KINDS = ['gluteo', 'gluteocasa', 'lumbar14', 'flexibilidad', 'pelota'];
 /* El cálculo puro de la realineación (probable sin Firebase):
    devuelve {changed:false} si nada se mueve, {changed:true,
    days, endsAt} con el calendario reubicado, o null si el
@@ -65974,7 +66402,7 @@ async function chalDaysAlignEnsure(plan, logs) {
    escritura §6.4 de la 662: re-lectura fresca, instantánea
    previa en training_plans y escritura fusionada. Devuelve
    'moved' | 'same' | 'unsafe' | 'noplan'. */
-const CHAL_REALIGN_KINDS = ['plan21', 'prog22', 'gluteo', 'gluteocasa', 'lumbar14', 'flexibilidad'];
+const CHAL_REALIGN_KINDS = ['plan21', 'prog22', 'gluteo', 'gluteocasa', 'lumbar14', 'flexibilidad', 'pelota'];
 async function chalDaysRealignApply(plan, avail, logs) {
   if (!plan || !plan.id || !plan.clientUid || !plan.startsAt || !Array.isArray(plan.days)) return 'noplan';
   if (!Array.isArray(avail) || !avail.length) return 'noplan';
@@ -66748,6 +67176,7 @@ const CPROG_DEFS = {
   gluteo: { titleKey: 'gf.planTitle', whoKey: 'gf.intro', progKey: 'gf.noteProg', chalKey: 'gf', genKind: 'gluteo' },
   gluteoCasa: { titleKey: 'gh.planTitle', whoKey: 'gh.intro', progKey: 'gh.noteProg', chalKey: 'gh', genKind: 'gluteoCasa' },
   lumbar14: { titleKey: 'lb.planTitle', whoKey: 'lb.intro', progKey: 'lb.noteProg', chalKey: 'lb', genKind: 'lumbar14' },
+  pelota: { titleKey: 'pb.planTitle', whoKey: 'pb.intro', progKey: 'pb.noteProg', chalKey: 'pb', genKind: 'pelota' },
   flexibilidad: { titleKey: 'fx.planTitle', whoKey: 'fx.intro', progKey: 'fx.noteProg', chalKey: 'fx', genKind: 'flexibilidad' }
 };
 function cprogBtnHTML(kind) {
@@ -66882,6 +67311,7 @@ async function cprogOpen(kind) {
       if (kind === 'gluteo') built = gfBuild(inp, { days: days4, mins: 60 });
       else if (kind === 'gluteoCasa') built = ghBuild(inp, { days: days4, mins: 30 });
       else if (kind === 'lumbar14') built = lbBuild(inp, { mins: 15 });
+      else if (kind === 'pelota') built = pbBuild(inp, { mins: 15 });
       else if (kind === 'flexibilidad') built = fxBuild(inp, { mins: 15 });
     }
     if (!CPROG) return;
@@ -66996,6 +67426,9 @@ function retoCoverMaybeShow() {
      El alias se resuelve como en los demás, SIN consumir el
      enlace guardado. */
   if (lk.id === 'lumbar14') { cpubOpen('lumbar14', { de: lk.de || '' }); if (lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && CPUB && CPUB.cfg.id === 'lumbar14' && !CPUB.de) { CPUB.de = uid; loadTrainerDirectory().then(() => { if (CPUB) cpubPaint(); }).catch(() => {}); } }); } catch {} } return; }
+  /* PAQUETE 776: Pelota desde Cero tiene su portada pública
+     (pintor genérico cpub), como Glúteo Fuerte en la 759. */
+  if (lk.id === 'pelota') { cpubOpen('pelota', { de: lk.de || '' }); if (lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && CPUB && CPUB.cfg.id === 'pelota' && !CPUB.de) { CPUB.de = uid; loadTrainerDirectory().then(() => { if (CPUB) cpubPaint(); }).catch(() => {}); } }); } catch {} } return; }
   /* PAQUETE 724: la portada del reto pasa al carrusel
      rediseñado (la cuenta nace DENTRO del reto). */
   e724OpenReto(lk.id, { de: lk.de || '' });
@@ -67026,6 +67459,9 @@ async function retoLinkApply() {
      abre su portada pública del pintor genérico (si ya
      participa, nace en modo real con «Ver mi plan»). */
   if (lk.id === 'lumbar14') { cpubOpen('lumbar14', { de: lk.de || '' }); return; }
+  /* PAQUETE 776: con sesión, Pelota desde Cero también abre
+     su portada pública (pintor genérico). */
+  if (lk.id === 'pelota') { cpubOpen('pelota', { de: lk.de || '' }); return; }
   /* PAQUETE 684 (§2.1/§4.4): con la sesión abierta la app DETECTA
      a la persona — sin portada de venta ni pregunta — y entra al
      chequeo fresco del reto en el carrusel único (cualquier reto). */
@@ -69444,7 +69880,8 @@ const E684_RETOS = {
   'gluteo':      { chalKey: 'gluteo',       days: 28, minDays: 4, mins: 45 },
   'gluteoCasa':  { chalKey: 'gluteoCasa',   days: 28, minDays: 4, mins: 30 },
   'lumbar14':    { chalKey: 'lumbar14',     days: 14, minDays: 7, mins: 10, daily: true },
-  'flexibilidad': { chalKey: 'flexibilidad', days: 21, minDays: 7, mins: 10, daily: true }
+  'flexibilidad': { chalKey: 'flexibilidad', days: 21, minDays: 7, mins: 10, daily: true },
+  'pelota':      { chalKey: 'pelota',       days: 14, minDays: 3, mins: 10 }
 };
 function e684RetoOf(id) { return E684_RETOS[id] || null; }
 function e684TogglePurpose3(list, key) {
@@ -94037,6 +94474,7 @@ const CHAL = {
   gh: null,            // AUTH-638: estado de Glúteo en Casa en Retos (ghStateOf)
   lb: null,            // AUTH-643: estado del Reto Lumbar 14 en Retos (lbStateOf)
   fx: null,            // AUTH-644: estado del Reto Flexibilidad en Retos (fxStateOf)
+  pb: null,            // PAQUETE 776: estado de Pelota desde Cero en Retos (pbStateOf)
   featured: undefined, // AUTH-518: ajuste del destacado (challenges_featured/current); undefined = aún no leído, null = sin ajuste (cae al Plan 21)
   userNames: {},       // AUTH-518: uid -> nombre visible (para «Asignado por»)
 };
@@ -94289,6 +94727,8 @@ async function chalLoad(force) {
     try { CHAL.lb = await lbStateOf(me); } catch { CHAL.lb = { state: 'none', plan: null }; }
     try { await fxAccessLoad(); } catch {}
     try { CHAL.fx = await fxStateOf(me); } catch { CHAL.fx = { state: 'none', plan: null }; }
+    try { await pbAccessLoad(); } catch {}
+    try { CHAL.pb = await pbStateOf(me); } catch { CHAL.pb = { state: 'none', plan: null }; }
     /* AUTH-586 (puntos 1 y 7): la inscripción de SOLO
        alimentación no crea plan de entrenamiento y el estado
        del plan no la veía: la tarjeta enseñaba «Empezar» a
@@ -94659,6 +95099,7 @@ function achChallengesList() {
     { kind: 'gluteo', genKind: 'gluteo', titleKey: 'gf.name' },
     { kind: 'gluteocasa', genKind: 'gluteocasa', titleKey: 'gh.name' },
     { kind: 'lumbar14', genKind: 'lumbar14', titleKey: 'lb.name' },
+    { kind: 'pelota', genKind: 'pelota', titleKey: 'pb.name' },
     { kind: 'flexibilidad', genKind: 'flexibilidad', titleKey: 'fx.name' },
     { kind: 'prog22', genKind: 'prog22', titleKey: 'prog22.name' }
   ];
@@ -94772,6 +95213,7 @@ function achOwnPlan(cfg) {
     if (cfg.kind === 'gluteo') return (CHAL.gf && CHAL.gf.plan) || null;
     if (cfg.kind === 'gluteocasa') return (CHAL.gh && CHAL.gh.plan) || null;
     if (cfg.kind === 'lumbar14') return (CHAL.lb && CHAL.lb.plan) || null;
+    if (cfg.kind === 'pelota') return (CHAL.pb && CHAL.pb.plan) || null;
     if (cfg.kind === 'flexibilidad') return (CHAL.fx && CHAL.fx.plan) || null;
     if (cfg.kind === 'prog22') return (CHAL.p22 && CHAL.p22.plan) || null;
   } catch {}
@@ -94867,6 +95309,7 @@ function achStuVigentesList() {
     { kind: 'gluteo', id: GF_TPL_ID, titleKey: 'gf.name', descKey: 'gf.subtitle', tagKey: 'gf.tagline' },
     { kind: 'gluteocasa', id: GH_TPL_ID, titleKey: 'gh.name', descKey: 'gh.subtitle', tagKey: 'gh.tagline' },
     { kind: 'lumbar14', id: LB_TPL_ID, titleKey: 'lb.name', descKey: 'lb.subtitle', tagKey: 'lb.tagline' },
+    { kind: 'pelota', id: PB_TPL_ID, titleKey: 'pb.name', descKey: 'pb.subtitle', tagKey: 'pb.tagline' },
     { kind: 'flexibilidad', id: FX_TPL_ID, titleKey: 'fx.name', descKey: 'fx.subtitle', tagKey: 'fx.tagline' },
     { kind: 'prog22', id: PROG22_TPL_ID, titleKey: 'prog22.name', descKey: 'prog22.subtitle', tagKey: 'prog22.tagline' }
   ];
@@ -95755,14 +96198,15 @@ async function chalP21DonePaint() {
    informe; su estructura editable queda para un paquete
    posterior). La imagen se cambia por ruta entre archivos
    ya servidos en assets/ (hueco 8.3). ════════════════ */
-const CHALX_KEYS = ['plan21', 'prog22', 'gluteo', 'gluteoCasa', 'lumbar14', 'flexibilidad'];
+const CHALX_KEYS = ['plan21', 'prog22', 'gluteo', 'gluteoCasa', 'lumbar14', 'flexibilidad', 'pelota'];
 const CHALX_META = {
   plan21:       { nameKey: 'plan21.title', descKey: 'plan21.catalogLine', img: 'assets/reto-plan21.webp' },
   prog22:       { nameKey: 'prog22.name',  descKey: 'prog22.subtitle',    img: 'assets/reto-prog22.webp' },
   gluteo:       { nameKey: 'gf.name',      descKey: 'gf.intro',           img: 'assets/reto-gluteo.webp' },
   gluteoCasa:   { nameKey: 'gh.name',      descKey: 'gh.intro',           img: 'assets/reto-gluteocasa.webp' },
   lumbar14:     { nameKey: 'lb.name',      descKey: 'lb.intro',           img: 'assets/reto-lumbar14.webp' },
-  flexibilidad: { nameKey: 'fx.name',      descKey: 'fx.intro',           img: 'assets/reto-flexibilidad.webp' }
+  flexibilidad: { nameKey: 'fx.name',      descKey: 'fx.intro',           img: 'assets/reto-flexibilidad.webp' },
+  pelota:       { nameKey: 'pb.name',      descKey: 'pb.intro',           img: 'assets/reto-pelota.webp' }
 };
 let CHALX_CFG = undefined;   /* undefined = sin leer · null = sin documento · objeto = datos del documento */
 let CHALX_ACCESS = {};       /* copia leída de app_settings/challenges_access (las seis claves) */
@@ -95810,6 +96254,7 @@ async function chalxSetAccess(key, mode) {
     try { if (key === 'gluteo' && typeof GF_ACCESS !== 'undefined') GF_ACCESS = { ...(GF_ACCESS || {}), gluteo: { mode: m } }; } catch {}
     try { if (key === 'gluteoCasa' && typeof GH_ACCESS !== 'undefined') GH_ACCESS = { ...(GH_ACCESS || {}), gluteoCasa: { mode: m } }; } catch {}
     try { if (key === 'lumbar14' && typeof LB_ACCESS !== 'undefined') LB_ACCESS = { ...(LB_ACCESS || {}), lumbar14: { mode: m } }; } catch {}
+    try { if (key === 'pelota' && typeof PB_ACCESS !== 'undefined') PB_ACCESS = { ...(PB_ACCESS || {}), pelota: { mode: m } }; } catch {}
     try { if (key === 'flexibilidad' && typeof FX_ACCESS !== 'undefined') FX_ACCESS = { ...(FX_ACCESS || {}), flexibilidad: { mode: m } }; } catch {}
     return true;
   } catch { return false; }
@@ -95833,12 +96278,13 @@ function chalxChipOf(key) {
       if (st.state === 'proposed' || st.state === 'review' || st.state === 'hold') return t('chal.statePending');
       return t('prog22.ghostChip');
     }
-    const slot = key === 'gluteo' ? 'gf' : key === 'gluteoCasa' ? 'gh' : key === 'lumbar14' ? 'lb' : 'fx';
+    const slot = key === 'gluteo' ? 'gf' : key === 'gluteoCasa' ? 'gh' : key === 'lumbar14' ? 'lb' : key === 'pelota' ? 'pb' : 'fx';
     const st = (typeof CHAL !== 'undefined' && CHAL[slot]) || { state: 'none' };
     if (st.state === 'active' && st.plan) {
       const dayIx = Math.round((Date.parse(todayISO() + 'T12:00:00') - Date.parse(String(st.plan.startsAt) + 'T12:00:00')) / 86400000);
       if (slot === 'gf' || slot === 'gh') return t(slot + '.stateActive', { n: Math.max(1, Math.min(4, Math.floor(Math.max(dayIx, 0) / 7) + 1)) });
       if (slot === 'lb') return t('lb.stateActive', { n: Math.max(1, Math.min(14, Math.max(dayIx, 0) + 1)) });
+      if (slot === 'pb') return t('pb.stateActive', { n: Math.max(1, Math.min(14, Math.max(dayIx, 0) + 1)) });
       const dn = Math.max(1, Math.min(21, Math.max(dayIx, 0) + 1));
       return t('fx.stateActive', { n: dn, w: Math.floor((dn - 1) / 7) + 1 });
     }
@@ -95884,7 +96330,8 @@ const CHALX_QR = {
   gluteo:       { retoId: 'gluteo',       img: 'assets/qr-reto-gluteo.png' },
   gluteoCasa:   { retoId: 'gluteocasa',   img: 'assets/qr-reto-gluteocasa.png' },
   lumbar14:     { retoId: 'lumbar14',     img: 'assets/qr-reto-lumbar14.png' },
-  flexibilidad: { retoId: 'flexibilidad', img: 'assets/qr-reto-flexibilidad.png' }
+  flexibilidad: { retoId: 'flexibilidad', img: 'assets/qr-reto-flexibilidad.png' },
+  pelota:       { retoId: 'pelota',       img: 'assets/qr-reto-pelota.png' }
 };
 function chalQrOpen(chalxKey) {
   const q = CHALX_QR[chalxKey]; if (!q) return;
@@ -96008,6 +96455,12 @@ function chalxSeedTpl(key) {
   if (key === 'lumbar14') return {
     order: LB_ORDER.map(s => ({ exerciseId: s.id, variantIndex: (s.vi != null ? s.vi : null) })),
     minutesRule: [ { mins: 10, rounds: 1, holdSec: 30 }, { mins: 15, rounds: 1, holdSec: 30 }, { mins: 20, rounds: 1, holdSec: 45 }, { mins: 30, rounds: 2, holdSec: 45 } ] };
+  if (key === 'pelota') return {
+    w1a: PB_W1[0].map(s => ({ exerciseId: s.id, variantIndex: (s.vi != null ? s.vi : null) })),
+    w1b: PB_W1[1].map(s => ({ exerciseId: s.id, variantIndex: (s.vi != null ? s.vi : null) })),
+    w2a: PB_W2[0].map(s => ({ exerciseId: s.id, variantIndex: (s.vi != null ? s.vi : null) })),
+    w2b: PB_W2[1].map(s => ({ exerciseId: s.id, variantIndex: (s.vi != null ? s.vi : null) })),
+    w2c: PB_W2[2].map(s => ({ exerciseId: s.id, variantIndex: (s.vi != null ? s.vi : null) })) };
   if (key === 'flexibilidad') {
     const fxE = s => ({ exerciseId: s.id, variantIndex: (s.vi != null ? s.vi : null), kind: s.kind, sets: s.sets, vals: [...s.vals] });
     return { hip: FX_HIP.map(fxE), zones: { back: FX_ZONES[0].map(fxE), hamstrings: FX_ZONES[1].map(fxE), shoulders: FX_ZONES[2].map(fxE) } };
@@ -96059,6 +96512,9 @@ function chalxTplProblems(key, tpl) {
     else tpl.minutesRule.forEach((r, i) => {
       if (!r || !chalxNumOk(r.mins, 1, 600) || !chalxNumOk(r.rounds, 1, 10) || !chalxNumOk(r.holdSec, 1, 3600)) bad.push('minutesRule.' + i);
     });
+  } else if (key === 'pelota') {
+    listOk(tpl.w1a, 'w1a'); listOk(tpl.w1b, 'w1b');
+    listOk(tpl.w2a, 'w2a'); listOk(tpl.w2b, 'w2b'); listOk(tpl.w2c, 'w2c');
   } else if (key === 'flexibilidad') {
     const fxList = (list, path) => {
       if (!Array.isArray(list) || !list.length) { bad.push(path); return; }
@@ -96171,6 +96627,7 @@ function chalxProgSeed(key) {
     else if (key === 'gluteo') built = gfBuild(inp, { mins: 60 });
     else if (key === 'gluteoCasa') built = ghBuild(inp, { mins: 30 });
     else if (key === 'lumbar14') built = lbBuild(inp, { mins: 15 });
+    else if (key === 'pelota') built = pbBuild(inp, { mins: 15 });
     else if (key === 'flexibilidad') built = fxBuild(inp, { mins: 15 });
   } catch { built = null; }
   if (!built || !Array.isArray(built.days)) return [];
@@ -96812,7 +97269,7 @@ function chalRenderPaint() {
      no se pinta como caja suelta debajo: va INTEGRADO dentro
      de la tarjeta del reto (chalP21CardDecorate), solo para
      admin/entrenador, como antes. */
-  body.innerHTML = chalxDoor('plan21', chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '')) + chalxDoor('prog22', prog22DoorHTML()) + chalxDoor('gluteo', gfDoorHTML()) + chalxDoor('gluteoCasa', ghDoorHTML()) + chalxDoor('lumbar14', lbDoorHTML()) + chalxDoor('flexibilidad', fxDoorHTML());
+  body.innerHTML = chalxDoor('plan21', chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '')) + chalxDoor('prog22', prog22DoorHTML()) + chalxDoor('gluteo', gfDoorHTML()) + chalxDoor('gluteoCasa', ghDoorHTML()) + chalxDoor('lumbar14', lbDoorHTML()) + chalxDoor('flexibilidad', fxDoorHTML()) + chalxDoor('pelota', pbDoorHTML());
   try { achWireFolds(body); } catch {}
   try { achCelebRunOwn(); } catch {}
   const st = CHAL.p21;
@@ -96943,6 +97400,7 @@ function chalActDispatch(el) {
   else if (act === 'gfopen') { gfOpen(); }
   else if (act === 'ghopen') { ghOpen(); }
   else if (act === 'lbopen') { lbOpen(); }
+  else if (act === 'pbopen') { pbOpen(); }
   else if (act === 'fxopen') { fxOpen(); }
   /* AUTH-663 (punto a): «Ver programa completo» de los demás
      retos — el mismo visor de solo lectura para los cinco. */
@@ -96953,6 +97411,7 @@ function chalActDispatch(el) {
   else if (act === 'cp-flexibilidad') { cprogOpen('flexibilidad'); }
   else if (act === 'fxview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'lbview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
+  else if (act === 'pbview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'ghview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'gfview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'p22view') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
@@ -96965,6 +97424,9 @@ function chalActDispatch(el) {
   /* PAQUETE 762: «Ver la portada» de la tarjeta del Reto
      Lumbar 14 abre su portada pública del pintor genérico. */
   else if (act === 'lbpub') { cpubOpen('lumbar14', {}); }
+  /* PAQUETE 776: «Ver la portada» de la tarjeta de Pelota
+     desde Cero abre su portada pública del pintor genérico. */
+  else if (act === 'pbpub') { cpubOpen('pelota', {}); }
   else if (act === 'leave') chalLeave(id);
   else if (act === 'abandon') chalAbandon(id);
   else if (act === 'delcreated') chalDeleteCreated(id);

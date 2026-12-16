@@ -10034,6 +10034,8 @@ body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-ale
 .cpub-x { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid #e2e8f0; background: #fff; color: #475569; font-size: 14px; line-height: 1; cursor: pointer; font-family: inherit; }
 .cpub-photo { display: block; width: 100%; aspect-ratio: 1.45; object-fit: cover; border-radius: 26px; }
 .cpub-title { margin: 20px 0 2px; font-size: clamp(38px, 11vw, 72px); line-height: 1.02; font-weight: 800; letter-spacing: -.5px; color: #0a1f3d; white-space: nowrap; }
+/* 776: los títulos largos de portada (Pelota) bajan un escalón para caber enteros en una línea a cualquier ancho; las demás portadas no usan esta clase. */
+.cpub-title-fit { font-size: clamp(28px, 9vw, 54px); }
 .cpub-title-n { color: #0b7a6a; }
 .cpub-sub { margin: 6px 0 0; font-size: 17px; font-weight: 800; letter-spacing: 2.2px; color: #0b7a6a; }
 .cpub-tag { margin: 16px 0 0; font-size: 17.5px; line-height: 1.45; color: #33475e; max-width: 34em; }
