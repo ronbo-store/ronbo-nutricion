@@ -12317,17 +12317,15 @@ function stuActionsWire(root, uid) {
   });
 }
 function stuExecEditOpen(uid) {
-  try {
-    if (typeof STU_LIVE !== 'undefined' && STU_LIVE.uid === uid && stuLiveDocOk(STU_LIVE.doc)) { openLiveEditSheet(); return; }
-  } catch {}
-  if (STU_NOW_EDIT && STU_NOW_EDIT.uid === uid && STU_NOW_EDIT.log) {
-    openLogEditSheet({ mode: 'log', role: 'trainer', uid, log: STU_NOW_EDIT.log });
-    return;
-  }
-  const logs = (typeof STU_TRAIN !== 'undefined' && STU_TRAIN.uid === uid && Array.isArray(STU_TRAIN.logs)) ? STU_TRAIN.logs : [];
-  const today = logs.find(l => l && l.date === todayISO() && logEditHasSets(l)) || null;
-  if (today) { openLogEditSheet({ mode: 'log', role: 'trainer', uid, log: today }); return; }
-  toast(t('stuact.execNone'), true);
+  /* 773 · PUNTO 7 · «EDITAR HOY» UNIFICADO EN UN SOLO
+     COMPORTAMIENTO: esta puerta corre EXACTAMENTE lo mismo que
+     la puerta «Editar hoy» de la página del plan (stuHoyEditOpen)
+     — con sesión en vivo, el editor en vivo; con registro
+     guardado de hoy, la página del editor de día; sin registro,
+     la página lo dice. Antes esta puerta abría la hoja del
+     editor 739 y la otra la página 752: dos comportamientos
+     para la misma acción. */
+  stuHoyEditOpen(uid);
 }
 /* PAQUETE 669: el texto del estado que se FUNDE en la barra
    amarilla — el de los estados cuya línea gris es texto puro
@@ -12386,7 +12384,7 @@ function stuNowWire(box) {
   box.querySelectorAll('[data-stu-now-edit]').forEach(b => b.onclick = () => {
     const ctx = STU_NOW_EDIT;
     if (!ctx || !ctx.log || String(ctx.log.id) !== b.dataset.stuNowEdit) return;
-    openLogEditSheet({ mode: 'log', role: 'trainer', uid: ctx.uid, log: ctx.log });
+    stuHoyEditOpen(ctx.uid);   /* 773 · PUNTO 7: la misma puerta unificada de «Editar hoy» */
   });
 }
 /* ═══ AUTH-634 · LA FILA EN VIVO DE LA FICHA (el espejo
@@ -24153,7 +24151,7 @@ function homeStartState() {
 function homeStartParts() {
   const st = homeStartState();
   if (!st) return { disc: '', skip: '' };
-  const disc = `<span class="hs-disc" data-home-start="1" role="button" tabindex="0" aria-label="${esc(t('home.start.aria'))}"><span class="hs-play" aria-hidden="true">▶</span><span class="hs-go">${esc(t('home.start.go'))}</span><span class="hs-sub">${esc(t('home.start.sub'))}</span></span>`;
+  const disc = '';   /* 773 · PUNTO 9 · UNA SOLA SUPERFICIE DE ACTIVACIÓN: la tarjeta-burbuja de las maquetas (EMPEZAR · Saltar · Minimizar). El disco duplicado montado sobre el anillo de Inicio se retira; el botoncito «Saltar el día de hoy» — otra acción, no una activación — se queda. */
   const skip = `<span class="hs-skip" data-home-skip="1" role="button" tabindex="0">${esc(t('home.start.skip'))}</span>`;
   return { disc, skip };
 }
@@ -44017,9 +44015,14 @@ function trainGuidePrefSet(v) { try { localStorage.setItem(trainGuidePrefKey(), 
    siempre ([data-guided-toggle] → trainGuideApplyMode). */
 function trainGuideDoorHTML() {
   if (!TRAIN_GUIDE_DOOR) return '';
-  return trainGuidePref() === 'guided'
-    ? `<button type="button" class="guide-toggle guide-door" data-guided-toggle="list">${t('train.guide.showAll')}</button>`
-    : `<button type="button" class="guide-toggle guide-door" data-guided-toggle="guided">${t('train.guide.start')}</button>`;
+  /* 773 · PUNTO 4 · EL CONMUTADOR DE DOS VISTAS DE LA MAQUETA:
+     un solo control segmentado con las dos vistas siempre
+     visibles y la activa marcada (aria-pressed + .is-on); cada
+     segmento corre el cableado de siempre ([data-guided-toggle]
+     → trainGuideApplyMode + repintado). Las palabras son las de
+     la maqueta: «Todos los ejercicios» · «Modo guiado». */
+  const g773 = trainGuidePref() === 'guided';
+  return `<div class="guide-seg" role="group" aria-label="${esc(t('train.guide.showAll'))} · ${esc(t('train.guide.start'))}"><button type="button" class="guide-seg-btn${g773 ? '' : ' is-on'}" data-guided-toggle="list" aria-pressed="${g773 ? 'false' : 'true'}">${esc(t('train.guide.showAll'))}</button><button type="button" class="guide-seg-btn${g773 ? ' is-on' : ''}" data-guided-toggle="guided" aria-pressed="${g773 ? 'true' : 'false'}">▷ ${esc(t('train.guide.start'))}</button></div>`;
 }
 /* AUTH-370 · ENTRAR AL MODO GUIADO RECOGE «Personaliza tus
    asignaciones»: la ruta guiada manda y la lista clásica de la
@@ -44749,7 +44752,7 @@ function sessPillSync(run) {
     const doneN = st.eff.filter((_, ei) => { const c = st.checks[st.di + ':' + ei]; return !!(c && c.done === true); }).length;
     const pct = Math.round(sessDayFracFine(st.plan, st.di, st.checks, st.eff) * 100);   /* AUTH-526: la franja de la píldora enseña LA MISMA fracción fina por repeticiones que la línea de la completa (sessDayFracFine) — las dos caras del panel no se contradicen; doneN queda solo como término de la firma */
     const tipPh = (typeof UDATA !== 'undefined' && UDATA && UDATA.photoURL) || '';
-    sig = ['full', st.di, st.cur, st.nxt, curChk ? 1 : 0, flowSt, doneN, total, 'P' + pct, run.label || '', tipPh ? 'p' + tipPh.length : 'i:' + (((typeof UDATA !== 'undefined' && UDATA && UDATA.name) || '')), cMin].join('|');
+    sig = ['full', st.di, st.cur, st.nxt, curChk ? 1 : 0, flowSt, doneN, total, 'P' + pct, run.label || '', tipPh ? 'p' + tipPh.length : 'i:' + (((typeof UDATA !== 'undefined' && UDATA && UDATA.name) || '')), cMin, 'RS' + sessRestSigTerm(ck)].join('|');
     const curName = trainExName(st.eff[st.cur].ex) || st.eff[st.cur].ex.name || '';
     /* AUTH-434 · LA MÁQUINA DE TRES ESTADOS EN LA
        PÍLDORA — la misma de la tarjeta, leída del mismo
@@ -44807,7 +44810,7 @@ function sessPillSync(run) {
     html = `<div class="sp-main"><div class="sp-left"><div class="sp-top"><span class="sess-pill-dot${flowSt === 'paused' ? ' is-paused' : (curChk ? '' : ' is-todo')}" aria-hidden="true"></span><span class="sess-pill-time" id="sess-pill-time">00:00:00</span>${sessTotalTagHTML()}${flowSt === 'paused' ? `<span class="sp-pause-tag">${esc(t('train.flow.pausedTag'))}</span>` : ''}</div>`
       + sessCardioLineHTML('sp-cardio', cMin)
       + `<div class="sp-state"><span class="sp-training">${esc(t('sess.pillPlain'))}</span>${run.label ? `<span class="sp-day">${esc(run.label)}</span>` : ''}</div>`
-      + `<div class="sp-cur">${esc(curName)}</div>${chipLine}<div class="sp-btnrow">${btn}${chip}</div></div>`
+      + `<div class="sp-cur">${esc(curName)}</div>${chipLine}${sessRestPillHTML(ck)}<div class="sp-btnrow">${btn}${chip}</div></div>`
       + (st.nxt != null ? `<div class="sp-sep" aria-hidden="true"></div><div class="sp-next"><span class="sp-next-lab">${esc(t('sess.pillNext'))}</span><span class="sp-next-name">${esc(trainExName(st.eff[st.nxt].ex) || st.eff[st.nxt].ex.name || '')}</span><span class="sp-next-pos">${esc(t('train.guide.pos', { n: st.nxt + 1, m: total }))}</span></div>` : '')
       + `</div>` + sessDoorsHTML() + `<div class="sp-franja" aria-hidden="true"><i style="width:${pct}%"></i>${sessPillTipHTML(flameLeft)}</div>`;
   }
@@ -45618,6 +45621,92 @@ function sessLoadWheelOpen(body, plan, key, idx, warm) {
   const ex = warm ? tfWarmExOf(it.ex, chk.warmup) : it.ex;
   tfWheelCardOpen(body, key, idx, ex, plan.id, warm ? 'warm' : 'set');
 }
+/* ═══ 773 · PUNTO 3 · EL TEMPORIZADOR DE DESCANSO REAL ENTRE
+   SERIES (decisión de Ronald, 2026-12-16: añadir el descanso
+   temporizado de la maqueta, «01:55»). Al marcar una serie del
+   ejercicio en curso sin completarlo, arranca la cuenta atrás
+   del descanso de ESE ejercicio (guideRestSec: los segundos de
+   su ficha; 75 si la ficha no declara). La cuenta se pinta
+   grande en la cara completa del panel y como línea en la
+   pastilla (la maqueta la enseña en las tres caras), se puede
+   SALTAR, y al llegar a cero suena la alarma de la casa
+   (swAlertBeep, armada en el gesto de la marca). El estado es
+   de pantalla + un sello en localStorage (plan|ejercicio|fin):
+   una recarga a mitad de descanso lo retoma si sigue vivo; si
+   el ejercicio se finaliza o el flujo sale de abierto/pausado,
+   el tick lo retira en silencio. No escribe nada en Firestore:
+   el registro del cierre no cambia. ═══ */
+let SESS_REST = null;   // { planId, key, endsAt, total }
+let SESS_REST_IV = 0;
+function sessRestStoreKey() { const uid = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : ''; return 'ronbofit-rest-' + uid; }
+function sessRestPersist() {
+  try {
+    if (SESS_REST) localStorage.setItem(sessRestStoreKey(), JSON.stringify({ planId: SESS_REST.planId, key: SESS_REST.key, endsAt: SESS_REST.endsAt, total: SESS_REST.total, day: todayISO() }));
+    else localStorage.removeItem(sessRestStoreKey());
+  } catch {}
+}
+function sessRestRestore() {
+  if (SESS_REST) return;
+  try {
+    const raw = localStorage.getItem(sessRestStoreKey());
+    if (!raw) return;
+    const r = JSON.parse(raw);
+    if (!r || r.day !== todayISO() || typeof r.key !== 'string' || !(r.endsAt > Date.now())) { localStorage.removeItem(sessRestStoreKey()); return; }
+    SESS_REST = { planId: r.planId, key: r.key, endsAt: r.endsAt, total: r.total };
+    sessRestArm();
+  } catch {}
+}
+function sessRestArm() { if (!SESS_REST_IV) SESS_REST_IV = setInterval(sessRestTick, 250); }
+function sessRestStart(plan, key) {
+  if (!plan || !key) return;
+  const fs = TRAIN_FLOW[key];
+  if (!fs || (fs.st !== 'open' && fs.st !== 'paused')) return;
+  const p = String(key).split(':');
+  const eff = trainEffectiveList(plan, Number(p[0]));
+  const it = eff ? eff[Number(p[1])] : null;
+  if (!it) return;
+  const sec = guideRestSec(it.ex);
+  if (!(sec > 0)) return;
+  SESS_REST = { planId: plan.id, key, endsAt: Date.now() + sec * 1000, total: sec };
+  try { swAlertArm(); } catch {}
+  sessRestPersist();
+  sessRestArm();
+  try { sessPillTick(); } catch {}
+}
+function sessRestRemainTxt() {
+  if (!SESS_REST) return '';
+  const s = Math.max(0, Math.ceil((SESS_REST.endsAt - Date.now()) / 1000));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function sessRestSigTerm(key) { return (SESS_REST && SESS_REST.key === key) ? 'R' + SESS_REST.total : 'R-'; }
+function sessRestHTML(ck) {
+  if (!SESS_REST || SESS_REST.key !== ck) return '';
+  return `<div class="sf-rest"><span class="sf-rest-lab">${esc(t('sess.rest.title'))}</span><span class="sf-rest-v sess-rest-v">${sessRestRemainTxt()}</span><button type="button" class="sf-rest-skip" data-sess-rest-skip="1">${esc(t('sess.rest.skip'))}</button></div>`;
+}
+function sessRestPillHTML(ck) {
+  if (!SESS_REST || SESS_REST.key !== ck) return '';
+  return `<div class="sp-restline"><span class="sp-rest-lab">${esc(t('sess.rest.title'))}</span><span class="sp-rest-v sess-rest-v">${sessRestRemainTxt()}</span></div>`;
+}
+function sessRestEnd(beep) {
+  if (!SESS_REST) return;
+  SESS_REST = null;
+  sessRestPersist();
+  if (beep) { try { swAlertBeep(); } catch {} }
+  try { sessPillTick(); } catch {}
+}
+function sessRestTick() {
+  try { sessRestRestore(); } catch {}
+  if (!SESS_REST) { if (SESS_REST_IV) { clearInterval(SESS_REST_IV); SESS_REST_IV = 0; } return; }
+  if (Date.now() >= SESS_REST.endsAt) { sessRestEnd(true); return; }
+  try {
+    if (TRAIN_CHECKS_CTX === SESS_REST.planId + '|' + todayISO()) {
+      const fsR = TRAIN_FLOW[SESS_REST.key];
+      if (!fsR || (fsR.st !== 'open' && fsR.st !== 'paused')) { sessRestEnd(false); return; }
+    }
+  } catch {}
+  const txt = sessRestRemainTxt();
+  document.querySelectorAll('.sess-rest-v').forEach(el => { el.textContent = txt; });
+}
 function sessDotTap(plan, key, si, viaVoice) {
   const chk = TRAIN_CHECKS[key];
   if (!chk || !Array.isArray(chk.sets) || !chk.sets[si]) return;
@@ -45689,6 +45778,13 @@ function sessDotTap(plan, key, si, viaVoice) {
   if (si >= fr) { for (let j = fr; j <= si; j++) { const sj = chk.sets[j]; if (sj && !sessSetIsZero(exTap, sj)) sessDotMark(sj); } }
   else { for (let j = si; j < fr; j++) { const s = chk.sets[j]; if (s && s.dot === true) delete s.dot; } }
   trainChecksPersist(plan.id);
+  /* 773 · PUNTO 3 · EL DESCANSO ENTRE SERIES: este toque MARCÓ
+     (si >= fr) y al ejercicio aún le quedan series que cuentan
+     sin marcar — arranca su temporizador de descanso real
+     (sessRestStart). Si el toque completó el ejercicio, manda
+     el cierre de AUTH-496 de abajo y no hay descanso; desmarcar
+     (si < fr) nunca arranca nada. */
+  if (si >= fr && chk.done !== true && !sessSetsAllCountedDone(exTap, chk)) { try { sessRestStart(plan, key); } catch {} }
   /* ═══ AUTH-496 · EL ÚLTIMO CÍRCULO FINALIZA EL EJERCICIO
      (orden de Ronald del 2026-11-18 12:27 CST: «cuando ya se
      cumplan las cuatro checklists o los tres o lo que sea
@@ -45880,6 +45976,7 @@ function sessCdComplete(plan, key, si, secs) {
       if (trainGuidePref() === 'guided' && TRAIN_FLOW[key] && TRAIN_FLOW[key].st === 'closing') TRAIN_GUIDE.pin = Number(key.split(':')[1]);
     }
   }
+  else { try { sessRestStart(plan, key); } catch {} }   /* 773 · PUNTO 3: la serie por tiempo se completó y el ejercicio sigue — su descanso temporizado arranca como con el toque que marca */
   try { sessPillTick(); } catch {}
 }
 function sessCdTapLive(plan, key, si) {
@@ -47637,7 +47734,7 @@ function sessFullSync(run) {
     const nowBlk = `<div class="sf-now"><div class="sf-now-lab">${esc(t('sess.nowLab'))} · ${esc(pos)}${exState ? ` · ${exState}` : ''}</div>${nameBlk}`
       + dotsBlk
       + warmDoor   /* PAQUETE «APROXIMACIÓN EN CURSO» (2026-11-25): la puerta Sí/No del bloque y su añadir, en la completa · 747: con grupo de aproximación compartida opera la marca del ancla (una sola para el grupo) */
-      + sessVoiceNoteHTML(ck)   /* AUTH-500: el recibo y los avisos de la voz, bajo la línea — fuera de ella, para que el recibo se siga viendo si el dictado finalizó el ejercicio y nacen las caras */
+      + sessRestHTML(ck) + sessVoiceNoteHTML(ck)   /* AUTH-500: el recibo y los avisos de la voz, bajo la línea — fuera de ella, para que el recibo se siga viendo si el dictado finalizó el ejercicio y nacen las caras */
       + sessHowRowHTML(st.eff[st.cur].ex)   /* AUTH-501: la fila «Ver cómo se hace» — el botón de siempre y, si la ficha tiene foto, su imagen a la derecha en la misma línea */
       + acts + `</div>`;
     const nxtBlk = (st.nxt != null && st.nxt !== st.cur)
@@ -47656,7 +47753,7 @@ function sessFullSync(run) {
     const cdTerm = cdLive ? 'C' + cdLive.si + ':' + (cdLive.cd.f === 1 ? 'z' : (sessCdElapsed(cdLive.cd) < SESS_CD_PREP ? 'p' : 'r')) : '';
     const warmTerm = curChk && curChk.warmup && curChk.warmup.on === true && Array.isArray(curChk.warmup.sets) ? 'W' + curChk.warmup.sets.map(s2 => (s2 && s2.dot === true ? 1 : 0) + ':' + (s2 && s2.loadVal != null ? String(s2.loadVal) : '')).join(',') : 'W-';   /* AUTH-505: la aproximación entra en la firma — encender el bloque, cambiar su lista o tocar una marca «A» repinta la línea una vez · AUTH-511: sus cargas también — lo que la rueda escriba en una fila de aproximación repinta su cara */
     const loadTerm = curChk && Array.isArray(curChk.sets) ? 'L' + curChk.sets.map(s2 => (s2 && s2.loadVal != null ? String(s2.loadVal) : '') + (s2 && s2.clr === true ? 'c' : '')).join(',') : 'L-';   /* AUTH-511: las cargas de las series de trabajo entran en la firma — son la cara de los círculos y la referencia del cálculo de la aproximación: lo que la rueda o la tarjeta escriban repinta la línea en el siguiente latido */
-    sig = ['full', st.di, st.cur, st.nxt, curChk ? 1 : 0, flowSt, doneN, total, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, curChk && Array.isArray(curChk.sets) ? curChk.sets.map(s2 => sessSetDone(s2) ? 1 : 0).join('') : '', 'V' + SESS_VOICE.st + ':' + SESS_VOICE.seq, trainExPhoto(st.eff[st.cur].ex), cdTerm, warmTerm, loadTerm, 'M' + (miss ? miss.kind + ':' + miss.n + ':' + miss.name : '-'), 'PP' + propCur, 'GR' + grpSig, 'G' + goalSec, 'AU' + SESS_AUDIO.seq + ':' + SESS_AUDIO.st + ':' + (SESS_AUDIO.key || '-'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l')].join('|');   /* VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */   /* AUTH-540 */   /* AUTH-676: el término E de AUTH-499 sale de la firma — sin puerta, la pastilla y la voz nacen siempre y la relación con el entrenador ya no repinta el panel · AUTH-500: el término V trae el estado de la voz — entrar o salir de la escucha y cada recibo o aviso repintan una vez · AUTH-501: la foto resuelta del ejercicio en curso entra en la firma — si la biblioteca termina de cargar tras el primer pintado, el panel repinta una vez y la imagen de la fila nace · AUTH-516: el término G trae la meta de tiempo del ejercicio en curso — si cambia el ejercicio o su criterio, la línea repinta una vez; el segundo a segundo lo sigue pintando el tick en sitio, sin tocar la meta · AUTH-518: el término AU trae el estado del audio — sonar, pausar, terminar o detenerse repintan una vez; el segundo a segundo del tiempo lo pinta sessAudioRowPaint en sitio, sin repintar */
+    sig = ['full', st.di, st.cur, st.nxt, curChk ? 1 : 0, flowSt, doneN, total, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, curChk && Array.isArray(curChk.sets) ? curChk.sets.map(s2 => sessSetDone(s2) ? 1 : 0).join('') : '', 'V' + SESS_VOICE.st + ':' + SESS_VOICE.seq, trainExPhoto(st.eff[st.cur].ex), cdTerm, warmTerm, loadTerm, 'M' + (miss ? miss.kind + ':' + miss.n + ':' + miss.name : '-'), 'PP' + propCur, 'GR' + grpSig, 'G' + goalSec, 'AU' + SESS_AUDIO.seq + ':' + SESS_AUDIO.st + ':' + (SESS_AUDIO.key || '-'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l'), 'RS' + sessRestSigTerm(ck)].join('|');   /* VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */   /* AUTH-540 */   /* AUTH-676: el término E de AUTH-499 sale de la firma — sin puerta, la pastilla y la voz nacen siempre y la relación con el entrenador ya no repinta el panel · AUTH-500: el término V trae el estado de la voz — entrar o salir de la escucha y cada recibo o aviso repintan una vez · AUTH-501: la foto resuelta del ejercicio en curso entra en la firma — si la biblioteca termina de cargar tras el primer pintado, el panel repinta una vez y la imagen de la fila nace · AUTH-516: el término G trae la meta de tiempo del ejercicio en curso — si cambia el ejercicio o su criterio, la línea repinta una vez; el segundo a segundo lo sigue pintando el tick en sitio, sin tocar la meta · AUTH-518: el término AU trae el estado del audio — sonar, pausar, terminar o detenerse repintan una vez; el segundo a segundo del tiempo lo pinta sessAudioRowPaint en sitio, sin repintar */
     html = `<div class="sf-col"><div class="sf-body">${head}${clockBlk}${franja}${msgBlk}${sessReflHTML()}${nowBlk}${nxtBlk}${closeBlk}</div>${minBtn}</div>`;
   }
   full.classList.toggle('sf-l8', l8On);   /* L8: la clase marca la composición de cardio pendiente; el CSS (≤740 px) esconde la fila del reloj grande y enseña la hora de la cabecera */
@@ -48331,6 +48428,8 @@ function sessPanelWire(el, surface) {
       try { sessPillTick(); } catch {}
       return;
     }
+    const rsk = ev.target.closest ? ev.target.closest('[data-sess-rest-skip]') : null;
+    if (rsk) { ev.stopPropagation(); try { sessRestEnd(false); } catch {} return; }   /* 773 · PUNTO 3: «Saltar» el descanso — la cuenta se retira sin sonar */
     const cday = ev.target.closest ? ev.target.closest('[data-sess-close-day]') : null;
     if (cday) {
       /* 744: «Terminar el día» del panel — la decisión de cierre
@@ -50017,6 +50116,7 @@ async function trainCloseConfirm(plan, di) {
   const elapsedSec = chronoC ? Math.max(0, Math.round((Date.now() - chronoC.start) / 1000)) : null;
   const finishClose = async satisfaction => {
     if (chronoC) { data.elapsedSec = elapsedSec; data.satisfaction = satisfaction; }
+    const tcTotal773 = trainEffectiveList(plan, di).length;   /* 773 · PUNTO 5: el total del día tal como se cerró (antes de que la limpieza retire ediciones y marcas) */
     try {
       await setDoc(doc(db, 'training_logs', `${uid}_${plan.id}_${today}_${di}`), data);
     } catch (e) {
@@ -50024,6 +50124,11 @@ async function trainCloseConfirm(plan, di) {
          el cierre se puede reintentar con otro toque en
          «Terminar», como hoy. */
       delete TRAIN_CLOSING[closeKey];
+      /* 773 · PUNTO 1: si lo que falló es el cierre de un día SIN
+         ejercicios marcados (el parcial vacío que la persona ya
+         confirmó con «Terminar de todos modos»), el aviso dice la
+         causa real — nunca el «sin permiso» genérico. */
+      if (!doneList.length) { toast(t('train.close.zeroFail'), true); return; }
       failToast(e); return;
     }
     /* AUTH-517: desde este instante el día CONSTA guardado — la
@@ -50045,8 +50150,25 @@ async function trainCloseConfirm(plan, di) {
     trainChecksPersist(plan.id);   /* MARCAS QUE SOBREVIVEN: cerrado el día, el borrador de marcas se retira con él */
     delete TRAIN_CLOSING[closeKey];   /* AUTH-517: la secuencia terminó — la marca de arriba guarda la puerta desde aquí */
     sessPillTick();
-    loadMyTraining();
+    try { await loadMyTraining(); } catch {}
     try { achCelebAfterClose(plan, today); } catch {}   /* 642 · D2: celebración en vivo del hito que este cierre completa */
+    /* 773 · PUNTO 5 · LA PANTALLA DE CIERRE PROPIA: con el día ya
+       guardado y la vista repintada, se abre la pantalla de cierre
+       de la maqueta — su resumen con «Deshacer» y «Compartir
+       entrenamiento» juntos. El modelo sale de ESTE cierre (lo
+       escrito en el registro), no de una relectura. */
+    try {
+      const cwV773 = data.cardioWarmup ? trainCardioFromLog(data.cardioWarmup) : null;
+      trainCloseScreenOpen({
+        plan, di, today, status, dayLabel: data.dayLabel || '',
+        doneN: doneList.length, total: tcTotal773,
+        elapsedSec, durMin: data.durationMin, satisfaction,
+        kcal: (sessionKcal || 0) + (cwV773 && cwV773.kcal ? Math.round(cwV773.kcal) : 0),
+        warm: cwV773 ? { minutes: cwV773.minutes } : null,
+        entries: doneList.map(e => ({ name: trainExName(e) || e.name || '', sets: Array.isArray(e.sets) ? e.sets.length : 0 })),
+        rawDone: doneList, logId: `${uid}_${plan.id}_${today}_${di}`
+      });
+    } catch {}
   };
   /* AUTH-517 · EL CANDADO, ESCRITURA: pasadas las guardas, la
      secuencia se compromete — la bandera cubre desde aquí la
@@ -55110,6 +55232,88 @@ function trainExtrasWire(box) {
   if (!box) return;
   box.querySelectorAll('[data-train-hobbies]').forEach(b => b.onclick = e => { e.stopPropagation(); actOpenCardFloat(); });
 }
+/* ═══ 773 · PUNTO 5 · LA PANTALLA DE CIERRE PROPIA (maqueta de
+   Ronald en RONBO-Entrenamiento, lámina editor.png): al guardar
+   el cierre del día se abre ESTA pantalla — página completa de
+   la casa, con su «‹ Volver» y su ✕ — con la tarjeta resumen
+   (anillo con el %, «Entrenamiento completado» o el cierre
+   parcial dicho con su nombre, el día, los ejercicios hechos
+   de los del día, la duración, el quemado y la satisfacción si
+   la encuesta la trajo), la puerta «Ver ejercicios» que despliega
+   lo hecho, la fila del calentamiento si lo hubo, «Deshacer»
+   (el MISMO deshacer de la tarjeta del día: se pulsa su botón
+   real, sin segunda lógica) y el botón grande «Compartir
+   entrenamiento» (la tarjeta de compartir de siempre,
+   trainShareOpen sobre el registro recién escrito). Saltar el
+   día no abre esta pantalla: no es un cierre con trabajo. ═══ */
+let TC_SCREEN = null;
+function tcDurTxt(sec, min) {
+  let s = (typeof sec === 'number' && isFinite(sec) && sec > 0) ? sec : ((typeof min === 'number' && isFinite(min) && min > 0) ? Math.round(min * 60) : 0);
+  if (!s) return '';
+  const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  if (h > 0) return h + ' h ' + String(m).padStart(2, '0') + ' min';
+  return Math.max(1, Math.round(s / 60)) + ' min';
+}
+function trainCloseScreenOpen(m) { TC_SCREEN = m; trainCloseScreenSync(); }
+function trainCloseScreenClose() { TC_SCREEN = null; trainCloseScreenSync(); }
+function trainCloseScreenSync() {
+  let fl = document.getElementById('trainclose-float');
+  const m = TC_SCREEN;
+  if (!m) { if (fl) fl.remove(); try { coverSync(); } catch {} return; }
+  if (!fl) {
+    fl = document.createElement('div');
+    fl.id = 'trainclose-float';
+    fl.className = 'tc-float';
+    fl.setAttribute('role', 'dialog');
+    fl.setAttribute('aria-label', t('train.close.title'));
+    document.body.appendChild(fl);
+  }
+  const pct = m.total > 0 ? Math.round(100 * m.doneN / m.total) : 0;
+  const circ = 2 * Math.PI * 52;
+  const dur = tcDurTxt(m.elapsedSec, m.durMin);
+  const sat = (typeof m.satisfaction === 'number' && m.satisfaction >= 1 && m.satisfaction <= 5) ? t('sess.face.' + m.satisfaction) : '';
+  fl.innerHTML = `<div class="tc-page">
+    <div class="tc-head"><button type="button" class="back-row tc-back" data-tc-close="1">‹ ${esc(t('pendact.back'))}</button><b>${esc(t('train.close.title'))}</b><button type="button" class="tc-x" data-tc-close="1" aria-label="✕">✕</button></div>
+    <div class="tc-card">
+      <div class="tc-ringwrap"><svg class="tc-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="tc-ring-bg" cx="60" cy="60" r="52"></circle><circle class="tc-ring-fg" cx="60" cy="60" r="52" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${(circ * (1 - pct / 100)).toFixed(1)}"></circle></svg><span class="tc-pct">${pct}%</span></div>
+      <div class="tc-main"><div class="tc-title">${esc(t(m.status === 'done' ? 'train.close.doneTitle' : 'train.close.partTitle'))}</div><div class="tc-day">${esc(m.dayLabel || '')}</div>
+      <div class="tc-stats"><span class="tc-stat"><b>${esc(t('train.close.exOf', { n: m.doneN, m: m.total }))}</b></span>${dur ? `<span class="tc-stat"><b>${esc(dur)}</b></span>` : ''}${m.kcal > 0 ? `<span class="tc-stat"><b>${fmt(m.kcal)} kcal</b></span>` : ''}</div>
+      ${sat ? `<div class="tc-sat">✓ ${esc(sat)}</div>` : ''}</div>
+    </div>
+    <button type="button" class="tc-row" data-tc-ex="1"><span class="tc-row-tx">☰ ${esc(t('train.close.seeEx'))}</span><span aria-hidden="true">›</span></button>
+    <div class="tc-exlist" hidden>${m.entries.map(e => `<div class="tc-exrow"><span>${esc(e.name)}</span><span class="muted">${e.sets} ${esc(t('train.d.setsLabel'))}</span></div>`).join('')}</div>
+    ${m.warm ? `<div class="tc-row is-info"><span class="tc-row-tx">🔥 ${esc(t('train.close.warm'))} · ${esc(t('train.close.min', { n: m.warm.minutes }))}</span></div>` : ''}
+    <button type="button" class="tc-row" data-tc-undo="1"><span class="tc-row-tx">↩ ${esc(t('train.undo'))}</span><span aria-hidden="true">›</span></button>
+    <button type="button" class="tc-share" data-tc-share="1">🔗 ${esc(t('train.close.share'))}</button>
+  </div>`;
+  fl.querySelectorAll('[data-tc-close]').forEach(b => b.onclick = () => trainCloseScreenClose());
+  const exB = fl.querySelector('[data-tc-ex]');
+  if (exB) exB.onclick = () => {
+    const L = fl.querySelector('.tc-exlist');
+    if (!L) return;
+    L.hidden = !L.hidden;
+    const tx = exB.querySelector('.tc-row-tx');
+    if (tx) tx.textContent = '☰ ' + t(L.hidden ? 'train.close.seeEx' : 'train.close.hideEx');
+  };
+  const unB = fl.querySelector('[data-tc-undo]');
+  if (unB) unB.onclick = () => {
+    const diU = m.di;
+    trainCloseScreenClose();
+    try { navOpenPage('train'); } catch {}
+    const btn = document.querySelector(`[data-train-undo="${diU}"]`);
+    if (btn) btn.click();   /* el deshacer de siempre, por su botón real de la tarjeta del día */
+  };
+  const shB = fl.querySelector('[data-tc-share]');
+  if (shB) shB.onclick = () => {
+    let logs = (typeof MY_LOGS !== 'undefined' && Array.isArray(MY_LOGS)) ? MY_LOGS : [];
+    if (!logs.some(l => l && l.id === m.logId)) {
+      logs = [{ id: m.logId, clientUid: (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : '', planId: m.plan.id, date: m.today, dayIndex: m.di, dayLabel: m.dayLabel, status: m.status, done: m.status === 'done', exercisesDone: m.rawDone }, ...logs];
+    }
+    trainCloseScreenClose();
+    trainShareOpen(trainShareModel(m.plan, logs, m.di, m.today));
+  };
+  try { coverSync(); } catch {}
+}
 function trainShareOpen(model) {
   SHARE.type = 'workout'; SHARE.workout = model;
   shareIconEnsure();
@@ -59495,6 +59699,20 @@ function planHoldExtrasHTML(p, selfView) {
   }
   return '';
 }
+/* 773 · PUNTO 6 · EL ALUMNO CON ENTRENADOR NO RECIBE LOS BOTONES
+   QUE EL GUARDADO NIEGA: si la superficie es la del PROPIO alumno
+   (uid == el usuario en sesión) y su documento trae entrenador,
+   las reglas niegan crear/editar/activar/eliminar/repetir planes
+   suyos — la app deja de OFRECER esos botones; los permisos no
+   cambian. En la ficha del entrenador el uid es el del alumno y
+   el usuario en sesión es el entrenador: no aplica. «Versiones»
+   (solo lectura, permitida) se queda. */
+function planSelfLocked(uid) {
+  try {
+    const me = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : '';
+    return !!me && !!uid && uid === me && typeof UDATA !== 'undefined' && !!UDATA && !!UDATA.trainerUid;
+  } catch { return false; }
+}
 function planRowsHTML(plans, selfView) {
   /* AUTH-346 — presentación COMPACTA, y sigue siendo la pieza
      ÚNICA de las tres superficies que pintan planes (la ficha del
@@ -59565,13 +59783,14 @@ function wirePlanActions(box, uid, plans, reload) {
        «Volver» ni su «Cerrar») y un toque fuera la cierra (el
        vigilante tras wirePlanActions). */
     sh.className = 'plan-sheet'; sh.setAttribute('aria-label', p.title || '');
+    const locked773 = planSelfLocked(uid);   /* 773 · PUNTO 6: al alumno con entrenador la hoja solo le ofrece «Versiones» (lectura permitida); editar/activar/repetir/eliminar terminan en denegación y no se ofrecen */
     sh.innerHTML = `<div class="plan-sheet-t"><b>${esc(p.title || '')}</b><button type="button" class="plan-sheet-x" data-plan-sheet-close="1" aria-label="✕">✕</button></div>`
-      + `<button type="button" class="plan-sheet-opt" data-plan-edit="${p.id}">✏️ ${t('client.edit')}</button>`
+      + (locked773 ? '' : `<button type="button" class="plan-sheet-opt" data-plan-edit="${p.id}">✏️ ${t('client.edit')}</button>`
       + `<button type="button" class="plan-sheet-opt" data-plan-toggle="${p.id}">${p.active === true ? '⏸ ' + t('train.deactivate') : '▶ ' + t('train.activate')}</button>`
       + `<button type="button" class="plan-sheet-opt" data-plan-repeat-week="${p.id}">${t('train.repeat.weekBtn')}</button>`
-      + `<button type="button" class="plan-sheet-opt" data-plan-repeat-day="${p.id}">${t('train.repeat.dayBtn')}</button>`
+      + `<button type="button" class="plan-sheet-opt" data-plan-repeat-day="${p.id}">${t('train.repeat.dayBtn')}</button>`)
       + `<button type="button" class="plan-sheet-opt" data-plan-history="${p.id}">🕘 ${t('train.snap.btn')}</button>`
-      + `<button type="button" class="plan-sheet-opt del" data-plan-del="${p.id}">🗑 ${t('train.delete')}</button>`;
+      + (locked773 ? '' : `<button type="button" class="plan-sheet-opt del" data-plan-del="${p.id}">🗑 ${t('train.delete')}</button>`);
     box.appendChild(sh);
     sh.querySelector('[data-plan-sheet-close]').onclick = () => sh.remove();
     wirePlanActionButtons(box, sh, uid, plans, reload);
@@ -59655,7 +59874,7 @@ function myPlansSheetSync() {
   fl.innerHTML = `<div class="myplans-sheet">
     <div class="myplans-head"><button type="button" class="back-row myplans-back" data-myplans-close="1">‹ ${esc(t('pendact.back'))}</button><b>${esc(t('train.myPlansTitle'))}</b><button type="button" class="myplans-x" data-myplans-close="1" aria-label="✕">✕</button></div>
     <div class="myplans-list">${planRowsHTML(sorted, true)}</div>
-    <button type="button" class="btn-primary myplans-newbtn" data-plan-new="1">＋ ${esc(t('train.new'))}</button>
+    ${planSelfLocked(S.uid) ? '' : `<button type="button" class="btn-primary myplans-newbtn" data-plan-new="1">＋ ${esc(t('train.new'))}</button>`}
   </div>`;
   const card = fl.querySelector('.myplans-sheet');
   card.querySelectorAll('[data-myplans-close]').forEach(b => b.onclick = () => myPlansSheetClose());
@@ -59663,14 +59882,15 @@ function myPlansSheetSync() {
   try { coverSync(); } catch {}
 }
 function wirePlanActionButtons(box, root, uid, plans, reload) {
-  root.querySelectorAll('[data-plan-new]').forEach(b => b.onclick = () => openPlanEditor(uid, null));
-  root.querySelectorAll('[data-plan-edit]').forEach(b => b.onclick = () => { const p = plans.find(x => x.id === b.dataset.planEdit); if (p) openPlanEditor(uid, p); });
+  const locked773 = planSelfLocked(uid);   /* 773 · PUNTO 6: defensa en el cableado — al alumno con entrenador no se le cablea ninguna escritura de plan; «Versiones» sí */
+  (locked773 ? [] : root.querySelectorAll('[data-plan-new]')).forEach(b => b.onclick = () => openPlanEditor(uid, null));
+  (locked773 ? [] : root.querySelectorAll('[data-plan-edit]')).forEach(b => b.onclick = () => { const p = plans.find(x => x.id === b.dataset.planEdit); if (p) openPlanEditor(uid, p); });
   /* REPETIR: semana desde la tarjeta del plan; día desde un
      registro del historial (la copia nace en el editor; aquí no se
      escribe nada). */
-  root.querySelectorAll('[data-plan-repeat-week]').forEach(b => b.onclick = () => { const p = plans.find(x => x.id === b.dataset.planRepeatWeek); if (p) repeatWeekOpen(uid, p, plans); });
-  root.querySelectorAll('[data-plan-repeat-day]').forEach(b => b.onclick = () => { const p = plans.find(x => x.id === b.dataset.planRepeatDay); if (p) planRepeatDaySheet(box, uid, p); });
-  root.querySelectorAll('[data-plan-toggle]').forEach(b => b.onclick = async () => {
+  (locked773 ? [] : root.querySelectorAll('[data-plan-repeat-week]')).forEach(b => b.onclick = () => { const p = plans.find(x => x.id === b.dataset.planRepeatWeek); if (p) repeatWeekOpen(uid, p, plans); });
+  (locked773 ? [] : root.querySelectorAll('[data-plan-repeat-day]')).forEach(b => b.onclick = () => { const p = plans.find(x => x.id === b.dataset.planRepeatDay); if (p) planRepeatDaySheet(box, uid, p); });
+  (locked773 ? [] : root.querySelectorAll('[data-plan-toggle]')).forEach(b => b.onclick = async () => {
     const p = plans.find(x => x.id === b.dataset.planToggle); if (!p) return;
     if (p.active === true) {
       await setDoc(doc(db, 'training_plans', p.id), { active: false, updatedAt: serverTimestamp() }, { merge: true });
@@ -59694,8 +59914,8 @@ function wirePlanActionButtons(box, root, uid, plans, reload) {
   /* AUTH-493: el recordatorio de la tarjeta de un plan en espera
      sale por el aviso existente, con su contexto de plan para el
      sello holdReminderAt. */
-  root.querySelectorAll('[data-plan-hold-remind]').forEach(b => b.onclick = () => planHoldRemindFor(uid, b.dataset.planHoldRemind));
-  root.querySelectorAll('[data-plan-del]').forEach(b => b.onclick = async () => {
+  (locked773 ? [] : root.querySelectorAll('[data-plan-hold-remind]')).forEach(b => b.onclick = () => planHoldRemindFor(uid, b.dataset.planHoldRemind));
+  (locked773 ? [] : root.querySelectorAll('[data-plan-del]')).forEach(b => b.onclick = async () => {
     if (!confirm(t('train.deleteConfirm'))) return;
     await deleteDoc(doc(db, 'training_plans', b.dataset.planDel));
     toast(t('train.deleted'));
