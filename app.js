@@ -15498,6 +15498,7 @@ async function loadStudentChal(uid) {
       else if (v.kind === 'lumbar14') states.lumbar14 = await lbStateOf(uid, plans);
       else if (v.kind === 'pelota') states.pelota = await pbStateOf(uid, plans);
       else if (v.kind === 'flexibilidad') states.flexibilidad = await fxStateOf(uid, plans);
+      else if (v.kind === 'yoga') states.yoga = await ygStateOf(uid, plans);
       else if (v.kind === 'prog22') states.prog22 = await prog22StateOf(uid, plans);
     } catch { states[v.kind] = { state: 'none', plan: null, dayIx: 0 }; }
   })()));
@@ -60747,6 +60748,7 @@ function propDetailLine(p) {
   if (p.type === 'lbStart') return t('lb.trayStart');
   if (p.type === 'pbStart') return t('pb.trayStart');
   if (p.type === 'fxStart') return t('fx.trayStart');
+  if (p.type === 'ygStart') return t('yg.trayStart');
   if (p.type === 'prog22Review') return t('prog22.trayReview', { n: p.week || '' });
   return p.type === 'change'
     ? t('train.prop.changeLine', { old: p.targetName || '', ex: propExName(p), day: p.dayLabel || '' })
@@ -61010,6 +61012,7 @@ async function loadClientProposals(uid, plans, host) {
   box.querySelectorAll('[data-prop-lbapply]').forEach(b => b.onclick = async () => { await lbApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-pbapply]').forEach(b => b.onclick = async () => { await pbApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-fxapply]').forEach(b => b.onclick = async () => { await fxApplyForStudent(PROP_TRAY.uid); });
+  box.querySelectorAll('[data-prop-ygapply]').forEach(b => b.onclick = async () => { await ygApplyForStudent(PROP_TRAY.uid); });
   box.querySelectorAll('[data-prop-p21next]').forEach(b => b.onclick = () => { openPlanEditor(PROP_TRAY.uid, null); toast(t('plan21.trayNext')); });
   box.querySelectorAll('[data-prop-open]').forEach(b => b.onclick = () => {
     const p = list.find(x => x.id === b.dataset.propOpen); if (!p) return;
@@ -61065,6 +61068,7 @@ function propTrayCardHTML(p) {
       : p.type === 'lbStart' ? `<button class="btn-primary btn-sm" data-prop-lbapply="${esc(p.id)}">${t('lb.trayApply')}</button>`
       : p.type === 'pbStart' ? `<button class="btn-primary btn-sm" data-prop-pbapply="${esc(p.id)}">${t('pb.trayApply')}</button>`
       : p.type === 'fxStart' ? `<button class="btn-primary btn-sm" data-prop-fxapply="${esc(p.id)}">${t('fx.trayApply')}</button>`
+      : p.type === 'ygStart' ? `<button class="btn-primary btn-sm" data-prop-ygapply="${esc(p.id)}">${t('yg.trayApply')}</button>`
       : p.type === 'plan21Next' ? `<button class="btn-primary btn-sm" data-prop-p21next="${esc(p.id)}">${t('plan21.trayOpenEditor')}</button>`
       : (plan ? `<button class="btn-ghost btn-sm" data-prop-open="${esc(p.id)}">${t('train.prop.openEditor')}</button>` : `<span class="muted">${t('train.prop.planGone')}</span>`)) : ''}
   </div></div>`;
@@ -64001,6 +64005,57 @@ const CHALPUB_CFG = {
        null y la portada no promete «gratis» sin saberlo. */
     accessKnown: () => (typeof FX_ACCESS !== 'undefined' && FX_ACCESS !== null),
     openInternalScreen: () => fxOpen()
+  },
+  yoga: {
+    id: 'yoga',
+    nameKey: 'yg.name',
+    daysKey: 'ygpub.days21',
+    taglineKey: 'ygpub.tagline',
+    feat1Ico: 'moon', feat1TKey: 'ygpub.feat1T', feat1SKey: 'ygpub.feat1S',
+    feat2Ico: 'cal', feat2TKey: 'ygpub.feat2T', feat2SKey: 'ygpub.feat2S',
+    photo: 'assets/reto-yoga.webp',
+    weeks: 3,
+    wIcons: ['moon', 'person', 'trend'],
+    wTitleKeys: ['ygpub.w1t', 'ygpub.w2t', 'ygpub.w3t'],
+    viewBtnKey: 'yg.viewBtn',
+    paidNoteKey: 'yg.paidNote',
+    exNoteKey: 'ygpub.exNote',
+    exMetaKey: 'ygpub.exMeta',
+    /* La semana de ejemplo es el programa REAL de la semana 1
+       del reto (YG_SESSIONS 1–7, en el suelo); las fotos y los
+       nombres salen de la biblioteca. */
+    exampleDays: [
+      { titleKey: 'yg.f01', ex: ['E219', 'E214', 'E246', 'E208', 'E215', 'E217'] },
+      { titleKey: 'yg.f02', ex: ['E219', 'E074', 'E246', 'E215', 'E213', 'E217'] },
+      { titleKey: 'yg.f03', ex: ['E214', 'E209', 'E217', 'E207', 'E212', 'E208'] },
+      { titleKey: 'yg.f04', ex: ['E258', 'E260', 'E259', 'E265', 'E215', 'E217'] },
+      { titleKey: 'yg.f05', ex: ['E246', 'E219', 'E264', 'E209', 'E208', 'E217'] },
+      { titleKey: 'yg.f06', ex: ['E207', 'E212', 'E208', 'E258', 'E213', 'E217'] },
+      { titleKey: 'yg.f07', ex: ['E214', 'E074', 'E209', 'E265', 'E212', 'E217'] }
+    ],
+    exLib: {
+      E219: { es: "Inclinación pélvica acostado", en: "Supine pelvic tilt", ges: "Core", gen: "Core", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E219.webp" },
+      E214: { es: "Gato-vaca", en: "Cat-cow", ges: "Espalda", gen: "Back", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E214.gif" },
+      E246: { es: "Rodilla al pecho acostado", en: "Supine knee-to-chest stretch", ges: "Espalda", gen: "Back", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E246.webp" },
+      E208: { es: "Mariposa sentada (estiramiento de cadera)", en: "Seated butterfly stretch", ges: "Aductores", gen: "Adductors", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E208.gif" },
+      E215: { es: "Figura 4 acostado", en: "Supine figure 4 stretch", ges: "Glúteos", gen: "Glutes", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E215.gif" },
+      E217: { es: "Postura de descanso (del niño)", en: "Child's pose", ges: "Espalda", gen: "Back", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E217.gif" },
+      E074: { es: "Puente de glúteos", en: "Glute bridge", ges: "Glúteos", gen: "Glutes", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E074.webp" },
+      E213: { es: "Movilidad de cadera en cuadrupedia", en: "Quadruped hip mobility", ges: "Glúteos", gen: "Glutes", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E213.gif" },
+      E209: { es: "Extensión suave de columna (cobra suave)", en: "Gentle spinal extension (low cobra)", ges: "Espalda", gen: "Back", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E209.gif" },
+      E207: { es: "Rotación de columna sentado", en: "Seated spinal twist", ges: "Core", gen: "Core", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E207.gif" },
+      E212: { es: "Estiramiento posterior sentado", en: "Seated forward fold", ges: "Isquiotibiales", gen: "Hamstrings", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E212.gif" },
+      E258: { es: "Cambios 90/90 de cadera", en: "90/90 Hip Switches", ges: "Glúteos", gen: "Glutes", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E258.gif" },
+      E260: { es: "Balanceo de aductores", en: "Adductor Rockbacks", ges: "Aductores", gen: "Adductors", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E260.gif" },
+      E259: { es: "Estiramiento de rana", en: "Frog Stretch", ges: "Aductores", gen: "Adductors", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E259.gif" },
+      E265: { es: "Paloma", en: "Pigeon pose", ges: "Glúteos", gen: "Glutes", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E265.gif" },
+      E264: { es: "Langosta", en: "Locust pose", ges: "Espalda", gen: "Back", foto: "https://ronbo-store.github.io/ronbo-nutri-assets/E264.gif" }
+    },
+    stateOf: uid => ygStateOf(uid),
+    accessLoad: () => ygAccessLoad(),
+    accessMode: () => ygAccessMode(),
+    accessKnown: () => (typeof YG_ACCESS !== 'undefined' && YG_ACCESS !== null),
+    openInternalScreen: () => ygOpen()
   }
 };
 let CPUB = null;
@@ -66644,6 +66699,385 @@ async function fxApplyForStudent(uid) {
 }
 
 /* ════════════════════════════════════════════════════════════
+   PAQUETE 774 · «YOGA DESDE CERO» (diseño cerrado por Ronald
+   el 2026-11-27; orden de construcción del 2026-12-16).
+   Reto INDEPENDIENTE, abierto a todos: 21 días con SESIÓN
+   DIARIA. Estructura por semanas del diseño: semana 1 EN EL
+   SUELO (respiración y posturas acostadas/sentadas suaves),
+   semana 2 DE PIE (montaña, zancada, triángulo, sentadilla
+   profunda) y semana 3 SECUENCIAS UNIDAS en flujos cortos.
+   El programa se construye SOLO con fichas que HOY existen en
+   la Biblioteca (verificación del paquete contra el catálogo
+   vivo de 266 fichas): las posturas del diseño que aún no
+   tienen ficha (meditación guiada, silla, guerreros I/II/III,
+   árbol, ángulo lateral extendido, bebé feliz, torsión
+   reclinada, piernas a la pared, savasana, esfinge, héroe,
+   bastón, barco, águila, media luna, bailarina, delfín y
+   camello) NO se inventan ni se sustituyen: quedan declaradas
+   como material faltante en el informe del paquete y sus
+   posiciones quedan fuera del programa hasta que su ficha
+   exista. Curaduría de seguridad del diseño: las posturas
+   avanzadas quedan FUERA (inversiones, cuervo, ocho ángulos,
+   luciérnaga, rueda completa, paradas de cabeza/hombros/
+   antebrazos/manos y arco completo).
+   REGLA DE MINUTOS ADOPTADA Y DECLARADA (YG_MINS =
+   [10, 15, 20, 30]): 10 min → versión corta (las 4 primeras
+   posturas de la sesión y su cierre); 15 min → la sesión
+   completa en 1 vuelta; 20 min → 1 serie extra en las 3
+   primeras posturas; 30 min → 2 vueltas completas (las
+   series se duplican en todo). La dosis (segundos o
+   repeticiones) sube un escalón cada semana del programa.
+   Días señalados (mkd) de la casa: una sesión que cae en un
+   día señalado se corre al siguiente día libre y el
+   calendario se estira. Declaración de salud simplificada
+   por la puerta de siempre (planGateState). Acceso
+   configurable gratis/pago en app_settings/challenges_access
+   (clave 'yoga'; sin ajuste = gratis, leído en vivo: al
+   construir el paquete NO existía la clave, así que el reto
+   nace GRATIS). Logros: registrado en achChallengesList con
+   la base común SOLO (sin hito propio), como Flexibilidad.
+   Sin colecciones nuevas y con delta CERO de reglas: el plan
+   es un training_plans más (genSource.kind 'yoga',
+   sourceRoutineId 'YOGA21') y la propuesta del alumno con
+   entrenador viaja por nutrition_progress (tipo 'ygStart').
+   ════════════════════════════════════════════════════════════ */
+const YG_TPL_ID = 'YOGA21';
+const YG_VERSION = 'v1';
+const YG_MINS = [10, 15, 20, 30];
+const YG_ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+const YG_FOCUS_KEYS = ['yg.f01', 'yg.f02', 'yg.f03', 'yg.f04', 'yg.f05', 'yg.f06', 'yg.f07',
+  'yg.f08', 'yg.f09', 'yg.f10', 'yg.f11', 'yg.f12', 'yg.f13', 'yg.f14',
+  'yg.f15', 'yg.f16', 'yg.f17', 'yg.f18', 'yg.f19', 'yg.f20', 'yg.f21'];
+const YG_SESSIONS = [
+  /* Semana 1 · en el suelo */
+  [ { id: 'E219', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E214', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E246', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E208', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E215', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E219', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E074', kind: 'reps', sets: 3, vals: [10, 12, 15] }, { id: 'E246', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E215', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E213', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E214', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E209', kind: 'time', sets: 1, vals: [25, 35, 45] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] }, { id: 'E207', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E212', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E208', kind: 'time', sets: 1, vals: [30, 40, 50] } ],
+  [ { id: 'E258', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E260', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E259', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E265', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E215', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E246', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E219', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E264', kind: 'time', sets: 1, vals: [20, 30, 40] }, { id: 'E209', kind: 'time', sets: 1, vals: [25, 35, 45] }, { id: 'E208', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E207', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E212', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E208', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E258', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E213', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E214', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E074', kind: 'reps', sets: 3, vals: [10, 12, 15] }, { id: 'E209', kind: 'time', sets: 1, vals: [25, 35, 45] }, { id: 'E265', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E212', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  /* Semana 2 · de pie */
+  [ { id: 'E261', kind: 'time', sets: 1, vals: [30, 45, 60] }, { id: 'E263', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E212', vi: 2, kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E216', kind: 'time', sets: 1, vals: [20, 30, 40] }, { id: 'E210', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E216', kind: 'time', sets: 1, vals: [20, 30, 40] }, { id: 'E211', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E211', vi: 0, kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E210', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E265', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E261', kind: 'time', sets: 1, vals: [30, 45, 60] }, { id: 'E266', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E263', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E212', vi: 2, kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E216', kind: 'time', sets: 1, vals: [20, 30, 40] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E261', kind: 'time', sets: 1, vals: [45, 60, 75] }, { id: 'E216', kind: 'time', sets: 1, vals: [20, 30, 40] }, { id: 'E211', vi: 2, kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E210', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E215', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E261', kind: 'time', sets: 1, vals: [30, 45, 60] }, { id: 'E263', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E212', vi: 2, kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E210', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E209', vi: 2, kind: 'time', sets: 1, vals: [25, 35, 45] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E216', kind: 'time', sets: 1, vals: [20, 30, 40] }, { id: 'E211', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E266', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E265', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E212', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E261', kind: 'time', sets: 1, vals: [30, 45, 60] }, { id: 'E266', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E211', vi: 0, kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E210', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E212', vi: 2, kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  /* Semana 3 · secuencias unidas (flujos cortos) */
+  [ { id: 'E261', kind: 'time', sets: 1, vals: [30, 45, 60] }, { id: 'E212', vi: 2, kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E087', kind: 'time', sets: 1, vals: [20, 30, 40] }, { id: 'E009', vi: 7, kind: 'time', sets: 1, vals: [15, 20, 30] }, { id: 'E209', vi: 2, kind: 'time', sets: 1, vals: [25, 35, 45] }, { id: 'E210', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E088', kind: 'time', sets: 1, vals: [20, 30, 40] }, { id: 'E211', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E266', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E210', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E265', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E087', kind: 'time', sets: 1, vals: [20, 30, 40] }, { id: 'E088', kind: 'time', sets: 1, vals: [20, 30, 40] }, { id: 'E216', kind: 'time', sets: 1, vals: [20, 30, 40] }, { id: 'E211', vi: 0, kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E209', kind: 'time', sets: 1, vals: [25, 35, 45] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E258', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E213', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E211', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E216', kind: 'time', sets: 1, vals: [20, 30, 40] }, { id: 'E265', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E214', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E209', kind: 'time', sets: 1, vals: [25, 35, 45] }, { id: 'E264', kind: 'time', sets: 1, vals: [20, 30, 40] }, { id: 'E210', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E207', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E212', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E261', kind: 'time', sets: 1, vals: [30, 45, 60] }, { id: 'E263', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E266', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E211', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E210', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E087', kind: 'time', sets: 1, vals: [20, 30, 40] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ],
+  [ { id: 'E214', kind: 'reps', sets: 2, vals: [8, 10, 12] }, { id: 'E261', kind: 'time', sets: 1, vals: [30, 45, 60] }, { id: 'E266', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E212', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E265', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E208', kind: 'time', sets: 1, vals: [30, 40, 50] }, { id: 'E217', kind: 'time', sets: 1, vals: [45, 60, 75] } ]
+];
+let YG_ACCESS = undefined;   /* undefined = sin leer · null = sin ajuste (gratis) · {mode} */
+async function ygAccessLoad() {
+  if (YG_ACCESS !== undefined) return YG_ACCESS;
+  try { const s = await getDoc(doc(db, 'app_settings', 'challenges_access')); YG_ACCESS = s.exists() ? (s.data() || null) : null; }
+  catch { YG_ACCESS = null; }
+  return YG_ACCESS;
+}
+function ygAccessMode() {
+  const m = YG_ACCESS && YG_ACCESS.yoga && YG_ACCESS.yoga.mode;
+  return m === 'paid' ? 'paid' : 'free';
+}
+async function ygSetAccess(mode) {
+  const me = chalMe(); if (!me) return false;
+  try {
+    await setDoc(doc(db, 'app_settings', 'challenges_access'), { yoga: { mode: mode === 'paid' ? 'paid' : 'free', updatedBy: me, updatedAt: serverTimestamp() } }, { merge: true });
+    YG_ACCESS = { ...(YG_ACCESS || {}), yoga: { mode: mode === 'paid' ? 'paid' : 'free' } };
+    return true;
+  } catch { return false; }
+}
+async function ygPaidOk(uid) {
+  if (ygAccessMode() === 'free') return true;
+  try { const s = await getDoc(doc(db, 'memberships', uid)); return s.exists() && (s.data() || {}).status === 'activa'; } catch { return false; }
+}
+function ygSessionDay(dayIx, mins, first) {
+  /* 774: el programa editado de la plantilla, por posición. */
+  const __ovyg = chalxTplProgSess('yoga', dayIx);
+  if (__ovyg) return { exs: __ovyg.exercises || [] };
+  const __tpl = chalxTplOf('yoga'); if (__tpl) return ygSessionDayTpl(dayIx, mins, first, __tpl);
+  const wk = Math.min(Math.floor(dayIx / 7), 2);
+  let specs = (YG_SESSIONS[((dayIx % 21) + 21) % 21] || []).map(s => ({ ...s }));
+  if (mins === 10) {
+    const head = specs.slice(0, 4);
+    const close = specs.find(s => s.id === 'E217');
+    if (close && !head.includes(close)) head.push(close);
+    specs = head;
+  }
+  const exs = [];
+  specs.forEach((spec, ix) => {
+    const e2 = LIB_BY_ID[spec.id] || null; if (!e2) return;
+    let name = libNameOf(e2);
+    const dose = spec.vals[wk];
+    let sets = spec.sets;
+    if (mins >= 30) sets = sets * 2;
+    else if (mins >= 20 && ix < 3) sets = sets + 1;
+    const ex = { name, sets,
+      note: first ? t('plan21.noteCalib') : '',
+      exerciseId: spec.id, photoUrl: e2.foto_url || '', videoUrl: (e2.video_youtube_url || e2.video_url) || '',
+      rest: '10 s', rest_en: '10 s',
+      warmup: exs.length === 0 ? (LANG === 'es' ? 'Series de aproximación' : 'Warm-up sets') : '', warmup_en: 'Warm-up sets' };
+    if (spec.kind === 'time') { ex.reps = dose + ' seg'; ex.repsMin = dose; ex.repsMax = dose; ex.repsKind = 'time'; }
+    else { ex.reps = String(dose); ex.repsMin = dose; ex.repsMax = dose; ex.repsKind = 'reps'; }
+    if (spec.vi != null) {
+      const v = Array.isArray(e2.variantes) ? e2.variantes[spec.vi] : null;
+      if (v && !v.es_estandar) { ex.variantIndex = spec.vi; ex.name = (LANG === 'es' ? v.nombre_es : v.nombre_en) || name; }
+    }
+    exs.push(ex);
+  });
+  return { exs };
+}
+function ygSessionDayTpl(dayIx, mins, first, tpl) {
+  const wk = Math.min(Math.floor(dayIx / 7), 2);
+  const raw = (tpl.sessions && tpl.sessions[((dayIx % tpl.sessions.length) + tpl.sessions.length) % tpl.sessions.length]) || [];
+  const spec = s => ({ id: s.exerciseId, vi: (s.variantIndex != null ? s.variantIndex : null), kind: s.kind, sets: s.sets, vals: s.vals });
+  let specs = raw.map(spec);
+  if (mins === 10) {
+    const head = specs.slice(0, 4);
+    const close = specs.find(s => s.id === 'E217');
+    if (close && !head.includes(close)) head.push(close);
+    specs = head;
+  }
+  const exs = [];
+  specs.forEach((sp, ix) => {
+    const e2 = LIB_BY_ID[sp.id] || null; if (!e2) return;
+    let name = libNameOf(e2);
+    const dose = sp.vals[Math.min(wk, sp.vals.length - 1)];
+    let sets = sp.sets;
+    if (mins >= 30) sets = sets * 2;
+    else if (mins >= 20 && ix < 3) sets = sets + 1;
+    const ex = { name, sets,
+      note: first ? t('plan21.noteCalib') : '',
+      exerciseId: sp.id, photoUrl: e2.foto_url || '', videoUrl: (e2.video_youtube_url || e2.video_url) || '',
+      rest: '10 s', rest_en: '10 s',
+      warmup: exs.length === 0 ? (LANG === 'es' ? 'Series de aproximación' : 'Warm-up sets') : '', warmup_en: 'Warm-up sets' };
+    if (sp.kind === 'time') { ex.reps = dose + ' seg'; ex.repsMin = dose; ex.repsMax = dose; ex.repsKind = 'time'; }
+    else { ex.reps = String(dose); ex.repsMin = dose; ex.repsMax = dose; ex.repsKind = 'reps'; }
+    if (sp.vi != null) {
+      const v = Array.isArray(e2.variantes) ? e2.variantes[sp.vi] : null;
+      if (v && !v.es_estandar) { ex.variantIndex = sp.vi; ex.name = (LANG === 'es' ? v.nombre_es : v.nombre_en) || name; }
+    }
+    exs.push(ex);
+  });
+  return { exs };
+}
+function ygBuild(inp, opts) {
+  opts = opts || {};
+  const mins = YG_MINS.includes(opts.mins) ? opts.mins : 15;
+  const startISO = opts.startISO || todayISO();
+  const days = [], notes = [];
+  for (let sessIx = 0; sessIx < 21; sessIx++) {
+    const built = ygSessionDay(sessIx, mins, sessIx === 0);
+    days.push({ label: t(YG_FOCUS_KEYS[sessIx]) + ' ' + (sessIx + 1), exercises: built.exs });
+  }
+  notes.push(t('yg.noteTrim'));
+  notes.push(t('yg.noteProg'));
+  notes.push(t('yg.circuitNote'));
+  notes.push(t('yg.noteDaily'));
+  return { days, startsAt: startISO, endsAt: planISOAddDays(startISO, Math.max(days.length - 1, 0)), notes: notes.join(' · '),
+    hp: inp.hp, equipAssumed: false, availDays: YG_ALL_DAYS.slice(), minsPerDay: mins };
+}
+async function ygCreatePlan(uid, built, birth) {
+  const gate = await planGateState(uid);
+  const hold = gate !== 'valid';
+  const data = {
+    clientUid: uid, title: t('yg.planTitle'), notes: built.notes, days: built.days,
+    active: false, startsAt: built.startsAt, endsAt: built.endsAt, sessionsPerWeek: 7, durationPreset: null,
+    createdBy: (birth && birth.createdBy) || uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    healthHold: hold, holdAuto: hold,
+    sourceRoutineId: YG_TPL_ID, sourceRoutineVersion: YG_VERSION,
+    genSource: { kind: 'yoga', version: YG_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay },
+    daysAlign662: true,
+    ygState: 'proposed' };
+  { const __tv = chalxGenTv('yoga'); if (__tv) data.genSource.templateVersion = __tv; }
+  { const __pv = chalxProgTv('yoga'); if (__pv) data.genSource.tplProgVersion = __pv; }
+  if (birth && birth.assignedBy) data.assignedBy = birth.assignedBy;
+  if (built.markedShift) data.markedShift = built.markedShift;
+  if (hold) data.holdSince = serverTimestamp();
+  const ref = await addDoc(collection(db, 'training_plans'), data);
+  return { id: ref.id, hold };
+}
+async function ygActivate(planId, uid) {
+  await setDoc(doc(db, 'training_plans', planId), { active: true, ygState: 'active', healthHold: false, holdAuto: false, updatedAt: serverTimestamp() }, { merge: true });
+  const others = await fetchPlans(uid);
+  for (const o of others) if (o.id !== planId && o.active === true) {
+    try { await setDoc(doc(db, 'training_plans', o.id), { active: false, updatedAt: serverTimestamp() }, { merge: true }); } catch {}
+  }
+}
+async function ygStateOf(uid, plansPre) {
+  let plans = plansPre || [];
+  if (!plansPre) { try { plans = await fetchPlans(uid); } catch {} }
+  const mine = plans.filter(p => p && p.genSource && p.genSource.kind === 'yoga');
+  const today = todayISO();
+  for (const p of mine) {
+    if (p.active === true && p.healthHold !== true) return { state: 'active', plan: p };
+  }
+  for (const p of mine) {
+    if (p.healthHold === true) return { state: 'hold', plan: p };
+    if ((p.ygState || 'proposed') === 'proposed' && String(p.endsAt || '') >= today) return { state: 'proposed', plan: p };
+  }
+  if (mine.length) return { state: 'done', plan: mine[0] };
+  try {
+    const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
+    let pend = false;
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'ygStart' && v.status === 'pending') pend = true; });
+    if (pend) return { state: 'review', plan: null };
+  } catch {}
+  return { state: 'none', plan: null };
+}
+function ygDoorHTML() {
+  const st = (typeof CHAL !== 'undefined' && CHAL.yg) || { state: 'none' };
+  const mode = ygAccessMode();
+  let inner = '';
+  if (st.state === 'active' && st.plan) {
+    const dn = Math.max(1, Math.min(21, chalSessionsDue(st.plan)));
+    const wk = Math.floor((dn - 1) / 7) + 1;
+    inner = `<p class="p21-progress"><b>${esc(t('yg.stateActive', { n: dn, w: wk }))}</b></p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ygview">${esc(t('yg.viewBtn'))}</button><button type="button" class="btn-ghost" data-chal-act="ygopen">${esc(t('yg.growthTitle'))}</button></div>`;
+  } else if (st.state === 'proposed') {
+    inner = `<p class="progress-hint">${esc(t('yg.stateProposed'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ygopen">${esc(t('yg.activateBtn'))}</button></div>`;
+  } else if (st.state === 'review') {
+    inner = `<p class="progress-hint">${esc(t('yg.stateReview'))}</p>`;
+  } else if (st.state === 'hold') {
+    inner = `<p class="progress-hint">${esc(t('yg.stateHold'))}</p>`;
+  } else if (st.state === 'done') {
+    inner = `<p class="chal-metric">${esc(t('yg.stateDone'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ygopen">${esc(t('yg.growthTitle'))}</button></div>`;
+  } else {
+    inner = `<p class="chal-metric">${esc(t('yg.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="ygopen">${esc(t('yg.enterBtn'))}</button></div>`;
+  }
+  const share = chalCanManage() ? retoShareCardHTML('yoga') : '';
+  return `<div class="chal-item chal-yg"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('yoga'))} · ${esc(t('yg.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('yg.accessPaid') : t('yg.accessFree'))}</p>${inner}${cprogBtnHTML('yoga')}<div class="chal-actions"><button type="button" class="btn-ghost" data-chal-act="ygpub">${esc(t('cpub.coverBtn'))}</button></div>${achOwnSectionHTML(achCfgOf('yoga'))}${share}</div>`;
+}
+/* ── LA PANTALLA DEL RETO YOGA DESDE CERO (#yg-float): pantalla
+   propia con «Volver» fijo, como las demás de la casa. ── */
+let YG_UI = null;
+function ygClose() { const fl = $('yg-float'); if (fl) fl.style.display = 'none'; YG_UI = null; try { if (typeof NAV_TAB !== 'undefined' && NAV_TAB === 'challenges') chalLoad(true).then(() => { try { chalRenderPaint(); } catch {} }); } catch {} }
+async function ygOpen() {
+  const fl = $('yg-float'); if (!fl) return;
+  fl.style.display = '';
+  const bk = $('yg-back'); if (bk) bk.onclick = () => ygClose();
+  const body = $('yg-body'); if (body) body.innerHTML = `<div class="wempty compact">${esc(t('train.loading'))}</div>`;
+  const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  await libEnsure();
+  try { await chalxLoad(); } catch {}
+  await ygAccessLoad();
+  const inp = await plan21FetchInputs(me);
+  const st = await ygStateOf(me);
+  YG_UI = { inp, state: st, mins: 15, mkd: null, built: null, paidOk: await ygPaidOk(me) };
+  YG_UI.built = ygBuild(inp, { mins: YG_UI.mins });
+  YG_UI.mkd = mkdStepNew(me, inp.mkd, YG_UI.built);
+  YG_UI.mkd.avail = YG_ALL_DAYS.slice();
+  ygPaint();
+}
+function ygGrowthHTML() {
+  return `<div class="p22-box"><p class="p22-route-n">${esc(t('yg.growthTitle'))}</p><p class="wiz-body">${esc(t('yg.growthBody'))}</p>
+  <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn-primary" id="yg-meas">${esc(t('yg.measBtn'))}</button><button type="button" class="btn-ghost" id="yg-photos">${esc(t('yg.photosBtn'))}</button></div></div>`;
+}
+function ygWireGrowth(body) {
+  const m = body.querySelector('#yg-meas'); if (m) m.onclick = () => { ygClose(); try { navOpenPage('progress'); progSetSub('medidas'); } catch {} };
+  const p = body.querySelector('#yg-photos'); if (p) p.onclick = () => { ygClose(); try { navOpenPage('progress'); progSetSub('fotos'); } catch {} };
+}
+function ygPaint() {
+  const body = $('yg-body'); if (!body || !YG_UI) return;
+  const U = YG_UI, st = U.state || { state: 'none' };
+  const tt = $('yg-title'); if (tt) tt.textContent = t('yg.sheetTitle');
+  if (st.state === 'proposed' && st.plan) {
+    body.innerHTML = `<div class="p22-box"><p class="p22-route-n">${esc(t('yg.planTitle'))}</p>
+      <p class="wiz-body">${esc(t('yg.proposedBody'))}</p>
+      <p class="progress-hint">${esc(t('plan21.sheetStart', { date: plan21DateLabel(st.plan.startsAt), date2: plan21DateLabel(st.plan.endsAt) }))}</p>
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="yg-activate">${esc(t('yg.activateBtn'))}</button></div></div>` + ygGrowthHTML() + `<div data-ach-float="yoga"></div>`;
+    try { achFillFloat('yoga', st.plan); } catch {}
+    const ab = $('yg-activate');
+    if (ab) ab.onclick = async () => { ab.disabled = true; const me = auth.currentUser && auth.currentUser.uid; try { await ygActivate(st.plan.id, me); toast(t('yg.activatedOk')); ygClose(); try { loadMyTraining(); } catch {} } catch { toast(t('train.saveError'), true); ab.disabled = false; } };
+    ygWireGrowth(body);
+    return;
+  }
+  if (st.state === 'review') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('yg.sentReview'))}</p></div>`; return; }
+  if (st.state === 'hold') { body.innerHTML = `<div class="p22-box"><p class="wiz-body">${esc(t('plan21.startedHold'))}</p></div>` + ygGrowthHTML() + `<div data-ach-float="yoga"></div>`; ygWireGrowth(body); try { achFillFloat('yoga', st.plan); } catch {} return; }
+  if (st.state === 'active') { ygClose(); try { navOpenPage('train'); } catch {} return; }
+  if (st.state === 'done') { body.innerHTML = ygGrowthHTML() + `<div data-ach-float="yoga"></div>`; ygWireGrowth(body); try { achFillFloat('yoga', st.plan); } catch {} return; }
+  const lvl = lvlDeclaredOf(U.inp.udata);
+  const minBtns = YG_MINS.map(m => `<button type="button" class="wiz-chip${U.mins === m ? ' sel' : ''}" data-yg-min="${m}" aria-pressed="${U.mins === m}">${esc(t('yg.minOpt', { n: m }))}</button>`).join('');
+  const sessList = (U.built ? U.built.days.filter(d => !d.freeDay) : []).map(d => `<p class="wiz-body">${esc(d.label)} · ${esc((d.exercises || []).map(e => e.name).join(' · '))}</p>`).join('');
+  const paidBlock = ygAccessMode() === 'paid' && !U.paidOk ? `<p class="wiz-body" style="color:#b45309">${esc(t('yg.paidNote'))}</p>` : '';
+  body.innerHTML = `
+    <p class="wiz-body">${esc(t('yg.intro'))}</p>
+    <p class="wiz-body">${esc(t('yg.levelLine', { lvl: lvl ? t('train.auto.lvl.' + lvl) : t('yg.levelAny') }))}</p>
+    <p class="wiz-body">${esc(t('yg.dailyLine'))}</p>
+    <h3 class="wiz-h">${esc(t('yg.minsQ'))}</h3><div class="wiz-chips">${minBtns}</div>
+    <div id="yg-mkd"></div>
+    <div class="p22-box"><p class="p22-route-n">${esc(t('yg.planTitle'))}</p>${sessList}</div>
+    ${ygGrowthHTML()}
+    ${paidBlock}
+    <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn-primary" id="yg-create"${ygAccessMode() === 'paid' && !U.paidOk ? ' disabled' : ''}>${esc(t('yg.createBtn'))}</button></div>`;
+  body.querySelectorAll('[data-yg-min]').forEach(b => b.onclick = () => { U.mins = Number(b.dataset.ygMin); ygRebuild(); ygPaint(); });
+  const mkdBox = $('yg-mkd'); if (mkdBox && U.mkd) { mkdBox.innerHTML = mkdStepHTML(U.mkd); mkdStepWire(mkdBox, U.mkd, ygPaint); }
+  ygWireGrowth(body);
+  const cb = $('yg-create'); if (cb) cb.onclick = () => ygCreate();
+}
+function ygRebuild() {
+  const U = YG_UI; if (!U) return;
+  U.built = ygBuild(U.inp, { mins: U.mins });
+  if (U.mkd) { U.mkd.built = U.built; U.mkd.avail = YG_ALL_DAYS.slice(); }
+}
+async function ygCreate() {
+  const U = YG_UI; if (!U) return;
+  const me = auth.currentUser && auth.currentUser.uid; if (!me) return;
+  const btn = $('yg-create'); if (btn) { btn.disabled = true; btn.textContent = t('yg.creating'); }
+  try {
+    if (!plan21SelfManaged()) {
+      await setDoc(doc(db, 'nutrition_progress', `${me}_ygstart_${Date.now()}`), {
+        kind: 'planProposal', ownerUid: me, uid: me, planId: '', planTitle: t('yg.planTitle'),
+        type: 'ygStart', sourceTemplateId: YG_TPL_ID, mins: U.mins,
+        note: '', status: 'pending', createdAt: serverTimestamp() });
+      U.state = { state: 'review', plan: null };
+      toast(t('yg.sentReview'));
+      ygPaint();
+      return;
+    }
+    let built = ygBuild(U.inp, { mins: U.mins });
+    try { built = mkdAdjust(built, mkdBlockedDates(U.mkd), YG_ALL_DAYS.slice()); } catch {}
+    const res = await ygCreatePlan(me, built, {});
+    U.state = { state: res.hold ? 'hold' : 'proposed', plan: { id: res.id, startsAt: built.startsAt, endsAt: built.endsAt } };
+    ygPaint();
+  } catch { toast(t('train.saveError'), true); if (btn) { btn.disabled = false; btn.textContent = t('yg.createBtn'); } }
+}
+async function ygDumpToEditor(uid, built) {
+  openPlanEditor(uid, null);
+  await libEnsure();
+  const daysBox = $('pl-days');
+  if (daysBox) { daysBox.innerHTML = ''; built.days.forEach(d => daysBox.appendChild(planDayRow(d))); }
+  if ($('pl-title')) $('pl-title').value = t('yg.planTitle');
+  if ($('pl-notes')) $('pl-notes').value = built.notes || '';
+  if ($('pl-start')) $('pl-start').value = built.startsAt;
+  if ($('pl-end')) $('pl-end').value = built.endsAt;
+  planCtx.genSource = { kind: 'yoga', version: YG_VERSION, availDays: built.availDays, minsPerDay: built.minsPerDay };
+  { const __tv = chalxGenTv('yoga'); if (__tv) planCtx.genSource.templateVersion = __tv; }
+  { const __pv = chalxProgTv('yoga'); if (__pv) planCtx.genSource.tplProgVersion = __pv; }
+  planCtx.tplSource = { id: YG_TPL_ID, version: YG_VERSION };
+  planCtx.plan21Spw = 7;
+  planTouched = true;
+}
+async function ygApplyForStudent(uid) {
+  await libEnsure();
+  try { await chalxLoad(); } catch {}
+  const inp = await plan21FetchInputs(uid);
+  let mins = 15, marked = null;
+  try {
+    const snap = await getDocs(query(collection(db, 'nutrition_progress'), where('ownerUid', '==', uid), where('kind', '==', 'planProposal')));
+    snap.forEach(d => { const v = d.data(); if (v && v.type === 'ygStart' && v.status === 'pending') { if (YG_MINS.includes(v.mins)) mins = v.mins; if (v.marked && Array.isArray(v.marked.blocked) && v.marked.blocked.length) marked = v.marked; } });
+  } catch {}
+  let built = ygBuild(inp, { mins });
+  if (marked) { try { built = mkdAdjust(built, new Set(marked.blocked), YG_ALL_DAYS.slice()); } catch {} }
+  await ygDumpToEditor(uid, built);
+}
+
+/* ════════════════════════════════════════════════════════════
    AUTH-662 · LA REALINEACIÓN DE LOS PLANES DE RETO YA CREADOS
    (D4 de Ronald, 2026-12-04): los planes de Glúteo Fuerte,
    Glúteo en Casa, Lumbar 14 y Flexibilidad creados con la
@@ -67534,7 +67968,8 @@ const CPROG_DEFS = {
   gluteoCasa: { titleKey: 'gh.planTitle', whoKey: 'gh.intro', progKey: 'gh.noteProg', chalKey: 'gh', genKind: 'gluteoCasa' },
   lumbar14: { titleKey: 'lb.planTitle', whoKey: 'lb.intro', progKey: 'lb.noteProg', chalKey: 'lb', genKind: 'lumbar14' },
   pelota: { titleKey: 'pb.planTitle', whoKey: 'pb.intro', progKey: 'pb.noteProg', chalKey: 'pb', genKind: 'pelota' },
-  flexibilidad: { titleKey: 'fx.planTitle', whoKey: 'fx.intro', progKey: 'fx.noteProg', chalKey: 'fx', genKind: 'flexibilidad' }
+  flexibilidad: { titleKey: 'fx.planTitle', whoKey: 'fx.intro', progKey: 'fx.noteProg', chalKey: 'fx', genKind: 'flexibilidad' },
+  yoga: { titleKey: 'yg.planTitle', whoKey: 'yg.intro', progKey: 'yg.noteProg', chalKey: 'yg', genKind: 'yoga' }
 };
 function cprogBtnHTML(kind) {
   return `<div class="chal-actions"><button type="button" class="btn-ghost" data-chal-act="cp-${kind}">${esc(t('r10.viewProgram'))}</button></div>`;
@@ -67670,6 +68105,7 @@ async function cprogOpen(kind) {
       else if (kind === 'lumbar14') built = lbBuild(inp, { mins: 15 });
       else if (kind === 'pelota') built = pbBuild(inp, { mins: 15 });
       else if (kind === 'flexibilidad') built = fxBuild(inp, { mins: 15 });
+      else if (kind === 'yoga') built = ygBuild(inp, { mins: 15 });
     }
     if (!CPROG) return;
     if (built) { built.generic = true; CPROG.built = built; }
@@ -67777,6 +68213,9 @@ function retoCoverMaybeShow() {
      el resto sigue al carrusel E724 de siempre. El alias se
      resuelve como en prog22, SIN consumir el enlace guardado. */
   if (lk.id === 'gluteo') { cpubOpen('gluteo', { de: lk.de || '' }); if (lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && CPUB && CPUB.cfg.id === 'gluteo' && !CPUB.de) { CPUB.de = uid; loadTrainerDirectory().then(() => { if (CPUB) cpubPaint(); }).catch(() => {}); } }); } catch {} } return; }
+  /* PAQUETE 774: Yoga desde Cero tiene su portada pública
+     (pintor genérico cpub), como Glúteo Fuerte en la 759. */
+  if (lk.id === 'yoga') { cpubOpen('yoga', { de: lk.de || '' }); if (lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && CPUB && CPUB.cfg.id === 'yoga' && !CPUB.de) { CPUB.de = uid; loadTrainerDirectory().then(() => { if (CPUB) cpubPaint(); }).catch(() => {}); } }); } catch {} } return; }
   /* PAQUETE 762: el Reto Lumbar 14 tiene su portada pública
      en el MISMO pintor genérico cpub: SOLO este reto se
      desvía aquí; el resto sigue al carrusel E724 de siempre.
@@ -67818,6 +68257,9 @@ async function retoLinkApply() {
      genérico de E684: si ya participa, la portada nace en
      modo real con «Ver mi plan». */
   if (lk.id === 'gluteo') { cpubOpen('gluteo', { de: lk.de || '' }); return; }
+  /* PAQUETE 774: con sesión, el enlace de Yoga desde Cero
+     abre su portada pública, como el de Glúteo Fuerte. */
+  if (lk.id === 'yoga') { cpubOpen('yoga', { de: lk.de || '' }); return; }
   /* PAQUETE 762: con sesión, el enlace del Reto Lumbar 14
      abre su portada pública del pintor genérico (si ya
      participa, nace en modo real con «Ver mi plan»). */
@@ -70249,7 +70691,8 @@ const E684_RETOS = {
   'gluteoCasa':  { chalKey: 'gluteoCasa',   days: 28, minDays: 4, mins: 30 },
   'lumbar14':    { chalKey: 'lumbar14',     days: 14, minDays: 7, mins: 10, daily: true },
   'flexibilidad': { chalKey: 'flexibilidad', days: 21, minDays: 7, mins: 10, daily: true },
-  'pelota':      { chalKey: 'pelota',       days: 14, minDays: 3, mins: 10 }
+  'pelota':      { chalKey: 'pelota',       days: 14, minDays: 3, mins: 10 },
+  'yoga':        { chalKey: 'yoga',         days: 21, minDays: 7, mins: 10, daily: true }
 };
 function e684RetoOf(id) { return E684_RETOS[id] || null; }
 function e684TogglePurpose3(list, key) {
@@ -94854,6 +95297,7 @@ const CHAL = {
   gh: null,            // AUTH-638: estado de Glúteo en Casa en Retos (ghStateOf)
   lb: null,            // AUTH-643: estado del Reto Lumbar 14 en Retos (lbStateOf)
   fx: null,            // AUTH-644: estado del Reto Flexibilidad en Retos (fxStateOf)
+  yg: null,            // PAQUETE 774: estado de Yoga desde Cero en Retos (ygStateOf)
   pb: null,            // PAQUETE 776: estado de Pelota desde Cero en Retos (pbStateOf)
   featured: undefined, // AUTH-518: ajuste del destacado (challenges_featured/current); undefined = aún no leído, null = sin ajuste (cae al Plan 21)
   userNames: {},       // AUTH-518: uid -> nombre visible (para «Asignado por»)
@@ -95107,6 +95551,8 @@ async function chalLoad(force) {
     try { CHAL.lb = await lbStateOf(me); } catch { CHAL.lb = { state: 'none', plan: null }; }
     try { await fxAccessLoad(); } catch {}
     try { CHAL.fx = await fxStateOf(me); } catch { CHAL.fx = { state: 'none', plan: null }; }
+    try { await ygAccessLoad(); } catch {}
+    try { CHAL.yg = await ygStateOf(me); } catch { CHAL.yg = { state: 'none', plan: null }; }
     try { await pbAccessLoad(); } catch {}
     try { CHAL.pb = await pbStateOf(me); } catch { CHAL.pb = { state: 'none', plan: null }; }
     /* AUTH-586 (puntos 1 y 7): la inscripción de SOLO
@@ -95481,6 +95927,7 @@ function achChallengesList() {
     { kind: 'lumbar14', genKind: 'lumbar14', titleKey: 'lb.name' },
     { kind: 'pelota', genKind: 'pelota', titleKey: 'pb.name' },
     { kind: 'flexibilidad', genKind: 'flexibilidad', titleKey: 'fx.name' },
+    { kind: 'yoga', genKind: 'yoga', titleKey: 'yg.name' },
     { kind: 'prog22', genKind: 'prog22', titleKey: 'prog22.name' }
   ];
 }
@@ -95595,6 +96042,7 @@ function achOwnPlan(cfg) {
     if (cfg.kind === 'lumbar14') return (CHAL.lb && CHAL.lb.plan) || null;
     if (cfg.kind === 'pelota') return (CHAL.pb && CHAL.pb.plan) || null;
     if (cfg.kind === 'flexibilidad') return (CHAL.fx && CHAL.fx.plan) || null;
+    if (cfg.kind === 'yoga') return (CHAL.yg && CHAL.yg.plan) || null;
     if (cfg.kind === 'prog22') return (CHAL.p22 && CHAL.p22.plan) || null;
   } catch {}
   return null;
@@ -95691,6 +96139,7 @@ function achStuVigentesList() {
     { kind: 'lumbar14', id: LB_TPL_ID, titleKey: 'lb.name', descKey: 'lb.subtitle', tagKey: 'lb.tagline' },
     { kind: 'pelota', id: PB_TPL_ID, titleKey: 'pb.name', descKey: 'pb.subtitle', tagKey: 'pb.tagline' },
     { kind: 'flexibilidad', id: FX_TPL_ID, titleKey: 'fx.name', descKey: 'fx.subtitle', tagKey: 'fx.tagline' },
+    { kind: 'yoga', id: YG_TPL_ID, titleKey: 'yg.name', descKey: 'yg.subtitle', tagKey: 'yg.tagline' },
     { kind: 'prog22', id: PROG22_TPL_ID, titleKey: 'prog22.name', descKey: 'prog22.subtitle', tagKey: 'prog22.tagline' }
   ];
 }
@@ -96578,7 +97027,7 @@ async function chalP21DonePaint() {
    informe; su estructura editable queda para un paquete
    posterior). La imagen se cambia por ruta entre archivos
    ya servidos en assets/ (hueco 8.3). ════════════════ */
-const CHALX_KEYS = ['plan21', 'prog22', 'gluteo', 'gluteoCasa', 'lumbar14', 'flexibilidad', 'pelota'];
+const CHALX_KEYS = ['plan21', 'prog22', 'gluteo', 'gluteoCasa', 'lumbar14', 'flexibilidad', 'pelota', 'yoga'];
 const CHALX_META = {
   plan21:       { nameKey: 'plan21.title', descKey: 'plan21.catalogLine', img: 'assets/reto-plan21.webp' },
   prog22:       { nameKey: 'prog22.name',  descKey: 'prog22.subtitle',    img: 'assets/reto-prog22.webp' },
@@ -96586,7 +97035,8 @@ const CHALX_META = {
   gluteoCasa:   { nameKey: 'gh.name',      descKey: 'gh.intro',           img: 'assets/reto-gluteocasa.webp' },
   lumbar14:     { nameKey: 'lb.name',      descKey: 'lb.intro',           img: 'assets/reto-lumbar14.webp' },
   flexibilidad: { nameKey: 'fx.name',      descKey: 'fx.intro',           img: 'assets/reto-flexibilidad.webp' },
-  pelota:       { nameKey: 'pb.name',      descKey: 'pb.intro',           img: 'assets/reto-pelota.webp' }
+  pelota:       { nameKey: 'pb.name',      descKey: 'pb.intro',           img: 'assets/reto-pelota.webp' },
+  yoga:         { nameKey: 'yg.name',      descKey: 'yg.intro',           img: 'assets/reto-yoga.webp' }
 };
 let CHALX_CFG = undefined;   /* undefined = sin leer · null = sin documento · objeto = datos del documento */
 let CHALX_ACCESS = {};       /* copia leída de app_settings/challenges_access (las seis claves) */
@@ -96636,6 +97086,7 @@ async function chalxSetAccess(key, mode) {
     try { if (key === 'lumbar14' && typeof LB_ACCESS !== 'undefined') LB_ACCESS = { ...(LB_ACCESS || {}), lumbar14: { mode: m } }; } catch {}
     try { if (key === 'pelota' && typeof PB_ACCESS !== 'undefined') PB_ACCESS = { ...(PB_ACCESS || {}), pelota: { mode: m } }; } catch {}
     try { if (key === 'flexibilidad' && typeof FX_ACCESS !== 'undefined') FX_ACCESS = { ...(FX_ACCESS || {}), flexibilidad: { mode: m } }; } catch {}
+    try { if (key === 'yoga' && typeof YG_ACCESS !== 'undefined') YG_ACCESS = { ...(YG_ACCESS || {}), yoga: { mode: m } }; } catch {}
     return true;
   } catch { return false; }
 }
@@ -96658,7 +97109,7 @@ function chalxChipOf(key) {
       if (st.state === 'proposed' || st.state === 'review' || st.state === 'hold') return t('chal.statePending');
       return t('prog22.ghostChip');
     }
-    const slot = key === 'gluteo' ? 'gf' : key === 'gluteoCasa' ? 'gh' : key === 'lumbar14' ? 'lb' : key === 'pelota' ? 'pb' : 'fx';
+    const slot = key === 'gluteo' ? 'gf' : key === 'gluteoCasa' ? 'gh' : key === 'lumbar14' ? 'lb' : key === 'pelota' ? 'pb' : key === 'yoga' ? 'yg' : 'fx';
     const st = (typeof CHAL !== 'undefined' && CHAL[slot]) || { state: 'none' };
     if (st.state === 'active' && st.plan) {
       const dayIx = Math.round((Date.parse(todayISO() + 'T12:00:00') - Date.parse(String(st.plan.startsAt) + 'T12:00:00')) / 86400000);
@@ -96666,13 +97117,13 @@ function chalxChipOf(key) {
       if (slot === 'lb') return t('lb.stateActive', { n: Math.max(1, Math.min(14, Math.max(dayIx, 0) + 1)) });
       if (slot === 'pb') return t('pb.stateActive', { n: Math.max(1, Math.min(14, Math.max(dayIx, 0) + 1)) });
       const dn = Math.max(1, Math.min(21, Math.max(dayIx, 0) + 1));
-      return t('fx.stateActive', { n: dn, w: Math.floor((dn - 1) / 7) + 1 });
+      return t(slot === 'yg' ? 'yg.stateActive' : 'fx.stateActive', { n: dn, w: Math.floor((dn - 1) / 7) + 1 });
     }
     if (st.state === 'done') return t(slot + '.stateDone');
     if (st.state === 'proposed') return t(slot + '.stateProposed');
     if (st.state === 'review') return t(slot + '.stateReview');
     if (st.state === 'hold') return t(slot + '.stateHold');
-    const mode = slot === 'gf' ? gfAccessMode() : slot === 'gh' ? ghAccessMode() : slot === 'lb' ? lbAccessMode() : fxAccessMode();
+    const mode = slot === 'gf' ? gfAccessMode() : slot === 'gh' ? ghAccessMode() : slot === 'lb' ? lbAccessMode() : slot === 'yg' ? ygAccessMode() : fxAccessMode();
     return t(slot + (mode === 'paid' ? '.accessPaid' : '.accessFree'));
   } catch { return ''; }
 }
@@ -96845,6 +97296,10 @@ function chalxSeedTpl(key) {
     const fxE = s => ({ exerciseId: s.id, variantIndex: (s.vi != null ? s.vi : null), kind: s.kind, sets: s.sets, vals: [...s.vals] });
     return { hip: FX_HIP.map(fxE), zones: { back: FX_ZONES[0].map(fxE), hamstrings: FX_ZONES[1].map(fxE), shoulders: FX_ZONES[2].map(fxE) } };
   }
+  if (key === 'yoga') {
+    const ygE = s => ({ exerciseId: s.id, variantIndex: (s.vi != null ? s.vi : null), kind: s.kind, sets: s.sets, vals: [...s.vals] });
+    return { sessions: YG_SESSIONS.map(list => list.map(ygE)) };
+  }
   return null;
 }
 function chalxEntryOk(e) {
@@ -96891,6 +97346,15 @@ function chalxTplProblems(key, tpl) {
     if (!Array.isArray(tpl.minutesRule) || !tpl.minutesRule.length) bad.push('minutesRule');
     else tpl.minutesRule.forEach((r, i) => {
       if (!r || !chalxNumOk(r.mins, 1, 600) || !chalxNumOk(r.rounds, 1, 10) || !chalxNumOk(r.holdSec, 1, 3600)) bad.push('minutesRule.' + i);
+    });
+  } else if (key === 'yoga') {
+    if (!Array.isArray(tpl.sessions) || tpl.sessions.length !== 21) bad.push('sessions');
+    (Array.isArray(tpl.sessions) ? tpl.sessions : []).forEach((list, li) => {
+      if (!Array.isArray(list) || !list.length) { bad.push('sessions.' + li); return; }
+      list.forEach((e, i) => {
+        if (!chalxEntryOk(e)) { bad.push('sessions.' + li + '.' + i); return; }
+        if (!(e.kind === 'reps' || e.kind === 'time') || !chalxNumOk(e.sets, 1, 20) || !Array.isArray(e.vals) || e.vals.length !== 3 || !e.vals.every(v => chalxNumOk(v, 1, 1000))) bad.push('sessions.' + li + '.' + i);
+      });
     });
   } else if (key === 'pelota') {
     listOk(tpl.w1a, 'w1a'); listOk(tpl.w1b, 'w1b');
@@ -97009,6 +97473,7 @@ function chalxProgSeed(key) {
     else if (key === 'lumbar14') built = lbBuild(inp, { mins: 15 });
     else if (key === 'pelota') built = pbBuild(inp, { mins: 15 });
     else if (key === 'flexibilidad') built = fxBuild(inp, { mins: 15 });
+    else if (key === 'yoga') built = ygBuild(inp, { mins: 15 });
   } catch { built = null; }
   if (!built || !Array.isArray(built.days)) return [];
   return built.days.filter(d => d && d.freeDay !== true && Array.isArray(d.exercises) && d.exercises.length)
@@ -97490,6 +97955,8 @@ function chalxStructHTML() {
     h += chalxListHTML('zones.back', t('fx.sessBack'), true);
     h += chalxListHTML('zones.hamstrings', t('fx.sessHam'), true);
     h += chalxListHTML('zones.shoulders', t('fx.sessSh'), true);
+  } else if (key === 'yoga') {
+    YG_FOCUS_KEYS.forEach((fk, i) => { h += chalxListHTML('sessions.' + i, t(fk), true); });
   }
   return h;
 }
@@ -97531,7 +97998,7 @@ function chalxStructWire(root) {
       const list = chalxListOf(CHALX_ED.draft.template, parts[0]);
       if (list) {
         const ent = { exerciseId: parts[1], variantIndex: parts[2] === '' ? null : Number(parts[2]) };
-        if (parts[0] === 'hip' || parts[0].indexOf('zones.') === 0) { ent.kind = 'reps'; ent.sets = 3; ent.vals = [12, 15, 18]; }
+        if (parts[0] === 'hip' || parts[0].indexOf('zones.') === 0 || parts[0].indexOf('sessions.') === 0) { ent.kind = 'reps'; ent.sets = 3; ent.vals = [12, 15, 18]; }
         if (CHALX_ED.key === 'gluteo') ent.role = parts[0] === 'heavy' ? 'heavy' : 'pump';
         list.push(ent);
       }
@@ -97649,7 +98116,7 @@ function chalRenderPaint() {
      no se pinta como caja suelta debajo: va INTEGRADO dentro
      de la tarjeta del reto (chalP21CardDecorate), solo para
      admin/entrenador, como antes. */
-  body.innerHTML = chalxDoor('plan21', chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '')) + chalxDoor('prog22', prog22DoorHTML()) + chalxDoor('gluteo', gfDoorHTML()) + chalxDoor('gluteoCasa', ghDoorHTML()) + chalxDoor('lumbar14', lbDoorHTML()) + chalxDoor('flexibilidad', fxDoorHTML()) + chalxDoor('pelota', pbDoorHTML());
+  body.innerHTML = chalxDoor('plan21', chalActiveHTML(chalCanManage() ? retoShareCardHTML('plan-21') : '')) + chalxDoor('prog22', prog22DoorHTML()) + chalxDoor('gluteo', gfDoorHTML()) + chalxDoor('gluteoCasa', ghDoorHTML()) + chalxDoor('lumbar14', lbDoorHTML()) + chalxDoor('flexibilidad', fxDoorHTML()) + chalxDoor('pelota', pbDoorHTML()) + chalxDoor('yoga', ygDoorHTML());
   try { achWireFolds(body); } catch {}
   try { achCelebRunOwn(); } catch {}
   const st = CHAL.p21;
@@ -97782,6 +98249,7 @@ function chalActDispatch(el) {
   else if (act === 'lbopen') { lbOpen(); }
   else if (act === 'pbopen') { pbOpen(); }
   else if (act === 'fxopen') { fxOpen(); }
+  else if (act === 'ygopen') { ygOpen(); }
   /* AUTH-663 (punto a): «Ver programa completo» de los demás
      retos — el mismo visor de solo lectura para los cinco. */
   else if (act === 'cp-prog22') { cprogOpen('prog22'); }
@@ -97789,7 +98257,9 @@ function chalActDispatch(el) {
   else if (act === 'cp-gluteoCasa') { cprogOpen('gluteoCasa'); }
   else if (act === 'cp-lumbar14') { cprogOpen('lumbar14'); }
   else if (act === 'cp-flexibilidad') { cprogOpen('flexibilidad'); }
+  else if (act === 'cp-yoga') { cprogOpen('yoga'); }
   else if (act === 'fxview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
+  else if (act === 'ygview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'lbview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'pbview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'ghview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
@@ -97801,6 +98271,9 @@ function chalActDispatch(el) {
   /* PAQUETE 759: «Ver la portada» de la tarjeta de Glúteo
      Fuerte abre su portada pública del pintor genérico. */
   else if (act === 'gfpub') { cpubOpen('gluteo', {}); }
+  /* PAQUETE 774: «Ver la portada» de la tarjeta de Yoga
+     desde Cero abre su portada pública del pintor genérico. */
+  else if (act === 'ygpub') { cpubOpen('yoga', {}); }
   /* PAQUETE 762: «Ver la portada» de la tarjeta del Reto
      Lumbar 14 abre su portada pública del pintor genérico. */
   else if (act === 'lbpub') { cpubOpen('lumbar14', {}); }
