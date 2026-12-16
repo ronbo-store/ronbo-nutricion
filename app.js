@@ -4049,6 +4049,54 @@ function admPermsDoor() {
     if (permsOpen) { const panel = $('perms-panel'); if (panel) { try { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {} } }
   });
 }
+/* ═══ 775 «PERSONAS · OPCIÓN A» — EL CENTRO DE LAS PERSONAS ═══
+   La pastilla «Personas» abre #tab-people: tres puertas (Alumnos ·
+   Entrenadores · Coach de alimentación) que abren las vistas de
+   siempre por la puerta de siempre (navGuarded → switchTab), con
+   las reglas de visibilidad que tenían las pastillas retiradas.
+   Las pantallas del campo enseñan su «‹ Volver» SOLO cuando se
+   entró desde el centro (PEOPLE_AREA): quien llega por otra vía
+   (la zona de Administración, un aviso, el historial) no ve una
+   barra que no le corresponde. La fila AUTH-300 se retiró de las
+   tres vistas y de Administración: admPeopleNavHTML/admPeopleSync
+   quedan en el código sin huecos que pintar (inertes), como
+   quedaron otros mecanismos retirados antes que ellos. */
+let PEOPLE_AREA = false;    // la vista abierta se entró desde el centro
+let PEOPLE_PREV = 'track';  // a dónde vuelve el «‹ Volver» del centro
+let PEOPLE_COACH_SHOW = true; // espejo del `show` de renderNutriMyBox; nace como la regla inicial de la pastilla retirada y la función lo refina
+function peopleDoorTarget(door) {
+  if (door === 'students') return 'students';
+  if (door === 'trainers') return ROLE === 'administrador' ? 'trainers' : 'trainer';
+  if (door === 'coach') return ROLE === 'administrador' ? 'coaches' : 'coach';
+  return null;
+}
+function peopleHubSync() {
+  document.querySelectorAll('[data-people-door]').forEach(b => {
+    const d = b.dataset.peopleDoor; let show = false;
+    if (d === 'students') show = ROLE === 'administrador' || ROLE === 'entrenador';
+    else if (d === 'trainers') show = ROLE === 'administrador' || ROLE === 'usuario' || IS_OWNER;
+    else if (d === 'coach') show = ROLE === 'administrador' || ((ROLE === 'usuario' || IS_OWNER) && PEOPLE_COACH_SHOW);
+    b.style.display = show ? '' : 'none';
+  });
+}
+function peopleBackSync(name) {
+  const on = PEOPLE_AREA && ['students', 'clients', 'trainers', 'coaches', 'trainer', 'coach'].includes(name);
+  document.querySelectorAll('.people-backbar').forEach(el => { el.style.display = 'none'; });
+  if (!on) return;
+  const bar = document.querySelector('#tab-' + name + ' .people-backbar');
+  if (bar) bar.style.display = '';
+}
+document.addEventListener('click', e => {
+  const back = e.target && e.target.closest ? e.target.closest('[data-people-back]') : null;
+  if (back) { navGuarded(() => switchTab('people')); return; }
+  const door = e.target && e.target.closest ? e.target.closest('[data-people-door]') : null;
+  if (!door) return;
+  const target = peopleDoorTarget(door.dataset.peopleDoor);
+  if (!target) return;
+  navGuarded(() => { PEOPLE_AREA = true; switchTab(target); });
+});
+{ const pb = document.getElementById('people-back'); if (pb) pb.onclick = () => navGuarded(() => switchTab(PEOPLE_PREV || 'track')); }
+
 function admuseSkeleton() {
   const secHTML = s => `<div class="admsec" data-admsec="${s.id}"><button type="button" class="admsec-head" data-admsec-btn="${s.id}" aria-expanded="${ADM_SEC_OPEN[s.id] ? 'true' : 'false'}"><span>${esc(t(s.titleKey))}</span><span class="admsec-chev" aria-hidden="true">${ADM_SEC_OPEN[s.id] ? '▾' : '▸'}</span></button><div class="admsec-body" data-admsec-body="${s.id}"${ADM_SEC_OPEN[s.id] ? '' : ' style="display:none"'}></div></div>`;
   const tech = ADMIN_SECTIONS.filter(s => s.sub === 'tech').map(secHTML).join('');
@@ -4070,7 +4118,8 @@ function admuseSkeleton() {
   /* AUTH-2026-11-08-311 (orden de Ronald): el subrenglón ya NO
      lleva el título «Personas» — la fila va directamente bajo la
      cabecera de la zona, como primer bloque. */
-  const people = admPeopleNavHTML();
+  /* 775: la fila de personas ya no se pinta en la zona — vive en
+     el centro «Personas»; aquí queda solo su puerta de Permisos. */
   /* «Errores de la IA» (AUTH-590): una línea MÁS del índice de la
      zona, con la misma cara que las cabeceras de sección (.admsec
      + .admsec-head) pero SIN cuerpo desplegable: es una PUERTA —
@@ -4086,7 +4135,7 @@ function admuseSkeleton() {
      de [data-met-open] junto a metSheetOpen. */
   const metLine = `<div class="admsec"><button type="button" class="admsec-head" data-met-open><span>${esc(t('met.title'))}</span><span class="admsec-chev" aria-hidden="true">›</span></button></div>`;
   return `<div class="panel admuse-zone"><h3 class="history-title">${esc(t('admuse.title'))}</h3><p class="progress-hint">${esc(t('admuse.sub'))}</p>`
-    + `<div class="admuse-subspace">${people}</div>`
+    + `<div class="admsec"><button type="button" class="admsec-head" data-admperms><span>🔒 ${esc(t('perms.title'))}</span><span class="admsec-chev" aria-hidden="true">›</span></button></div>`
     + `<div class="admuse-subspace"><h4 class="admuse-subhead">${esc(t('admuse.subTech'))}</h4>${tech}</div>`
     + `<div class="admuse-subspace"><h4 class="admuse-subhead">${esc(t('admuse.subSystem'))}</h4>${sys}${aierrLine}${metLine}</div></div>`;
 }
@@ -7704,8 +7753,9 @@ function applyRoleTabs() {
   /* «Mis clientes» ya no es pastilla (AUTH-2026-11-08-299): su
      puerta vive en Administración → Personas (renderAdminZone,
      tras la puerta de siempre del administrador). */
-  const accTabBtn = document.querySelector('.main-tab[data-tab="access"]');
-  if (accTabBtn) accTabBtn.style.display = ROLE === 'administrador' ? '' : 'none';
+  /* 775 «PERSONAS · OPCIÓN A»: la pastilla «Accesos» ya no existe
+     (su sección vive en Personas · Alumnos, tras la puerta del
+     propietario de loadAdmin) — aquí ya no hay regla que aplicar. */
   /* Vistas dedicadas (corrección reprueba, 2026-10-24): Biblioteca
      la tienen el administrador Y el entrenador (Biblioteca
      comunitaria, decisión de Ronald 2026-10-24 20:57: el botón de
@@ -7746,34 +7796,23 @@ function applyRoleTabs() {
      Ronald 2026-10-28). */
   const commsTabBtn = document.querySelector('.main-tab[data-tab="comms"]');
   if (commsTabBtn) commsTabBtn.style.display = ROLE === 'administrador' ? '' : 'none';
-  /* «Mis alumnos» (AUTH-2026-10-30-105): la pastilla propia del
-     entrenador — la ven el administrador y el entrenador (quien
-     tenga alumnos asignados); el alumno ni la ve. */
-  const stuTabBtn = document.querySelector('.main-tab[data-tab="students"]');
-  if (stuTabBtn) stuTabBtn.style.display = (ROLE === 'administrador' || ROLE === 'entrenador') ? '' : 'none';
-  /* «Coaches de alimentación» (decisión de Ronald, correo Memphis
-     2026-11-03 22:16 CST): la administración del módulo vive en su
-     vista propia (#tab-coaches). Ya no es pastilla
-     (AUTH-2026-11-08-299): su puerta vive en Administración →
-     Personas, solo del administrador, como la pastilla de antes;
-     switchTab('coaches') conserva su propia puerta de rol. */
-  /* «Mi coach de alimentación» (misma decisión): la pastilla del
-     alumno, junto a «Administración» en su barra — también para
-     el alumno SIN entrenador. Regla INICIAL de la sesión: la ven
-     el rol usuario y el dueño; renderNutriMyBox la sincroniza
-     después con su mismo `show` (visible exactamente cuando la
-     caja tiene algo que pintar). */
-  const coachTabBtn = document.querySelector('.main-tab[data-tab="coach"]');
-  if (coachTabBtn) coachTabBtn.style.display = (ROLE === 'usuario' || IS_OWNER) ? '' : 'none';
-  /* «Mi entrenador» (orden de Ronald, chat RONBO.NUTRI 2026-11-04
-     07:27 CST; espejo de la pastilla del coach de AUTH-220): la
-     pastilla del alumno, entre «Administración» y «Mi coach de
-     alimentación» en su barra. La ven el rol usuario y el dueño:
-     la faceta de alumno del dueño vive en su misma cuenta (modelo
-     unificado) y su entrenador asignado es real; el entrenador y
-     los demás roles, no. */
-  const trainerTabBtn = document.querySelector('.main-tab[data-tab="trainer"]');
-  if (trainerTabBtn) trainerTabBtn.style.display = (ROLE === 'usuario' || IS_OWNER) ? '' : 'none';
+  /* «Personas» (775, decisión de Ronald 2026-12-16): la pastilla
+     ocupa el sitio de «Mis alumnos» y es de TODOS los roles —
+     escrita en claro, como las demás «para todos». Dentro, cada
+     puerta decide su visibilidad con las reglas de siempre
+     (peopleHubSync): Alumnos, del administrador y el entrenador
+     (la regla de la pastilla retirada); Entrenadores, del
+     administrador a su gestión y del alumno/dueño a «Mi
+     entrenador»; Coach, del administrador a su gestión y del
+     alumno/dueño cuando su relación lo enseña. */
+  const peopleTabBtn = document.querySelector('.main-tab[data-tab="people"]');
+  if (peopleTabBtn) peopleTabBtn.style.display = '';
+  /* «Mi entrenador» y «Mi coach de alimentación» (775): sus
+     pastillas sueltas salen de la barra — viven como puertas del
+     centro «Personas» (peopleHubSync), con las reglas de
+     visibilidad que aquí tenían: el rol usuario y el dueño.
+     renderNutriMyBox sigue sincronizando la del coach con su
+     mismo `show`, ahora sobre la puerta (PEOPLE_COACH_SHOW). */
   /* «Retos» (decisión de Ronald, chat RONBO.NUTRI 2026-11-04
      18:38/18:48 CST): la pastilla de arriba es de TODOS los
      usuarios, al final de la fila (tras «Mi coach de
@@ -8288,6 +8327,8 @@ function adminUsersWarm() {
   ADMIN_USERS_WARMED = true;
   loadAdmin().catch(() => { ADMIN_USERS_WARMED = false; });
 }
+/* 775: pinta la sección de cuentas y accesos (hoy al final de
+   Personas · Alumnos) y la de Entrenadores — solo propietario. */
 async function loadAdmin() {
   const sec = $('admin-section');
   const tsec = $('trainers-section');
@@ -80361,12 +80402,12 @@ async function repeatProposalSend(type, extra) {
 /* ================= PESTAÑAS PRINCIPALES ================= */
 function switchTab(name) {
   /* L-5 (AUTH-554): con la cuenta aún sin confirmar (entrada
-     provisional), las superficies sensibles — Administración,
-     Comunicaciones y Accesos — NO se abren: se avisa con el texto
+     provisional), las superficies sensibles — Administración y
+     Comunicaciones — NO se abren: se avisa con el texto
      de la puerta y no se cambia de vista. Al confirmarse la
      cuenta, la guarda deja de aplicar sola (el estado ya no es
      provisional). */
-  if (GATE.state === 'provisional' && (name === 'admin' || name === 'comms' || name === 'access')) {
+  if (GATE.state === 'provisional' && (name === 'admin' || name === 'comms')) {
     try { toast(t('gate.provBlock'), true); } catch {}
     return;
   }
@@ -80380,6 +80421,7 @@ function switchTab(name) {
      modo ficha (la sección nunca queda secuestrada en superficie
      única al volver a ella por la vía normal). */
   if (name !== 'clients' && typeof fichaClearMode === 'function') fichaClearMode();
+  if (name === 'people' && NAV_TAB !== 'people') PEOPLE_PREV = NAV_TAB;
   NAV_TAB = name;
   try { ucMaybeReport(); } catch {}
   if (name !== 'track' && NAV_PAGE) navClosePagesForce();
@@ -80389,7 +80431,15 @@ function switchTab(name) {
      pinta la fila en las tres vistas del campo y marca el área
      actual en todas sus copias. */
   try { admPeopleSync(name); } catch {}
-  if (IS_OWNER && (name === 'access' || name === 'trainers')) loadAdmin();
+  /* 775: la sección de accesos vive ahora al final de Alumnos —
+     loadAdmin la pinta al abrir ESA vista (y la de Entrenadores,
+     como siempre), solo para el propietario. */
+  if (IS_OWNER && (name === 'students' || name === 'trainers')) loadAdmin();
+  /* 775: al abrir el centro «Personas» sus puertas se sincronizan
+     con el rol; y la barra «‹ Volver» de cada pantalla del campo
+     solo se enseña cuando se entró desde el centro. */
+  if (name === 'people') { try { peopleHubSync(); } catch {} }
+  try { peopleBackSync(name); } catch {}
   if (ROLE !== 'usuario' && name === 'clients') loadClients();
   if ((ROLE === 'administrador' || ROLE === 'entrenador') && name === 'students') loadStudents();
   if ((ROLE === 'administrador' || ROLE === 'entrenador' || isAutonomousUser()) && name === 'library') renderLibrary();
@@ -80446,6 +80496,7 @@ function switchTab(name) {
   try { navRender(); } catch {}
 }
 document.querySelectorAll('.main-tab').forEach(b => b.addEventListener('click', () => {
+  PEOPLE_AREA = false; /* 775: la pastilla manda — esta pantalla ya no viene del centro «Personas» */
   /* D3: solo abandonar «Mi registro» pasa por la guarda; volver a
      él nunca abandona la superficie del borrador. */
   if (b.dataset.tab !== 'track') navGuarded(() => switchTab(b.dataset.tab));
@@ -93502,18 +93553,20 @@ async function renderNutriMyBox() {
      cierra su hoja antes de reconstruir la caja. */
   nutriBoxReset();
   const me = auth.currentUser && auth.currentUser.uid;
-  /* Pastilla «Mi coach de alimentación» (decisión de Ronald,
-     correo Memphis 2026-11-03 22:16 CST): la caja vive en su
-     panel propio #tab-coach y su pastilla se sincroniza con el
+  /* «Mi coach de alimentación» (decisión de Ronald, correo
+     Memphis 2026-11-03 22:16 CST): la caja vive en su panel
+     propio #tab-coach y su visibilidad se sincroniza con el
      mismo `show` de la caja — visible exactamente cuando la
      caja tiene algo que pintar (el alumno siempre, aunque aún
      no tenga coach; el dueño siempre; y cualquier rol con
      relación, seguimiento o plan de coach). Sin sesión, la
      pastilla se oculta. */
-  const nutriCoachTabBtn = document.querySelector('.main-tab[data-tab="coach"]');
-  if (!me) { box.innerHTML = ''; if (nutriCoachTabBtn) nutriCoachTabBtn.style.display = 'none'; return }
+  /* 775: la pastilla «Mi coach de alimentación» ya no existe; su
+     `show` de siempre alimenta la puerta Coach del centro
+     «Personas» (PEOPLE_COACH_SHOW), con la misma regla. */
+  if (!me) { box.innerHTML = ''; PEOPLE_COACH_SHOW = false; try { peopleHubSync(); } catch {} return; }
   const show = (typeof ROLE !== 'undefined' && ROLE === 'usuario') || NUTRI.myRel || NUTRI.myFollow || NUTRI.myPlan || (typeof IS_OWNER !== 'undefined' && IS_OWNER);
-  if (nutriCoachTabBtn) nutriCoachTabBtn.style.display = show ? '' : 'none';
+  PEOPLE_COACH_SHOW = !!show; try { peopleHubSync(); } catch {}
   if (!show) { box.innerHTML = ''; return; }
   const rel = NUTRI.myRel, fol = NUTRI.myFollow, plan = NUTRI.myPlan;
   /* AUTH-570: `h` acumula el contenido del BLOQUE (#nutri-my-

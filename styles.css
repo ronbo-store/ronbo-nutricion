@@ -10413,3 +10413,21 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
 .tc-exrow { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eef1f3; font-size: 15px; }
 .tc-exrow:last-child { border-bottom: 0; }
 .tc-share { width: 100%; min-height: 56px; padding: 14px; border: 0; border-radius: 14px; background: #0a7a5f; color: #fff; font: inherit; font-size: 17px; font-weight: 800; cursor: pointer; }
+/* ═══ 775 «PERSONAS · OPCIÓN A»: el centro y sus puertas ═══
+   Las tarjetas del centro calcan la maqueta aprobada: tarjeta
+   pálida, círculo verde azulado con el glifo en blanco, título
+   grande, subtítulo gris y chevrones del color de la casa. La
+   pastilla «‹ Volver» es la de las maquetas (pasos 2–5): pálida,
+   redonda, con el texto en el verde de la casa. */
+.people-title { margin: 10px 0 2px; font-size: 27px; color: #10201f; }
+.people-sub { margin-top: 0; font-size: 15.5px; }
+.people-doors { display: flex; flex-direction: column; gap: 12px; margin: 16px 0 8px; }
+.people-door { display: flex; align-items: center; gap: 14px; width: 100%; box-sizing: border-box; min-height: 86px; background: #e9f2ed; border: 1px solid #d3e0da; border-radius: 16px; padding: 14px 16px; font-family: inherit; cursor: pointer; text-align: left; }
+.people-door-ic { flex: none; width: 54px; height: 54px; border-radius: 50%; background: #0d9488; color: #fff; display: flex; align-items: center; justify-content: center; }
+.people-door-ic svg { width: 28px; height: 28px; }
+.people-door-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.people-door-tx b { font-size: 19.5px; font-weight: 800; color: #10201f; }
+.people-door-tx span { font-size: 14.5px; color: #5b6b66; }
+.people-door-chev { flex: none; font-size: 27px; line-height: 1; color: #0d9488; font-weight: 700; }
+.people-backchip { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; background: #e9f2ed; border: 1px solid #d3e0da; border-radius: 999px; padding: 8px 18px; margin-bottom: 4px; font-size: 15.5px; }
+.people-backbar { margin-bottom: 10px; }
