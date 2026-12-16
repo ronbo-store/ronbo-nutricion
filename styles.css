@@ -9841,7 +9841,9 @@ body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-ale
 .r21pub-long { margin-top: 18px; }
 .r21pub-long p { font-size: 14.5px; line-height: 1.55; color: #3c4f66; margin: 0 0 12px; }
 .r21pub-prog .r21pub-top { position: relative; }
-.r21pub-prog .r21pub-logo { position: absolute; left: 50%; transform: translateX(-50%); }
+.r21pub-prog .r21pub-logo { position: absolute; left: 50%; transform: translateX(-50%); font-size: 19px; }
+.r21pub-prog .r21pub-login { font-size: 13.5px; gap: 4px; }
+.r21pub-prog .r21pub-login svg { width: 17px; height: 17px; }
 .r21pub-back { background: none; border: none; font-size: 22px; line-height: 1; color: #0f1e33; cursor: pointer; padding: 4px 10px 4px 0; }
 .r21pub-banner { position: relative; border-radius: 14px; overflow: hidden; height: 104px; background: #0a1a2f; margin-bottom: 12px; }
 .r21pub-banner-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
