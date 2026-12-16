@@ -63515,6 +63515,83 @@ const CHALPUB_CFG = {
        «gratis» sin saberlo. */
     accessKnown: () => (typeof GF_ACCESS !== 'undefined' && GF_ACCESS !== null),
     openInternalScreen: () => gfOpen()
+  },
+  /* PAQUETE 762: el Reto Lumbar 14 se registra en el MISMO
+     pintor genérico (sin pintor nuevo). Su sesión es LA
+     MISMA cada día (la plantilla real LB_ORDER: 12
+     ejercicios en orden fijo, con la variante de E211 en
+     su posición), así que la semana de ejemplo se repite
+     íntegra en las dos semanas (exSameAllWeeks): en este
+     reto la nota genérica de «semana por crear» sería
+     falsa — el programa real no cambia entre semanas y el
+     descanso lo marca el calendario de días declarados de
+     cada persona, no la semana del ejemplo. */
+  lumbar14: {
+    id: 'lumbar14',
+    nameKey: 'lb.name',
+    daysKey: 'lbpub.days14',
+    taglineKey: 'lbpub.tagline',
+    feat1Ico: 'clock', feat1TKey: 'lbpub.feat1T', feat1SKey: 'lbpub.feat1S',
+    feat2Ico: 'person', feat2TKey: 'lbpub.feat2T', feat2SKey: 'lbpub.feat2S',
+    photo: 'assets/reto-lumbar14.webp',
+    weeks: 2,
+    wIcons: ['cal', 'target'],
+    wTitleKeys: ['lbpub.w1t', 'lbpub.w2t'],
+    viewBtnKey: 'lb.viewBtn',
+    paidNoteKey: 'lb.paidNote',
+    exNoteKey: 'lbpub.exNote',
+    exMetaKey: 'lbpub.exMeta',
+    exSameAllWeeks: true,
+    /* La semana de ejemplo es la plantilla REAL del reto
+       (LB_ORDER): los 7 días enseñan la misma sesión de 12
+       ejercicios, en su orden, con la variante «Zancada con
+       brazos elevados» (E211, vi 0) en su posición — como la
+       pinta el generador real (lbSessionDay). Sin días de
+       descanso dentro de la semana de ejemplo: es un reto
+       diario. Las fotos y los nombres salen de la
+       biblioteca. */
+    exampleDays: [
+      { titleKey: 'lb.sess', ex: ['E207', 'E208', 'E209', 'E210', 'E211', 'E212', { id: 'E211', vi: 0 }, 'E213', 'E214', 'E215', 'E216', 'E217'] },
+      { titleKey: 'lb.sess', ex: ['E207', 'E208', 'E209', 'E210', 'E211', 'E212', { id: 'E211', vi: 0 }, 'E213', 'E214', 'E215', 'E216', 'E217'] },
+      { titleKey: 'lb.sess', ex: ['E207', 'E208', 'E209', 'E210', 'E211', 'E212', { id: 'E211', vi: 0 }, 'E213', 'E214', 'E215', 'E216', 'E217'] },
+      { titleKey: 'lb.sess', ex: ['E207', 'E208', 'E209', 'E210', 'E211', 'E212', { id: 'E211', vi: 0 }, 'E213', 'E214', 'E215', 'E216', 'E217'] },
+      { titleKey: 'lb.sess', ex: ['E207', 'E208', 'E209', 'E210', 'E211', 'E212', { id: 'E211', vi: 0 }, 'E213', 'E214', 'E215', 'E216', 'E217'] },
+      { titleKey: 'lb.sess', ex: ['E207', 'E208', 'E209', 'E210', 'E211', 'E212', { id: 'E211', vi: 0 }, 'E213', 'E214', 'E215', 'E216', 'E217'] },
+      { titleKey: 'lb.sess', ex: ['E207', 'E208', 'E209', 'E210', 'E211', 'E212', { id: 'E211', vi: 0 }, 'E213', 'E214', 'E215', 'E216', 'E217'] }
+    ],
+    /* Espejo de la biblioteca para los ejercicios de la
+       plantilla (nombre ES/EN, grupo y foto de la ficha,
+       valores exactos verificados por REST el 2026-12-16;
+       la clave E211v0 es la variante 0 de E211, con la
+       foto de su ficha): sin sesión las reglas no dejan
+       leer exercise_library y la vista pública quedaría
+       con códigos en vez de nombres. Con la biblioteca
+       cargada (con sesión) manda SIEMPRE el dato vivo
+       (cpubExInfo); este espejo solo cubre la visita sin
+       sesión. */
+    exLib: {
+      E207: { es: 'Rotación de columna sentado', en: 'Seated spinal twist', ges: 'Core', gen: 'Core', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E207.gif' },
+      E208: { es: 'Mariposa sentada (estiramiento de cadera)', en: 'Seated butterfly stretch', ges: 'Aductores', gen: 'Adductors', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E208.gif' },
+      E209: { es: 'Extensión suave de columna (cobra suave)', en: 'Gentle spinal extension (low cobra)', ges: 'Espalda', gen: 'Back', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E209.gif' },
+      E210: { es: 'Perro boca abajo', en: 'Downward facing dog', ges: 'Cuerpo completo', gen: 'Full body', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E210.gif' },
+      E211: { es: 'Zancada baja (estiramiento de flexores de cadera)', en: 'Low lunge (hip flexor stretch)', ges: 'Cuádriceps', gen: 'Quadriceps', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E211.gif' },
+      E211v0: { es: 'Zancada con brazos elevados', en: 'Low lunge with arms overhead', ges: 'Cuádriceps', gen: 'Quadriceps', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E211.gif' },
+      E212: { es: 'Estiramiento posterior sentado', en: 'Seated forward fold', ges: 'Isquiotibiales', gen: 'Hamstrings', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E212.gif' },
+      E213: { es: 'Movilidad de cadera en cuadrupedia', en: 'Quadruped hip mobility', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E213.gif' },
+      E214: { es: 'Gato-vaca', en: 'Cat-cow', ges: 'Espalda', gen: 'Back', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E214.gif' },
+      E215: { es: 'Figura 4 acostado', en: 'Supine figure 4 stretch', ges: 'Glúteos', gen: 'Glutes', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E215.gif' },
+      E216: { es: 'Sentadilla profunda mantenida', en: 'Deep squat hold', ges: 'Cuádriceps', gen: 'Quadriceps', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E216.gif' },
+      E217: { es: 'Postura de descanso (del niño)', en: "Child's pose", ges: 'Espalda', gen: 'Back', foto: 'https://ronbo-store.github.io/ronbo-nutri-assets/E217.gif' }
+    },
+    stateOf: uid => lbStateOf(uid),
+    accessLoad: () => lbAccessLoad(),
+    accessMode: () => lbAccessMode(),
+    /* La misma regla que en Glúteo: el ajuste SOLO se
+       conoce si la lectura del documento tuvo éxito (con
+       sesión); sin sesión LB_ACCESS queda en null y la
+       portada no promete «gratis» sin saberlo. */
+    accessKnown: () => (typeof LB_ACCESS !== 'undefined' && LB_ACCESS !== null),
+    openInternalScreen: () => lbOpen()
   }
 };
 let CPUB = null;
@@ -63528,6 +63605,7 @@ function cpubIco(kind, size) {
     bars: '<path d="M4 20h16"/><path d="M7 20v-5M12 20V8.5M17 20v-8"/>',
     trend: '<path d="M4 17.5 9.5 11l3.8 3.8L19.5 8"/><path d="M14.8 8h4.7v4.7"/>',
     calchk: '<rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/><path d="m9.3 15.2 2 2 3.6-3.8"/>',
+    clock: '<circle cx="12" cy="12" r="8.2"/><path d="M12 7.6V12l3.2 2"/>',
     person: '<circle cx="12" cy="8" r="3.6"/><path d="M5.2 19.6c1.1-3.3 3.7-5 6.8-5s5.7 1.7 6.8 5"/>',
     moon: '<path d="M19.5 13.6A7.8 7.8 0 1 1 10.4 4.5a6.3 6.3 0 0 0 9.1 9.1Z"/>',
     pulse: '<path d="M3 12h4l2.4-6.2 4.2 12.4L16 12h5"/>',
@@ -63544,19 +63622,35 @@ function cpubExWeekday(d) {
   /* El lunes de la semana de ejemplo: 2024-01-01 fue lunes. */
   return cpubWeekday(planISOAddDays('2024-01-01', d));
 }
-function cpubExInfo(cfg, id) {
+function cpubExInfo(cfg, id, vi) {
   /* Nombre, foto y grupo de un ejercicio del ejemplo: manda
      la biblioteca viva cuando está cargada; si no (la visita
      sin sesión no puede leerla), el espejo de la plantilla. */
   const e = (typeof LIB_BY_ID !== 'undefined' && LIB_BY_ID && LIB_BY_ID[id]) || null;
-  if (e) return { name: libNameOf(e), photo: e.foto_url || '', group: String(e['grupo_muscular_' + LANG] || e.grupo_muscular_es || '') };
-  const s = (cfg.exLib || {})[id];
+  if (e) {
+    /* 762: una entrada del ejemplo puede pedir una VARIANTE
+       de la ficha (así la trae la plantilla real de Lumbar:
+       E211 con vi 0); el nombre es el de la variante, como
+       lo pinta el generador real (lbSessionDay), y la foto
+       y el grupo siguen siendo los de la ficha. */
+    let name = libNameOf(e);
+    if (vi != null) {
+      const v = Array.isArray(e.variantes) ? e.variantes[vi] : null;
+      if (v && !v.es_estandar) name = (LANG === 'es' ? v.nombre_es : v.nombre_en) || name;
+    }
+    return { name, photo: e.foto_url || '', group: String(e['grupo_muscular_' + LANG] || e.grupo_muscular_es || '') };
+  }
+  const s = (cfg.exLib || {})[vi != null ? id + 'v' + vi : id] || (cfg.exLib || {})[id];
   if (s) return { name: LANG === 'en' ? s.en : s.es, photo: s.foto || '', group: LANG === 'en' ? (s.gen || s.ges || '') : (s.ges || '') };
   return { name: id, photo: '', group: '' };
 }
 function cpubExGroups(cfg, ids) {
   const counts = {};
-  for (const id of ids) { const g = cpubExInfo(cfg, id).group; if (g) counts[g] = (counts[g] || 0) + 1; }
+  for (const en of ids) {
+    const id = typeof en === 'string' ? en : en.id;
+    const vi = typeof en === 'string' ? null : en.vi;
+    const g = cpubExInfo(cfg, id, vi).group; if (g) counts[g] = (counts[g] || 0) + 1;
+  }
   return Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
 }
 async function cpubOpen(retoId, opts) {
@@ -63674,9 +63768,14 @@ function cpubExWeekHTML(w) {
   const open = CPUB.openW.has(w);
   let body = '';
   if (open) {
-    if (w === 0) {
+    /* 762: en un reto de sesión diaria idéntica (Lumbar 14)
+       la configuración declara exSameAllWeeks y TODAS las
+       semanas del ejemplo enseñan la misma semana real; en
+       los demás retos solo la primera trae días y el resto
+       enseña la nota honesta, sin inventar ejercicios. */
+    if (w === 0 || cfg.exSameAllWeeks) {
       let rows = '';
-      for (let d = 0; d < 7; d++) rows += cpubExDayHTML(d);
+      for (let d = 0; d < 7; d++) rows += cpubExDayHTML(d, w);
       body = `<div class="cpub-week-body ex">${rows}</div>`;
     } else {
       body = `<div class="cpub-week-body"><p class="cpub-exnote">${esc(t('cpub.exWeekNote'))}</p></div>`;
@@ -63687,25 +63786,31 @@ function cpubExWeekHTML(w) {
     ${body}
   </section>`;
 }
-function cpubExDayHTML(d) {
+function cpubExDayHTML(d, w) {
   const cfg = CPUB.cfg;
+  const wk = w || 0;
   const def = cfg.exampleDays[d];
   const wd = cpubExWeekday(d);
   if (!def || def.rest) {
     return `<div class="cpub-day rest"><div class="cpub-day-head st"><span class="cpub-day-l"><span class="cpub-day-tx"><b>${esc(wd)} · ${esc(t('plan21.restDay'))}</b><small>${esc(t('plan21.restDay'))}</small></span></span><span class="cpub-prog-c" aria-hidden="true">›</span></div></div>`;
   }
-  const key = '0:' + d;
+  const key = wk + ':' + d;
   const open = CPUB.openD.has(key);
-  const groups = cpubExGroups(cfg, def.ex).slice(0, 3).join(' · ');
-  const count = t('rlink.sessEx', { n: def.ex.length });
+  /* 762: una entrada del ejemplo puede ser el id de la
+     ficha o { id, vi } cuando la plantilla pide una
+     variante (la sesión de Lumbar trae E211 dos veces: la
+     ficha y su variante 0). */
+  const exs = (def.ex || []).map(en => (typeof en === 'string' ? { id: en } : en));
+  const groups = cpubExGroups(cfg, exs).slice(0, 3).join(' · ');
+  const count = t('rlink.sessEx', { n: exs.length });
   let body = '';
   if (open) {
-    const cards = def.ex.map(id => {
-      const info = cpubExInfo(cfg, id);
+    const cards = exs.map(en => {
+      const info = cpubExInfo(cfg, en.id, en.vi);
       return `<figure class="cpub-ex">${info.photo ? `<img src="${esc(info.photo)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="cpub-ex-no">${cpubIco('dumbbell', 22)}</span>`}<figcaption>${esc(info.name)}</figcaption></figure>`;
     }).join('');
     body = `<div class="cpub-strip">${cards}</div>
-      ${d === 0 ? `<div class="cpub-goal"><span class="cpub-goal-ic">${cpubIco('target', 20)}</span><span class="cpub-goal-tx"><b>${esc(t('cpub.dayGoal'))}:</b> ${esc(t(cfg.exMetaKey))}</span></div>` : ''}`;
+      ${wk === 0 && d === 0 ? `<div class="cpub-goal"><span class="cpub-goal-ic">${cpubIco('target', 20)}</span><span class="cpub-goal-tx"><b>${esc(t('cpub.dayGoal'))}:</b> ${esc(t(cfg.exMetaKey))}</span></div>` : ''}`;
   }
   const head = open
     ? `<span class="cpub-day-l">${cpubIco('dumbbell', 20)}<b>${esc(wd)} · ${esc(t(def.titleKey))}</b></span><span class="cpub-nex">${esc(count)}</span>`
@@ -65219,7 +65324,7 @@ function lbDoorHTML() {
     inner = `<p class="chal-metric">${esc(t('lb.subtitle'))}</p><div class="chal-actions"><button type="button" class="btn-primary" data-chal-act="lbopen">${esc(t('lb.enterBtn'))}</button></div>`;
   }
   const share = chalCanManage() ? retoShareCardHTML('lumbar14') : '';
-  return `<div class="chal-item chal-lb"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('lumbar14'))} · ${esc(t('lb.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('lb.accessPaid') : t('lb.accessFree'))}</p>${inner}${cprogBtnHTML('lumbar14')}${share}</div>`;
+  return `<div class="chal-item chal-lb"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('lumbar14'))} · ${esc(t('lb.tagline'))}</b></span></div><p class="chal-metric">${esc(mode === 'paid' ? t('lb.accessPaid') : t('lb.accessFree'))}</p>${inner}${cprogBtnHTML('lumbar14')}<div class="chal-actions"><button type="button" class="btn-ghost" data-chal-act="lbpub">${esc(t('cpub.coverBtn'))}</button></div>${share}</div>`;
 }
 /* ── LA PANTALLA DEL RETO LUMBAR (#lb-float): pantalla propia
    con «Volver» fijo, como las demás de la casa. ── */
@@ -66885,6 +66990,12 @@ function retoCoverMaybeShow() {
      el resto sigue al carrusel E724 de siempre. El alias se
      resuelve como en prog22, SIN consumir el enlace guardado. */
   if (lk.id === 'gluteo') { cpubOpen('gluteo', { de: lk.de || '' }); if (lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && CPUB && CPUB.cfg.id === 'gluteo' && !CPUB.de) { CPUB.de = uid; loadTrainerDirectory().then(() => { if (CPUB) cpubPaint(); }).catch(() => {}); } }); } catch {} } return; }
+  /* PAQUETE 762: el Reto Lumbar 14 tiene su portada pública
+     en el MISMO pintor genérico cpub: SOLO este reto se
+     desvía aquí; el resto sigue al carrusel E724 de siempre.
+     El alias se resuelve como en los demás, SIN consumir el
+     enlace guardado. */
+  if (lk.id === 'lumbar14') { cpubOpen('lumbar14', { de: lk.de || '' }); if (lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && CPUB && CPUB.cfg.id === 'lumbar14' && !CPUB.de) { CPUB.de = uid; loadTrainerDirectory().then(() => { if (CPUB) cpubPaint(); }).catch(() => {}); } }); } catch {} } return; }
   /* PAQUETE 724: la portada del reto pasa al carrusel
      rediseñado (la cuenta nace DENTRO del reto). */
   e724OpenReto(lk.id, { de: lk.de || '' });
@@ -66911,6 +67022,10 @@ async function retoLinkApply() {
      genérico de E684: si ya participa, la portada nace en
      modo real con «Ver mi plan». */
   if (lk.id === 'gluteo') { cpubOpen('gluteo', { de: lk.de || '' }); return; }
+  /* PAQUETE 762: con sesión, el enlace del Reto Lumbar 14
+     abre su portada pública del pintor genérico (si ya
+     participa, nace en modo real con «Ver mi plan»). */
+  if (lk.id === 'lumbar14') { cpubOpen('lumbar14', { de: lk.de || '' }); return; }
   /* PAQUETE 684 (§2.1/§4.4): con la sesión abierta la app DETECTA
      a la persona — sin portada de venta ni pregunta — y entra al
      chequeo fresco del reto en el carrusel único (cualquier reto). */
@@ -96847,6 +96962,9 @@ function chalActDispatch(el) {
   /* PAQUETE 759: «Ver la portada» de la tarjeta de Glúteo
      Fuerte abre su portada pública del pintor genérico. */
   else if (act === 'gfpub') { cpubOpen('gluteo', {}); }
+  /* PAQUETE 762: «Ver la portada» de la tarjeta del Reto
+     Lumbar 14 abre su portada pública del pintor genérico. */
+  else if (act === 'lbpub') { cpubOpen('lumbar14', {}); }
   else if (act === 'leave') chalLeave(id);
   else if (act === 'abandon') chalAbandon(id);
   else if (act === 'delcreated') chalDeleteCreated(id);
