@@ -10431,3 +10431,116 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
 .people-door-chev { flex: none; font-size: 27px; line-height: 1; color: #0d9488; font-weight: 700; }
 .people-backchip { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; background: #e9f2ed; border: 1px solid #d3e0da; border-radius: 999px; padding: 8px 18px; margin-bottom: 4px; font-size: 15.5px; }
 .people-backbar { margin-bottom: 10px; }
+
+/* ════════════════════════════════════════════════════════════
+   781 · «INICIO Y COMIDA EXACTAS» (AUTH-2026-12-16-777) — la
+   corrección total de FORMA de la 763 contra las láminas 01–09
+   de Ronald: la tarjeta de metas con anillo de % y barras, la
+   fibra con su barra, las registradas como tarjetas, la semana
+   en su tarjeta, la ficha con su tarjeta resumen e ingredientes
+   con pastilla, la revisión con el trío valor-sobre-rótulo y la
+   lista de compras con bandas menta. Solo presentación: ningún
+   dato ni función cambia de sitio. ════════════════════════ */
+
+/* — 01 · «Metas de hoy» a la lámina — */
+.gmi-head .fused-main { display: flex; align-items: center; gap: 18px; margin-top: 10px; text-align: left; }
+.gmi-head .fused-main .hs-ringwrap { flex: none; }
+.gmi-head .fused-ring781 { width: 132px; height: 132px; }
+.fused-bars { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 11px; }
+.fused-bar { display: block; }
+.fused-bar-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.fused-bar-name { font-size: 14px; font-weight: 700; color: #0a1f44; }
+.fused-bar-val { font-size: 13px; color: #475569; white-space: nowrap; }
+.fused-bar-line { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.fused-bar-track { flex: 1 1 auto; display: block; height: 9px; border-radius: 99px; background: #e8eef3; overflow: hidden; }
+.fused-bar-track i { display: block; height: 100%; border-radius: 99px; }
+.fused-bar-pct { font-size: 13px; font-weight: 800; min-width: 38px; text-align: right; }
+.gmi-head .fused-note, .fused-nullhead .fused-note { display: block; background: #d9f2e7; color: #0a5c46; border-radius: 11px; padding: 10px 13px; font-size: 14px; font-weight: 600; margin-top: 12px; text-align: left; }
+
+/* — 01 · «Próxima comida» — */
+.home-next-name { font-size: 16.5px; font-weight: 700; color: #0a1f44; }
+
+/* — 02 · la fibra como línea con barra — */
+#food-float .fiber-line { flex: 1 1 auto; min-width: 0; align-items: center; gap: 8px; }
+#food-float .fiber-line:has(.food-fiber-bar) { display: flex; }
+.food-fiber-lab { font-weight: 700; white-space: nowrap; }
+.food-fiber-vals { white-space: nowrap; font-weight: 700; }
+.food-fiber-bar { flex: 1 1 auto; display: block; min-width: 36px; height: 8px; border-radius: 99px; background: #e8eef3; overflow: hidden; }
+.food-fiber-bar i { display: block; height: 100%; background: #92400e; border-radius: 99px; }
+.food-fiber-pct { font-weight: 800; color: #92400e; }
+
+/* — 03 · las registradas como tarjetas — */
+.meal-card-top { display: flex; gap: 11px; align-items: flex-start; }
+.meal-thumb { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex: none; display: block; }
+.meal-thumb-ph { display: flex; align-items: center; justify-content: center; background: #e6f4f1; font-size: 26px; }
+.meal-thumb-a { flex: none; display: block; }
+.meal-card-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.meal-pill { background: #d9f2e7; color: #0a7a5c; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; }
+.meal-pill .meal-time { font-weight: 600; opacity: .75; }
+.meal-card-name { font-size: 16px; font-weight: 700; color: #0a1f44; line-height: 1.2; }
+.meal-card-meta { font-size: 13.5px; color: #64748b; }
+.meal-chev { flex: none; background: none; border: 0; font-size: 25px; line-height: 1; color: #94a3b8; cursor: pointer; padding: 2px 4px; font-family: inherit; }
+#food-view-dia .meal-actions { margin-top: 9px; }
+
+/* — 03 · la sugerencia: «Ver receta» como enlace de texto — */
+.food-suggest-btn { background: none; color: #0aa17e; padding: 4px 0; font-size: 14.5px; font-weight: 800; box-shadow: none; border-radius: 0; }
+
+/* — 07 · la Semana en su tarjeta — */
+.food-week-card { background: #fff; border-radius: 18px; box-shadow: 0 2px 10px rgba(10,31,68,.07); padding: 14px; margin-bottom: 14px; }
+.food-week-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.food-week-head .food-week-title { margin: 0; }
+.food-week-head .food-week-nav { margin: 0; display: flex; align-items: center; gap: 7px; }
+.food-week-head .food-week-arrow { width: 36px; height: 36px; border-radius: 9px; font-size: 18px; }
+.food-week-head .food-week-range { font-size: 13.5px; }
+#food-view-semana .food-week-row { background: #f7fafc; box-shadow: none; }
+#food-view-semana .food-week-row.today { background: #e2f5ec; }
+#food-view-semana .food-week-img { width: 100px; height: 66px; }
+
+/* — 09 · la Galería: momento y plato bajo la foto — */
+#foodWeekDiary .fwd-cell-mom { font-size: 13.5px; font-weight: 800; color: #0a1f44; }
+#foodWeekDiary .fwd-cell-name { font-size: 13px; font-weight: 600; color: #334155; }
+
+/* — 04 · el Detalle: el número grande con su rótulo debajo — */
+.food-detail-left-n { display: block; font-size: 31px; font-weight: 800; color: #0a1f44; line-height: 1.05; }
+.food-detail-left-l { display: block; font-size: 14px; font-weight: 600; color: #64748b; margin-top: 2px; }
+
+/* — 06 · el Registro: el orden de la lámina, tarjetas a la izquierda — */
+#food-register #btn-food-photo { grid-row: 1; grid-column: 1; }
+#food-register #btn-food-voice { grid-row: 1; grid-column: 2; }
+#food-register #btn-food-text { grid-row: 2; grid-column: 1; }
+#food-register #btn-food-scan { grid-row: 2; grid-column: 2; }
+#food-register #btn-food-manual { grid-row: 3; grid-column: 1; }
+#food-register #btn-food-recipes { grid-row: 3; grid-column: 2; }
+#food-register .act-chip { align-items: flex-start; text-align: left; padding: 16px 14px 14px; }
+#food-register .act-chip-ico { width: 54px; height: 54px; font-size: 25px; }
+.food-reg-sels select { border-radius: 999px; padding: 12px 16px; }
+
+/* — 05 · la ficha a la lámina — */
+#rcpf-float { background: #edf3f6; }
+#rcpf-body .rcp-title { margin: 2px 0 10px; }
+.rcpf-sum { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(10,31,68,.06); padding: 12px 14px; margin-top: 12px; }
+.rcpf-sum-ico { width: 44px; height: 44px; flex: none; border-radius: 50%; background: #dcf2ea; display: flex; align-items: center; justify-content: center; font-size: 21px; }
+.rcpf-sum-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.rcpf-sum-mom { font-size: 15.5px; font-weight: 800; color: #0a1f44; }
+.rcpf-sum-vals { font-size: 14px; color: #475569; }
+#rcpf-body .rcpf-justify { margin-top: 12px; }
+.rcpf-ingcard { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(10,31,68,.06); padding: 6px 14px; margin: 0; }
+.rcpf-ing { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #eef2f6; }
+.rcpf-ing:last-child { border-bottom: 0; }
+.rcpf-ing-n { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 600; color: #0a1f44; }
+.rcpf-ing-q { flex: none; background: #e6f4f1; color: #0a5c46; font-size: 13px; font-weight: 700; border-radius: 999px; padding: 4px 11px; white-space: nowrap; }
+li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10px 0 2px; }
+.rcpf-actions .btn-secondary, .rcpf-actions .btn-main { border-radius: 13px; min-height: 52px; }
+
+/* — 06B · la revisión: los gramos sin caja, el trío ya va
+     valor-sobre-rótulo desde el pintor — */
+.rcpr-g { border: 0; background: transparent; font-weight: 800; font-size: 16px; width: 58px; }
+
+/* — 08 · la lista de compras a la lámina — */
+.plan-shop-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.plan-shop-chip { background: #fff; border: 1.5px solid #dbe4ea; border-radius: 999px; padding: 7px 13px; font-size: 13.5px; font-weight: 700; color: #0a1f44; }
+.plan-shop-chip-mint { background: #d9f2e7; border-color: #d9f2e7; color: #0a5c46; }
+.plan-list-sec { display: flex; align-items: center; gap: 8px; background: #d9f2e7; color: #0a1f44; font-weight: 800; font-size: 15px; border-radius: 10px; padding: 9px 12px; margin: 16px 0 4px; }
+.plan-shop-qt { margin-left: auto; padding-left: 10px; font-size: 14px; font-weight: 600; color: #475569; white-space: nowrap; }
+.plan-shop-foot { flex-direction: column; }
+.plan-shop-share { width: 100%; }

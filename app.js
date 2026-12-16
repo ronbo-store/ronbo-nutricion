@@ -24704,20 +24704,62 @@ function fusedWire(box) {
   fusedWaterPaint();
 }
 function gmiHeadHTML(d) {
-  const c = gmiCombo();
+  /* 781 (corrección total de la 763, lámina 01): la cabecera se
+     recompone a la lámina — fila de título con la racha, el
+     anillo ÚNICO con el % dentro y «kcal restantes» bajo el %,
+     las tres barras de macros a la derecha (proteínas, carbos,
+     grasas, con su x / y g y su %) y la franja menta al pie con
+     el margen del día. Los chips, la línea «Vas al…» y el aviso
+     de toque salen de ESTA superficie (los chips y el detalle
+     siguen en la ventana de metas, que este botón sigue
+     abriendo); el aviso del tipo de día conserva su línea. El
+     disco de empezar y el botón de saltar (AUTH-524) quedan
+     montados sobre el anillo como siempre. */
   let h = `<button type="button" class="gmi-head fused-head" id="gmi-open" aria-haspopup="dialog" aria-label="${esc(t('gmi.open'))}">`;
   h += `<span class="gmi-head-top fused-headrow"><span class="gmi-head-title">🎯 ${esc(gmiTitleFor(d.iso))}</span>${gmiIsToday(d.iso) ? fusedStreakChip(fusedStreakToday()) : ''}</span>`;
   if (d.dayNote) h += `<span class="gmi-daynote">${esc(d.dayNote)}</span>`;
-  h += `<span class="gmi-chips">${gmiChipsInner(d, c)}</span>`;
-  /* AUTH-524: solo en la tarjeta de HOY, el disco flotante
-     de empezar va montado sobre el anillo (dentro de su
-     envoltura .hs-ringwrap) y el botoncito de saltar justo
-     debajo; con otro día en vista, la cabecera es la de
-     siempre. */
   const hsH = gmiIsToday(d.iso) ? homeStartParts() : { disc: '', skip: '' };
-  h += `<span class="fused-ringzone"><span class="hs-ringwrap">${fusedRingSVG(d)}${hsH.disc}</span>${hsH.skip}<span class="fused-at">${esc(t('fuse.atLine', { pct: d.pct, n: fmt(Math.round(d.tot.kcal)) }))}</span><span class="fused-note">${esc(fusedStatusText(d.left))}</span><span class="gmi-tap">${esc(t('gmi.tapHint'))} ›</span></span>`;
+  h += `<span class="fused-main"><span class="hs-ringwrap">${fusedRing781SVG(d)}${hsH.disc}</span>${hsH.skip}<span class="fused-bars">${fusedBars781HTML(d)}</span></span>`;
+  h += `<span class="fused-note">${esc(fused781Strip(d))}</span>`;
   h += `</button>`;
   return h;
+}
+/* 781 · el anillo de la lámina 01: el arco de siempre contra el
+   presupuesto del día (AUTH-533), con el % consumido dentro y
+   el rótulo «kcal restantes» (o «kcal de más») bajo el %. */
+function fusedRing781SVG(d) {
+  const C = 2 * Math.PI * 62;
+  const budget = d.kcalBudget != null ? d.kcalBudget : d.goals.kcal;
+  const frac = budget > 0 ? Math.max(0, Math.min(d.tot.kcal / budget, 1)) : 0;
+  const over = d.left < 0;
+  return `<svg class="dg-ring-svg fused-ring781" viewBox="0 0 150 150" aria-hidden="true">
+    <circle cx="75" cy="75" r="62" fill="none" stroke="#E9ECEF" stroke-width="14"/>
+    <circle cx="75" cy="75" r="62" fill="none" stroke="#0d9488" stroke-width="14"
+      stroke-linecap="round" stroke-dasharray="${(frac * C).toFixed(1)} ${C.toFixed(1)}"
+      transform="rotate(-90 75 75)"/>
+    <text x="75" y="80" text-anchor="middle" font-size="34" font-weight="800" fill="#0f766e">${d.pct}%</text>
+    <text x="75" y="104" text-anchor="middle" font-size="12" fill="#6b7280">${over ? t('x781.kcalOver') : t('x781.kcalLeft')}</text>
+  </svg>`;
+}
+/* 781 · las tres barras de la lámina 01 (proteínas, carbos y
+   grasas): nombre, «x / y g» y la barra con su % en el color de
+   la métrica (la paleta de la casa, METRICS). */
+function fusedBars781HTML(d) {
+  return ['prot', 'carb', 'gras'].map(k => {
+    const g = d.goals[k]; if (!(g > 0)) return '';
+    const m = METRICS.find(x => x.key === k) || { color: '#0d9488' };
+    const val = d.tot[k] || 0;
+    const pct = Math.round(val / g * 100);
+    return `<span class="fused-bar"><span class="fused-bar-top"><span class="fused-bar-name">${esc(t('metric.' + k))}</span><span class="fused-bar-val">${fmt(Math.round(val))} / ${fmt(Math.round(g))} g</span></span><span class="fused-bar-line"><span class="fused-bar-track"><i style="width:${Math.min(100, pct)}%;background:${m.color}"></i></span><span class="fused-bar-pct" style="color:${m.color}">${pct}%</span></span></span>`;
+  }).join('');
+}
+/* 781 · la franja menta de la lámina 01: con margen, el texto de
+   la lámina con el dato real; en la meta o por encima, los
+   textos de estado de la casa. */
+function fused781Strip(d) {
+  if (d.left > 0) return t('x781.stripOk', { n: fmt(Math.round(d.left)) });
+  if (d.left === 0) return t('gmi.headExact');
+  return t('gmi.headOver', { n: fmt(Math.round(-d.left)) });
 }
 function gmiCombo() {
   try {
@@ -31485,7 +31527,7 @@ function foodDetailPaint(date) {
     <div class="food-detail-top">
       <div class="food-detail-ring">${ringSVG(METRICS[0], tot.kcal, kcalGoal == null ? undefined : kcalGoal)}</div>
       <div class="food-detail-kcal">
-        ${left != null ? `<div class="food-detail-left">${esc(t('food763.kcalLeft', { n: fmt(left) }))}</div><div class="food-detail-of">${esc(t('food763.consumedOf', { a: fmt(Math.round(tot.kcal)), b: fmt(Math.round(kcalGoal)) }))}</div>` : `<div class="food-detail-left">${fmt(Math.round(tot.kcal))} kcal</div>`}
+        ${left != null ? `<div class="food-detail-left"><span class="food-detail-left-n">${fmt(left)}</span><span class="food-detail-left-l">${esc(t('x781.kcalLeft'))}</span></div><div class="food-detail-of">${esc(t('food763.consumedOf', { a: fmt(Math.round(tot.kcal)), b: fmt(Math.round(kcalGoal)) }))}</div>` : `<div class="food-detail-left"><span class="food-detail-left-n">${fmt(Math.round(tot.kcal))}</span><span class="food-detail-left-l">kcal</span></div>`}
       </div>
     </div>
     ${obj ? `<div class="food-detail-obj">🎯 ${esc(obj)}</div>` : ''}
@@ -31553,7 +31595,6 @@ function homeNextMealPaint() {
       ${dish.photo ? `<img class="home-next-img" src="${esc(dish.photo)}" alt="">` : `<div class="home-next-img home-next-ph" aria-hidden="true">🍽️</div>`}
       <div class="home-next-main">
         <span class="home-next-t">${esc(t('home763.nextMeal'))}</span>
-        <span class="home-next-moment">${esc(mealName(dish.moment))}</span>
         <span class="home-next-name">${esc(dish.title || mealName(dish.moment))}</span>
         <span class="home-next-meta">${dish.kcal} kcal · ${esc(t('home763.registeredOf', { n: reg, m: total }))}</span>
         <button type="button" class="home-next-btn" id="home-next-btn">${esc(t('meal.title'))}</button>
@@ -33002,7 +33043,7 @@ function rcpReviewPaint() {
     <div class="rcpr-head"><h3 class="rcpr-moment">${esc(mealName(RCP763.moment))}</h3>${RCP763.planned ? `<span class="rcpr-chip">${esc(t('rcp763.planned'))}</span>` : ''}</div>
     ${r.photoUrl ? `<img class="rcp-photo" src="${esc(r.photoUrl)}" alt="">` : ''}
     <div class="rcpr-title-row"><span class="rcpr-dish">${esc(title)}</span><span class="rcpr-kcal">${v.kcal} kcal</span></div>
-    <div class="rcpr-macros"><span>${esc(t('metric.prot'))} <b>${fmt(v.prot)} g</b></span><span>${esc(t('metric.carb'))} <b>${fmt(v.carb)} g</b></span><span>${esc(t('metric.gras'))} <b>${fmt(v.gras)} g</b></span></div>
+    <div class="rcpr-macros"><span><b>${fmt(v.prot)} g</b>${esc(t('metric.prot'))}</span><span><b>${fmt(v.carb)} g</b>${esc(t('metric.carb'))}</span><span><b>${fmt(v.gras)} g</b>${esc(t('metric.gras'))}</span></div>
     <div class="rcpr-card"><h4>${esc(t('rcp763.howMuch'))}</h4>${rows}
       <div class="rcpr-add"><input type="text" id="rcpr-add-q" data-i18n-ph="rcp763.addPh" placeholder="${esc(t('rcp763.addPh'))}"><button type="button" class="rcpr-add-btn" data-rcpr-add="1">${esc(t('rcp763.addFood'))}</button></div>
     </div>
@@ -33143,21 +33184,30 @@ function rcpfPaint(r) {
     for (const it of det) {
       const s = it.section || '';
       if (s && s !== sec) { sec = s; rows.push(`<li class="rcpf-ingsec">${esc(s)}</li>`); }
-      const qty = (it.qty != null && it.qty !== '') ? ` — ${esc(String(it.qty))} ${esc(it.unit || '')}` : '';
-      const gr = (it.grams != null && it.unit !== 'g') ? ` (${esc(String(it.grams))} g)` : '';
-      rows.push(`<li>${esc(it.name || '')}${qty}${gr}</li>`);
+      /* 781 (lámina 05): cada ingrediente es una fila de la
+         tarjeta con su cantidad en la pastilla de la derecha
+         (la misma cantidad de siempre: qty + unidad y, cuando
+         no son gramos, los gramos entre paréntesis — aquí en
+         la pastilla, sin el guion de la lista). */
+      const qparts = [];
+      if (it.qty != null && it.qty !== '') qparts.push(`${esc(String(it.qty))} ${esc(it.unit || '')}`.trim());
+      if (it.grams != null && it.unit !== 'g') qparts.push(`${esc(String(it.grams))} g`);
+      rows.push(`<li class="rcpf-ing"><span class="rcpf-ing-n">${esc(it.name || '')}</span>${qparts.length ? `<span class="rcpf-ing-q">${qparts.join(' · ')}</span>` : ''}</li>`);
     }
-    ingHtml = `<p class="rcp-sec">${esc(t('recipes.ingredientsGrams'))}</p><ul class="rcp-ings">${rows.join('')}</ul>`;
+    ingHtml = `<p class="rcp-sec">${esc(t('recipes.ingredientsGrams'))}</p><ul class="rcp-ings rcpf-ingcard">${rows.join('')}</ul>`;
   } else {
     const ings = Array.isArray(r.ings) ? r.ings : null;
     const listHtml = ings
-      ? ings.map(g => `<li>${esc(L === 'en' ? (g.nameEn || g.name || '') : (g.name || ''))} — ${esc(String(g.grams))} g</li>`).join('')
-      : ((((r.ingredients || {})[L]) || []).map(it => `<li>${esc(it.name || '')}${it.qty ? ' — ' + esc(String(it.qty)) + ' ' + esc(it.unit || '') : ''}</li>`).join(''));
-    if (listHtml) ingHtml = `<p class="rcp-sec">${esc(t('recipes.ingredients'))}</p><ul class="rcp-ings">${listHtml}</ul>`;
+      ? ings.map(g => `<li class="rcpf-ing"><span class="rcpf-ing-n">${esc(L === 'en' ? (g.nameEn || g.name || '') : (g.name || ''))}</span><span class="rcpf-ing-q">${esc(String(g.grams))} g</span></li>`).join('')
+      : ((((r.ingredients || {})[L]) || []).map(it => `<li class="rcpf-ing"><span class="rcpf-ing-n">${esc(it.name || '')}</span>${it.qty ? `<span class="rcpf-ing-q">${esc(String(it.qty))} ${esc(it.unit || '')}</span>` : ''}</li>`).join(''));
+    if (listHtml) ingHtml = `<p class="rcp-sec">${esc(t('recipes.ingredients'))}</p><ul class="rcp-ings rcpf-ingcard">${listHtml}</ul>`;
   }
   const steps = ((r.steps || {})[L]) || [];
   const times = Array.isArray(f.stepTimesMin) ? f.stepTimesMin : [];
-  const stepsHtml = steps.length ? `<p class="rcp-sec">${esc(t('recipes.steps'))}</p><ol class="rcp-steps">${steps.map((s, i) => `<li>${esc(s)}${times[i] ? ` <span class="rcpf-steptime">· ${esc(String(times[i]))} ${esc(t('recipes.min'))}</span>` : ''}</li>`).join('')}</ol>` : '';
+  /* 781 (lámina 05): los pasos van tras la fila plegable
+     «Ver preparación» (el pliegue de la casa, data-rcpf-fold);
+     la lista ordenada es la de siempre. */
+  const stepsOl = steps.length ? `<ol class="rcp-steps">${steps.map((s, i) => `<li>${esc(s)}${times[i] ? ` <span class="rcpf-steptime">· ${esc(String(times[i]))} ${esc(t('recipes.min'))}</span>` : ''}</li>`).join('')}</ol>` : '';
   /* AUTH-568 (auditoría de pliegues, Comida): en la ficha quedan
      VISIBLES la foto, el título, los valores y las etiquetas, los
      ingredientes y los pasos; lo demás (descripción, utensilios,
@@ -33167,16 +33217,23 @@ function rcpfPaint(r) {
   const foldSec = (fk, key, inner) => inner ? `<div class="rcpf-fold"><button type="button" class="rcpf-fold-line" data-rcpf-fold="${fk}" aria-expanded="false"><span>${esc(t(key))}</span><span class="rcpf-fold-chev" aria-hidden="true">›</span></button><div class="rcpf-fold-body" style="display:none">${inner}</div></div>` : '';
   const secList = (fk, key, arr) => (arr && arr.length) ? foldSec(fk, key, `<ul class="rcp-ings">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`) : '';
   const secTxt = (fk, key, s) => s ? foldSec(fk, key, `<p class="rcpf-txt">${esc(s)}</p>`) : '';
+  const stepsFold = stepsOl ? foldSec('steps', 'x781.viewPrep', stepsOl) : '';
+  /* 781 (lámina 05): el contexto de sugerencia de ESTA receta
+     (la sugerencia vigente del día o su sitio en el menú de
+     hoy) da la línea «{Momento} sugerida» de la tarjeta
+     resumen; sin ese contexto no se afirma que esté sugerida
+     y la tarjeta enseña solo sus valores por porción. */
+  let sugCtx = null;
+  try { const s781 = foodSuggestionFor(foodCurDate()); if (s781 && s781.recipeId === r.id && s781.moment) sugCtx = s781.moment; } catch {}
+  if (!sugCtx) { try { const fm781 = foodMenuFor(foodCurDate()); const mm781 = fm781 && fm781.day && (fm781.day.meals || []).find(x => x && x.recipeId === r.id); if (mm781) sugCtx = mm781.name; } catch {} }
   body.innerHTML = `
-    ${r.photoUrl ? `<img class="rcp-photo" src="${esc(r.photoUrl)}" alt="">` : `<div class="rcp-photo rcp-photo-ph" aria-hidden="true">🍽️</div>`}
     <h3 class="rcp-title">${esc(title)}</h3>
-    <p class="rcpf-origin">${esc(t(r.valuesOrigin === 'libro' ? 'recipes.originBook' : 'recipes.originHouse'))}</p>
-    <p class="rcp-vals">${esc(t('recipes.perServing'))}: <b>${esc(String(v.kcal))} kcal</b> · P ${esc(rcpMacroTxt(v, 'prot'))} g · C ${esc(rcpMacroTxt(v, 'carb'))} g · ${esc(t('recipes.sugar'))} ${esc(rcpMacroTxt(v, 'azuc'))} g · ${esc(t('recipes.fat'))} ${esc(rcpMacroTxt(v, 'gras'))} g${v.fiber ? `<br>${esc(t('recipes.fiber'))}: ${v.fiber.full ? esc(String(v.fiber.val)) + ' g' : '≥ ' + esc(String(v.fiber.val)) + ' g — ' + esc(t('recipes.fiberPartialShort'))}` : ''}</p>
-    ${meta.length ? `<p class="rcpf-meta">${meta.map(m => `<span class="rcp-tag">${esc(m)}</span>`).join('')}</p>` : ''}
+    ${r.photoUrl ? `<img class="rcp-photo" src="${esc(r.photoUrl)}" alt="">` : `<div class="rcp-photo rcp-photo-ph" aria-hidden="true">🍽️</div>`}
+    <div class="rcpf-sum"><span class="rcpf-sum-ico" aria-hidden="true">🍴</span><span class="rcpf-sum-main">${sugCtx ? `<span class="rcpf-sum-mom">${esc(t('x781.suggestedLine', { m: mealName(sugCtx) }))}</span>` : ''}<span class="rcpf-sum-vals">${fmt(Math.round(Number(v.kcal) || 0))} kcal · ${esc(t('food763.protOf', { p: fmt(Math.round(Number(v.prot) || 0)) }))}</span></span></div>
+    ${rcpJustifyHTML(r)}
     ${pick(f.description) ? foldSec('desc', 'food568.desc', `<p class="rcpf-txt">${esc(pick(f.description))}</p>`) : ''}
     ${ingHtml}
-    ${stepsHtml}
-    ${rcpJustifyHTML(r)}
+    ${stepsFold}
     <div class="rcpf-actions"><button type="button" class="btn-secondary" data-rcpf-change="1">${esc(t('rcp763.change'))}</button><button type="button" class="btn-main" data-rcpf-review="1">${esc(t('rcp763.reviewGo'))}</button></div>
     ${secList('utensils', 'recipes.utensils', Array.isArray(f.utensils) ? f.utensils : [])}
     ${secList('tips', 'recipes.tips', pickArr(f.tips))}
@@ -81383,14 +81440,16 @@ function foodWeekDiaryHTML(date) {
     const head = `<div class="fwd-day-head"><span class="fwd-day-name">${names[i]}</span><span class="fwd-day-num">${Number(d.iso.slice(8, 10))}</span></div>`;
     if (!d.meals.length) return `<div class="fwd-day">${head}<p class="fwd-none">${t('fwd.dayEmpty')}</p></div>`;
     const cells = d.meals.map(m => {
-      const when = `${esc(mealName(m.meal))}${m.createdAtMs ? ` · ${mealTimeStr(m.createdAtMs)}` : ''}`;
+      /* 781 (lámina 09): bajo cada foto, el momento en negrita
+         y el plato debajo — la forma de la lámina; el pie con
+         las kcal del día sale de la tarjeta (ese total vive en
+         la vista Día) y el toque sigue abriendo el registro. */
       const inner = m.photoURL
-        ? `<img src="${esc(m.photoURL)}" alt="${esc(m.food || '')}" loading="lazy"><span class="fwd-cell-lab">${when}</span>`
-        : `<span class="fwd-cell-ico" aria-hidden="true">🍽️</span><span class="fwd-cell-name">${esc(m.food || '')}</span><span class="fwd-cell-lab">${when}</span>`;
+        ? `<img src="${esc(m.photoURL)}" alt="${esc(m.food || '')}" loading="lazy"><span class="fwd-cell-mom">${esc(mealName(m.meal))}</span><span class="fwd-cell-name">${esc(m.food || '')}</span>`
+        : `<span class="fwd-cell-ico" aria-hidden="true">🍽️</span><span class="fwd-cell-mom">${esc(mealName(m.meal))}</span><span class="fwd-cell-name">${esc(m.food || '')}</span>`;
       return `<button type="button" class="fwd-cell${m.photoURL ? ' fwd-photo' : ''}" data-fwd-meal="${d.iso}|${m.id}" aria-label="${esc(m.food || '')}">${inner}</button>`;
     }).join('');
-    const foot = `<div class="fwd-day-foot">${fmt(d.kcal)} kcal${d.pct != null ? ` · ${t('fwd.ofGoal', { p: d.pct })}` : ''}</div>`;
-    return `<div class="fwd-day">${head}<div class="fwd-cells">${cells}</div>${foot}</div>`;
+    return `<div class="fwd-day">${head}<div class="fwd-cells">${cells}</div></div>`;
   }).join('')}</div>`;
 }
 /* LA MUDANZA A COMIDA (AUTH-452; orden de Ronald del 2026-11-13
@@ -82576,7 +82635,23 @@ function render(date) {
     const fs = fiberDayStats(MEALS[date]);
     if (!fs.meals) { fl.textContent = ''; fl.style.display = 'none'; }
     else if (!fs.withFiber) { fl.textContent = '🌾 ' + t('fiber.none'); fl.style.display = ''; }
-    else { fl.textContent = '🌾 ' + t('fiber.day', { g: fmt(fs.grams), n: fs.withFiber, m: fs.meals }); fl.style.display = ''; }
+    else {
+      /* 781 (lámina 02): la fibra sigue siendo una LÍNEA (D5),
+         ahora con la forma de la lámina — «Fibra x / y g», su
+         barra y su % — contra la meta de fibra de la casa
+         (fiberGoalFromKcal sobre la meta de kcal del día, la
+         misma del vistazo). Con cobertura parcial el gramo se
+         marca «≥» (D4: la cobertura jamás se disfraza); sin
+         meta derivable, la línea de texto de siempre. */
+      const kg781 = goalOf('kcal');
+      const fg781 = (kg781 != null && typeof fiberGoalFromKcal === 'function') ? fiberGoalFromKcal(kg781) : null;
+      if (fg781 > 0) {
+        const pct781 = Math.round(fs.grams / fg781 * 100);
+        const part781 = fs.withFiber < fs.meals;
+        fl.innerHTML = `<span class="food-fiber-lab">🌾 ${esc(t('food763.fiber'))}</span><span class="food-fiber-vals">${part781 ? '≥ ' : ''}${fmt(fs.grams)} / ${fmt(fg781)} g</span><span class="food-fiber-bar"><i style="width:${Math.min(100, pct781)}%"></i></span><span class="food-fiber-pct">${pct781}%</span>`;
+      } else { fl.textContent = '🌾 ' + t('fiber.day', { g: fmt(fs.grams), n: fs.withFiber, m: fs.meals }); }
+      fl.style.display = '';
+    }
   }
   renderWeekChart(date);
   try { renderFoodWeekDiary(date); } catch {}
@@ -82609,9 +82684,25 @@ function render(date) {
      «⋯». Ningún dato cambia: mismos textos, mismas claves
      th.*Short, mismos data-* y el mismo cableado; la fila de
      total NO se toca. */
+  /* 781 (lámina 03): la fila pasa a la TARJETA de la lámina —
+     miniatura (la foto real del registro, enlazada como
+     siempre; sin foto, el plato de la casa), la pastilla del
+     momento con su icono y su hora, el nombre del plato y la
+     línea «kcal · g de proteína», con el › que abre la edición.
+     Las acciones directas Editar/Repetir/Borrar se quedan
+     visibles en su fila (decisión H-11 de Ronald: no se
+     esconden tras el ›) y la fila de total no se toca; el
+     detalle completo de macros vive en el Detalle (04). */
   let html = rows.map(m =>
-    `<div class="meal-row" data-meal-moment="${esc(m.meal)}"><div class="meal-row-top"><span class="meal-row-when">${esc(mealName(m.meal))}${m.createdAtMs ? ` <span class="meal-time">${mealTimeStr(m.createdAtMs)}</span>` : ''}</span><span class="meal-row-side"><span class="meal-row-kcal">${fmt(m.kcal)} kcal</span><span class="meal-row-macros"><span class="meal-row-mac">${t('th.protShort')} ${fmt(m.prot)} g</span> · <span class="meal-row-mac">${t('th.carbShort')} ${fmt(m.carb)} g</span> · <span class="meal-row-mac">${t('th.sugarShort')} ${fmt(m.sugar)} g</span> · <span class="meal-row-mac">${t('th.fatShort')} ${fmt(m.fat)} g</span>${fiberOf(m) != null ? ' · <span class="meal-row-mac">' + t('th.fiberShort') + ' ' + fmt(fiberOf(m)) + ' g</span>' : ''}</span></span></div>` +
-    `<div class="meal-row-food">${esc(m.food)}${m.qty ? ` <span class="meal-row-qty">· ${esc(m.qty)}</span>` : ''}${m.photoURL ? ` <a href="${esc(m.photoURL)}" target="_blank" rel="noopener" title="${t('track.viewPhoto')}">📷</a>` : ''}${m.byRole === 'nutricionista' ? ` <span class="nutri-byline">🥗 ${esc(t('nutri.byNutri'))}</span>` : ''}</div>` +
+    `<div class="meal-row" data-meal-moment="${esc(m.meal)}"><div class="meal-card-top">` +
+    (m.photoURL
+      ? `<a class="meal-thumb-a" href="${esc(m.photoURL)}" target="_blank" rel="noopener" title="${t('track.viewPhoto')}"><img class="meal-thumb" src="${esc(m.photoURL)}" alt="" loading="lazy"></a>`
+      : `<span class="meal-thumb meal-thumb-ph" aria-hidden="true">🍽️</span>`) +
+    `<span class="meal-card-main"><span class="meal-pill">${esc(GLANCE_MEAL_ICONS[m.meal] || '🍽️')} ${esc(mealName(m.meal))}${m.createdAtMs ? ` <span class="meal-time">${mealTimeStr(m.createdAtMs)}</span>` : ''}</span>` +
+    `<span class="meal-card-name">${esc(m.food)}${m.qty ? ` <span class="meal-row-qty">· ${esc(m.qty)}</span>` : ''}</span>` +
+    `<span class="meal-card-meta">${fmt(m.kcal)} kcal · ${esc(t('food763.protOf', { p: fmt(m.prot) }))}</span>` +
+    `${m.byRole === 'nutricionista' ? `<span class="nutri-byline">🥗 ${esc(t('nutri.byNutri'))}</span>` : ''}</span>` +
+    `<button type="button" class="meal-chev" data-edit-meal="${m.id}" aria-label="${esc(t('client.edit'))}">›</button></div>` +
     `<div class="meal-actions"><button class="rep-btn" data-edit-meal="${m.id}" title="${t('client.edit')}">✎ ${t('client.edit')}</button><button class="rep-btn" data-repeat-meal="${m.id}" title="${t('track.repeat')}">↻ ${t('track.repeat')}</button><button class="del-btn" data-del-meal="${m.id}" title="${t('track.delete')}">×</button></div></div>`
   ).join('');
   if (rows.length) html += `<div class="meal-row meal-row-total"><div class="meal-row-top"><span class="meal-row-when">${t('track.totalDay')}</span><span class="meal-row-kcal">${fmt(tot.kcal)} kcal</span></div><div class="meal-row-total-macros"><span style="color:#2563EB">${t('th.protShort')} ${fmt(tot.prot)} g</span> · <span style="color:#D97706">${t('th.carbShort')} ${fmt(tot.carb)} g</span> · <span style="color:#9333EA">${t('th.sugarShort')} ${fmt(tot.azuc)} g</span> · <span style="color:#DC2626">${t('th.fatShort')} ${fmt(tot.gras)} g</span></div></div>`;
@@ -100986,11 +101077,34 @@ async function planShopShare() {
    Cada fila registra su (sesión, clave) en PLANSHOP.rows y
    los botones llevan el índice: el cableado no depende de
    escapar claves en atributos. */
+/* 781 (lámina 08): el icono de cada pasillo de la lista, por su
+   título (los cinco títulos fijos de planau.aisle*, en los dos
+   idiomas); lo desconocido cae en la cesta genérica. */
+function planShopSecIcon(title) {
+  const s = String(title || '').toLowerCase();
+  if (/carne|pescado|prote|meat|fish/.test(s)) return '🥩';
+  if (/fruta|verdura|fruit|veget/.test(s)) return '🥕';
+  if (/lácteo|lacteo|huevo|dairy|egg/.test(s)) return '🧀';
+  if (/cereal|pan|legumbre|grain|bread|legume/.test(s)) return '🌾';
+  return '🧺';
+}
 function planShopHTML(autoDoc) {
   const data = planShopData(autoDoc);
   PLANSHOP.rows = [];
   const done = data.total - data.pending;
-  let h = `<div class="plan-shop" id="plan-shop-wrap"><div class="plan-shop-sum"><div class="plan-shop-big">${data.pending === 0 && data.total > 0 ? esc(t('shops.complete')) : esc(t('shops.stillOf', { n: data.pending, m: data.total }))}</div><div class="plan-shop-bar"><i style="width:${data.total ? Math.round(done / data.total * 100) : 0}%"></i></div><button type="button" class="plan-shop-hide" id="plan-shop-hide" aria-pressed="${PLANWK.shopHide ? 'true' : 'false'}"><span class="plan-shop-track"></span><span>${esc(t('shops.hideDone'))}</span></button></div>`;
+  /* 781 (lámina 08): la fila de chips sobre la lista — el rango
+     de la semana del planificador y el conteo de recetas
+     DISTINTAS del menú (dato real del documento automático).
+     La lámina enseña además «· 1 persona»: el documento del
+     menú no guarda raciones por persona, así que ese dato NO
+     se pinta (declarado en el informe de la 781). */
+  let chips781 = '';
+  try {
+    const nRec781 = new Set();
+    for (const d781 of ((autoDoc && autoDoc.days) || [])) for (const m781 of (d781.meals || [])) { const k781 = m781 && (m781.recipeId || m781.title || m781.name); if (k781) nRec781.add(k781); }
+    chips781 = `<div class="plan-shop-chips"><span class="plan-shop-chip">📅 ${esc(planWeekRange(PLANWK.weekStart || ''))}</span>${nRec781.size ? `<span class="plan-shop-chip plan-shop-chip-mint">🍴 ${esc(t(nRec781.size === 1 ? 'x781.recipe1' : 'x781.recipesN', { n: nRec781.size }))}</span>` : ''}</div>`;
+  } catch {}
+  let h = `<div class="plan-shop" id="plan-shop-wrap">${chips781}<div class="plan-shop-sum"><div class="plan-shop-big">${data.pending === 0 && data.total > 0 ? esc(t('shops.complete')) : esc(t('shops.stillOf', { n: data.pending, m: data.total }))}</div><div class="plan-shop-bar"><i style="width:${data.total ? Math.round(done / data.total * 100) : 0}%"></i></div><button type="button" class="plan-shop-hide" id="plan-shop-hide" aria-pressed="${PLANWK.shopHide ? 'true' : 'false'}"><span class="plan-shop-track"></span><span>${esc(t('shops.hideDone'))}</span></button></div>`;
   data.groups.forEach((g, gi) => {
     let gh = '';
     for (const sec of g.sections) {
@@ -100998,11 +101112,11 @@ function planShopHTML(autoDoc) {
         .filter(x => !(PLANWK.shopHide && x.st !== 'p'))
         .sort((a, b) => (a.st === 'p' ? 0 : 1) - (b.st === 'p' ? 0 : 1));
       if (!rows.length) continue;
-      gh += `<div class="plan-list-sec">${esc(sec.title)}</div>` + rows.map(x => {
+      gh += `<div class="plan-list-sec"><span class="plan-sec-ico" aria-hidden="true">${planShopSecIcon(sec.title)}</span>${esc(sec.title)}</div>` + rows.map(x => {
         const idx = PLANSHOP.rows.length; PLANSHOP.rows.push({ sess: gi, key: x.r.key });
         const cls = 'plan-shop-row' + (x.st !== 'p' ? ' done' : '') + (x.st === 'b' ? ' bought' : '');
         const box = x.st === 'b' ? '✓' : (x.st === 'h' ? '🏠' : '');
-        return `<div class="${cls}"><button type="button" class="plan-shop-main" data-shop-row="${idx}"><span class="plan-shop-box">${box}</span><span class="plan-shop-nm">${esc(x.r.name)}${x.r.qtyTxt ? `<span class="plan-shop-qt">${esc(x.r.qtyTxt)}</span>` : ''}</span></button><button type="button" class="plan-shop-home${x.st === 'h' ? ' on' : ''}" data-shop-home="${idx}" aria-pressed="${x.st === 'h' ? 'true' : 'false'}" aria-label="${esc(t('shops.haveIt'))}">🏠</button></div>`;
+        return `<div class="${cls}"><button type="button" class="plan-shop-main" data-shop-row="${idx}"><span class="plan-shop-box">${box}</span><span class="plan-shop-nm">${esc(x.r.name)}</span>${x.r.qtyTxt ? `<span class="plan-shop-qt">${esc(x.r.qtyTxt)}</span>` : ''}</button><button type="button" class="plan-shop-home${x.st === 'h' ? ' on' : ''}" data-shop-home="${idx}" aria-pressed="${x.st === 'h' ? 'true' : 'false'}" aria-label="${esc(t('shops.haveIt'))}">🏠</button></div>`;
       }).join('');
     }
     if (gh) h += `<div class="plan-list-gt">🛒 ${esc(g.title)}</div>` + gh;

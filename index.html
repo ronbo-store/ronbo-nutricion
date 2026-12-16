@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261216-gluteocasa">
+<link rel="stylesheet" href="styles.css?v=20261216-exactas">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1896,9 +1896,13 @@
       </div>
     </div>
     <div id="food-view-semana" style="display:none">
-      <div class="food-week-nav"><button type="button" class="food-week-arrow" id="food-week-prev" aria-label="Previous week">‹</button><span class="food-week-range" id="food-week-range"></span><button type="button" class="food-week-arrow" id="food-week-next" aria-label="Next week">›</button></div>
-      <h3 class="food-week-title" data-i18n="food763.weekMenu">Suggested menu</h3>
+      <!-- 781 (lámina 07): la tarjeta «Menú sugerido» — el título
+           y la navegación de semana en la misma fila de cabecera
+           de la tarjeta, y las filas de día dentro. -->
+      <div class="food-week-card">
+      <div class="food-week-head"><h3 class="food-week-title" data-i18n="food763.weekMenu">Suggested menu</h3><div class="food-week-nav"><button type="button" class="food-week-arrow" id="food-week-prev" aria-label="Previous week">‹</button><span class="food-week-range" id="food-week-range"></span><button type="button" class="food-week-arrow" id="food-week-next" aria-label="Next week">›</button></div></div>
       <div id="food-week"></div>
+      </div>
       <button type="button" class="food-shop-btn" id="food-shop-open"><span aria-hidden="true">🛒</span> <span data-i18n="menu.shopping">Shopping list</span></button>
     </div>
     <div id="food-view-galeria" style="display:none">
@@ -4373,7 +4377,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261216-gluteocasa"></script>
+<script type="module" src="app.js?v=20261216-exactas"></script>
 
 </body>
 </html>
