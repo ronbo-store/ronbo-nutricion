@@ -29059,7 +29059,7 @@ async function pendFlushAi(item, uid) {
     data = { ownerUid: uid, date: item.date, meal: item.meal, food: aiSuggestedName(), qty: aiQtyString(),
       kcal: Math.round(num(tot.kcal)), prot: r1d(tot.prot), carb: r1d(tot.carb), sugar: r1d(tot.sugar), fat: r1d(tot.fat),
       source: item.mode === 'text' ? 'ai-text' : item.mode === 'audio' ? 'ai-audio' : 'ai',
-      ai: { model: r2.model || 'gemini', rangeKcal: Array.isArray(r2.rangeKcal) ? r2.rangeKcal : [Math.round(num(tot.kcal) * 0.85), Math.round(num(tot.kcal) * 1.15)] },
+      ai: { model: r2.model || 'gemini', rangeKcal: Array.isArray(r2.rangeKcal) ? r2.rangeKcal : [Math.round(num(tot.kcal) * 0.85), Math.round(num(tot.kcal) * 1.15)], ...(foods0.length && foods0.every(f => f.src && f.src.quantitySource === 'scale') ? { weighed: true } : {}) },
       createdAt: Timestamp.fromMillis(item.atMs) };
     const fib = fiberOf(tot); if (fib != null) data.fiber = fib;
     const itemsCand = itemsIfSquare(aiItemsCandidate(), data); if (itemsCand) data.items = itemsCand;
@@ -31011,6 +31011,83 @@ function aiQsrcBadge(qsrc) {
   if (qsrc === 'estimate') return `<span class="ai-qsrc ai-qsrc-est">${t('aiMulti.estimated')}</span>`;
   return '';
 }
+/* ============ NÚMEROS HONESTOS (771; diseño aprobado por Ronald
+   2026-12-07, NUMEROS-HONESTOS.md) ============
+   Cada número ESTIMADO se presenta con su rango y su porqué en una
+   línea; el MEDIDO se presenta como registrado, sin rango. El rango
+   es SOLO el que el propio cálculo devolvió (totals.range_kcal,
+   guardado en el registro como ai.rangeKcal): sin ese dato NO se
+   inventa rango alguno — la línea dice solo el porqué. La
+   distinción medido/estimado lee la procedencia REAL: la
+   declaración de báscula de la identificación (quantitySource
+   'scale' en TODOS los alimentos → el registro nace con
+   ai.weighed) y el source guardado (ai/ai-text/ai-audio =
+   estimación por foto/texto/voz; barcode = etiqueta del producto;
+   recipe = base de alimentos de su receta; sin source = lo que la
+   persona registró a mano, que se presenta como registrado y no
+   lleva línea). Los macros no tienen rango en ningún dato: no se
+   fabrica (la doctrina de la casa: nunca repartir a ojo). */
+function nhRangeOf(m) {
+  const r = m && m.ai && Array.isArray(m.ai.rangeKcal) ? m.ai.rangeKcal : null;
+  if (!r || r.length !== 2) return null;
+  const lo = num(r[0]), hi = num(r[1]);
+  return (isFinite(lo) && isFinite(hi) && hi > lo && lo >= 0) ? [lo, hi] : null;
+}
+function nhWhyKey(src) {
+  return src === 'ai' ? 'nh.whyPhoto' : src === 'ai-text' ? 'nh.whyText' : src === 'ai-audio' ? 'nh.whyAudio' : null;
+}
+function nhRangeText(r) { return t('ai.range').replace('{a}', Math.round(r[0])).replace('{b}', Math.round(r[1])); }
+/* La línea de honestidad de UN registro guardado (la comparten la
+   fila del día y el detalle del anillo): '' cuando no hay nada
+   veraz que añadir. */
+function nhLineHTML(m) {
+  if (!m) return '';
+  if (m.ai && m.ai.weighed === true)
+    return `<div class="nh-line nh-ok">✓ ${t('nh.weighed')}</div>`;
+  const wk = nhWhyKey(m.source);
+  if (wk) {
+    const r = nhRangeOf(m);
+    return r
+      ? `<div class="nh-line nh-est">📐 ${nhRangeText(r)} · ${t(wk)} · ${t('nh.weighTip')}</div>`
+      : `<div class="nh-line nh-est">📐 ${t(wk)}</div>`;
+  }
+  if (m.source === 'barcode') return `<div class="nh-line nh-src">🏷️ ${t('nh.whyBarcode')}</div>`;
+  if (m.source === 'recipe') return `<div class="nh-line nh-src">📖 ${t('nh.whyRecipe')}</div>`;
+  return '';
+}
+/* ¿TODOS los alimentos conocidos de la revisión declaran báscula?
+   Solo entonces el registro nace pesado (medido). */
+function nhAllScale(known) {
+  return !!(known && known.length && known.every(f => f.qsrc === 'scale'));
+}
+/* La línea de la HOJA DE RESULTADO (antes de guardar): la misma
+   regla con el estado vivo de la revisión. El cálculo local de la
+   tabla de la casa (r2.local) ya pinta su porqué en ai.localNote:
+   aquí no se duplica ni se le inventa rango. */
+function nhDraftHTML() {
+  if (!aiState || !aiState.r2) return '';
+  if (nhAllScale(aiKnownFoods()))
+    return `<p class="nh-line nh-ok">✓ ${t('nh.weighed')}</p>`;
+  const tot = aiState.r2.totals || {};
+  const wk = nhWhyKey(aiState.mode === 'text' ? 'ai-text' : aiState.mode === 'audio' ? 'ai-audio' : 'ai');
+  const r = Array.isArray(tot.range_kcal) && tot.range_kcal.length === 2 ? tot.range_kcal : null;
+  if (r && isFinite(num(r[0])) && isFinite(num(r[1])) && num(r[1]) > num(r[0]))
+    return `<p class="nh-line nh-est">📐 ${nhRangeText(r)} · ${t(wk)} · ${t('nh.weighTip')}</p>`;
+  if (aiState.r2.local) return '';
+  return wk ? `<p class="nh-line nh-est">📐 ${t(wk)}</p>` : '';
+}
+/* La parte estimada del día: suma de los rangos GUARDADOS de los
+   registros estimados (los pesados quedan fuera: son medidos).
+   Aritmética sobre datos reales; ningún rango nuevo. */
+function nhDayEst(rows) {
+  let lo = 0, hi = 0, n = 0;
+  for (const m of rows || []) {
+    if (m.ai && m.ai.weighed === true) continue;
+    const r = nhRangeOf(m);
+    if (r) { lo += r[0]; hi += r[1]; n++; }
+  }
+  return n ? [Math.round(lo), Math.round(hi)] : null;
+}
 function aiContinueManual() {
   /* Salida manual tras un fallo: abre el modal con lo ya conocido
      (nombres y gramos si la identificación llegó) y aiDraft = null:
@@ -31166,7 +31243,6 @@ function aiRenderInner() {
           return `<li>${esc(nm)}${qty} — ${Math.round(it.kcal || 0)} kcal${f ? ' ' + aiQsrcBadge(f.qsrc) : ''}</li>`;
         }).join('')
       : known.map(f => `<li>${esc(f.name)}${aiFoodQtyLabel(f)} ${aiQsrcBadge(f.qsrc)}</li>`).join('');
-    const range = Array.isArray(tot.range_kcal) ? tot.range_kcal : null;
     /* PAQUETE 2: las cinco métricas (kcal, proteína, carbos, AZÚCARES,
        grasas) se muestran EDITABLES en el propio resultado y son las
        que se guardan; la comida elegida sigue visible y cambiable. */
@@ -31179,7 +31255,7 @@ function aiRenderInner() {
        estimación del modelo) nace con él, editable como los demás. */
     const mfib = (mv.fiber != null && mv.fiber !== '') ? mv.fiber : (fiberOf(tot) != null ? Math.round(fiberOf(tot) * 10) / 10 : '');
     const mfieldF = `<label class="ai-metric"><span>${t('form.fiber')}</span><input type="number" class="ai-m" data-k="fiber" value="${esc(String(mfib))}" min="0" step="any" inputmode="decimal" placeholder="—"></label>`;
-    aiShow(`<h3>${t('ai.draftTitle')}</h3><label class="ai-metric ai-name"><span>${t('form.food')}</span><input type="text" id="ai-name" value="${esc(aiState.name != null ? aiState.name : aiSuggestedName())}" maxlength="120" placeholder="${t('form.foodPh')}"></label><ul class="ai-foods">${rows}</ul>${range ? `<p class="progress-hint">${t('ai.range').replace('{a}', Math.round(range[0])).replace('{b}', Math.round(range[1]))}</p>` : ''}${aiMealSelectHTML()}${aiSplitHTML()}<p class="ai-metrics-title">${t('ai.metricsTitle')}</p><div class="ai-metrics">${mfield('kcal', t('form.kcal'))}${mfield('prot', t('form.protein'))}${mfield('carb', t('form.carbs'))}${mfield('sugar', t('form.sugar'))}${mfield('fat', t('form.fat'))}${mfieldF}</div>${r2.local ? `<p class="progress-hint">${t('ai.localNote')}</p>` : ''}${aiState.saveError ? `<p class="ai-err">${t('ai.saveError')}</p>` : ''}<div class="ai-actions"><button type="button" class="btn-main btn-sm" id="ai-save">${t('ai.save')}</button><button type="button" class="btn-ghost btn-sm" id="ai-use">${t('ai.useDraft')}</button><button type="button" class="btn-ghost btn-sm" id="ai-recipe">${t('recipes.saveAsRecipe')}</button><button type="button" class="btn-ghost btn-sm" id="ai-foods">${t('ai.backToFoods')}</button><button type="button" class="btn-ghost btn-sm" id="ai-cancel2">${t('ai.discard')}</button></div>`);
+    aiShow(`<h3>${t('ai.draftTitle')}</h3><label class="ai-metric ai-name"><span>${t('form.food')}</span><input type="text" id="ai-name" value="${esc(aiState.name != null ? aiState.name : aiSuggestedName())}" maxlength="120" placeholder="${t('form.foodPh')}"></label><ul class="ai-foods">${rows}</ul>${nhDraftHTML()}${aiMealSelectHTML()}${aiSplitHTML()}<p class="ai-metrics-title">${t('ai.metricsTitle')}</p><div class="ai-metrics">${mfield('kcal', t('form.kcal'))}${mfield('prot', t('form.protein'))}${mfield('carb', t('form.carbs'))}${mfield('sugar', t('form.sugar'))}${mfield('fat', t('form.fat'))}${mfieldF}</div>${r2.local ? `<p class="progress-hint">${t('ai.localNote')}</p>` : ''}${aiState.saveError ? `<p class="ai-err">${t('ai.saveError')}</p>` : ''}<div class="ai-actions"><button type="button" class="btn-main btn-sm" id="ai-save">${t('ai.save')}</button><button type="button" class="btn-ghost btn-sm" id="ai-use">${t('ai.useDraft')}</button><button type="button" class="btn-ghost btn-sm" id="ai-recipe">${t('recipes.saveAsRecipe')}</button><button type="button" class="btn-ghost btn-sm" id="ai-foods">${t('ai.backToFoods')}</button><button type="button" class="btn-ghost btn-sm" id="ai-cancel2">${t('ai.discard')}</button></div>`);
     aiWireMeal();
     aiWireSplit();
     const nameInp = $('ai-name');
@@ -34730,7 +34806,7 @@ function aiUseDraft(r1, r2) {
     /* La identidad de guardado de la revisión viaja al borrador: el
        envío del formulario escribirá el MISMO documento que el
        guardado directo de esta revisión (ver aiNewSaveId). */
-    aiDraft = { model: (r2 && r2.model) || 'gemini', rangeKcal: Array.isArray(tot.range_kcal) ? tot.range_kcal : null, items: aiItemsCandidate(), src: fromText ? 'ai-text' : fromAudio ? 'ai-audio' : 'ai', saveId: (typeof aiState !== 'undefined' && aiState && aiState.saveId) || null, thumbP: (typeof aiState !== 'undefined' && aiState && aiState.mode === 'photo' && aiState.thumbP) ? aiState.thumbP : null };
+    aiDraft = { model: (r2 && r2.model) || 'gemini', rangeKcal: Array.isArray(tot.range_kcal) ? tot.range_kcal : null, weighed: nhAllScale(aiKnownFoods()), items: aiItemsCandidate(), src: fromText ? 'ai-text' : fromAudio ? 'ai-audio' : 'ai', saveId: (typeof aiState !== 'undefined' && aiState && aiState.saveId) || null, thumbP: (typeof aiState !== 'undefined' && aiState && aiState.mode === 'photo' && aiState.thumbP) ? aiState.thumbP : null };
     /* El reparto elegido en la revisión viaja al formulario: el
        plato sigue llegando COMPLETO a los campos y el bloque nace
        encendido con la misma segunda comida; al guardar, el submit
@@ -34741,7 +34817,7 @@ function aiUseDraft(r1, r2) {
       const b = $('m-ai-banner');
       if (b) {
         b.style.display = '';
-        b.textContent = t(fromText ? 'aiText.banner' : fromAudio ? 'aiVoice.banner' : 'ai.banner') + (aiDraft.rangeKcal ? ' ' + t('ai.range').replace('{a}', Math.round(aiDraft.rangeKcal[0])).replace('{b}', Math.round(aiDraft.rangeKcal[1])) : '');
+        b.textContent = t(fromText ? 'aiText.banner' : fromAudio ? 'aiVoice.banner' : 'ai.banner') + (aiDraft.weighed ? ' ' + t('nh.weighed') : (aiDraft.rangeKcal ? ' ' + t('ai.range').replace('{a}', Math.round(aiDraft.rangeKcal[0])).replace('{b}', Math.round(aiDraft.rangeKcal[1])) : ''));
       }
     } catch { failed = true; }
   } catch { failed = true; }
@@ -34811,6 +34887,10 @@ async function aiSaveDirect() {
     source: aiState.mode === 'text' ? 'ai-text' : aiState.mode === 'audio' ? 'ai-audio' : 'ai',
     ai: { model: (aiState.r2 && aiState.r2.model) || 'gemini', rangeKcal: Array.isArray(tot.range_kcal) ? tot.range_kcal : null }
   };
+  /* NÚMEROS HONESTOS (771): si TODOS los alimentos declaran
+     báscula, el registro nace medido (ai.weighed) y se presenta
+     como registrado, sin rango; el rango guardado no se toca. */
+  if (nhAllScale(foods)) data.ai.weighed = true;
   /* FIBRA (Fase 1): viaja solo si el panel la trae (la del cálculo
      o la editada por la persona); sin valor, el registro nace SIN
      el campo — sin dato, nunca 0 forzado. */
@@ -34851,7 +34931,7 @@ async function aiSaveDirect() {
     const itH = aiItemsHalved(aiItemsCandidate());
     const rangeHalf = Array.isArray(data.ai.rangeKcal) ? [Math.round(data.ai.rangeKcal[0] / 2), Math.round(data.ai.rangeKcal[1] / 2)] : null;
     const mkHalf = (meal, h, its) => {
-      const d = { ...data, meal, qty: aiQtyStringHalf(), kcal: h.kcal, prot: h.prot, carb: h.carb, sugar: h.sugar, fat: h.fat, ai: { model: data.ai.model, rangeKcal: rangeHalf } };
+      const d = { ...data, meal, qty: aiQtyStringHalf(), kcal: h.kcal, prot: h.prot, carb: h.carb, sugar: h.sugar, fat: h.fat, ai: { model: data.ai.model, rangeKcal: rangeHalf, ...(data.ai.weighed ? { weighed: true } : {}) } };
       if (h.fiber != null) d.fiber = h.fiber;
       delete d.items;
       const hi = itemsIfSquare(its, d);
@@ -40949,7 +41029,7 @@ async function execLogFoodRun(foodText, meal) {
     data = { ownerUid: uid, date: todayISO(), meal, food: aiSuggestedName(), qty: aiQtyString(),
       kcal: Math.round(num(tot.kcal)), prot: r1d(tot.prot), carb: r1d(tot.carb), sugar: r1d(tot.sugar), fat: r1d(tot.fat),
       source: 'ai-text',
-      ai: { model: r2.model || 'gemini', rangeKcal: Array.isArray(r2.rangeKcal) ? r2.rangeKcal : [Math.round(num(tot.kcal) * 0.85), Math.round(num(tot.kcal) * 1.15)] },
+      ai: { model: r2.model || 'gemini', rangeKcal: Array.isArray(r2.rangeKcal) ? r2.rangeKcal : [Math.round(num(tot.kcal) * 0.85), Math.round(num(tot.kcal) * 1.15)], ...(foods0.length && foods0.every(f => f.src && f.src.quantitySource === 'scale') ? { weighed: true } : {}) },
       createdAt: serverTimestamp() };
     const fib = fiberOf(tot); if (fib != null) data.fiber = fib;
     const itemsCand = itemsIfSquare(aiItemsCandidate(), data); if (itemsCand) data.items = itemsCand;
@@ -81685,12 +81765,17 @@ function openRingDetail(key, date) {
     : contrib.length
       ? topLine + `<div class="ring-contrib-list">${contrib.map(({ r, v }) => {
           const elems = elemsOf(r);
+          /* NÚMEROS HONESTOS (771): en el anillo de kcal, la
+             contribución de un registro estimado lleva su rango
+             guardado junto al valor (el pesado no: es medido). */
+          const nhR = (m.key === 'kcal' && !(r.ai && r.ai.weighed === true)) ? nhRangeOf(r) : null;
+          const nhTxt = nhR ? ` · ${Math.round(nhR[0])}–${Math.round(nhR[1])} ${m.unit}` : '';
           /* Sin desglose guardado: la línea por registro de siempre. */
           if (!elems.length)
-            return `<div class="ring-contrib"><span class="rc-food"><b>${esc(mealName(r.meal))}</b> — ${esc(r.food)}</span><span class="rc-val">${fmt(v)} ${m.unit} · ${pctOf(v)}</span></div>`;
+            return `<div class="ring-contrib"><span class="rc-food"><b>${esc(mealName(r.meal))}</b> — ${esc(r.food)}</span><span class="rc-val">${fmt(v)} ${m.unit}${nhTxt} · ${pctOf(v)}</span></div>`;
           /* Con desglose: encabezado del registro (momento + su
              total) y debajo sus elementos, de mayor a menor. */
-          const head = `<div class="ring-contrib"><span class="rc-food"><b>${esc(mealName(r.meal))}</b></span><span class="rc-val">${fmt(v)} ${m.unit} · ${pctOf(v)}</span></div>`;
+          const head = `<div class="ring-contrib"><span class="rc-food"><b>${esc(mealName(r.meal))}</b></span><span class="rc-val">${fmt(v)} ${m.unit}${nhTxt} · ${pctOf(v)}</span></div>`;
           const rows = elems.map(e =>
             `<div class="ring-contrib item"><span class="rc-food">${esc(e.name)}</span><span class="rc-val">${fmt(e.v)} ${m.unit} · ${pctOf(e.v)}</span></div>`).join('');
           return head + rows;
@@ -82792,10 +82877,15 @@ function render(date) {
     `<span class="meal-card-name">${esc(m.food)}${m.qty ? ` <span class="meal-row-qty">· ${esc(m.qty)}</span>` : ''}</span>` +
     `<span class="meal-card-meta">${fmt(m.kcal)} kcal · ${esc(t('food763.protOf', { p: fmt(m.prot) }))}</span>` +
     `${m.byRole === 'nutricionista' ? `<span class="nutri-byline">🥗 ${esc(t('nutri.byNutri'))}</span>` : ''}</span>` +
-    `<button type="button" class="meal-chev" data-edit-meal="${m.id}" aria-label="${esc(t('client.edit'))}">›</button></div>` +
+    `<button type="button" class="meal-chev" data-edit-meal="${m.id}" aria-label="${esc(t('client.edit'))}">›</button></div>` + nhLineHTML(m) +
     `<div class="meal-actions"><button class="rep-btn" data-edit-meal="${m.id}" title="${t('client.edit')}">✎ ${t('client.edit')}</button><button class="rep-btn" data-repeat-meal="${m.id}" title="${t('track.repeat')}">↻ ${t('track.repeat')}</button><button class="del-btn" data-del-meal="${m.id}" title="${t('track.delete')}">×</button></div></div>`
   ).join('');
   if (rows.length) html += `<div class="meal-row meal-row-total"><div class="meal-row-top"><span class="meal-row-when">${t('track.totalDay')}</span><span class="meal-row-kcal">${fmt(tot.kcal)} kcal</span></div><div class="meal-row-total-macros"><span style="color:#2563EB">${t('th.protShort')} ${fmt(tot.prot)} g</span> · <span style="color:#D97706">${t('th.carbShort')} ${fmt(tot.carb)} g</span> · <span style="color:#9333EA">${t('th.sugarShort')} ${fmt(tot.azuc)} g</span> · <span style="color:#DC2626">${t('th.fatShort')} ${fmt(tot.gras)} g</span></div></div>`;
+  /* NÚMEROS HONESTOS (771): la parte estimada del día, sumando los
+     rangos GUARDADOS de sus registros estimados (los pesados quedan
+     fuera: son medidos y no forman parte de la estimación). */
+  const dayEst771 = rows.length ? nhDayEst(rows) : null;
+  if (dayEst771) html += `<div class="meal-row meal-row-nh"><span class="nh-line nh-est">📐 ${t('nh.dayEst', { lo: fmt(dayEst771[0]), hi: fmt(dayEst771[1]) })}</span></div>`;
   $('detailBody').innerHTML = html || `<div class="wempty">${t('track.emptyDay')}</div>`;
   /* CONSERVAR Y SUBIR DESPUÉS: las tarjetas de los pendientes de
      ESTE día van en su sitio, al principio del diario. */
@@ -87071,7 +87161,7 @@ $('form-meal').addEventListener('submit', async e => {
         data.photoURL = up.url; data.photoPath = up.path;
       } catch (err) { toast(t('err.mealPhotoFail'), true); }
     }
-    if (aiDraft) { data.source = aiDraft.src || 'ai'; data.ai = { model: aiDraft.model, rangeKcal: aiDraft.rangeKcal }; }
+    if (aiDraft) { data.source = aiDraft.src || 'ai'; data.ai = { model: aiDraft.model, rangeKcal: aiDraft.rangeKcal }; if (aiDraft.weighed) data.ai.weighed = true; }
     /* AUTH-418 · LA FOTO LIGERA, TAMBIÉN POR LA VÍA DEL
        BORRADOR: si la revisión vino de una foto (aiDraft.src
        'ai') y el formulario no trae foto manual propia — esa
@@ -87163,7 +87253,7 @@ $('form-meal').addEventListener('submit', async e => {
       const rangeHalf = (data.ai && Array.isArray(data.ai.rangeKcal)) ? [Math.round(data.ai.rangeKcal[0] / 2), Math.round(data.ai.rangeKcal[1] / 2)] : null;
       const mkHalf = (meal, h, its, qty) => {
         const d = Object.assign({}, data, { meal, qty }, h);
-        if (data.ai) d.ai = { model: data.ai.model, rangeKcal: rangeHalf };
+        if (data.ai) d.ai = { model: data.ai.model, rangeKcal: rangeHalf, ...(data.ai.weighed ? { weighed: true } : {}) };
         delete d.items;
         const hi = itemsIfSquare(its, d);
         if (hi) d.items = hi;

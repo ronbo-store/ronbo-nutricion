@@ -1004,6 +1004,16 @@ input.pl-mth-p { width: 64px; }
 .ai-qsrc{border-radius:6px;padding:2px 5px;font-size:11px;white-space:nowrap}
 .ai-qsrc-scale{color:#065f46;background:#d1fae5}
 .ai-qsrc-est{color:#92400e;background:#fef3c7}
+/* NÚMEROS HONESTOS (771): la línea de rango/porqué que acompaña al
+   número estimado — ámbar para la estimación (la familia de .ai-est),
+   verde para lo medido (la de .ai-qsrc-scale), gris para la fuente
+   etiqueta/receta. Vive en la hoja de resultado de la IA, en la fila
+   del día y bajo su total. */
+.nh-line{font-size:12.5px;line-height:1.45;margin:6px 0 10px;color:#92400e}
+.nh-line.nh-ok{color:#065f46}
+.nh-line.nh-src{color:#5b6b7b}
+.meal-row .nh-line{margin:3px 0 0}
+.meal-row-nh .nh-line{margin:0}
 /* Resultado M8 en vertical (defecto en vivo, Ronald 2026-10-21): en
    la fila única, nombre + cantidad (78 px) + unidad + chip «porción
    estimada» (nowrap) + ✕ sumaban más que el ancho útil a 390 px y el
