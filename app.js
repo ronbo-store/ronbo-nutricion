@@ -8669,14 +8669,15 @@ async function loadAdmin() {
      confirmaciones de comidas y banderas de funciones). */
   renderEscAdminBoxes();
   ADMIN_USERS.forEach(u => { ADMIN_NAME_CACHE[u.id] = u.name || u.email || ''; });
-  /* Los límites se cargan SOLO con la pestaña de acceso en pantalla:
+  /* Los límites se cargan SOLO con la vista de Alumnos en pantalla
+     (775: la sección de accesos vive ahí; antes era su pestaña):
      loadAll() también llama a loadAdmin() al arrancar (con «track»
      visible) y el panel no debe disparar llamadas al Worker en frío.
      La bitácora ND-2 ya no se carga desde aquí: vive en su sección
      de Administración y la carga admSecMountAccessLog al abrirla
      (y la refresca en cada reapertura). Organización 2026-10-28. */
-  const tabAccess = $('tab-access');
-  if (tabAccess && tabAccess.style.display !== 'none') { loadLimits(); }
+  const tabStudents = $('tab-students');
+  if (tabStudents && tabStudents.style.display !== 'none') { loadLimits(); }
 }
 
 /* ============ PENDIENTES DE APROBACIÓN — VENTANA FLOTANTE (solo dueño) ============
