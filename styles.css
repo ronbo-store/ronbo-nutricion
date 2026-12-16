@@ -696,6 +696,14 @@ input.pl-mth-p { width: 64px; }
      «Nota» se lee entero y deja de robarle al nombre;
    - huecos entre elementos 6 → 3 px y miniatura 40 → 32 px. */
 .pl-ex-row { display: block; margin: 6px 0; }
+/* 755 · LA FILA DEL CALENTAMIENTO DEL DÍA (editor de planes):
+   una fila más del orden del día — su franja cálida la distingue
+   de las filas de ejercicio sin romper la retícula del editor. */
+.pl-warm-row { border: 1px solid var(--line, #e2e8f0); border-left: 3px solid #e8833a; border-radius: 10px; padding: 6px 8px; background: rgba(232, 131, 58, 0.06); }
+.pl-warm-row .pl-ex-top { display: flex; align-items: center; gap: 6px; }
+.pl-warm-t { font-weight: 700; white-space: nowrap; }
+.pl-warm-machine { flex: 1 1 auto; min-width: 0; }
+.pl-warm-del { flex: 0 0 auto; }
 .pl-ex-line { display: flex; gap: 3px; align-items: center; }
 .pl-ex-line input { min-width: 0; padding-left: 5px; padding-right: 5px; }
 .pl-ex-line .pl-ex-main { flex: 1 1 0; }
