@@ -61566,7 +61566,7 @@ function prog22DoorHTML() {
   } else {
     inner = `<p class="chal-metric">${esc(t('prog22.ghostNote'))}</p><p><span class="chal-tag">${esc(t('prog22.ghostChip'))}</span></p>`;
   }
-  return `<div class="chal-item chal-p22"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('prog22'))} · ${esc(t('prog22.tagline'))}</b></span></div><p class="chal-metric">${esc(t('prog22.subtitle'))}</p>${inner}${cprogBtnHTML('prog22')}${achOwnSectionHTML(achCfgOf('prog22'))}</div>`;
+  return `<div class="chal-item chal-p22"><div class="chal-item-head"><span class="chal-head-l"><b>${esc(chalxNameOf('prog22'))} · ${esc(t('prog22.tagline'))}</b></span></div><p class="chal-metric">${esc(t('prog22.subtitle'))}</p>${inner}${cprogBtnHTML('prog22')}<div class="chal-actions"><button type="button" class="btn-ghost" data-chal-act="p22pub">${esc(t('p22pub.coverBtn'))}</button></div>${achOwnSectionHTML(achCfgOf('prog22'))}</div>`;
 }
 /* La puerta en la vista de Entrenamiento: vive en su propio
    hueco (#p22-door-slot) y solo se pinta cuando el plan del
@@ -61581,6 +61581,251 @@ async function prog22TrainDoor(plan) {
   if (!endInfo) { host.innerHTML = ''; return; }
   host.innerHTML = `<div class="train-blank-door p22-door"><h4>${esc(t('prog22.name'))} · ${esc(t('prog22.tagline'))}</h4><p class="progress-hint">${esc(t(endInfo.state === 'ending' ? 'prog22.doorEnding' : 'prog22.doorDone'))}</p><div class="train-door-btns"><button type="button" class="btn-primary train-door-btn" id="p22-door-btn">${esc(t('prog22.enterBtn'))}</button></div></div>`;
   const b = $('p22-door-btn'); if (b) b.onclick = () => prog22Open();
+}
+
+/* ═══ PAQUETE 757 — LAS PANTALLAS PÚBLICAS DE PROGRESIÓN 22
+   (#p22pub-float): la portada pública y el «Ver programa por
+   semanas», con la fidelidad visual de las maquetas entregadas
+   por Ronald (Flyers/01-Portada.png y 02-Programa.png) y
+   controles reales — nada de capturas con enlaces. La maqueta
+   manda en el diseño; el plan real manda en los datos: sin
+   plan asignado se pinta la vista de EJEMPLO de la maqueta
+   (semana 1 con su lunes de piernas y las fotos del material;
+   las semanas 2–6 del ejemplo no inventan ejercicios) y con
+   plan, la programación real de la persona. Abrir estas
+   pantallas NO inscribe a nadie, NO sustituye un plan activo
+   y NO acepta consentimientos: la inscripción sigue siendo el
+   carrusel de siempre (E724), que conserva los datos de la
+   persona y solo pide lo que le falte. ═══ */
+const P22PUB_BASE = 'https://ronbo-store.github.io/ronbo-nutri-assets/progresion-22/';
+const P22PUB_WICONS = ['cal', 'target', 'bars', 'trend', 'calchk', 'person'];
+const P22PUB_WTITLES = ['p22pub.w1t', 'p22pub.w2t', 'p22pub.w3t', 'p22pub.w4t', 'p22pub.w5t', 'p22pub.w6t'];
+let P22PUB = null;
+function p22pubIco(kind, size) {
+  const s = size || 22;
+  const P = {
+    dumbbell: '<path d="M6.6 6.8v10.4M3.6 9.2v5.6M17.4 6.8v10.4M20.4 9.2v5.6M6.6 12h10.8"/>',
+    chart: '<path d="M4 20h16"/><path d="M5.5 20v-5M10.8 20v-8.5M16 20v-6"/><path d="M5 10.8 10.2 6.2l3.4 2.8L19 4.2"/><path d="M15.6 4.2H19v3.4"/>',
+    cal: '<rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/>',
+    target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.4"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
+    bars: '<path d="M4 20h16"/><path d="M7 20v-5M12 20V8.5M17 20v-8"/>',
+    trend: '<path d="M4 17.5 9.5 11l3.8 3.8L19.5 8"/><path d="M14.8 8h4.7v4.7"/>',
+    calchk: '<rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/><path d="m9.3 15.2 2 2 3.6-3.8"/>',
+    person: '<circle cx="12" cy="8" r="3.6"/><path d="M5.2 19.6c1.1-3.3 3.7-5 6.8-5s5.7 1.7 6.8 5"/>',
+    moon: '<path d="M19.5 13.6A7.8 7.8 0 1 1 10.4 4.5a6.3 6.3 0 0 0 9.1 9.1Z"/>',
+    pulse: '<path d="M3 12h4l2.4-6.2 4.2 12.4L16 12h5"/>',
+    arrow: '<path d="M4 12h15M13.5 6l6 6-6 6"/>',
+    back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+    chev: '<path d="m6 9 6 6 6-6"/>',
+  };
+  return `<svg class="p22pub-ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[kind] || ''}</svg>`;
+}
+function p22pubWeekday(iso) {
+  try { const s = new Intl.DateTimeFormat(LANG === 'es' ? 'es' : 'en', { weekday: 'long' }).format(new Date(String(iso) + 'T12:00:00')); return s.charAt(0).toUpperCase() + s.slice(1); } catch { return ''; }
+}
+async function p22pubOpen(opts) {
+  const fl = $('p22pub-float'); if (!fl) return;
+  P22PUB = { view: 'cover', de: (opts && opts.de) || '', st: null, plan: null, mode: 'example', openW: new Set([0]), openD: new Set(['0:0']), coverY: 0 };
+  const u = auth.currentUser;
+  if (u) {
+    /* Con sesión, el estado manda antes de pintar: si la persona
+       ya participa, la portada nace en modo real (su plan). */
+    try {
+      const st = await prog22StateOf(u.uid);
+      if (!P22PUB) return;
+      P22PUB.st = st;
+      if (st && st.plan) {
+        P22PUB.mode = 'real'; P22PUB.plan = st.plan;
+        try { await libEnsure(); } catch {}
+        const days = Array.isArray(st.plan.days) ? st.plan.days : [];
+        const first = days.slice(0, 7).findIndex(d => d && !d.freeDay);
+        P22PUB.openD = new Set([first >= 0 ? '0:' + first : '0:0']);
+      }
+    } catch {}
+    if (P22PUB && P22PUB.de) { try { await loadTrainerDirectory(); } catch {} }
+    if (!P22PUB) return;
+  }
+  fl.style.display = '';
+  fl.scrollTop = 0;
+  p22pubPaint();
+}
+function p22pubClose() { const fl = $('p22pub-float'); if (fl) fl.style.display = 'none'; P22PUB = null; }
+function p22pubPaint() {
+  const b = $('p22pub-body'); if (!b || !P22PUB) return;
+  const fl = $('p22pub-float');
+  if (P22PUB.view === 'cover') {
+    b.innerHTML = p22pubCoverHTML();
+    p22pubWire();
+    if (fl && P22PUB.coverY) { const y = P22PUB.coverY; requestAnimationFrame(() => { try { fl.scrollTop = y; } catch {} }); }
+  } else {
+    const y = fl ? fl.scrollTop : 0;
+    b.innerHTML = p22pubProgramHTML();
+    p22pubWire();
+    if (fl && P22PUB.keepY) { P22PUB.keepY = false; try { fl.scrollTop = y; } catch {} }
+  }
+}
+function p22pubTitleHTML() {
+  const nm = t('prog22.name');
+  const ix = nm.lastIndexOf(' ');
+  if (ix < 0) return esc(nm);
+  return `${esc(nm.slice(0, ix))} <span class="p22pub-title-n">${esc(nm.slice(ix + 1))}</span>`;
+}
+function p22pubCoverHTML() {
+  const u = auth.currentUser;
+  const part = !!(P22PUB.st && P22PUB.st.plan);
+  const deName = P22PUB.de ? trainerProfileNameOf(P22PUB.de) : '';
+  return `<div class="p22pub-cover">
+    <div class="p22pub-top">
+      <span class="p22pub-brand">RONBO.FIT</span>
+      <span class="p22pub-top-r">
+        ${u ? '' : `<button type="button" class="p22pub-login" id="p22pub-login">${esc(t('p22pub.login'))}</button>`}
+        <button type="button" class="p22pub-x" id="p22pub-x" aria-label="${esc(t('p22pub.close'))}">✕</button>
+      </span>
+    </div>
+    <img class="p22pub-photo" src="${P22PUB_BASE}portada.webp" alt="" loading="lazy" onerror="this.remove()">
+    <h1 class="p22pub-title">${p22pubTitleHTML()}</h1>
+    <p class="p22pub-sub">${esc(t('p22pub.days42'))}</p>
+    <p class="p22pub-tag">${esc(t('p22pub.tagline'))}</p>
+    ${deName ? `<p class="p22pub-by">${esc(t('r10.invitedBy', { name: deName }))}</p>` : ''}
+    <div class="p22pub-feats">
+      <div class="p22pub-feat"><span class="p22pub-tile">${p22pubIco('dumbbell', 24)}</span><span class="p22pub-feat-tx"><b>${esc(t('p22pub.feat1T'))}</b><small>${esc(t('p22pub.feat1S'))}</small></span></div>
+      <div class="p22pub-feat"><span class="p22pub-tile">${p22pubIco('chart', 24)}</span><span class="p22pub-feat-tx"><b>${esc(t('p22pub.feat2T'))}</b><small>${esc(t('p22pub.feat2S'))}</small></span></div>
+    </div>
+    <button type="button" class="p22pub-prog" id="p22pub-goprog"><span class="p22pub-prog-l">${p22pubIco('cal', 22)}${esc(t('p22pub.viewProgram'))}</span><span class="p22pub-prog-c" aria-hidden="true">›</span></button>
+    <button type="button" class="p22pub-join" id="p22pub-join">${esc(t(part ? 'p22pub.viewPlan' : 'p22pub.join'))} ${p22pubIco('arrow', 20)}</button>
+  </div>`;
+}
+function p22pubProgramHTML() {
+  const real = P22PUB.mode === 'real' && P22PUB.plan;
+  let weeks = '';
+  for (let w = 0; w < 6; w++) weeks += real ? p22pubRealWeekHTML(w) : p22pubExWeekHTML(w);
+  return `<div class="p22pub-program">
+    <div class="p22pub-ptop">
+      <button type="button" class="p22pub-back" id="p22pub-back" aria-label="${esc(t('p22pub.backCover'))}">${p22pubIco('back', 26)}</button>
+      <span class="p22pub-brand p22pub-brand-c">RONBO.FIT</span>
+      <button type="button" class="p22pub-x" id="p22pub-x" aria-label="${esc(t('p22pub.close'))}">✕</button>
+    </div>
+    <div class="p22pub-banner"><img src="${P22PUB_BASE}banner.webp" alt="" loading="lazy" onerror="this.remove()"><div class="p22pub-banner-sh"></div><div class="p22pub-banner-tx"><span class="p22pub-banner-w">${esc(t('p22pub.banner1'))}</span><span class="p22pub-banner-m">${esc(t('p22pub.banner2'))}</span><svg class="p22pub-swoosh" width="118" height="10" viewBox="0 0 118 10" fill="none" aria-hidden="true"><path d="M3 7C30 2 62 1.5 115 4.5" stroke="#17b978" stroke-width="4.5" stroke-linecap="round"/></svg></div></div>
+    <div class="p22pub-ptitle"><span class="p22pub-tile">${p22pubIco('cal', 24)}</span><span class="p22pub-ptitle-tx"><b>${esc(t('prog22.name'))} · ${esc(t('p22pub.days42'))}</b><small>${esc(t(real ? 'p22pub.yours' : 'p22pub.exampleNote'))}</small></span></div>
+    <div class="p22pub-weeks">${weeks}</div>
+    <button type="button" class="p22pub-join" id="p22pub-join2">${esc(t(real ? 'prog22.viewBtn' : 'p22pub.join'))} ${real ? '' : p22pubIco('arrow', 20)}</button>
+  </div>`;
+}
+function p22pubExWeekHTML(w) {
+  const open = P22PUB.openW.has(w);
+  let body = '';
+  if (open) {
+    if (w === 0) {
+      const dOpen = P22PUB.openD.has('0:0');
+      const exs = [['ex-subida-al-banco.webp', 'p22pub.ex1'], ['ex-prensa.webp', 'p22pub.ex2'], ['ex-curl-femoral.webp', 'p22pub.ex3'], ['ex-gemelos.webp', 'p22pub.ex4']];
+      body = `<div class="p22pub-day">
+        <button type="button" class="p22pub-day-head" data-p22d="0:0" aria-expanded="${dOpen ? 'true' : 'false'}"><span class="p22pub-day-l">${p22pubIco('dumbbell', 20)}<b>${esc(t('p22pub.exDayTitle'))}</b></span><span class="p22pub-nex">${esc(t('rlink.sessEx', { n: 4 }))}</span></button>
+        ${dOpen ? `<div class="p22pub-strip">${exs.map(([img, k]) => `<figure class="p22pub-ex"><img src="${P22PUB_BASE}${img}" alt="" loading="lazy" onerror="this.remove()"><figcaption>${esc(t(k))}</figcaption></figure>`).join('')}</div>
+        <div class="p22pub-goal"><span class="p22pub-goal-ic">${p22pubIco('target', 20)}</span><span class="p22pub-goal-tx"><b>${esc(t('r10.dayGoal'))}:</b> ${esc(t('p22pub.exMeta'))}</span></div>` : ''}
+      </div>`;
+    } else {
+      body = `<p class="p22pub-exnote">${esc(t('p22pub.exWeekNote'))}</p>`;
+    }
+  }
+  return `<section class="p22pub-week${open ? ' open' : ''}">
+    <button type="button" class="p22pub-week-head" data-p22w="${w}" aria-expanded="${open ? 'true' : 'false'}"><span class="p22pub-week-l">${p22pubIco(P22PUB_WICONS[w], 22)}<b>${esc(t('plan21.weekN', { n: w + 1 }))} · ${esc(t(P22PUB_WTITLES[w]))}</b></span><span class="p22pub-chev${open ? ' up' : ''}">${p22pubIco('chev', 20)}</span></button>
+    ${open ? `<div class="p22pub-week-body">${body}</div>` : ''}
+  </section>`;
+}
+function p22pubRealWeekHTML(w) {
+  const plan = P22PUB.plan;
+  const days = Array.isArray(plan.days) ? plan.days : [];
+  const open = P22PUB.openW.has(w);
+  let body = '';
+  if (open) {
+    let rows = '';
+    for (let d = 0; d < 7; d++) {
+      const gIx = w * 7 + d;
+      const day = days[gIx];
+      if (!day) continue;
+      const iso = plan.startsAt ? planISOAddDays(plan.startsAt, gIx) : '';
+      rows += p22pubRealDayHTML(day, w, d, iso);
+    }
+    body = `<div class="p22pub-week-body">${rows}</div>`;
+  }
+  return `<section class="p22pub-week${open ? ' open' : ''}">
+    <button type="button" class="p22pub-week-head" data-p22w="${w}" aria-expanded="${open ? 'true' : 'false'}"><span class="p22pub-week-l">${p22pubIco(P22PUB_WICONS[w], 22)}<b>${esc(t('plan21.weekN', { n: w + 1 }))}</b></span><span class="p22pub-chev${open ? ' up' : ''}">${p22pubIco('chev', 20)}</span></button>
+    ${body}
+  </section>`;
+}
+function p22pubRealDayHTML(day, w, d, iso) {
+  const wd = iso ? p22pubWeekday(iso) : '';
+  if (day.freeDay) {
+    return `<div class="p22pub-day rest"><div class="p22pub-day-head st"><span class="p22pub-day-l">${p22pubIco('moon', 20)}<b>${esc(wd)} · ${esc(day.label || t('plan21.restDay'))}</b></span><span class="p22pub-rest">${esc(t('plan21.restDay'))}</span></div></div>`;
+  }
+  const key = w + ':' + d;
+  const open = P22PUB.openD.has(key);
+  const exs = Array.isArray(day.exercises) ? day.exercises : [];
+  const groups = r21DayGroups(day).slice(0, 3).join(' · ');
+  let body = '';
+  if (open) {
+    const cards = exs.map(ex => {
+      const e = (typeof LIB_BY_ID !== 'undefined' && LIB_BY_ID && LIB_BY_ID[ex.exerciseId]) || null;
+      const name = ex.name || (e ? libNameOf(e) : String(ex.exerciseId || ''));
+      const photo = ex.photoUrl || (e && e.foto_url) || '';
+      return `<figure class="p22pub-ex">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="p22pub-ex-no">${p22pubIco('dumbbell', 22)}</span>`}<figcaption>${esc(name)}</figcaption></figure>`;
+    }).join('');
+    const cr = day.cardioReq || null;
+    const cardio = cr ? [Number(cr.warm) > 0 ? t('p22pub.cardioWarm', { n: Number(cr.warm) }) : '', Number(cr.close) > 0 ? t('p22pub.cardioClose', { n: Number(cr.close) }) : ''].filter(Boolean).join(' · ') : '';
+    body = `<div class="p22pub-strip">${cards}</div>
+      ${day.healthShort ? plan21HealthShortHTML(day) : ''}
+      ${cardio ? `<div class="p22pub-goal"><span class="p22pub-goal-ic">${p22pubIco('pulse', 20)}</span><span class="p22pub-goal-tx">${esc(cardio)}</span></div>` : ''}`;
+  }
+  return `<div class="p22pub-day">
+    <button type="button" class="p22pub-day-head" data-p22d="${key}" aria-expanded="${open ? 'true' : 'false'}"><span class="p22pub-day-l">${p22pubIco('dumbbell', 20)}<span class="p22pub-day-tx"><b>${esc(wd)}${day.label ? ' · ' + esc(day.label) : ''}</b>${groups ? `<small>${esc(groups)}</small>` : ''}</span></span><span class="p22pub-nex">${esc(t('rlink.sessEx', { n: exs.length }))}</span></button>
+    ${open ? body : ''}
+  </div>`;
+}
+function p22pubWire() {
+  const b = $('p22pub-body'); if (!b) return;
+  const x = b.querySelector('#p22pub-x'); if (x) x.onclick = () => p22pubClose();
+  const li = b.querySelector('#p22pub-login'); if (li) li.onclick = () => { p22pubClose(); const tb = $('tab-login'); if (tb) { try { tb.click(); } catch {} } };
+  const gp = b.querySelector('#p22pub-goprog'); if (gp) gp.onclick = () => { const fl = $('p22pub-float'); if (fl) P22PUB.coverY = fl.scrollTop; P22PUB.view = 'program'; p22pubPaint(); if (fl) fl.scrollTop = 0; };
+  const bk = b.querySelector('#p22pub-back'); if (bk) bk.onclick = () => { P22PUB.view = 'cover'; p22pubPaint(); };
+  const j1 = b.querySelector('#p22pub-join'); if (j1) j1.onclick = () => p22pubJoin();
+  const j2 = b.querySelector('#p22pub-join2'); if (j2) j2.onclick = () => { if (P22PUB.mode === 'real') p22pubPlanGo(); else p22pubJoin(); };
+  b.querySelectorAll('[data-p22w]').forEach(el => { el.onclick = () => { const w = Number(el.dataset.p22w); if (P22PUB.openW.has(w)) P22PUB.openW.delete(w); else P22PUB.openW = new Set([w]); P22PUB.keepY = true; p22pubPaint(); }; });
+  b.querySelectorAll('[data-p22d]').forEach(el => { el.onclick = () => { const k = el.dataset.p22d; if (P22PUB.openD.has(k)) P22PUB.openD.delete(k); else P22PUB.openD = new Set([k]); P22PUB.keepY = true; p22pubPaint(); }; });
+}
+async function p22pubJoin() {
+  if (!P22PUB) return;
+  const u = auth.currentUser;
+  if (u && P22PUB.st && P22PUB.st.plan) {
+    /* Ya participa: la acción principal enseña SU programa real. */
+    const fl = $('p22pub-float'); if (fl) P22PUB.coverY = fl.scrollTop;
+    P22PUB.view = 'program'; p22pubPaint(); if (fl) fl.scrollTop = 0;
+    return;
+  }
+  const de = P22PUB.de || '';
+  if (u) {
+    /* Con sesión: el carrusel interno conserva sus datos y solo
+       pide lo que le falte (e724StepsInterno). */
+    const r = e684RetoOf('prog22');
+    p22pubClose();
+    if (r) { try { await e724OpenInternal(r.chalKey, 'prog22'); } catch {} }
+    return;
+  }
+  /* Sin sesión: el carrusel del reto, saltando su paso de
+     portada genérico — esta portada lo sustituye. El enlace
+     guardado (rf-link-reto) NO se consume aquí: si la persona
+     entra con su cuenta a mitad del recorrido, retoLinkApply
+     resuelve la atribución como siempre. */
+  p22pubClose();
+  try {
+    await e724OpenReto('prog22', { de });
+    if (typeof E724 !== 'undefined' && E724 && e724Step() === 'portada') { try { await e724Next(); } catch {} }
+  } catch {}
+}
+function p22pubPlanGo() {
+  const st = P22PUB && P22PUB.st; if (!st) return;
+  p22pubClose();
+  if (st.state === 'active') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
+  else { prog22Open(); }
 }
 
 /* ── LA PANTALLA DE PROGRESIÓN 22 (#p22-float): una sola
@@ -64644,6 +64889,11 @@ function retoCoverMaybeShow() {
      portada con la estructura única (Elegir / Saber más) en el
      contenedor del carrusel de entrada. */
   if (!lk || !e684RetoOf(lk.id)) return;
+  /* PAQUETE 757: Progresión 22 tiene su propia portada pública
+     (las maquetas de Ronald): el enlace abre ESA portada, no la
+     genérica del carrusel. El enlace guardado no se consume —
+     la atribución se conserva durante todo el recorrido. */
+  if (lk.id === 'prog22') { p22pubOpen({ de: lk.de || '' }); if (lk.alias) { try { retoAliasResolve(lk.alias).then(uid => { if (uid && P22PUB && !P22PUB.de) { P22PUB.de = uid; loadTrainerDirectory().then(() => { if (P22PUB) p22pubPaint(); }).catch(() => {}); } }); } catch {} } return; }
   /* PAQUETE 724: la portada del reto pasa al carrusel
      rediseñado (la cuenta nace DENTRO del reto). */
   e724OpenReto(lk.id, { de: lk.de || '' });
@@ -64660,6 +64910,11 @@ async function retoLinkApply() {
      a nadie por un alias que no resolvió. */
   if (lk.alias && !lk.de) { try { lk.de = await retoAliasResolve(lk.alias); } catch {} }
   try { sessionStorage.removeItem('rf-link-reto'); } catch {}
+  /* PAQUETE 757: con sesión, el enlace de Progresión 22 abre su
+     portada pública (con «Iniciar sesión» oculto y, si ya
+     participa, «Ver mi plan»); la inscripción sigue en el
+     carrusel desde el botón de la portada. */
+  if (lk.id === 'prog22') { p22pubOpen({ de: lk.de || '' }); return; }
   /* PAQUETE 684 (§2.1/§4.4): con la sesión abierta la app DETECTA
      a la persona — sin portada de venta ni pregunta — y entra al
      chequeo fresco del reto en el carrusel único (cualquier reto). */
@@ -94279,6 +94534,9 @@ function chalActDispatch(el) {
   else if (act === 'ghview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'gfview') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
   else if (act === 'p22view') { Promise.resolve(loadMyTraining()).catch(() => {}).finally(() => { try { navOpenPage('train'); } catch {} try { trainSheetOpen('plan'); } catch {} }); }
+  /* PAQUETE 757: «Ver la portada» de la tarjeta del reto abre la
+     portada pública de Progresión 22 (la misma del enlace). */
+  else if (act === 'p22pub') { p22pubOpen({}); }
   else if (act === 'leave') chalLeave(id);
   else if (act === 'abandon') chalAbandon(id);
   else if (act === 'delcreated') chalDeleteCreated(id);

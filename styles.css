@@ -9875,3 +9875,81 @@ body.nav-lock.prog-page.tfab-alerts .share-fab, body.nav-lock.prog-page.tfab-ale
 .r21pub-goal-i svg { width: 18px; height: 18px; }
 .r21pub-dayrow { display: flex; justify-content: space-between; align-items: center; border: 1px solid #e0e7ee; border-radius: 12px; padding: 13px 14px; margin-top: 10px; font-size: 15.5px; color: #0f1e33; background: #fff; }
 .r21pub-dayrow-n { font-size: 13px; color: #5a6b80; flex: none; margin-left: 10px; }
+/* ═══ PAQUETE 757 — LAS PANTALLAS PÚBLICAS DE PROGRESIÓN 22
+   (portada y programa por semanas; la fidelidad visual manda:
+   maquetas Flyers/01-Portada.png y 02-Programa.png del material
+   de Ronald — blanco, azul marino #0a1f3d, verde #0b7a6a y
+   fondos menta #eaf6f4/#def7f1). ═══ */
+.p22pub-screen { background: #fff; }
+.p22pub-screen #p22pub-body { max-width: 780px; margin: 0 auto; }
+.p22pub-cover, .p22pub-program { padding: 6px 2px 8px; color: #0a1f3d; }
+.p22pub-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0 14px; }
+.p22pub-brand { font-size: 20px; font-weight: 800; letter-spacing: .4px; color: #0b7a6a; }
+.p22pub-top-r { display: inline-flex; align-items: center; gap: 8px; }
+.p22pub-login { min-height: 40px; padding: 8px 18px; border: 1.6px solid #0b7a6a; border-radius: 999px; background: #fff; color: #0a5c50; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.p22pub-login:active { background: #eaf6f4; }
+.p22pub-x { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid #e2e8f0; background: #fff; color: #475569; font-size: 14px; line-height: 1; cursor: pointer; font-family: inherit; }
+.p22pub-photo { display: block; width: 100%; aspect-ratio: 1.45; object-fit: cover; border-radius: 26px; }
+.p22pub-title { margin: 20px 0 2px; font-size: clamp(38px, 11vw, 72px); line-height: 1.02; font-weight: 800; letter-spacing: -.5px; color: #0a1f3d; white-space: nowrap; }
+.p22pub-title-n { color: #0b7a6a; }
+.p22pub-sub { margin: 6px 0 0; font-size: 17px; font-weight: 800; letter-spacing: 2.2px; color: #0b7a6a; }
+.p22pub-tag { margin: 16px 0 0; font-size: 17.5px; line-height: 1.45; color: #33475e; max-width: 34em; }
+.p22pub-by { margin: 10px 0 0; font-size: 14px; font-weight: 700; color: #0b7a6a; }
+.p22pub-feats { display: grid; gap: 12px; margin: 20px 0 22px; }
+.p22pub-feat { display: flex; align-items: center; gap: 14px; background: #eaf6f4; border-radius: 18px; padding: 14px 16px; }
+.p22pub-tile { flex: none; width: 46px; height: 46px; border-radius: 13px; background: #cbefe7; color: #0b7a6a; display: inline-flex; align-items: center; justify-content: center; }
+.p22pub-feat-tx { display: flex; flex-direction: column; gap: 2px; }
+.p22pub-feat-tx b { font-size: 16.5px; font-weight: 800; color: #0a1f3d; }
+.p22pub-feat-tx small { font-size: 14px; line-height: 1.35; color: #5b6b7c; }
+.p22pub-prog { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 56px; padding: 10px 18px; margin: 0 0 12px; border: 1.6px solid #cbd8e2; border-radius: 16px; background: #fff; color: #0a1f3d; font: inherit; font-size: 16.5px; font-weight: 700; cursor: pointer; }
+.p22pub-prog-l { display: inline-flex; align-items: center; gap: 10px; color: #0a1f3d; }
+.p22pub-prog-l .p22pub-ic { color: #0b7a6a; }
+.p22pub-prog-c { font-size: 24px; font-weight: 400; color: #64748b; line-height: 1; }
+.p22pub-join { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 58px; padding: 12px 18px; border: 0; border-radius: 16px; background: #0b7a6a; color: #fff; font: inherit; font-size: 17.5px; font-weight: 800; cursor: pointer; box-shadow: 0 8px 20px rgba(11, 122, 106, .28); }
+.p22pub-join:active { background: #09685a; }
+.p22pub-ptop { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0 14px; }
+.p22pub-back { flex: none; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: #0a1f3d; cursor: pointer; padding: 0; }
+.p22pub-brand-c { flex: 1; text-align: center; }
+.p22pub-banner { position: relative; border-radius: 22px; overflow: hidden; height: 148px; background: #0a1f3d; }
+.p22pub-banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: right center; }
+.p22pub-banner-sh { position: absolute; inset: 0; background: linear-gradient(90deg, #0a1f3d 26%, rgba(10, 31, 61, .72) 52%, rgba(10, 31, 61, 0) 80%); }
+.p22pub-banner-tx { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 1px; }
+.p22pub-banner-w { font-size: 25px; font-weight: 800; letter-spacing: .4px; color: #fff; line-height: 1.12; }
+.p22pub-banner-m { font-size: 25px; font-weight: 800; letter-spacing: .4px; color: #8fe3cf; line-height: 1.12; }
+.p22pub-swoosh { margin-top: 5px; }
+.p22pub-ptitle { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; }
+.p22pub-ptitle-tx { display: flex; flex-direction: column; gap: 1px; }
+.p22pub-ptitle-tx b { font-size: 17.5px; font-weight: 800; color: #0a1f3d; }
+.p22pub-ptitle-tx small { font-size: 13.5px; color: #5b6b7c; }
+.p22pub-weeks { display: grid; gap: 10px; margin-bottom: 18px; }
+.p22pub-week { border: 1px solid #e3ecea; border-radius: 16px; background: #fff; overflow: hidden; }
+.p22pub-week-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 54px; padding: 10px 16px; border: 0; background: #fff; color: #0a1f3d; font: inherit; font-size: 16px; cursor: pointer; text-align: left; }
+.p22pub-week.open .p22pub-week-head { background: #def7f1; }
+.p22pub-week-l { display: inline-flex; align-items: center; gap: 11px; }
+.p22pub-week-l .p22pub-ic { color: #0b7a6a; }
+.p22pub-chev { display: inline-flex; color: #64748b; transition: transform .15s ease; }
+.p22pub-chev.up { transform: rotate(180deg); }
+.p22pub-week-body { padding: 6px 12px 12px; display: grid; gap: 8px; }
+.p22pub-day { border-top: 1px solid #eef3f2; padding-top: 4px; }
+.p22pub-day-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 46px; padding: 6px 4px; border: 0; background: none; color: #0a1f3d; font: inherit; font-size: 15.5px; cursor: pointer; text-align: left; }
+.p22pub-day-head.st { cursor: default; }
+.p22pub-day-l { display: inline-flex; align-items: center; gap: 10px; }
+.p22pub-day-l .p22pub-ic { color: #0b7a6a; flex: none; }
+.p22pub-day.rest .p22pub-day-l .p22pub-ic { color: #94a3b8; }
+.p22pub-day-tx { display: flex; flex-direction: column; gap: 0; }
+.p22pub-day-tx small { font-size: 12.5px; color: #5b6b7c; }
+.p22pub-nex { flex: none; font-size: 14px; font-weight: 800; color: #0b7a6a; }
+.p22pub-rest { flex: none; font-size: 12.5px; font-weight: 700; color: #64748b; background: #eef3f2; border-radius: 999px; padding: 3px 10px; }
+.p22pub-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 4px 8px; }
+.p22pub-ex { margin: 0; }
+.p22pub-ex img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
+.p22pub-ex-no { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; border-radius: 12px; background: #eaf6f4; color: #0b7a6a; }
+.p22pub-ex figcaption { margin-top: 5px; font-size: 12px; font-weight: 600; line-height: 1.25; color: #0a1f3d; text-align: center; }
+.p22pub-goal { display: flex; align-items: center; gap: 12px; background: #eaf6f4; border-radius: 14px; padding: 10px 14px; margin: 2px 4px 6px; }
+.p22pub-goal-ic { flex: none; display: inline-flex; color: #0b7a6a; padding-right: 12px; border-right: 1px solid #cbefe7; }
+.p22pub-goal-tx { font-size: 14.5px; line-height: 1.4; color: #33475e; }
+.p22pub-exnote { margin: 2px 4px 4px; font-size: 14px; line-height: 1.45; color: #5b6b7c; }
+@media (max-width: 480px) {
+  .p22pub-strip { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .p22pub-banner-w, .p22pub-banner-m { font-size: 21px; }
+}
