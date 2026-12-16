@@ -61656,7 +61656,7 @@ function p22pubPaint() {
   if (P22PUB.view === 'cover') {
     b.innerHTML = p22pubCoverHTML();
     p22pubWire();
-    if (fl && P22PUB.coverY) { const y = P22PUB.coverY; requestAnimationFrame(() => { try { fl.scrollTop = y; } catch {} }); }
+    if (fl && P22PUB.coverY) { const y = P22PUB.coverY; try { fl.scrollTop = y; } catch {} requestAnimationFrame(() => { try { fl.scrollTop = y; } catch {} }); }
   } else {
     const y = fl ? fl.scrollTop : 0;
     b.innerHTML = p22pubProgramHTML();
