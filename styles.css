@@ -9113,6 +9113,19 @@ button.rcard-head.reco-fold-head { width: 100%; box-sizing: border-box; backgrou
 body.nav-lock #students-live-strip{visibility:hidden;opacity:0;pointer-events:none}
 body.nav-lock.prog-page #students-live-strip,body.nav-lock.train-page #students-live-strip{visibility:visible;opacity:1}
 body.swap-sheet-open #students-live-strip{display:none !important}
+/* 754 · LA FRANJA NO TAPA LA PILA: la franja cuelga bajo el disco de Ronbo
+   (top = su borde inferior + 6, alto ~60) y caía EXACTA sobre el botón de
+   compartir (52 de sus 58px, z 45 contra 44: lo cubría y le robaba los
+   toques). Con la franja visible (body.sls-on, que pone stuLiveStripSync),
+   Ronbo y el QR SUBEN un paso (72px): la franja, anclada al borde de
+   Ronbo, sube con ellos y el hueco entre Ronbo y compartir queda libre
+   entero, sin que compartir ni nada de lo de abajo se mueva (abajo no
+   hay sitio: la llamita ya casi toca la barra de acciones del día).
+   El desplazamiento es por transform: vale igual en todos los estados
+   de la pila (base, sess-on, sess-view-pill/bar), que fijan su bottom
+   por separado, y el área de toque se mueve con el botón. */
+body.sls-on .asst-fab,body.sls-on .qr-fab{transform:translateY(-72px)}
+body.sls-on .asst-fab.move-open{transform:translateY(-142px) scale(1.04)}
 @media (prefers-reduced-motion: reduce){
 #students-live-strip .live-flash-g .srow-ava,#students-live-strip .live-flash-o .srow-ava,.stu-livedot.g,.stu-livedot.o{animation:none}
 }

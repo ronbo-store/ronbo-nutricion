@@ -12441,6 +12441,19 @@ function stuLiveMarkSeen(uid) {
 function stuLiveStateFor(uid) {
   return stuLiveStateOf(STU_LIVEW.live[uid] || null, STU_LIVEW.log[uid] || null, stuLiveSeenList().includes(uid));
 }
+function stuLiveSeenOnFicha(uid) {
+  /* 754: abrir la ficha de la alumna por CUALQUIER camino (Mis alumnos,
+     Clientes, un salto, la propia franja) marca visto su aviso 'done'/
+     'partial' de hoy — el mismo marcado que antes SOLO hacía el toque
+     del disco (stuLiveStripTap) y por eso el aviso nunca se quitaba.
+     Solo con el estado ya en 'done'/'partial': si la alumna aún
+     entrena, su aviso de cierre nace cuando cierre, como siempre. */
+  try {
+    if (!uid) return;
+    const st = stuLiveStateFor(uid);
+    if (st === 'done' || st === 'partial') { stuLiveMarkSeen(uid); stuLiveStripPaint(); }
+  } catch {}
+}
 function stuAvatarDotHTML(u, name) {
   const dot = stuLiveDotHTML(u);
   if (!dot) return stuAvatarHTML(u, name);
@@ -12488,6 +12501,7 @@ function stuLiveWatchStopAll() {
   try { Object.values(STU_LIVEW.logUnsubs).forEach(f => { try { f(); } catch {} }); } catch {}
   STU_LIVEW = { unsubs: {}, logUnsubs: {}, live: {}, log: {}, seen: {} };
   try { const strip = $('students-live-strip'); if (strip) { strip.style.display = 'none'; strip.innerHTML = ''; } } catch {}
+  try { document.body.classList.remove('sls-on'); } catch {}   /* 754 */
   try { tfabSync(); } catch {}   /* AUTH-733: sin franja, la columna vuelve a su posición base junto al disco */
 }
 function stuLiveStripPaint() {
@@ -12515,7 +12529,7 @@ function stuLiveStripPaint() {
     });
     const order = { training: 0, last: 1, done: 2, partial: 3 };
     items.sort((a, b) => order[a.st] - order[b.st]);
-    if (!items.length) { strip.style.display = 'none'; strip.innerHTML = ''; try { tfabSync(); } catch {} return; }
+    if (!items.length) { strip.style.display = 'none'; strip.innerHTML = ''; try { document.body.classList.remove('sls-on'); } catch {} try { tfabSync(); } catch {} return; }
     strip.setAttribute('aria-label', t('students.live.title'));
     strip.innerHTML = items.map(({ u, st }) => {
       const name = stuName(u);
@@ -12537,15 +12551,16 @@ function stuLiveStripTap(uid) {
 }
 function stuLiveStripSync() {
   try {
-    const strip = $('students-live-strip'); if (!strip) return;
-    const f = $('btn-asst-fab'); if (!f) return;
-    if (!strip.innerHTML) { strip.style.display = 'none'; return; }
+    const strip = $('students-live-strip'); if (!strip) { try { document.body.classList.remove('sls-on'); } catch {} return; }
+    const f = $('btn-asst-fab'); if (!f) { try { document.body.classList.remove('sls-on'); } catch {} return; }
+    if (!strip.innerHTML) { strip.style.display = 'none'; try { document.body.classList.remove('sls-on'); } catch {} return; }
     let hidden = f.style.display === 'none';
     try { const cs = window.getComputedStyle(f); if (cs.display === 'none' || cs.visibility === 'hidden') hidden = true; } catch {}
-    if (hidden) { strip.style.display = 'none'; return; }
+    if (hidden) { strip.style.display = 'none'; try { document.body.classList.remove('sls-on'); } catch {} return; }
     const r = f.getBoundingClientRect();
-    if (!r || !r.width) { strip.style.display = 'none'; return; }
+    if (!r || !r.width) { strip.style.display = 'none'; try { document.body.classList.remove('sls-on'); } catch {} return; }
     strip.style.display = '';
+    try { document.body.classList.add('sls-on'); } catch {}   /* 754: la franja queda visible → la pila bajo Ronbo le cede un paso (CSS body.sls-on) */
     strip.style.top = (r.bottom + 6) + 'px';
     const w = strip.offsetWidth || 0;
     const cx = r.left + r.width / 2;
@@ -18192,6 +18207,7 @@ function renderStudentsViewbar() {
    aparezca todo esto»). */
 function studentsRowTap(uid) {
   if (!STUDENTS_LAST) return;
+  stuLiveSeenOnFicha(uid);   /* 754: abrir su detalle ya es haber visto el aviso */
   /* AUTH-2026-11-02-184: presionar la fila del alumno cuyo
      detalle ya está abierto lo CIERRA — la ficha se despliega
      y se repliega con la misma presión sobre su cabecera
@@ -21572,6 +21588,7 @@ function fichaPendLand(box) {
 }
 
 async function openClient(uid) {
+  stuLiveSeenOnFicha(uid);   /* 754: toda apertura de la ficha marca visto su aviso 'done'/'partial' */
   const box = $('client-detail');
   let uname = t('client.fallbackName'), udata = null;
   try {
