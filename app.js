@@ -64028,6 +64028,9 @@ const CHALPUB_CFG = {
     feat2Ico: 'repeat', feat2TKey: 'ghpub.feat2T', feat2SKey: 'ghpub.feat2S',
     photo: 'assets/reto-gluteocasa.webp',
     titleHi: { es: 'FUERTE', en: 'STRONG' },
+    /* Título largo: baja un escalón para caber entero en
+       una línea a cualquier ancho, como Pelota (776). */
+    titleFit: true,
     weeks: 4,
     wIcons: ['cal', 'repeat', 'trend', 'target'],
     wTitleKeys: ['ghpub.w1t', 'ghpub.w2t', 'ghpub.w3t', 'ghpub.w4t'],
