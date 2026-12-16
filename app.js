@@ -30246,7 +30246,7 @@ async function aporteLoad(uid) {
   { const p = todayISO().split('-').map(Number); for (let i = 0; i < 7; i++) { const d = new Date(p[0], p[1] - 1, p[2] - i); days.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')); } }
   const want = new Set(days);
   try {
-    const q = query(collection(db, 'nutrition_meals'), where('ownerUid', '==', uid), orderBy('date', 'desc'), limit(300));
+    const q = query(collection(db, 'nutrition_meals'), where('ownerUid', '==', uid), limit(300));
     const snap = await getDocs(q);
     const rids = new Set();
     snap.forEach(d => {
