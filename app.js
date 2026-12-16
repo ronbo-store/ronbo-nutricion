@@ -17822,6 +17822,21 @@ function studentsDetailHTML(u) {
      aviso de pendiente en rojo. */
   let h = `<div class="detail-card">
     <div class="detail-head">${stuAvatarHTML(u, name)}<span class="detail-main"><span class="detail-name">${esc(name)}</span>${alertChipHTML((L.alertsByUid || {})[u.id])}<span class="detail-sub">${err ? esc(t('students.pendLoadError')) : pend.items.length ? esc(t('students.pendToResolve', { n: pend.items.length })) : esc(t('students.upToDate'))}</span></span>${stuWeekStripHTML(u)}</div>`;
+  /* TARJETAS (2026-11-24, maqueta aprobada): las tres puertas de
+     la ficha en tarjetas estilo «Progreso». Aquí vivían los
+     botones largos: el de «Análisis corporal» suelto bajo la
+     zona superior (que ya había sustituido a las dos puertas de
+     AUTH-571/586) y los de plan y progreso dentro de
+     #stu-plan-btnrows. Vive SOLO en esta superficie (el detalle
+     que ven el entrenador y el admin sobre un alumno): en la
+     vista del propio alumno no existe.
+     PAQUETE 758 (punto 5 de la cadena de 6, orden de Ronald del
+     2026-12-15): la rejilla SUBE a la posición 2 de la ficha,
+     inmediatamente debajo del nombre del alumno — antes cerraba
+     la zona visible, tras «Metas del alumno». Es solo un cambio
+     de ORDEN: la rejilla, sus tarjetas y su cableado son los de
+     siempre y todo lo demás conserva su orden y su contenido. */
+  h += stuDoorsGridHTML(u);
   /* AUTH-565 (programa «Plegar todo» nº 2): los tres bloques
      (plan AUTH-341, retos AUTH-559, entrenamiento AUTH-352)
      dejan de nacer desplegados en cadena tras la cabecera; los
@@ -17838,7 +17853,9 @@ function studentsDetailHTML(u) {
      TARJETAS (2026-11-24): la zona visible queda, en su orden
      final — checklist «TIENE ACTIVO» → puerta de Pendientes →
      anillos de hoy → línea de quema → «Metas del alumno» →
-     rejilla de tres tarjetas (stuDoorsGridHTML). El checklist
+     rejilla de tres tarjetas (stuDoorsGridHTML). (758, punto 5
+     de la cadena: la rejilla sale de ese orden y pasa a la
+     posición 2, justo bajo la cabecera — ver su llamada.) El checklist
      es lo único que vive en #stu-plan-btnrows (lo repintan los
      estados al aterrizar); el resto lo pinta este detalle. */
   h += lvlFichaHTML(u);   /* AUTH-635: el nivel del alumno, visible y ajustable por su entrenador en la ficha */
@@ -17886,15 +17903,8 @@ function studentsDetailHTML(u) {
      lectura), con el uid dueño en data-stu-day como las demás
      cajas del día. */
   h += `<div id="stu-wtarget" data-stu-day="${esc(u.id)}"></div>`;
-  /* TARJETAS (2026-11-24, maqueta aprobada): las tres puertas de
-     la ficha en tarjetas estilo «Progreso». Aquí vivían los
-     botones largos: el de «Análisis corporal» suelto bajo la
-     zona superior (que ya había sustituido a las dos puertas de
-     AUTH-571/586) y los de plan y progreso dentro de
-     #stu-plan-btnrows. Vive SOLO en esta superficie (el detalle
-     que ven el entrenador y el admin sobre un alumno): en la
-     vista del propio alumno no existe. */
-  h += stuDoorsGridHTML(u);
+  /* (758: la rejilla de puertas stuDoorsGridHTML ya no se pinta
+     aquí — subió a la posición 2, justo tras la cabecera.) */
   /* AUTH-577: la puerta del acceso rápido a su progreso
      (#stu-qprog-float) vivía aquí como botón «Resumen de
      progreso». REORG-FICHA (2026-11-24): ese botón DESAPARECE
