@@ -32380,6 +32380,12 @@ document.addEventListener('click', e => {
      que el aviso del borrador, por la misma razón. */
   const np = $('pend-up-notice'); if (np && np.contains(e.target)) return;
   const nm = $('nav-unsaved'); if (nm && nm.contains(e.target)) return;
+  /* 763: la tarjeta «Próxima comida» de Inicio (#home-nextmeal)
+     abre la ventana de Comida con su botón — la misma exclusión
+     que los avisos de arriba, por la misma razón: sin ella, el
+     clic que abre la ventana burbujea hasta aquí y la cierra
+     con el mismo toque. */
+  const hn = $('home-nextmeal'); if (hn && hn.contains(e.target)) return;
   foodCloseAll();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') foodCloseAll(); });
