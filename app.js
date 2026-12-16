@@ -61721,7 +61721,7 @@ function p22pubExWeekHTML(w) {
       body = `<div class="p22pub-day">
         <button type="button" class="p22pub-day-head" data-p22d="0:0" aria-expanded="${dOpen ? 'true' : 'false'}"><span class="p22pub-day-l">${p22pubIco('dumbbell', 20)}<b>${esc(t('p22pub.exDayTitle'))}</b></span><span class="p22pub-nex">${esc(t('rlink.sessEx', { n: 4 }))}</span></button>
         ${dOpen ? `<div class="p22pub-strip">${exs.map(([img, k]) => `<figure class="p22pub-ex"><img src="${P22PUB_BASE}${img}" alt="" loading="lazy" onerror="this.remove()"><figcaption>${esc(t(k))}</figcaption></figure>`).join('')}</div>
-        <div class="p22pub-goal"><span class="p22pub-goal-ic">${p22pubIco('target', 20)}</span><span class="p22pub-goal-tx"><b>${esc(t('r10.dayGoal'))}:</b> ${esc(t('p22pub.exMeta'))}</span></div>` : ''}
+        <div class="p22pub-goal"><span class="p22pub-goal-ic">${p22pubIco('target', 20)}</span><span class="p22pub-goal-tx"><b>${esc(t('p22pub.dayGoal'))}:</b> ${esc(t('p22pub.exMeta'))}</span></div>` : ''}
       </div>`;
     } else {
       body = `<p class="p22pub-exnote">${esc(t('p22pub.exWeekNote'))}</p>`;

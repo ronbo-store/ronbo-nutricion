@@ -3423,6 +3423,7 @@ export default {
   'p22pub.w4t': 'Progresión',
   'p22pub.w5t': 'Constancia',
   'p22pub.w6t': 'Balance',
+  'p22pub.dayGoal': 'Meta del día',
   'p22pub.exDayTitle': 'Lunes · Piernas',
   'p22pub.exMeta': 'controla cada movimiento.',
   'p22pub.ex1': 'Subida al banco',

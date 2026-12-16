@@ -3426,6 +3426,7 @@ export default {
   'p22pub.w4t': 'Progression',
   'p22pub.w5t': 'Consistency',
   'p22pub.w6t': 'Balance',
+  'p22pub.dayGoal': 'Goal of the day',
   'p22pub.exDayTitle': 'Monday · Legs',
   'p22pub.exMeta': 'control every movement.',
   'p22pub.ex1': 'Step-up',
