@@ -10374,3 +10374,42 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
   #foodWeekDiary .fwd-cells { grid-template-columns: 1fr 1fr 1fr; }
 }
 .home-next-moment { font-size: 15px; font-weight: 800; color: #0aa17e; }
+
+/* ═══ 773 · LOS 10 PUNTOS DE ENTRENAMIENTO (2026-12-16) ═══ */
+/* PUNTO 4 · el conmutador segmentado de dos vistas */
+.guide-seg { display: flex; gap: 0; margin: 10px 0 2px; padding: 4px; border: 2px solid #0fb5a3; border-radius: 14px; background: rgba(15,181,163,.10); }
+.guide-seg-btn { flex: 1; min-height: 44px; padding: 11px 8px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.guide-seg-btn.is-on { background: #0fb5a3; color: #fff; }
+/* PUNTO 3 · el descanso temporizado en el panel */
+.sf-rest { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; padding: 10px 12px; border-radius: 12px; background: rgba(15,181,163,.16); }
+.sf-rest-lab { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; opacity: .85; }
+.sf-rest-v { font-size: 30px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.sf-rest-skip { margin-left: auto; min-height: 44px; padding: 9px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,.55); background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.sp-restline { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; }
+.sp-rest-lab { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; opacity: .85; }
+.sp-rest-v { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* PUNTO 5 · la pantalla de cierre propia */
+.tc-float { position: fixed; inset: 0; z-index: 130; background: #f4f7f6; overflow-y: auto; overscroll-behavior: contain; }
+.tc-page { max-width: 560px; margin: 0 auto; padding: 12px 16px calc(20px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
+.tc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.tc-head b { font-size: 19px; font-weight: 800; color: #14201f; }
+.tc-back { margin: 0; }
+.tc-x { margin-left: auto; flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #e3e8ea; background: #fff; color: #33475b; font: inherit; font-size: 15px; cursor: pointer; }
+.tc-card { display: flex; gap: 16px; align-items: center; border-radius: 22px; padding: 20px; color: #fff; background: linear-gradient(155deg, #0b5563 0%, #0a7a5f 100%); box-shadow: 0 12px 30px rgba(8, 84, 74, .28); margin-bottom: 14px; }
+.tc-ringwrap { position: relative; flex: none; width: 120px; height: 120px; }
+.tc-ring { width: 120px; height: 120px; transform: rotate(-90deg); }
+.tc-ring circle { fill: none; stroke-width: 10; }
+.tc-ring-bg { stroke: rgba(255,255,255,.25); }
+.tc-ring-fg { stroke: #b8f53d; stroke-linecap: round; }
+.tc-pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 25px; font-weight: 800; }
+.tc-main { min-width: 0; }
+.tc-title { font-size: 24px; font-weight: 800; line-height: 1.15; }
+.tc-day { margin-top: 3px; font-size: 15px; opacity: .9; }
+.tc-stats { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; font-size: 14px; }
+.tc-sat { display: inline-block; margin-top: 12px; padding: 6px 14px; border-radius: 99px; border: 1.5px solid #b8f53d; color: #dfffc2; font-weight: 800; font-size: 14px; }
+.tc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; padding: 12px 16px; margin-bottom: 10px; border: 1px solid #e3e8ea; border-radius: 14px; background: #fff; color: #14201f; font: inherit; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; box-sizing: border-box; }
+.tc-row.is-info { cursor: default; }
+.tc-exlist { margin: -2px 0 10px; padding: 6px 16px; border: 1px solid #e3e8ea; border-radius: 14px; background: #fff; }
+.tc-exrow { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eef1f3; font-size: 15px; }
+.tc-exrow:last-child { border-bottom: 0; }
+.tc-share { width: 100%; min-height: 56px; padding: 14px; border: 0; border-radius: 14px; background: #0a7a5f; color: #fff; font: inherit; font-size: 17px; font-weight: 800; cursor: pointer; }
