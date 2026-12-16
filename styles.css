@@ -10431,3 +10431,49 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
 .people-door-chev { flex: none; font-size: 27px; line-height: 1; color: #0d9488; font-weight: 700; }
 .people-backchip { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; background: #e9f2ed; border: 1px solid #d3e0da; border-radius: 999px; padding: 8px 18px; margin-bottom: 4px; font-size: 15.5px; }
 .people-backbar { margin-bottom: 10px; }
+
+/* ═══ 771 · APORTE DE TUS ALIMENTOS (AUTH-2026-12-16-766) ═══
+   Barras de aporte contra la referencia DRI, detalle por
+   alimento, sugerencias y temas de hormonas y nutrientes. */
+#aporte-body { padding: 4px 16px 20px; }
+.ap-sec { margin-top: 18px; }
+.ap-h { font-size: 17px; font-weight: 800; color: #1F2A44; margin: 0 0 8px; }
+.ap-rec { background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.45; margin-top: 14px; }
+.ap-rec-full { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }
+.ap-card { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 14px; margin-top: 12px; }
+.ap-bigbtn { width: 100%; min-height: 48px; margin-top: 10px; }
+.ap-row { padding: 8px 0; border-bottom: 1px solid #EEF2F7; }
+.ap-row-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.ap-name { font-weight: 700; font-size: 14.5px; color: #1F2A44; }
+.ap-val { font-weight: 700; font-size: 14.5px; color: #1F2A44; white-space: nowrap; }
+.ap-of { color: #64748B; font-weight: 600; font-size: 12.5px; }
+.ap-bar { height: 8px; background: #E2E8F0; border-radius: 99px; margin-top: 6px; overflow: hidden; }
+.ap-fill { height: 100%; border-radius: 99px; background: #94A3B8; }
+.ap-fill.ap-ok { background: #0F766E; }
+.ap-fill.ap-low { background: #D97706; }
+.ap-fill.ap-over { background: #DC2626; }
+.ap-state { font-size: 12.5px; margin-top: 4px; font-weight: 600; color: #64748B; }
+.ap-state.ap-ok { color: #0F766E; }
+.ap-state.ap-low { color: #B45309; }
+.ap-state.ap-over { color: #B91C1C; }
+.ap-note { font-size: 12.5px; color: #64748B; line-height: 1.45; margin: 6px 0; }
+.ap-empty { font-size: 14px; color: #64748B; padding: 8px 0; }
+.ap-entry { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 10px 12px; margin-top: 10px; }
+.ap-entry-t { font-weight: 800; font-size: 14.5px; color: #1F2A44; margin-bottom: 4px; }
+.ap-food { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; padding: 4px 0; border-bottom: 1px dashed #EEF2F7; }
+.ap-food:last-child { border-bottom: 0; }
+.ap-top { color: #0F766E; font-weight: 600; text-align: right; }
+.ap-nodata { color: #94A3B8; font-style: italic; }
+.ap-sugg { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 10px 12px; margin-top: 10px; }
+.ap-sugg-nut { font-weight: 800; font-size: 14px; color: #1F2A44; }
+.ap-sugg-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; padding: 4px 0; }
+.ap-sugg-g { color: #0F766E; font-weight: 700; white-space: nowrap; }
+.ap-topic { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-top: 10px; overflow: hidden; }
+.ap-topic-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 12px; background: none; border: 0; font: inherit; font-weight: 800; font-size: 14.5px; color: #1F2A44; text-align: left; cursor: pointer; }
+.ap-chev { color: #0F766E; }
+.ap-topic-body { padding: 0 12px 12px; font-size: 13.5px; line-height: 1.5; color: #334155; }
+.ap-evid { font-size: 12px; font-weight: 700; color: #0F766E; text-transform: uppercase; letter-spacing: .02em; }
+.ap-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.ap-chip { background: #F0FDF9; border: 1px solid #A7F3D0; color: #065F46; border-radius: 99px; padding: 3px 10px; font-size: 12.5px; font-weight: 600; }
+#aporte-foot { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+#aporte-close { width: 100%; min-height: 48px; font-size: 15px; font-weight: 700; }
