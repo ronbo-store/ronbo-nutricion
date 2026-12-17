@@ -36831,8 +36831,14 @@ navRender();
 /* «Comida» es una etiqueta sobre #ai-file: el selector de foto se
    abre igual desde cualquier área, pero el flujo del análisis vive
    en «Mi registro» — al tocarla desde otra área se vuelve allí
-   primero, para que el resultado caiga en su pantalla. */
-{ const fl = $('btn-round-food'); if (fl) fl.addEventListener('click', () => navDockLeave(() => dockHome($('tab-track')))); }
+   primero, para que el resultado caiga en su pantalla.
+   793: si el toque acaba de ABRIR la página de Comida (el primer
+   listener de la etiqueta ya corrió y NAV_PAGE es 'food'), esta
+   salida no se ejecuta: cerraría la página recién abierta. En el
+   resto de los casos (cerrar Comida con el disco, la solicitud
+   gris, la revisión de IA) hace lo de siempre: sale de la página
+   que hubiera y vuelve a «Mi registro». */
+{ const fl = $('btn-round-food'); if (fl) fl.addEventListener('click', () => { if (NAV_PAGE === 'food') return; navDockLeave(() => dockHome($('tab-track'))); }); }
 /* El rediseño flotante de actividad (2026-10-24) retira el cableado
    de la tira: el botón ACTIVIDAD del dock y la llamita se cablean en
    el propio módulo de actividad (junto a ACT_UI). */
