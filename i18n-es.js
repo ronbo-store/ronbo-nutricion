@@ -4560,6 +4560,7 @@ export default {
   'sess.auMin': 'Minimizar la mascota', 'sess.auTap': 'Toca la mascota para pausar o seguir',
   'sess.nowLab': 'AHORA', 'sess.exRunning': 'en curso', 'sess.timeGoal': 'Meta de tiempo {t}',
   'sess.ofDay': '{p}% del día',
+  'sess.kcalBurned': '≈ {n} kcal quemadas', 'sess.kcalBurnedShort': '≈ {n} kcal',
   'sess.propAria': 'propuesta de tu última vez, todavía sin marcar',
   'sess.miss.sets1': 'Te falta marcar: {name} · 1 serie', 'sess.miss.setsN': 'Te falta marcar: {name} · {n} series', 'sess.miss.ex': 'Te falta: {name}', 'sess.miss.all': 'Ya marcaste todo: ya puedes terminar el día',
   'sess.closeDay': 'Terminar el día',

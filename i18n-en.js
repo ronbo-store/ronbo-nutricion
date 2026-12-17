@@ -4563,6 +4563,7 @@ export default {
   'sess.auMin': 'Minimize the mascot', 'sess.auTap': 'Tap the mascot to pause or resume',
   'sess.nowLab': 'NOW', 'sess.exRunning': 'in progress', 'sess.timeGoal': 'Time goal {t}',
   'sess.ofDay': '{p}% of the day',
+  'sess.kcalBurned': '≈ {n} kcal burned', 'sess.kcalBurnedShort': '≈ {n} kcal',
   'sess.propAria': 'suggested from your last time, not checked yet',
   'sess.miss.sets1': 'Still to check: {name} · 1 set', 'sess.miss.setsN': 'Still to check: {name} · {n} sets', 'sess.miss.ex': 'Still to do: {name}', 'sess.miss.all': 'Everything is checked: you can finish the day now',
   'sess.closeDay': 'Finish the day',

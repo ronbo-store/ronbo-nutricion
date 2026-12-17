@@ -7492,6 +7492,26 @@ body.sess-on .train-ex-card, body.sess-on .train-ex-last { scroll-margin-bottom:
 /* 744: la línea que nombra lo que falta, en su sitio bajo la
    línea de avance — palabras llanas, en el ámbar de la casa. */
 .sf-miss { font-size: 13px; font-weight: 700; color: #ffd98a; margin-top: 5px; }
+/* 788 · LA LÍNEA GRUESA DE LA LLAMITA (AUTH-2026-12-17-784):
+   una sola línea de avance de 30 px en el degradado llama de
+   la casa, con el marcador foto+llamita de 48 px montado en el
+   punto de avance (la .sp-tip de siempre, crecida SOLO dentro
+   de esta franja — la píldora conserva la suya de 20 px) y, en
+   el mismo renglón, las kcal quemadas en vivo y el %. La
+   etiqueta cambia de lado con el avance (tras el marcador,
+   ámbar sobre el carril oscuro · delante del marcador, azul
+   oscuro sobre el relleno) para no chocar con nada. */
+.sf2-franja { position: relative; height: 48px; margin-top: 2px; }
+.sf2-bar { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); height: 30px; border-radius: 999px; background: rgba(255, 255, 255, .18); overflow: hidden; }
+.sf2-bar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, #FFB300, #C6FF4A); }
+.sf2-franja .sp-tip { width: 48px; height: 48px; z-index: 3; }
+.sf2-franja .sp-tip img, .sf2-franja .sp-tip .sp-ini { width: 48px; height: 48px; border-width: 2px; }
+.sf2-franja .sp-tip .sp-ini { font-size: 22px; }
+.sf2-franja .sp-tip-flame { font-size: 22px; right: -4px; bottom: -1px; }
+.sf2-info { position: absolute; top: 50%; transform: translateY(-50%); font-size: 16px; font-weight: 800; white-space: nowrap; z-index: 2; letter-spacing: -.01em; }
+.sf2-ontrack { color: #FFC531; text-shadow: 0 1px 4px rgba(5, 10, 24, .85); }
+.sf2-onfill { color: #13233f; }
+.sf2-pct { position: absolute; top: 50%; transform: translateY(-50%); right: 16px; font-size: 17px; font-weight: 800; color: #fff; text-shadow: 0 1px 4px rgba(5, 10, 24, .55); z-index: 2; }
 /* 744: la fila del cierre del día, al final del panel: un solo
    botón, a lo ancho, en el verde de completar de la casa. */
 .sf-closerow { margin-top: 12px; }

@@ -49895,6 +49895,58 @@ function sessMissingHTML(miss) {
   if (miss.kind === 'ex') return `<div class="sf-miss">${esc(t('sess.miss.ex', { name: miss.name }))}</div>`;
   return `<div class="sf-miss">${esc(t(miss.kind === 'sets1' ? 'sess.miss.sets1' : 'sess.miss.setsN', { name: miss.name, n: miss.n }))}</div>`;
 }
+/* ═══ 788 · LA LÍNEA GRUESA DE LA LLAMITA (AUTH-2026-12-17-784;
+   orden de Ronald del 2026-12-17 con su propuesta aprobada a las
+   11:36 CST, «Sí, ejecútalo así»): la cabecera del panel completo
+   pierde su bloque de palabras — la línea de cardio incluido
+   (fuera del clockBlk), la de «Ejercicio X de N · % del día» con
+   su «¡A darle!» (.sf-prog) y la de lo que falta (.sf-miss) — y
+   gana UNA sola línea de avance gruesa (30 px, redondeada, en el
+   degradado llama de la casa #FFB300 → #C6FF4A) con el marcador
+   foto+llamita de 48 px montado en el punto de avance, las
+   CALORÍAS QUEMADAS HASTA EL MOMENTO y el % en el mismo renglón
+   de la línea, como la maqueta aprobada. El «X de N» NO se
+   duplica: ya vive en «AHORA · Ejercicio X de N» del propio
+   panel. El contador vivo usa la fórmula exacta del cierre vía
+   sessTpSessionKcal (actKcalOf, entrenamiento_plan a intensidad
+   'moderada', minutos vivos del cronómetro menos el
+   calentamiento marcado, último peso registrado): es una
+   ESTIMACIÓN con la misma base que la cifra de cierre
+   (sessionKcal), y sin peso o sin cronómetro no hay cifra — la
+   línea enseña solo su %. El número se refresca en el sitio con
+   el mismo latido que los relojes (cola de sessFullSync) y la
+   DISPONIBILIDAD de la cifra entra en la firma (término KH)
+   para que la etiqueta nazca en cuanto la cifra exista. La
+   etiqueta de kcal cambia de sitio con el avance para no chocar
+   nunca con el marcador ni con el %: tras el marcador, ámbar
+   sobre el carril oscuro, mientras cabe entera (A); en forma
+   corta cuando el hueco se estrecha (B); delante del marcador,
+   azul oscuro sobre el relleno, cuando el avance ya es el hueco
+   largo (C corta · D entera); y al final del día (E, ≥84 %) el
+   % se une a la etiqueta en un solo grupo delante del marcador.
+   La píldora minimizada y su franja (.sp-franja) NO se tocan. ═══ */
+function sessFranja788Kcal(planId) {
+  try { return sessTpSessionKcal(planId); } catch { return null; }
+}
+function sessFranja788HTML(pct, planId) {
+  const p = Math.max(0, Math.min(100, Math.round(pct || 0)));
+  const mLeft = p <= 6 ? '24px' : (p >= 94 ? 'calc(100% - 24px)' : p + '%');   /* el centro del marcador de 48 px, con sus topes como los de flameLeft de la franja fina */
+  const kc = sessFranja788Kcal(planId);
+  let info = '';
+  if (kc != null && isFinite(kc) && kc > 0) {
+    const n = Math.round(kc);
+    const after = p <= 6 ? '58px' : 'calc(' + p + '% + 34px)';
+    const before = p >= 94 ? '58px' : 'calc(' + (100 - p) + '% + 34px)';
+    if (p >= 84) info = `<span class="sf2-info sf2-onfill" data-sf2-kcal="full" data-sf2-pctp="${p}" style="right:${before}">${p}% · 🔥 ${esc(t('sess.kcalBurned', { n }))}</span>`;
+    else if (p >= 62) info = `<span class="sf2-info sf2-onfill" data-sf2-kcal="full" style="right:${before}">🔥 ${esc(t('sess.kcalBurned', { n }))}</span><span class="sf2-pct">${p}%</span>`;
+    else if (p > 40) info = `<span class="sf2-info sf2-onfill" data-sf2-kcal="short" style="right:${before}">🔥 ${esc(t('sess.kcalBurnedShort', { n }))}</span><span class="sf2-pct">${p}%</span>`;
+    else if (p > 24) info = `<span class="sf2-info sf2-ontrack" data-sf2-kcal="short" style="left:${after}">🔥 ${esc(t('sess.kcalBurnedShort', { n }))}</span><span class="sf2-pct">${p}%</span>`;
+    else info = `<span class="sf2-info sf2-ontrack" data-sf2-kcal="full" style="left:${after}">🔥 ${esc(t('sess.kcalBurned', { n }))}</span><span class="sf2-pct">${p}%</span>`;
+  } else {
+    info = `<span class="sf2-pct">${p}%</span>`;
+  }
+  return `<div class="sf2-franja"><div class="sf2-bar"><i style="width:${p}%"></i></div>${info}${sessPillTipHTML(mLeft)}</div>`;
+}
 function sessFullSync(run) {
   const full = $('sess-full'); if (!full) return;
   try { sessDayFoldSync(); } catch {}
@@ -49913,7 +49965,7 @@ function sessFullSync(run) {
   const refl = sessReflOfDay();
   const cMin = sessCardioMin(run);   /* AUTH-482: el mismo total que la píldora — vivo + cardio incluido */
   const head = `<div class="sf-head"><span class="sess-pill-dot" aria-hidden="true"></span><span class="sf-training">${esc(t('sess.pillPlain'))}</span>${run.label ? `<span class="sf-day">${esc(run.label)}</span>` : ''}</div>`;
-  const clockBlk = `<div class="sf-clockrow"><span class="sf-clock" id="sess-full-time">00:00:00</span>${sessTotalTagHTML()}</div>` + sessCardioLineHTML('sf-cardio', cMin);
+  const clockBlk = `<div class="sf-clockrow"><span class="sf-clock" id="sess-full-time">00:00:00</span>${sessTotalTagHTML()}</div>`;   /* 788: la línea «incluye N min de cardio» sale de la cabecera del panel completo (era parte del bloque de palabras que Ronald mandó retirar); la píldora minimizada conserva la suya (sp-cardio) intacta */
   const msgBlk = sessMsgHTML(msg);   /* 695: el mensaje nace desplegado en su tarjeta (sessMsgHTML) — sin línea plegada ni hoja */
   const minBtn = `<button type="button" class="sf-min" data-sess-view="pill">⌄ ${esc(t('sess.minimize'))}</button>`;
   let sig, html;
@@ -50010,7 +50062,7 @@ function sessFullSync(run) {
       : `<div class="sf-head"><span class="sess-pill-dot" aria-hidden="true"></span><span class="sf-training">${esc(t('sess.dayDone'))}</span>${run.label ? `<span class="sf-day">${esc(run.label)}</span>` : ''}<span class="sf-head-clock" aria-hidden="true">00:00:00</span></div>`;
     const pctD = Math.round(sessDayFracFine(dc.plan, dc.di, dc.checks, dc.eff) * 100);   /* AUTH-526: en el cierre manda la misma fracción fina — con una etapa de cardio asignada aún sin hacer, la barra enseña su rebanada pendiente en vez de un 100 % que todavía no es; sin cardio pendiente (o ya hecho) vale 100, como siempre */
     const flameD = pctD <= 8 ? '13px' : (pctD >= 92 ? 'calc(100% - 13px)' : pctD + '%');
-    const franjaDone = `<div class="sf-franja" aria-hidden="true"><i style="width:${pctD}%"></i>${sessPillTipHTML(flameD)}</div><div class="sf-prog">${esc(t('train.guide.pos', { n: doneD, m: totD }))} · ${esc(t('sess.ofDay', { p: pctD }))}</div>`;
+    const franjaDone = sessFranja788HTML(pctD, dc.plan.id);   /* 788: el día completo recibe la misma línea gruesa de la llamita, con su marcador, su % y su contador vivo de kcal — su .sf-prog («N de M · % del día») sale como el de la sesión en curso (el resumen del día vive en el bloque de cierre) */
     /* AUTH-566 (programa «Plegar todo» nº 3): el panel ya no
        despliega el formulario de cierre dentro de su columna —
        pinta SOLO la puerta «Terminar y guardar».
@@ -50088,7 +50140,7 @@ function sessFullSync(run) {
     const doneSumIn = `${esc(t('sess.dayDoneSum', { n: doneD, m: totD }))} · <span class="sf-done-clock">00:00:00</span>`;
     const doneTitle = saveqPending ? '' : (endPendingAll ? '' : `<div class="sf-done-title">🎉 ${esc(t('sess.dayDone'))} · <span class="sf-done-sum">${doneSumIn}</span></div>`);
     const doneBlk = `<div class="sf-done">${doneTitle}${endPendingAll || saveqPending ? `<div class="sf-done-sum">${doneSumIn}</div>` : ''}${celebBlk}${saveqPending ? '' : progAnn}${saveqPending ? '' : doneInner}</div>`;
-    sig = ['fdone', dc.di, totalD, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, SESS_DONE_FORM ? 'F' : 'f', 'K' + (SESS_DONE_CARDIO || '-') + (cardioValid ? 'V' : 'v'), 'CE' + sessCStageSig(dc.plan.id, eT) + '/' + (SESS_CSTAGE_END_DONE || '-'), 'CW' + sessCStageSig(dc.plan.id, 'warm'), 'P' + pctD, 'CC' + (endPendingAll ? (endWarn ? 'W' : 'P') : 'R'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'PG' + progCloseKeys(dc).join(','), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l'), 'SQ' + (saveqPending ? 'Q' : (saveqMode ? SESS_SAVEQ : '-'))].join('|');   /* VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */   /* SQ (711): la pregunta de guardar la rutina — pendiente (Q) o ya respondida — repinta el bloque al cambiar */   /* CC: la puerta de la ranura tras el cardio — pendiente con teleprompter (P) / ventana del aviso de 30 s (W) / resuelta con celebración (R): entrar en los últimos 30 s o resolver el cardio repinta una vez */   /* AUTH-540 */   /* CAND-523: la etapa final (su punto, su máquina, sus minutos y la fase de su cuenta) entra en la firma · AUTH-526: el % fino también — cuando la etapa se marca hecha, la barra repinta a su valor */
+    sig = ['fdone', dc.di, totalD, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, SESS_DONE_FORM ? 'F' : 'f', 'K' + (SESS_DONE_CARDIO || '-') + (cardioValid ? 'V' : 'v'), 'CE' + sessCStageSig(dc.plan.id, eT) + '/' + (SESS_CSTAGE_END_DONE || '-'), 'CW' + sessCStageSig(dc.plan.id, 'warm'), 'P' + pctD, 'KH' + (sessFranja788Kcal(dc.plan.id) != null ? '1' : '0'), 'CC' + (endPendingAll ? (endWarn ? 'W' : 'P') : 'R'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'PG' + progCloseKeys(dc).join(','), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l'), 'SQ' + (saveqPending ? 'Q' : (saveqMode ? SESS_SAVEQ : '-'))].join('|');   /* VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */   /* SQ (711): la pregunta de guardar la rutina — pendiente (Q) o ya respondida — repinta el bloque al cambiar */   /* CC: la puerta de la ranura tras el cardio — pendiente con teleprompter (P) / ventana del aviso de 30 s (W) / resuelta con celebración (R): entrar en los últimos 30 s o resolver el cardio repinta una vez */   /* AUTH-540 */   /* CAND-523: la etapa final (su punto, su máquina, sus minutos y la fase de su cuenta) entra en la firma · AUTH-526: el % fino también — cuando la etapa se marca hecha, la barra repinta a su valor */
     if (!SESS_FULL_SIG.startsWith('fdone')) sessDayDoneHook(dc);   /* AUTH-507: la celebración se engancha a la ENTRADA en el estado, no a cada latido */
     html = `<div class="sf-col"><div class="sf-body">${headDone}${clockBlk}${franjaDone}${msgBlk}${sessReflHTML()}${doneBlk}</div>${minBtn}</div>`;
   } else if (sessCStageWarmT(run.planId) && sessWarmTurn(run, st)) {
@@ -50193,12 +50245,12 @@ function sessFullSync(run) {
        nueva, sin altura añadida y sin repetir la cifra (la
        línea ya dice «Ejercicio X de N»). Solo lectura; en la
        pastilla minimizada no va nada. */
-    const franja = `<div class="sf-franja" aria-hidden="true"><i style="width:${pct}%"></i>${sessPillTipHTML(flameLeft)}</div><div class="sf-prog"><span>${esc(pos)} · ${esc(t('sess.ofDay', { p: pct }))}</span><span class="sf-mood">${esc(t('shareW.tag'))} 🔥</span></div>` + sessMissingHTML(miss);   /* 744: la línea de lo que falta, en su sitio bajo la de avance */
+    const franja = sessFranja788HTML(pct, run.planId);   /* 788: la línea gruesa de la llamita con su contador vivo de kcal — la .sf-prog («Ejercicio X de N · % del día» con su «¡A darle!») y la .sf-miss de 744 («Te falta marcar: …») salen de la cabecera por orden de Ronald; el «X de N» sigue vivo en «AHORA · Ejercicio X de N» y `miss` se sigue calculando porque entra en la firma */
     const cdLive = curChk ? sessCdOf(curChk) : null;   /* AUTH-502: la fase de la cuenta del círculo entra en la firma — nacer, pasar de preparación a cuenta y llegar a cero repintan una vez cada cambio; el segundo a segundo lo pinta el tick en sitio */
     const cdTerm = cdLive ? 'C' + cdLive.si + ':' + (cdLive.cd.f === 1 ? 'z' : (sessCdElapsed(cdLive.cd) < SESS_CD_PREP ? 'p' : 'r')) : '';
     const warmTerm = curChk && curChk.warmup && curChk.warmup.on === true && Array.isArray(curChk.warmup.sets) ? 'W' + curChk.warmup.sets.map(s2 => (s2 && s2.dot === true ? 1 : 0) + ':' + (s2 && s2.loadVal != null ? String(s2.loadVal) : '')).join(',') : 'W-';   /* AUTH-505: la aproximación entra en la firma — encender el bloque, cambiar su lista o tocar una marca «A» repinta la línea una vez · AUTH-511: sus cargas también — lo que la rueda escriba en una fila de aproximación repinta su cara */
     const loadTerm = curChk && Array.isArray(curChk.sets) ? 'L' + curChk.sets.map(s2 => (s2 && s2.loadVal != null ? String(s2.loadVal) : '') + (s2 && s2.clr === true ? 'c' : '')).join(',') : 'L-';   /* AUTH-511: las cargas de las series de trabajo entran en la firma — son la cara de los círculos y la referencia del cálculo de la aproximación: lo que la rueda o la tarjeta escriban repinta la línea en el siguiente latido */
-    sig = ['full', st.di, st.cur, st.nxt, curChk ? 1 : 0, flowSt, doneN, total, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, curChk && Array.isArray(curChk.sets) ? curChk.sets.map(s2 => sessSetDone(s2) ? 1 : 0).join('') : '', 'V' + SESS_VOICE.st + ':' + SESS_VOICE.seq, trainExPhoto(st.eff[st.cur].ex), cdTerm, warmTerm, loadTerm, 'M' + (miss ? miss.kind + ':' + miss.n + ':' + miss.name : '-'), 'PP' + propCur, 'GR' + grpSig, 'G' + goalSec, 'AU' + SESS_AUDIO.seq + ':' + SESS_AUDIO.st + ':' + (SESS_AUDIO.key || '-'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l'), 'RS' + sessRestSigTerm(ck)].join('|');   /* VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */   /* AUTH-540 */   /* AUTH-676: el término E de AUTH-499 sale de la firma — sin puerta, la pastilla y la voz nacen siempre y la relación con el entrenador ya no repinta el panel · AUTH-500: el término V trae el estado de la voz — entrar o salir de la escucha y cada recibo o aviso repintan una vez · AUTH-501: la foto resuelta del ejercicio en curso entra en la firma — si la biblioteca termina de cargar tras el primer pintado, el panel repinta una vez y la imagen de la fila nace · AUTH-516: el término G trae la meta de tiempo del ejercicio en curso — si cambia el ejercicio o su criterio, la línea repinta una vez; el segundo a segundo lo sigue pintando el tick en sitio, sin tocar la meta · AUTH-518: el término AU trae el estado del audio — sonar, pausar, terminar o detenerse repintan una vez; el segundo a segundo del tiempo lo pinta sessAudioRowPaint en sitio, sin repintar */
+    sig = ['full', st.di, st.cur, st.nxt, curChk ? 1 : 0, flowSt, doneN, total, run.label || '', msg ? msg.text : '', refl ? refl.e.id : '', LANG, todayISO(), cMin, curChk && Array.isArray(curChk.sets) ? curChk.sets.map(s2 => sessSetDone(s2) ? 1 : 0).join('') : '', 'V' + SESS_VOICE.st + ':' + SESS_VOICE.seq, trainExPhoto(st.eff[st.cur].ex), cdTerm, warmTerm, loadTerm, 'M' + (miss ? miss.kind + ':' + miss.n + ':' + miss.name : '-'), 'PP' + propCur, 'GR' + grpSig, 'G' + goalSec, 'AU' + SESS_AUDIO.seq + ':' + SESS_AUDIO.st + ':' + (SESS_AUDIO.key || '-'), 'RG' + (moveGenreSelSaved() ? '1' : '0'), 'DF' + (SESS_REFL_OPEN ? 'R' : 'r') + (SESS_REFL_LISTEN ? 'L' : 'l'), 'KH' + (sessFranja788Kcal(run.planId) != null ? '1' : '0'), 'RS' + sessRestSigTerm(ck)].join('|');   /* 788: el término KH trae la disponibilidad del contador vivo de kcal — cuando la cifra nace (peso/cronómetro listos), la línea repinta una vez y la etiqueta aparece · VENTANA: el término DF trae el pliegue en el sitio de la Reflexión y la escucha de su despliegue (unión 2026-12-14: el Mensaje nace desplegado por la 695, sin pliegue) */   /* AUTH-540 */   /* AUTH-676: el término E de AUTH-499 sale de la firma — sin puerta, la pastilla y la voz nacen siempre y la relación con el entrenador ya no repinta el panel · AUTH-500: el término V trae el estado de la voz — entrar o salir de la escucha y cada recibo o aviso repintan una vez · AUTH-501: la foto resuelta del ejercicio en curso entra en la firma — si la biblioteca termina de cargar tras el primer pintado, el panel repinta una vez y la imagen de la fila nace · AUTH-516: el término G trae la meta de tiempo del ejercicio en curso — si cambia el ejercicio o su criterio, la línea repinta una vez; el segundo a segundo lo sigue pintando el tick en sitio, sin tocar la meta · AUTH-518: el término AU trae el estado del audio — sonar, pausar, terminar o detenerse repintan una vez; el segundo a segundo del tiempo lo pinta sessAudioRowPaint en sitio, sin repintar */
     html = `<div class="sf-col"><div class="sf-body">${head}${clockBlk}${franja}${msgBlk}${sessReflHTML()}${nowBlk}${nxtBlk}${closeBlk}</div>${minBtn}</div>`;
   }
   full.classList.toggle('sf-l8', l8On);   /* L8: la clase marca la composición de cardio pendiente; el CSS (≤740 px) esconde la fila del reloj grande y enseña la hora de la cabecera */
@@ -50213,6 +50265,20 @@ function sessFullSync(run) {
   if (hEls.length) { const hTx = sessFmtClock(Date.now() - run.start + Math.round(cMin * 60000)); hEls.forEach(el => { el.textContent = hTx; }); }   /* L8: la hora de la cabecera (visible solo a ≤740 px en la composición de cardio) corre con el mismo latido */
   const dEl = full.querySelector('.sf-done-clock');
   if (dEl) dEl.textContent = sessFmtClock(Date.now() - run.start + Math.round(cMin * 60000));   /* AUTH-507: el total del resumen de día completado, en el sitio como el reloj */
+  /* 788: el contador vivo de kcal de la línea gruesa se refresca
+     en el sitio con este mismo latido, como los relojes — el
+     número avanza con los minutos sin repintar el panel. */
+  const kEls = full.querySelectorAll('[data-sf2-kcal]');
+  if (kEls.length) {
+    const kcT = sessFranja788Kcal(run.planId);
+    if (kcT != null && isFinite(kcT) && kcT > 0) {
+      const nT = Math.round(kcT);
+      kEls.forEach(el => {
+        const pre = el.getAttribute('data-sf2-pctp');
+        el.textContent = (pre ? pre + '% · ' : '') + '🔥 ' + t(el.getAttribute('data-sf2-kcal') === 'short' ? 'sess.kcalBurnedShort' : 'sess.kcalBurned', { n: nT });
+      });
+    }
+  }
   if (st) {
     const cEls = full.querySelectorAll('.sess-full-exclock');
     if (cEls.length) {
