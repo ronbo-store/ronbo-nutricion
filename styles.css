@@ -966,6 +966,9 @@ input.pl-mth-p { width: 64px; }
 .round-action.nav-on { transform: translateY(-3px); }
 .round-action.nav-on .round-circle { background: #00857c; box-shadow: 0 0 0 2.5px #fff, 0 0 0 5px #00aca1, 0 13px 22px rgba(13, 60, 56, .30), 0 2px 5px rgba(13, 60, 56, .16); }
 .round-label { font-size: 11.5px; font-weight: 600; color: #134e4a; text-align: center; line-height: 1.15; text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 2px #fff, 0 0 6px rgba(255, 255, 255, .95), 0 0 11px rgba(255, 255, 255, .85); }
+/* 786: la imagen de Ronbo en su espacio del dock, al tamaño de los
+   glifos del dock plano de la 785 (27 px, .round-circle svg). */
+.dock-ronbo-img { display: block; width: 27px; height: 27px; object-fit: contain; }
 /* Paquete 707: el disco COMIDA en gris — la persona no tiene
    entrenamiento ni comidas en su plan; el disco sigue visible y
    tocable (es la puerta a solicitar ayuda de alimentación) y su
@@ -3764,7 +3767,7 @@ body.nav-lock.prog-page #act-flame { visibility: visible; }
    margin-right de 88 del despeje AUTH-354, que es
    incondicional, y el borde derecho cae exactamente donde
    caía el de la tarjeta. */
-.weight-log-line { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: calc(100% - 88px); min-height: 52px; margin-bottom: 14px; padding: 8px 20px; background: #fff; border: 0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); font: inherit; font-size: 15.5px; font-weight: 700; color: #1f2a44; text-align: left; cursor: pointer; }
+.weight-log-line { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 52px; /* 786: el calc(100% − 88px) se casaba con la reserva AUTH-354; sin columna, la línea mide como sus hermanas */ margin-bottom: 14px; padding: 8px 20px; background: #fff; border: 0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); font: inherit; font-size: 15.5px; font-weight: 700; color: #1f2a44; text-align: left; cursor: pointer; }
 .weight-log-line:active { opacity: .6; }
 .wll-txt { flex: 1; min-width: 0; }
 .wll-chev { flex: none; font-size: 19px; font-weight: 800; color: #0d9488; }
@@ -3933,7 +3936,7 @@ body.nav-lock.prog-page #act-flame { visibility: visible; }
    pila se mueven: sus reglas quedan byte a byte. ═══ */
 #app-view .foot { margin-bottom: 0; }
 .foot { padding-bottom: 132px; }
-#waiting-box, #approvals-box, #faq-editor-box { padding-right: 88px; }
+#waiting-box, #approvals-box, #faq-editor-box { padding-right: 0; } /* 786: el resguardo AUTH-151 era contra la pila flotante, retirada por la 785 */
 
 /* ════════════════════════════════════════════════════════════════
    BOTÓN «← ATRÁS» — MEMORIA DE ORIGEN (corrección 2026-11-01):
@@ -3970,7 +3973,7 @@ body.nav-lock.prog-page #act-flame { visibility: visible; }
    así ningún botón de acción del panel (otorgar, renovar, retirar,
    privacidad) pasa por debajo de la pila a ningún scroll. Ni el
    dock ni la pila se mueven: sus reglas quedan byte a byte. ═══ */
-#perms-panel { padding-right: 88px; }
+#perms-panel { padding-right: 0; } /* 786: el resguardo AUTH-163 era contra la pila flotante, retirada por la 785 */
 
 /* == COLISIÓN HISTORIAL FILA (AUTH-165) == */
 /* Corrección del paquete AUTH-161 (reporte de Ronald con captura,
@@ -6162,10 +6165,16 @@ body.swap-sheet-open .asst-fab { display: none !important; }
      pila (z 44/45): sus botones quedan sobre los discos, nunca
      debajo — la batería lo verifica por punto de toque.
    Sin cambios de lógica: app.js solo cambia el sello. ═══ */
-.goals-card, #weight-log-line, #ai-draft-notice, #trainer-alerts { margin-right: 88px; }
-#tab-track .week-panel { margin-right: 88px; }
-#admin-zone-box { padding-right: 88px; }
-[data-admpeople-slot] .admuse-people-tabs { margin-right: 88px; }
+/* 786 (2026-12-17): la reserva derecha de 88 px de la columna
+   flotante (AUTH-354) MUERE con la columna, retirada por la 785.
+   La tarjeta de metas solo la soltaba bajo max-width:600px y en el
+   iPhone de Ronald la tarjeta y «Hoy en tu plan» se veían cortadas
+   a la derecha frente a «Próxima comida» y «Entrenamiento»: ninguna
+   tarjeta conserva ya la reserva, a NINGÚN ancho. */
+.goals-card, #weight-log-line, #ai-draft-notice, #trainer-alerts { margin-right: 0; }
+#tab-track .week-panel { margin-right: 0; }
+#admin-zone-box { padding-right: 0; }
+[data-admpeople-slot] .admuse-people-tabs { margin-right: 0; }
 
 /* ════════════════════════════════════════════════════════════════
    LAS ACTIVIDADES FLOTAN COMO ANTES (AUTH-2026-11-09-355; orden
@@ -8518,7 +8527,7 @@ textarea.gest-in { resize: none; }
 .home-fold-line .tf-t { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .home-fold-line .tf-s { color: #666; font-size: 13.5px; margin-left: auto; text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .home-fold-line .tf-chev { flex: none; color: #666; font-size: 20px; line-height: 1; }
-#week-slot, #const-slot, #chk-slot, #chat-slot { margin-right: 88px; }
+#week-slot, #const-slot, #chk-slot, #chat-slot { margin-right: 0; } /* 786: sin la reserva de la columna retirada */
 #week-slot { margin-top: 18px; }
 #const-slot, #chk-slot, #chat-slot { margin-top: 14px; }
 #week-slot .home-fold-line, #const-slot .home-fold-line, #chk-slot .home-fold-line, #chat-slot .home-fold-line { min-height: 52px; background: #fff; border-bottom: none; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 8px 16px; }
@@ -10502,7 +10511,7 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
    la zona segura de la columna flotante; oculto (sin plan) no
    pinta nada. */
 #home-plan-slot { margin-top: 10px; }
-#home-plan-slot #ffold-wrap-plantoday { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 4px 16px; margin-right: 88px; }
+#home-plan-slot #ffold-wrap-plantoday { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 4px 16px; margin-right: 0; }
 /* 784: la línea «Hoy en detalle» en la vista Día de Comida —
    la fila plegada de la casa, a todo el ancho de la ventana. */
 #food-today-slot:empty { display: none; }
@@ -10796,3 +10805,13 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
    marcha (#sw-mini) NO son de la columna: son la sesión y el
    cronómetro mismos, y se quedan. — */
 #btn-qr-fab, #btn-asst-fab, #btn-share-fab, #btn-help, #btn-stopwatch, #act-flame { display: none !important; }
+
+/* ═══ 786 (2026-12-17) · RÓTULOS DEL DOCK DE SEIS ═══
+   La regla viva de .round-label es la del bloque plano de la 785
+   (11.5 px): con CINCO espacios cabía; con el sexto (Ronbo) el
+   rótulo «Entrenamiento» (80 px a 390) pisa al de «Pendientes»
+   por 7 px — medido en la batería del 786. En el teléfono los
+   seis rótulos van a 10 px con tracking −.3: enteros y sin
+   pisarse a 390 y a 430. El alto de Inicio NO cambia: el dock
+   es fijo y esta regla solo toca el texto de sus rótulos. */
+@media (max-width: 600px) { .round-label { font-size: 10px; letter-spacing: -.3px; } }

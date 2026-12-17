@@ -24505,7 +24505,11 @@ document.querySelectorAll('[data-menutab]').forEach(btn => {
      stopPropagation en la línea de la tarjeta que abre la hoja
      de hobbies. */
   w('menu-qr', () => qrRegOpen());
-  w('menu-asst', () => asstOpen());
+  /* 786: el Coach sale del menú — su puerta es el sexto espacio
+     del dock, el disco de Ronbo (#btn-open-ronbo); la fila
+     #menu-asst se retiró de index.html para no duplicar el
+     acceso y este w() pasa a cablear el disco. */
+  w('btn-open-ronbo', () => asstOpen());
   w('menu-share', () => { const f = $('share-float'); if (f && f.style.display !== 'none') shareClose(); else { if (SHARE.type === 'workout') SHARE.type = 'day'; shareOpen(); } });
   w('menu-help', () => faqOpenPanel());
   w('menu-sw', () => swOpenTool());
