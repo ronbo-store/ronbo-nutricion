@@ -32077,6 +32077,12 @@ if (aiFile) {
    (aiErrorCardHTML) conserva su nota: es el aviso DEL EVENTO del
    tope, no la puerta de entrada. */
 const foodIsOpen = id => { const el = $(id); return !!el && el.style.display !== 'none'; };
+/* 793: estado de Comida en el navegador de páginas — la página
+   que había abierta (o null = Inicio) cuando la familia se abrió
+   desde cerrado, y si la familia está abierta en alguna de sus
+   superficies (la página o una hoja hermana). */
+let FOOD_PAGE_ORIGIN = null;
+let FOOD_FAMILY_OPEN = false;
 function foodShowOnly(which) {
   /* AUTH-568: al cambiar de hoja de la familia, la hoja de filtros
      del recetario se cierra y sus controles regresan al almacén. */
@@ -32086,7 +32092,36 @@ function foodShowOnly(which) {
      gramática; funnels de entrada en aiStartPhotos/aiStartText/
      aiStartAudio/aiStageShow y en el disco/aviso (aiWaiting). */
   const map = { float: 'food-float', text: 'food-text', help: 'food-help', voice: 'food-voice', ai: 'food-ai', scan: 'food-scan', recipes: 'food-recipes', req: 'food-req' };
-  for (const [k, id] of Object.entries(map)) { const el = $(id); if (el) el.style.display = (k === which) ? '' : 'none'; }
+  for (const [k, id] of Object.entries(map)) { if (id === 'food-float') continue; const el = $(id); if (el) el.style.display = (k === which) ? '' : 'none'; }
+  /* 793 · COMIDA ES LA PÁGINA 'food' DEL NAVEGADOR DE PÁGINAS
+     (orden de Ronald, 2026-12-17: «Esta pantalla flotante ya no
+     la quiero flotante»): la visibilidad de #food-float la manda
+     navRender, no el bucle de arriba. Al abrirse la familia desde
+     cerrado se captura la página de origen (Inicio u otra página
+     abierta, p. ej. Progreso con su pila de discos rescatada) y
+     al cerrarse la familia — o al pasar a una hoja hermana, que
+     sigue flotando sobre la superficie de origen como siempre —
+     el navegador vuelve a esa página, como hacen las páginas
+     del cierre de la 790. El cierre forzado de la casa
+     (navClosePagesForce) ya dejó NAV_PAGE en null cuando llega
+     aquí: ninguna página se resucita por esa vía. */
+  if (which && !FOOD_FAMILY_OPEN) FOOD_PAGE_ORIGIN = NAV_PAGE === 'food' ? null : NAV_PAGE;
+  if (which === 'float') {
+    if (NAV_PAGE !== 'food') {
+      navSaveScroll();
+      NAV_PAGE = 'food';
+      navRender();
+      navRestoreScroll('food');
+    }
+    const fb = $('btn-food-back'); if (fb) fb.textContent = '‹ ' + t('pendact.back');
+  } else if (NAV_PAGE === 'food') {
+    navSaveScroll();
+    NAV_PAGE = FOOD_PAGE_ORIGIN || null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  }
+  if (!which) FOOD_PAGE_ORIGIN = null;
+  FOOD_FAMILY_OPEN = !!which;
   /* Escáner (AUTH-2026-11-10-363): cualquier salida de su hoja —
      otra hermana, el cierre total, Escape — apaga la cámara. */
   if (which !== 'scan') { try { scanStop(); } catch {} }
@@ -32675,10 +32710,13 @@ if (foodDockLabel) foodDockLabel.addEventListener('click', e => {
   }
   if (e.target && e.target.id === 'ai-file') return;
   e.preventDefault();
-  /* D1 CERRADA CON SU PALABRA (Ronald, 2026-10-30 21:17 CDT):
-     COMIDA SIGUE COMO ACCIÓN — el toque abre la hoja flotante
-     #food-float (foto de la IA y sus vías), como siempre; no hay
-     página de Comida y el diario permanece en Inicio. */
+  /* D1 (Ronald, 2026-10-30 21:17 CDT) decía: COMIDA SIGUE COMO
+     ACCIÓN, sin página. SU PALABRA POSTERIOR LA SUSTITUYE (793,
+     2026-12-17 16:00 CST: «Esta pantalla flotante ya no la
+     quiero flotante»): el toque abre la PÁGINA de Comida del
+     navegador de páginas (NAV_PAGE 'food') por el embudo de su
+     familia (foodOpenFloat → foodShowOnly), con el mismo vaivén
+     abrir/cerrar de siempre. */
   dockHome($('food-float'));
   /* D2 (puntos 19–20): con trabajo de IA esperando (preparación,
      análisis en curso o revisión/borrador sin guardar), el disco
@@ -32707,6 +32745,7 @@ if (foodDockLabel) foodDockLabel.addEventListener('click', e => {
   if (b) b.onclick = () => { foodCloseAll(); mealManualOpen(); backSet('food'); }; }
 { const b = $('btn-food-help'); if (b) b.onclick = () => foodOpenHelp(); }
 { const c = $('btn-food-close'); if (c) c.onclick = () => foodCloseAll(); }
+{ const b = $('btn-food-back'); if (b) b.onclick = () => foodCloseAll(); }
 { const c = $('btn-food-text-close'); if (c) c.onclick = () => foodOpenFloat(); }
 { const c = $('btn-food-help-close'); if (c) c.onclick = () => foodOpenFloat(); }
 { const c = $('btn-food-req-close'); if (c) c.onclick = () => foodCloseAll(); }
@@ -36214,7 +36253,9 @@ function navGoHome() {
    en el acto. Si el navegador no soporta `inert`, se degrada a
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #signup-card';
+
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #signup-card';
+
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
 let COVER_INERTS = new Set(); // raíces inertadas por este sistema
@@ -36245,7 +36286,9 @@ function coverFind() {
   return found; // gana la última en el DOM: la que pinta encima
 }
 function coverIsSoft(cover) { // página o lámina: el dock sigue vivo
-  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.getAttribute('role') === 'dialog');
+
+  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.getAttribute('role') === 'dialog');
+
 }
 function coverSetInert(root, on) {
   if (COVER_INERT_OK) {
@@ -36473,16 +36516,20 @@ let NAV_UNSAVED_ACTION = null;
 let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | null
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0 };
+
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0 };
+
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : null; }
+
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food']) {
+
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
     el.classList.toggle('nav-page-on', open);
@@ -36510,8 +36557,13 @@ function navRender() {
      de Progreso y Entrenamiento. */
   document.body.classList.toggle('survey-page', NAV_PAGE === 'survey');
   document.body.classList.toggle('close-page', NAV_PAGE === 'close');
+
   /* 791: la página de resultados gana su marca, simétrica. */
   document.body.classList.toggle('results-page', NAV_PAGE === 'results');
+
+  /* 793: la página de Comida gana su marca, simétrica a las demás. */
+  document.body.classList.toggle('food-page', NAV_PAGE === 'food');
+
   const hb = $('btn-nav-home'); if (hb) hb.classList.toggle('nav-on', !NAV_PAGE && NAV_TAB === 'track');
   try { coverSync(); } catch {} // A-N2: la contención de foco sigue a la página en el acto
 }
