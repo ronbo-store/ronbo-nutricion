@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261217-fila">
+<link rel="stylesheet" href="styles.css?v=20261217-cierre">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1655,22 +1655,47 @@
   <div id="sess-bar" style="display:none" role="region"></div>
   <!-- AUTH-464 · EL PANEL DE LA SESIÓN EN PANTALLA COMPLETA: el mensaje del día en grande, la reflexión de hoy, el ejercicio actual y su Minimizar directo a la barra. -->
   <div id="sess-full" style="display:none" role="dialog" aria-modal="true"></div>
+    <!-- 790 · LA ENCUESTA DEL CIERRE Y EL CIERRE DEL DÍA SON
+         PÁGINAS DEL NAVEGADOR DE PÁGINAS (orden de Ronald,
+         2026-12-17: «esa página no quiero que sea flotante,
+         tampoco la que le antecedente»): viven como las páginas
+         de Progreso y Entrenamiento, con su Volver y su Cerrar
+         en la cabecera de la casa, y las abre y las cierra el
+         mismo navegador (NAV_PAGE 'survey' / 'close'). La
+         encuesta conserva sus piezas (caritas, Enviar, Ahora
+         no); el cuerpo del cierre lo pinta trainCloseScreenSync
+         en #close-page-body. -->
+    <div id="survey-content" style="display:none">
+      <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-survey-back"></button>
+      <h2 class="nav-page-title" data-i18n="sess.title">Workout finished!</h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-survey-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+      </div>
+      <div class="sess-survey-card">
+        <p class="sess-survey-kicker" data-i18n="sess.kicker">QUICK SURVEY</p>
+        <p class="sess-survey-dur"><span aria-hidden="true">⏱</span> <span id="sess-survey-dur"></span></p>
+        <p class="sess-survey-q" data-i18n="sess.q">How was your workout?</p>
+        <div class="sess-faces" id="sess-faces"></div>
+        <button type="button" class="btn-primary sess-send" id="sess-send" disabled data-i18n="sess.send">Send</button>
+        <button type="button" class="sess-skip" data-sess-skip="1" data-i18n="sess.skip">Not now</button>
+      </div>
+    </div>
+    <div id="close-content" style="display:none">
+      <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-close-back"></button>
+      <h2 class="nav-page-title" data-i18n="train.close.title">Cierre del día</h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-close-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+      </div>
+      <div id="close-page-body"></div>
+    </div>
   <!-- 703 · EL MINI CONTROL DE LA ESCUCHA DE LA REFLEXIÓN: flotante, solo mientras la escucha vive fuera de su despliegue (su pintor es reflMiniSync, en app.js). -->
   <div id="refl-mini" style="display:none" role="region"></div>
   <!-- VENTANA (2026-12-04) · LA HOJA DEL ARTÍCULO y la hoja del mensaje se retiraron: el texto completo de la Reflexión y del Mensaje del día y la escucha de la Reflexión viven en el despliegue en el sitio de sus líneas, dentro del panel. -->
-  <div id="sess-survey" style="display:none" role="dialog" aria-modal="true">
-    <div class="sess-survey-veil" data-sess-skip="1"></div>
-    <div class="sess-survey-card">
-      <button type="button" class="sess-survey-x" data-sess-skip="1" aria-label="Close" data-i18n-aria="client.close">✕</button>
-      <p class="sess-survey-kicker" data-i18n="sess.kicker">QUICK SURVEY</p>
-      <h2 class="sess-survey-title" data-i18n="sess.title">Workout finished!</h2>
-      <p class="sess-survey-dur"><span aria-hidden="true">⏱</span> <span id="sess-survey-dur"></span></p>
-      <p class="sess-survey-q" data-i18n="sess.q">How was your workout?</p>
-      <div class="sess-faces" id="sess-faces"></div>
-      <button type="button" class="btn-primary sess-send" id="sess-send" disabled data-i18n="sess.send">Send</button>
-      <button type="button" class="sess-skip" data-sess-skip="1" data-i18n="sess.skip">Not now</button>
-    </div>
-  </div>
+  <!-- 790 · LA ENCUESTA DEL CIERRE YA NO VIVE AQUÍ: dejó de ser
+       una capa flotante y es la página #survey-content del
+       navegador de páginas (junto a #train-content, arriba);
+       su pintor y su cableado (sessSurveyOpen/Finish) buscan
+       las piezas por id, vivan donde vivan. -->
   <!-- Ventana flotante de detalle de anillo (Ronald, 2026-10-21): al
        tocar un anillo pequeño de la fila se abre con el anillo GRANDE
        de esa métrica y la leyenda de aportes por REGISTRO de comida
@@ -4451,7 +4476,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261217-fila"></script>
+<script type="module" src="app.js?v=20261217-cierre"></script>
 
 </body>
 </html>

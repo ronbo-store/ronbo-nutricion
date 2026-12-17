@@ -3073,7 +3073,7 @@ div.cgrid-cell { cursor: default; }
    iPhone (~114 px) — y solo se disipa por encima de esa zona.
    El dock, sus discos y su comportamiento no se tocan. */
 .nav-veil { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 37; }
-#progress-content.nav-page-on, #train-content.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
+#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
 body.nav-lock { overflow: hidden; }
 /* EL SCROLL SE QUEDA EN LA VENTANA (orden de Ronald, 2026-11-06):
    con cualquier ventana flotante visible, app.js marca
@@ -10459,24 +10459,74 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
 .tc-head b { font-size: 19px; font-weight: 800; color: #14201f; }
 .tc-back { margin: 0; }
 .tc-x { margin-left: auto; flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #e3e8ea; background: #fff; color: #33475b; font: inherit; font-size: 15px; cursor: pointer; }
-.tc-card { display: flex; gap: 16px; align-items: center; border-radius: 22px; padding: 20px; color: #fff; background: linear-gradient(155deg, #0b5563 0%, #0a7a5f 100%); box-shadow: 0 12px 30px rgba(8, 84, 74, .28); margin-bottom: 14px; }
-.tc-ringwrap { position: relative; flex: none; width: 120px; height: 120px; }
-.tc-ring { width: 120px; height: 120px; transform: rotate(-90deg); }
-.tc-ring circle { fill: none; stroke-width: 10; }
+/* 790 · EL HÉROE DE LOGRO Y LAS CAJITAS (maqueta aprobada): el
+   degradado es el de la tarjeta de compartir (shareBg), Ronbo
+   celebrando en grande con la cara libre y la franja de cristal
+   con las tres cifras; debajo, la rejilla de cajitas 3 + 3 + 1
+   con su ✓ a mano. Todo el cierre cabe en una pantalla. */
+/* 790 · EL CIERRE Y SU ENCUESTA SON PÁGINAS, NO FLOTANTES
+   (corrección de Ronald, 2026-12-17 14:27 CST): el cuerpo del
+   cierre vive en la página #close-content y la tarjeta de la
+   encuesta en la página #survey-content; la cabecera es la de
+   la página (la .tc-head y la .tc-float de la 773 quedan sin
+   uso). La página del cierre se compacta lo justo para que
+   todo quepa sobre el dock, sin bajar (el héroe y las
+   secciones se compactan unos píxeles frente a la capa
+   flotante, que tapaba el dock: medido en la batería, el pie
+   queda sobre los 786 px). Su z-index (49) las pone sobre el
+   panel azul de la sesión (48) — el que la encuesta flotante
+   ya tenía — porque el panel sigue abierto debajo mientras
+   la encuesta vive; y en el DOM viven tras #sess-full, como
+   vivía la encuesta, para que el sistema de tapas las tome
+   por la tapa vigente. */
+#close-content.nav-page-on { padding-top: 10px; }
+#survey-content.nav-page-on, #close-content.nav-page-on { z-index: 49; }
+#close-content .nav-page-head, #survey-content .nav-page-head { margin-bottom: 8px; }
+#close-content .nav-page-title, #survey-content .nav-page-title { margin-bottom: 0; }
+#close-content .tc-page { padding: 0 4px 6px; }
+#survey-content .sess-survey-card { position: static; transform: none; left: auto; bottom: auto; width: 100%; max-width: 430px; margin: 10px auto 0; max-height: none; overflow: visible; }
+.tc-hero { position: relative; overflow: hidden; border-radius: 24px; padding: 16px 20px 14px; color: #fff; background: linear-gradient(160deg, #00e2c4 0%, #00c2ae 30%, #00aca1 55%, #00836f 82%, #005c4f 100%); box-shadow: 0 12px 30px rgba(8, 84, 74, .28); margin-bottom: 8px; }
+.tc-dot { position: absolute; width: 5px; height: 5px; border-radius: 50%; opacity: .59; pointer-events: none; }
+.tc-ronbo { position: absolute; top: -21px; right: 2px; height: 177px; width: auto; pointer-events: none; }
+.tc-ringwrap { position: relative; width: 58px; height: 58px; margin: 3px 0 0 3px; }
+.tc-ring { width: 58px; height: 58px; transform: rotate(-90deg); filter: drop-shadow(0 0 6px rgba(184,245,61,.65)); }
+.tc-ring circle { fill: none; stroke-width: 6.5; }
 .tc-ring-bg { stroke: rgba(255,255,255,.25); }
 .tc-ring-fg { stroke: #b8f53d; stroke-linecap: round; }
-.tc-pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 25px; font-weight: 800; }
-.tc-main { min-width: 0; }
-.tc-title { font-size: 24px; font-weight: 800; line-height: 1.15; }
-.tc-day { margin-top: 3px; font-size: 15px; opacity: .9; }
-.tc-stats { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; font-size: 14px; }
-.tc-sat { display: inline-block; margin-top: 12px; padding: 6px 14px; border-radius: 99px; border: 1.5px solid #b8f53d; color: #dfffc2; font-weight: 800; font-size: 14px; }
-.tc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; padding: 12px 16px; margin-bottom: 10px; border: 1px solid #e3e8ea; border-radius: 14px; background: #fff; color: #14201f; font: inherit; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; box-sizing: border-box; }
-.tc-row.is-info { cursor: default; }
-.tc-exlist { margin: -2px 0 10px; padding: 6px 16px; border: 1px solid #e3e8ea; border-radius: 14px; background: #fff; }
-.tc-exrow { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eef1f3; font-size: 15px; }
-.tc-exrow:last-child { border-bottom: 0; }
-.tc-share { width: 100%; min-height: 56px; padding: 14px; border: 0; border-radius: 14px; background: #0a7a5f; color: #fff; font: inherit; font-size: 17px; font-weight: 800; cursor: pointer; }
+.tc-pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 15.5px; font-weight: 800; }
+.tc-sat { display: inline-block; margin-top: 8px; padding: 5px 12px; border-radius: 99px; border: 1.5px solid #b8f53d; color: #dfffc2; font-weight: 700; font-size: 11.5px; }
+.tc-title { margin-top: 32px; max-width: 215px; font-size: 20.5px; font-weight: 800; line-height: 1.18; }
+.tc-day { margin-top: 5px; font-size: 11px; font-weight: 700; opacity: .94; }
+.tc-date { margin-top: 2px; font-size: 10px; font-weight: 600; opacity: .78; }
+.tc-glass { display: flex; align-items: stretch; margin-top: 10px; padding: 6px 4px; border-radius: 14px; background: rgba(255,255,255,.10); border: 1.5px solid rgba(255,255,255,.28); box-sizing: border-box; }
+.tc-gcol { flex: 1; min-width: 0; text-align: center; padding: 2px 2px; }
+.tc-gcol + .tc-gcol { border-left: 1px solid rgba(255,255,255,.18); }
+.tc-gcol b { display: block; font-size: 15.5px; font-weight: 800; white-space: nowrap; }
+.tc-gcol span { display: block; margin-top: 2px; font-size: 7.5px; font-weight: 700; letter-spacing: .8px; opacity: .85; }
+.tc-bar { margin-top: 7px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.25); overflow: hidden; }
+.tc-bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #FFB300, #C6FF4A); }
+.tc-exhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.tc-exhead b { font-size: 15px; font-weight: 800; color: #14201f; }
+.tc-totsets { flex: none; padding: 3px 9px; border-radius: 99px; background: #C6FF4A; color: #26360A; font-size: 10px; font-weight: 700; }
+.tc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 11px; margin-bottom: 10px; }
+.tc-box { position: relative; height: 112px; padding: 6px; border: 1px solid #e3e8ea; border-radius: 13px; background: #fff; box-shadow: 0 2px 6px rgba(20,32,31,.06); box-sizing: border-box; display: flex; flex-direction: column; }
+.tc-photo { position: relative; display: block; height: 42px; flex: none; border-radius: 9px; background: #dcebe7; }
+.tc-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 32%; border-radius: 9px; display: block; }
+.tc-photo.is-empty { background: linear-gradient(135deg, #bfe3da, #dcebe7); }
+.tc-num { position: absolute; top: 4px; left: 4px; width: 15px; height: 15px; border-radius: 50%; background: rgba(6,78,59,.92); color: #fff; font-size: 9px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.tc-chk { position: absolute; top: -8px; right: -8px; width: 27px; height: 27px; overflow: visible; pointer-events: none; }
+.tc-name { margin-top: 4px; font-size: 10.5px; font-weight: 700; line-height: 11.5px; color: #14201f; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tc-sxr { margin-top: auto; font-size: 12.5px; font-weight: 800; color: #0a7a5f; white-space: nowrap; }
+.tc-load { font-size: 9.5px; font-weight: 700; color: #6e7a76; }
+.tc-box.is-wide { grid-column: 1 / -1; height: 60px; flex-direction: row; align-items: center; gap: 12px; }
+.tc-box.is-wide .tc-photo { width: 88px; height: 48px; }
+.tc-box.is-wide .tc-chk { width: 30px; height: 30px; }
+.tc-wtx { min-width: 0; display: flex; flex-direction: column; }
+.tc-box.is-wide .tc-name { margin-top: 0; font-size: 13.5px; line-height: 1.2; -webkit-line-clamp: 1; }
+.tc-box.is-wide .tc-sxr { margin-top: 3px; font-size: 14px; }
+.tc-share { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; padding: 12px 14px; border: 0; border-radius: 14px; background: linear-gradient(90deg, #0a7a5f, #00aca1); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 20px rgba(8, 84, 74, .25); box-sizing: border-box; }
+.tc-share-ico { width: 19px; height: 19px; flex: none; }
+.tc-foot { margin-top: 7px; text-align: center; font-size: 9px; font-weight: 700; letter-spacing: .6px; color: #84938d; }
 /* ═══ 775 «PERSONAS · OPCIÓN A»: el centro y sus puertas ═══
    Las tarjetas del centro calcan la maqueta aprobada: tarjeta
    pálida, círculo verde azulado con el glifo en blanco, título

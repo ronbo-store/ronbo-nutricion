@@ -36209,7 +36209,7 @@ function navGoHome() {
    en el acto. Si el navegador no soporta `inert`, se degrada a
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #signup-card';
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #signup-card';
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
 let COVER_INERTS = new Set(); // raíces inertadas por este sistema
@@ -36240,7 +36240,7 @@ function coverFind() {
   return found; // gana la última en el DOM: la que pinta encima
 }
 function coverIsSoft(cover) { // página o lámina: el dock sigue vivo
-  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.getAttribute('role') === 'dialog');
+  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.getAttribute('role') === 'dialog');
 }
 function coverSetInert(root, on) {
   if (COVER_INERT_OK) {
@@ -36465,19 +36465,19 @@ try { scrollLockSync(); } catch {}
    aiDiscardGuarded y los caminos vivos del modal ya funcionan
    como fueron diseñados. */
 let NAV_UNSAVED_ACTION = null;
-let NAV_PAGE = null; // 'progress' | 'train' | null
+let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | null
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
-const NAV_SHEET_SCROLL = { progress: 0, train: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0 };
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : $('train-content'); }
-function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : $('btn-toggle-train'); }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : null; }
+function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train']) {
+  for (const p of ['progress', 'train', 'survey', 'close']) {
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
     el.classList.toggle('nav-page-on', open);
@@ -36501,6 +36501,10 @@ function navRender() {
      Entrenamiento, como siempre. */
   document.body.classList.toggle('prog-page', NAV_PAGE === 'progress');
   document.body.classList.toggle('train-page', NAV_PAGE === 'train');
+  /* 790: las páginas del cierre ganan su marca, simétrica a las
+     de Progreso y Entrenamiento. */
+  document.body.classList.toggle('survey-page', NAV_PAGE === 'survey');
+  document.body.classList.toggle('close-page', NAV_PAGE === 'close');
   const hb = $('btn-nav-home'); if (hb) hb.classList.toggle('nav-on', !NAV_PAGE && NAV_TAB === 'track');
   try { coverSync(); } catch {} // A-N2: la contención de foco sigue a la página en el acto
 }
@@ -36539,6 +36543,18 @@ function navClosePagesForce() {
   try { foodCloseAll(); } catch {}
   try { mpCloseAll(); } catch {}
   navRender();
+}
+/* 790 · Enseñar una página del flujo (o volver a la de origen)
+   sin los ganchos de entrada de navOpenPage: las páginas del
+   cierre ('survey' / 'close') no son destinos del dock — las
+   abre el propio cierre y su Volver devuelve a la página de
+   origen del flujo. page = null deja al usuario en Inicio. */
+function navPageShow(page) {
+  try { backClear(); } catch {}
+  NAV_PAGE = page || null;
+  navRender();
+  const el = page ? navPageEl(page) : null;
+  if (el) { try { el.scrollTop = 0; } catch {} }
 }
 function navTogglePage(page) {
   if (NAV_PAGE === page) { navGuarded(navClosePagesForce); return; }
@@ -52462,7 +52478,7 @@ function flowClockBank(key) {
 }
 let SESS_SURVEY = null;
 function sessSurveyOpen(elapsedSec, done) {
-  const ov = $('sess-survey');
+  const ov = $('survey-content');
   if (!ov) { done(null); return; }
   SESS_SURVEY = { sel: 0, done, finished: false };
   const durEl = $('sess-survey-dur');
@@ -52480,14 +52496,33 @@ function sessSurveyOpen(elapsedSec, done) {
   const send = $('sess-send');
   if (send) { send.disabled = true; send.onclick = () => sessSurveyFinish(SESS_SURVEY && SESS_SURVEY.sel >= 1 ? SESS_SURVEY.sel : null); }
   ov.querySelectorAll('[data-sess-skip]').forEach(b => b.onclick = () => sessSurveyFinish(null));
-  ov.style.display = '';
+  /* 790: la encuesta se abre como PÁGINA del navegador de
+     páginas, no como capa flotante (orden de Ronald,
+     2026-12-17); su Volver aparca el cierre sin guardar nada
+     (sessSurveyPark) y «Ahora no» sigue terminando el cierre
+     sin respuesta, como siempre. */
+  const bk = $('btn-survey-back'); if (bk) bk.textContent = '‹ ' + t('pendact.back');
+  navPageShow('survey');
 }
 function sessSurveyFinish(satisfaction) {
   const s = SESS_SURVEY; if (!s || s.finished) return;
   s.finished = true; SESS_SURVEY = null;
-  const ov = $('sess-survey'); if (ov) ov.style.display = 'none';
+  navPageShow(null);
   s.done(satisfaction);
 }
+/* 790 · Aparcar la encuesta (su Volver o su Cerrar): la
+   página se cierra y el usuario vuelve a la página de origen
+   con la sesión viva y el día SIN cerrar — no se ha escrito
+   nada (la escritura vive en finishClose, tras la encuesta).
+   El candado del cierre se libera, como cuando la escritura
+   falla, para que la persona pueda cerrar cuando quiera. */
+function sessSurveyPark() {
+  if (SESS_SURVEY) { SESS_SURVEY.finished = true; SESS_SURVEY = null; }
+  if (TC_FLOW_KEY) { try { delete TRAIN_CLOSING[TC_FLOW_KEY]; } catch {} TC_FLOW_KEY = null; }
+  navPageShow(TC_FLOW_FROM);
+}
+{ const b1 = $('btn-survey-back'); if (b1) b1.onclick = () => sessSurveyPark(); }
+{ const b2 = $('btn-survey-x'); if (b2) b2.onclick = () => sessSurveyPark(); }
 (function sessInit() { sessPillInit(); })();
 /* ═══ AUTH-517 · EL CIERRE NO MIENTE: candado, registro y nombres ═══
    El 2026-11-19 Ronald cerró su día bien (el registro se escribió
@@ -52597,6 +52632,11 @@ async function trainCloseConfirm(plan, di) {
      de compromiso, donde la bandera se planta —. */
   const closeKey = trainCloseKey(plan.id, di);
   if (TRAIN_CLOSING[closeKey]) return;
+  /* 790: el flujo del cierre recuerda de qué página viene
+     (la de Entrenamiento o Inicio): la encuesta y el cierre
+     son páginas y su Volver devuelve exactamente ahí. */
+  TC_FLOW_FROM = NAV_PAGE;
+  TC_FLOW_KEY = closeKey;
   /* AUTH-557: la bandera de «ya avisado» se consume en este
      confirmar — vale para esta vez y no queda plantada. */
   const closeAnyway = TRAIN_CLOSE_ANYWAY[closeKey] === true;
@@ -52926,13 +52966,14 @@ async function trainCloseConfirm(plan, di) {
        escrito en el registro), no de una relectura. */
     try {
       const cwV773 = data.cardioWarmup ? trainCardioFromLog(data.cardioWarmup) : null;
+      const tcB790 = tcBoxesOf(doneList);   /* 790: las cajitas del cierre, con su regla de variantes de esta pantalla */
       trainCloseScreenOpen({
         plan, di, today, status, dayLabel: data.dayLabel || '',
         doneN: doneList.length, total: tcTotal773,
         elapsedSec, durMin: data.durationMin, satisfaction,
         kcal: (sessionKcal || 0) + (cwV773 && cwV773.kcal ? Math.round(cwV773.kcal) : 0),
         warm: cwV773 ? { minutes: cwV773.minutes } : null,
-        entries: doneList.map(e => ({ name: trainExName(e) || e.name || '', sets: Array.isArray(e.sets) ? e.sets.length : 0 })),
+        entries: tcB790.entries, totalSets: tcB790.totalSets,
         rawDone: doneList, logId: `${uid}_${plan.id}_${today}_${di}`
       });
     } catch {}
@@ -58012,8 +58053,83 @@ function trainExtrasWire(box) {
    real, sin segunda lógica) y el botón grande «Compartir
    entrenamiento» (la tarjeta de compartir de siempre,
    trainShareOpen sobre el registro recién escrito). Saltar el
-   día no abre esta pantalla: no es un cierre con trabajo. ═══ */
+   día no abre esta pantalla: no es un cierre con trabajo.
+   ═══ 790 · EL CIERRE EN UNA PANTALLA (maqueta aprobada por
+   Ronald el 2026-12-17, AUTH-2026-12-17-786): la pantalla se
+   repinta como tarjeta de logro — héroe con el degradado de
+   la tarjeta de compartir y Ronbo celebrando en grande
+   (celebracion-salto.webp), anillo lima del %, la pastilla de
+   satisfacción, la franja de cristal con las tres cifras y la
+   barra ámbar → lima — y los ejercicios hechos dejan de
+   esconderse tras «Ver ejercicios»: viven en CAJITAS con su
+   foto, su número, sus series × reps, su carga y su ✓ de
+   listo dibujado a mano (tcBoxesOf, con la regla de variantes
+   de ESTA pantalla). La fila del calentamiento y el «Deshacer»
+   SALEN de esta pantalla por su palabra (el deshacer sigue en
+   la tarjeta del día, intacto). Todo el cierre cabe en una
+   pantalla de celular común sin bajar. ═══ */
 let TC_SCREEN = null;
+/* 790: la página de origen del flujo del cierre y la llave de
+   su candado (para que aparcar la encuesta lo libere). */
+let TC_FLOW_FROM = null;
+let TC_FLOW_KEY = null;
+/* ═══ 790 · LAS CAJITAS DEL CIERRE: el modelo de la pantalla
+   lleva por ejercicio lo que la maqueta aprobada pinta — la
+   foto real de la Biblioteca (trainExPhoto, la resolución de
+   siempre), las reps planificadas del registro y la carga
+   mayor registrada en su unidad original — sin inventar
+   ningún dato: sin foto, la cajita pinta su fondo; sin carga
+   (peso corporal o por tiempo), la línea va sin carga.
+   REGLA DE VARIANTES DE ESTA PANTALLA (Ronald, 2026-12-17
+   13:34 CST): si el día trae la forma ESTÁNDAR de una ficha,
+   las cajitas de las VARIANTES de esa misma ficha no se
+   pintan — solo la de la estándar. La forma estándar es la
+   que trainVariantOf no resuelve como variante (sin
+   variantIndex, o apuntando a la entrada es_estandar del
+   catálogo). Es una regla de PINTADO y de ESTA pantalla: el
+   registro y los selectores de añadir/cambiar no se tocan.
+   La pastilla de series suma las cajitas VISIBLES; las
+   cifras del héroe siguen siendo las del cierre (doneN y
+   total), como siempre. ═══ */
+function tcBoxesOf(doneList) {
+  const list = Array.isArray(doneList) ? doneList : [];
+  const stdIds = {};
+  list.forEach(e => { if (e && e.exerciseId && !trainVariantOf(e)) stdIds[e.exerciseId] = true; });
+  const entries = [];
+  list.forEach(e => {
+    if (!e) return;
+    if (trainVariantOf(e) && e.exerciseId && stdIds[e.exerciseId]) return;   /* la estándar manda: su variante no se muestra */
+    const sets = Array.isArray(e.sets) ? e.sets : [];
+    let reps = '';
+    const rp = sets.map(s => String((s && s.repsPlanned) || '').trim()).filter(Boolean);
+    if (rp.length) reps = rp.every(v => v === rp[0]) ? rp[0] : (rp[0] + '–' + rp[rp.length - 1]);
+    else { const rd = sets.find(s => s && typeof s.repsDone === 'number'); if (rd) reps = String(rd.repsDone); }
+    let load = '', bestV = null, bestU = '';
+    sets.forEach(s => {
+      if (s && typeof s.loadOriginal === 'number' && isFinite(s.loadOriginal) && s.loadOriginal > 0 && (bestV === null || s.loadOriginal > bestV)) { bestV = s.loadOriginal; bestU = s.loadUnitOriginal || ''; }
+    });
+    if (bestV !== null) load = String(Math.round(bestV * 10) / 10) + (bestU ? ' ' + bestU : '');
+    entries.push({ name: trainExName(e) || e.name || '', sets: sets.length, reps, load, photo: trainExPhoto(e) || '' });
+  });
+  return { entries, totalSets: entries.reduce((a, e) => a + e.sets, 0) };
+}
+/* El ✓ de listo DIBUJADO A MANO de la maqueta (790): el trazo
+   bézier del render aprobado, en lima #92CC1A, con una
+   inclinación distinta por cajita (la tabla determinista del
+   render) — nada del icono geométrico de sistema. */
+const TC_CHK_ROT = [-8, 6, -4, 9, -6, 3, -9, 5];
+function tcHandCheckSVG(i) {
+  const rot = TC_CHK_ROT[i % TC_CHK_ROT.length];
+  return `<svg class="tc-chk" viewBox="0 0 60 60" style="transform:rotate(${rot}deg)" aria-hidden="true"><path d="M9 33 C15 40 19 45 24 47 C27 44 29 42 30 40 C38 28 45 18 52 11" fill="none" stroke="#92CC1A" stroke-width="6" stroke-linecap="round"/></svg>`;
+}
+function tcBoxHTML(e, i, n) {
+  const wide = n % 3 === 1 && i === n - 1;
+  const photo = `<span class="tc-photo${e.photo ? '' : ' is-empty'}">${e.photo ? `<img src="${esc(e.photo)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('is-empty');this.remove()">` : ''}<span class="tc-num">${i + 1}</span>${tcHandCheckSVG(i)}</span>`;
+  const sxr = e.reps ? `${e.sets} × ${esc(e.reps)}` : `${e.sets} ${esc(t('train.d.setsLabel'))}`;
+  const tx = `<span class="tc-name">${esc(e.name)}</span><span class="tc-sxr">${sxr}${e.load ? `<span class="tc-load"> · ${esc(e.load)}</span>` : ''}</span>`;
+  return wide ? `<div class="tc-box is-wide">${photo}<span class="tc-wtx">${tx}</span></div>`
+    : `<div class="tc-box">${photo}${tx}</div>`;
+}
 function tcDurTxt(sec, min) {
   let s = (typeof sec === 'number' && isFinite(sec) && sec > 0) ? sec : ((typeof min === 'number' && isFinite(min) && min > 0) ? Math.round(min * 60) : 0);
   if (!s) return '';
@@ -58021,55 +58137,60 @@ function tcDurTxt(sec, min) {
   if (h > 0) return h + ' h ' + String(m).padStart(2, '0') + ' min';
   return Math.max(1, Math.round(s / 60)) + ' min';
 }
-function trainCloseScreenOpen(m) { TC_SCREEN = m; trainCloseScreenSync(); }
-function trainCloseScreenClose() { TC_SCREEN = null; trainCloseScreenSync(); }
+function trainCloseScreenOpen(m) {
+  TC_SCREEN = m;
+  trainCloseScreenSync();
+  const bk = $('btn-close-back'); if (bk) bk.textContent = '‹ ' + t('pendact.back');
+  /* 790: el cierre se abre como PÁGINA del navegador de
+     páginas (orden de Ronald, 2026-12-17: nada de flotante). */
+  navPageShow('close');
+}
+function trainCloseScreenClose() {
+  TC_SCREEN = null;
+  trainCloseScreenSync();
+  /* Su Volver y su Cerrar devuelven a la página de origen del
+     flujo (la de Entrenamiento, o Inicio si se cerró desde
+     ahí): el usuario queda donde debe. */
+  navPageShow(TC_FLOW_FROM);
+}
+{ const c1 = $('btn-close-back'); if (c1) c1.onclick = () => trainCloseScreenClose(); }
+{ const c2 = $('btn-close-x'); if (c2) c2.onclick = () => trainCloseScreenClose(); }
 function trainCloseScreenSync() {
-  let fl = document.getElementById('trainclose-float');
+  /* 790: el cuerpo del cierre vive en la página #close-content
+     del navegador de páginas; la cabecera (Volver · título ·
+     Cerrar) es la de la página, como en las demás. */
+  const fl = $('close-page-body');
+  if (!fl) return;
   const m = TC_SCREEN;
-  if (!m) { if (fl) fl.remove(); try { coverSync(); } catch {} return; }
-  if (!fl) {
-    fl = document.createElement('div');
-    fl.id = 'trainclose-float';
-    fl.className = 'tc-float';
-    fl.setAttribute('role', 'dialog');
-    fl.setAttribute('aria-label', t('train.close.title'));
-    document.body.appendChild(fl);
-  }
+  if (!m) { fl.innerHTML = ''; return; }
   const pct = m.total > 0 ? Math.round(100 * m.doneN / m.total) : 0;
-  const circ = 2 * Math.PI * 52;
+  const circ = 2 * Math.PI * 25.5;
   const dur = tcDurTxt(m.elapsedSec, m.durMin);
   const sat = (typeof m.satisfaction === 'number' && m.satisfaction >= 1 && m.satisfaction <= 5) ? t('sess.face.' + m.satisfaction) : '';
+  /* 790: la fecha del héroe en la línea de la maqueta («Jueves ·
+     17 de diciembre de 2026»), con los ayudantes de fecha de la
+     casa y el idioma activo. */
+  const wd790 = m.today ? weekdayName(m.today) : '';
+  const dateLine = m.today ? ((wd790 ? wd790.charAt(0).toUpperCase() + wd790.slice(1) + ' · ' : '') + dateName(m.today)) : '';
+  const boxes = Array.isArray(m.entries) ? m.entries : [];
+  const totSets = typeof m.totalSets === 'number' ? m.totalSets : boxes.reduce((a, e) => a + (e.sets || 0), 0);
   fl.innerHTML = `<div class="tc-page">
-    <div class="tc-head"><button type="button" class="back-row tc-back" data-tc-close="1">‹ ${esc(t('pendact.back'))}</button><b>${esc(t('train.close.title'))}</b><button type="button" class="tc-x" data-tc-close="1" aria-label="✕">✕</button></div>
-    <div class="tc-card">
-      <div class="tc-ringwrap"><svg class="tc-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="tc-ring-bg" cx="60" cy="60" r="52"></circle><circle class="tc-ring-fg" cx="60" cy="60" r="52" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${(circ * (1 - pct / 100)).toFixed(1)}"></circle></svg><span class="tc-pct">${pct}%</span></div>
-      <div class="tc-main"><div class="tc-title">${esc(t(m.status === 'done' ? 'train.close.doneTitle' : 'train.close.partTitle'))}</div><div class="tc-day">${esc(m.dayLabel || '')}</div>
-      <div class="tc-stats"><span class="tc-stat"><b>${esc(t('train.close.exOf', { n: m.doneN, m: m.total }))}</b></span>${dur ? `<span class="tc-stat"><b>${esc(dur)}</b></span>` : ''}${m.kcal > 0 ? `<span class="tc-stat"><b>${fmt(m.kcal)} kcal</b></span>` : ''}</div>
-      ${sat ? `<div class="tc-sat">✓ ${esc(sat)}</div>` : ''}</div>
+    <div class="tc-hero">
+      <span class="tc-dot" style="left:26px;top:122px;background:#FFB300"></span><span class="tc-dot" style="left:52px;top:138px;background:#38BDF8"></span><span class="tc-dot" style="left:86px;top:128px;background:#A3E635"></span><span class="tc-dot" style="left:118px;top:142px;background:#FF2E88"></span><span class="tc-dot" style="left:140px;top:12px;background:#FFD83D"></span><span class="tc-dot" style="left:168px;top:8px;background:#FF4D2E"></span>
+      <img class="tc-ronbo" src="${esc(SESS_CELEB_URLS[3])}" alt="" onerror="this.remove()">
+      <div class="tc-ringwrap"><svg class="tc-ring" viewBox="0 0 58 58" aria-hidden="true"><circle class="tc-ring-bg" cx="29" cy="29" r="25.5"></circle><circle class="tc-ring-fg" cx="29" cy="29" r="25.5" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${(circ * (1 - pct / 100)).toFixed(1)}"></circle></svg><span class="tc-pct">${pct}%</span></div>
+      ${sat ? `<div class="tc-sat">✓ ${esc(sat)}</div>` : ''}
+      <div class="tc-title">${esc(t(m.status === 'done' ? 'train.close.doneTitle' : 'train.close.partTitle'))}</div>
+      <div class="tc-day">${esc(m.dayLabel || '')}</div>
+      ${dateLine ? `<div class="tc-date">${esc(dateLine)}</div>` : ''}
+      <div class="tc-glass"><div class="tc-gcol"><b>${esc(t('train.close.exOfShort', { n: m.doneN, m: m.total }))}</b><span>${esc(t('train.close.exLab'))}</span></div>${dur ? `<div class="tc-gcol"><b>${esc(dur)}</b><span>${esc(t('train.close.durLab'))}</span></div>` : ''}${m.kcal > 0 ? `<div class="tc-gcol"><b>🔥 ${fmt(m.kcal)}</b><span>${esc(t('train.close.kcalLab'))}</span></div>` : ''}</div>
+      <div class="tc-bar"><i style="width:${pct}%"></i></div>
     </div>
-    <button type="button" class="tc-row" data-tc-ex="1"><span class="tc-row-tx">☰ ${esc(t('train.close.seeEx'))}</span><span aria-hidden="true">›</span></button>
-    <div class="tc-exlist" hidden>${m.entries.map(e => `<div class="tc-exrow"><span>${esc(e.name)}</span><span class="muted">${e.sets} ${esc(t('train.d.setsLabel'))}</span></div>`).join('')}</div>
-    ${m.warm ? `<div class="tc-row is-info"><span class="tc-row-tx">🔥 ${esc(t('train.close.warm'))} · ${esc(t('train.close.min', { n: m.warm.minutes }))}</span></div>` : ''}
-    <button type="button" class="tc-row" data-tc-undo="1"><span class="tc-row-tx">↩ ${esc(t('train.undo'))}</span><span aria-hidden="true">›</span></button>
-    <button type="button" class="tc-share" data-tc-share="1">🔗 ${esc(t('train.close.share'))}</button>
+    ${boxes.length ? `<div class="tc-exhead"><b>${esc(t('train.close.yourEx'))}</b><span class="tc-totsets">${esc(t(totSets === 1 ? 'train.close.totalSets1' : 'train.close.totalSets', { n: totSets }))}</span></div>
+    <div class="tc-grid">${boxes.map((e, i) => tcBoxHTML(e, i, boxes.length)).join('')}</div>` : ''}
+    <button type="button" class="tc-share" data-tc-share="1"><svg class="tc-share-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.2 6.7M8.3 13.2 15.2 17.3"/></svg> ${esc(t('train.close.share'))}</button>
+    <div class="tc-foot">${esc(t('train.close.foot'))}</div>
   </div>`;
-  fl.querySelectorAll('[data-tc-close]').forEach(b => b.onclick = () => trainCloseScreenClose());
-  const exB = fl.querySelector('[data-tc-ex]');
-  if (exB) exB.onclick = () => {
-    const L = fl.querySelector('.tc-exlist');
-    if (!L) return;
-    L.hidden = !L.hidden;
-    const tx = exB.querySelector('.tc-row-tx');
-    if (tx) tx.textContent = '☰ ' + t(L.hidden ? 'train.close.seeEx' : 'train.close.hideEx');
-  };
-  const unB = fl.querySelector('[data-tc-undo]');
-  if (unB) unB.onclick = () => {
-    const diU = m.di;
-    trainCloseScreenClose();
-    try { navOpenPage('train'); } catch {}
-    const btn = document.querySelector(`[data-train-undo="${diU}"]`);
-    if (btn) btn.click();   /* el deshacer de siempre, por su botón real de la tarjeta del día */
-  };
   const shB = fl.querySelector('[data-tc-share]');
   if (shB) shB.onclick = () => {
     let logs = (typeof MY_LOGS !== 'undefined' && Array.isArray(MY_LOGS)) ? MY_LOGS : [];
@@ -58079,7 +58200,6 @@ function trainCloseScreenSync() {
     trainCloseScreenClose();
     trainShareOpen(trainShareModel(m.plan, logs, m.di, m.today));
   };
-  try { coverSync(); } catch {}
 }
 function trainShareOpen(model) {
   SHARE.type = 'workout'; SHARE.workout = model;
