@@ -10923,6 +10923,11 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .home-car-dot { width: 7px; height: 7px; border-radius: 99px; border: none; background: #cfd9de; padding: 0; cursor: pointer; }
 .home-car-dot.on { width: 18px; background: #0aa67c; }
 
+/* — El pie respira lo que mide el dock plano (57), no los
+   132 de la época del dock redondo: la página de Inicio
+   entera, pie incluido, cabe en la pantalla. — */
+.foot { padding-bottom: 84px; }
+
 /* — El dock, compacto — */
 .actions-dock { padding: 6px 4px calc(8px + env(safe-area-inset-bottom, 0px)); }
 .round-circle svg { width: 22px; height: 22px; }
