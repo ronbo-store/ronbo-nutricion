@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261217-llamita">
+<link rel="stylesheet" href="styles.css?v=20261217-fila">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -662,8 +662,17 @@
            (la hoja de Mis planes, el editor de planes con su UI de
            plantillas, la hoja del constructor y la bandeja de
            peticiones #treq-box); aquí ya no se pintan. -->
-      <div class="panel train-custom-panel" id="train-custom-panel">
-        <button type="button" class="btn-secondary manage-toggle train-custom-toggle" id="btn-train-custom" aria-expanded="false"><span data-i18n="train.custom.title">Add exercises to my routine</span><span class="manage-chev" id="train-custom-chev">▾</span></button>
+      <!-- PAQUETE 789 · LA FILA PERMANENTE DE AÑADIR: el botón
+           desplegable SALE — las cuatro vías viven ahora en la
+           fila permanente de la tarjeta del día (trainAddRowHTML,
+           app.js) y este contenedor queda SOLO como el espacio
+           de trabajo de los procesos que la fila abre dentro de
+           la vista (la consulta de plantillas) y de las notas y
+           puertas de estado de la sesión (cerrada, parcial, sin
+           sesión, solo lectura): nace oculto y
+           trainCustomVisSync lo enseña solo cuando lleva
+           contenido. -->
+      <div class="panel train-custom-panel" id="train-custom-panel" style="display:none">
         <div id="train-custom-body" style="display:none">
           <div id="train-custom-tools"></div>
         </div>
@@ -4442,7 +4451,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261217-llamita"></script>
+<script type="module" src="app.js?v=20261217-fila"></script>
 
 </body>
 </html>

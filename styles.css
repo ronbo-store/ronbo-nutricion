@@ -10956,3 +10956,30 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .actions-dock { padding: 6px 4px calc(8px + env(safe-area-inset-bottom, 0px)); }
 .round-circle svg { width: 22px; height: 22px; }
 .round-label { font-size: 10.5px; }
+
+/* ═══ PAQUETE 789 · LA FILA PERMANENTE DE AÑADIR ═══
+   La fila de discos de la tarjeta del día y de la hoja de
+   «Cambiar ejercicio». SIN banda ni caja blanca (corrección
+   de Ronald 2026-12-17): la fila es transparente y los
+   discos van directos sobre el fondo propio de cada
+   superficie; la palabra toma el color que se lee sobre ese
+   fondo (blanco sobre el verde de la tarjeta; turquesa
+   oscuro sobre el fondo claro de la hoja). El disco es el
+   de la casa (#00aca1, glifo blanco de trazo, su sombra) y
+   el atenuado sigue el precedente del disco gris (#9aa3ab). */
+.addrow { display:flex; padding:9px 5px 8px; }
+.addrow-day { margin:0 0 10px; }
+.addrow-sheet { margin-top:10px; }
+.addrow-cell { flex:1 1 0; min-width:0; min-height:64px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; background:none; border:none; padding:0; font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.addrow-day .addrow-cell + .addrow-cell { border-left:1px solid rgba(255,255,255,.18); }
+.addrow-sheet .addrow-cell + .addrow-cell { border-left:1px solid #e2f2ef; }
+.addrow-disc { width:44px; height:44px; border-radius:50%; background:#00aca1; color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 8px 16px rgba(13,60,56,.25), 0 2px 4px rgba(13,60,56,.15), inset 0 1px 0 rgba(255,255,255,.28); }
+.addrow-disc svg { width:23px; height:23px; display:block; }
+.addrow-lab { font-weight:700; white-space:nowrap; letter-spacing:-.03em; }
+.addrow-day .addrow-lab { font-size:9.5px; color:#fff; }
+.addrow-sheet .addrow-lab { font-size:11px; color:#0f766e; letter-spacing:0; }
+.addrow-cell.is-off { cursor:default; }
+.addrow-cell.is-off .addrow-disc { background:#9aa3ab; box-shadow:0 4px 8px rgba(60,70,76,.16), inset 0 1px 0 rgba(255,255,255,.28); }
+.addrow-day .addrow-cell.is-off .addrow-lab { color:rgba(255,255,255,.55); }
+.addrow-cell.is-on .addrow-disc { box-shadow:0 0 0 3px #C6FF4A, 0 8px 16px rgba(13,60,56,.25), 0 2px 4px rgba(13,60,56,.15), inset 0 1px 0 rgba(255,255,255,.28); }
+.addx-tplcard.is-static { cursor:default; }

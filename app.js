@@ -42298,11 +42298,14 @@ function grpDayBarHTML(plan, day, di, effL) {
     const name = n >= 2 ? t(trainGrpNameKey(n)) : t('grp.create');
     return `<div class="grp-day-bar pick"><span class="grp-day-n">${esc(t('grp.day.marked', { n }))}</span><span class="grp-day-btns"><button type="button" class="grp-day-create" data-grp-create="${di}"${n < 2 ? ' disabled' : ''}>${esc(t('grp.day.createNamed', { name }))}</button><button type="button" class="grp-day-cancel" data-grp-cancel="${di}">${esc(t('grp.cancel'))}</button></span></div>`;
   }
-  if (!(typeof trainReorderAllowed === 'function' && trainReorderAllowed())) return '';
-  if (!grpDayGuard(plan, di)) return '';
-  const loose = effL.filter(it => it.kind === 'plan' && it.slot >= 0 && !it.grp).length;
-  if (loose < 2) return '';
-  return `<div class="grp-day-bar"><button type="button" class="grp-day-open" data-grp-pick-open="${di}">⛓ ${esc(t('grp.create'))}</button><span class="grp-day-hint">${esc(t('grp.pickHint'))}</span></div>`;
+  /* PAQUETE 789: la puerta «Crear grupo» de esta barra SALE —
+     vive como el quinto botón (Combinaciones) de la fila
+     permanente de la tarjeta (trainAddRowHTML), con la misma
+     guarda de siempre (trainReorderAllowed + grpDayGuard +
+     ≥2 ejercicios sueltos) decidiendo si va activo o
+     atenuado. La barra conserva SOLO su estado de elección:
+     el conteo con su «Crear {nombre}» y su «Cancelar». */
+  return '';
 }
 /* La lista del día por UNIDADES: el grupo pinta una vez (su
    bloque, en el puesto del primer miembro) y los sueltos como
@@ -42958,33 +42961,17 @@ function trainCustomRenderSession(plan, di, closed, iso) {
     TRAIN_ADD_VIEW = 'menu'; TRAIN_ADD_TPL = null; TRAIN_ADD_ROWS = null; TRAIN_ADD_ERR = false;
   }
   const titleTxt = isTodayView ? t('train.custom.sessionTitle') : t('train.custom.sessionTitleDate', { date: dateName(viewIso) });
-  const btn = $('btn-train-custom');
-  if (btn && !btn.dataset.wired) {
-    btn.dataset.wired = '1';
-    btn.onclick = () => {
-      TRAIN_CUSTOM_OPEN = !TRAIN_CUSTOM_OPEN;
-      TRAIN_CUSTOM_OPEN_STASH = null;   /* AUTH-370: el toque de la persona manda sobre la guarda del guiado */
-      const body = $('train-custom-body');
-      if (body) body.style.display = TRAIN_CUSTOM_OPEN ? '' : 'none';
-      btn.setAttribute('aria-expanded', TRAIN_CUSTOM_OPEN ? 'true' : 'false');
-      const chev = $('train-custom-chev');
-      if (chev) chev.textContent = TRAIN_CUSTOM_OPEN ? '▴' : '▾';
-    };
-  }
-  if (btn) btn.setAttribute('aria-expanded', TRAIN_CUSTOM_OPEN ? 'true' : 'false');
-  const bodyEl = $('train-custom-body');
-  if (bodyEl) bodyEl.style.display = TRAIN_CUSTOM_OPEN ? '' : 'none';
-  const chevEl = $('train-custom-chev');
-  if (chevEl) chevEl.textContent = TRAIN_CUSTOM_OPEN ? '▴' : '▾';
-  /* El botón lleva SOLO el título del panel («Añadir ejercicios
-     a mi rutina», train.custom.title): el día y la fecha que se
-     editan se ven DENTRO, en la cabecera del panel
-     (trainAddHeadHTML). La clave train.custom.titleDate queda
-     huérfana en el diccionario (precedente de la casa). */
-  if (btn) { const tSpan = btn.querySelector('[data-i18n="train.custom.title"]'); if (tSpan) tSpan.textContent = t('train.custom.title'); }
+  /* PAQUETE 789: el botón desplegable ya no existe — la fila
+     permanente de la tarjeta del día es la puerta (la clave
+     train.custom.title queda huérfana en el diccionario,
+     precedente de la casa). Este contenedor se enseña solo
+     cuando lleva contenido: trainCustomVisSync se llama al
+     final de cada rama que pinta en él y en trainAddPaint.
+     TRAIN_CUSTOM_OPEN queda como memoria inerte de las
+     puertas que lo fijan; ya no manda en la visibilidad. */
   const tools = $('train-custom-tools');
   if (!tools) return;
-  if (!plan) { tools.innerHTML = ''; swapSheetSync(null); return; }
+  if (!plan) { tools.innerHTML = ''; trainCustomVisSync(); swapSheetSync(null); return; }
   if (di == null) {
     /* DÍA VACÍO (punto 1 del encargo): si la fecha vista es HOY y
        aún no hay sesión, el panel ofrece igualmente sus cuatro
@@ -42995,6 +42982,7 @@ function trainCustomRenderSession(plan, di, closed, iso) {
        de siempre. */
     if (isTodayView && !closed) { trainAddPaint(plan, null, viewIso); swapSheetSync(null); return; }
     tools.innerHTML = `<h4 class="tcu-title">${titleTxt}</h4><p class="progress-hint">${t(isTodayView ? 'train.custom.restNote' : 'train.custom.noSessionDate')}</p>`;
+    trainCustomVisSync();
     swapSheetSync(null);
     return;
   }
@@ -43011,10 +42999,12 @@ function trainCustomRenderSession(plan, di, closed, iso) {
       tools.innerHTML = `<h4 class="tcu-title">${titleTxt}</h4><button type="button" class="mg-door" data-mg-reopen="1"><span class="mg-door-t">${esc(t('manage.reopenDoor'))}</span></button><p class="progress-hint">${t('manage.reopenNote')}</p>`;
       const doorP = tools.querySelector('[data-mg-reopen]');
       if (doorP) doorP.onclick = () => trainManageReopen(plan, di, logP);
+      trainCustomVisSync();
       swapSheetSync(null);
       return;
     }
     tools.innerHTML = `<h4 class="tcu-title">${titleTxt}</h4><p class="progress-hint">${t('train.custom.closedNote')}</p>`;
+    trainCustomVisSync();
     swapSheetSync(null);
     return;
   }
@@ -43081,9 +43071,80 @@ function trainCustomRenderSession(plan, di, closed, iso) {
        desde la rama editable.) */
   }
   tools.innerHTML = inner;
+  trainCustomVisSync();
   if (readOnly) { swapSheetSync(null); return; }
   trainCustomWire(plan, di, viewIso);
   swapSheetSync(plan, di, viewIso);
+}
+/* ═══ PAQUETE 789 · LA FILA PERMANENTE DE AÑADIR (propuesta
+   aprobada por Ronald 2026-12-17 11:48 CST, con su corrección
+   del mismo día: «No quiero ese fondo blanco») ═══
+   Las cuatro vías de añadir (Dictando · Escanear · Biblioteca ·
+   Plantilla) y la puerta de las combinaciones viven en UNA
+   fila permanente bajo la cabecera de la tarjeta del día:
+   discos turquesa #00aca1 con el glifo blanco de trazo de la
+   casa (el juego SVG aprobado — trazo 1.8, extremos
+   redondeados; el micrófono con la geometría del micrófono
+   del Coach) y su palabra corta debajo. SIN banda ni caja
+   blanca: en la tarjeta los discos van directos sobre su
+   verde y las palabras en blanco; en la hoja de «Cambiar
+   ejercicio», directos sobre el fondo propio de la hoja y
+   las palabras en turquesa oscuro. Los procesos a los que
+   lleva cada botón son los de siempre (trainAddChoose y la
+   elección de grupo de la 747): la fila solo cambia la
+   puerta. Combinaciones sigue a la guarda de siempre
+   (trainReorderAllowed + grpDayGuard + ≥2 ejercicios
+   sueltos): sin ella va ATENUADO (disco gris #9aa3ab, el
+   precedente de la casa) y NO desaparece; eligiendo, va
+   marcado y su toque cancela la elección. */
+const ADDROW_ICONS = {
+  dict: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3.2"/></svg>',
+  photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>',
+  lib: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
+  tpl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6"/><path d="M9 16h4"/></svg>',
+  grp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>'
+};
+function addRowCellHTML(kind, labelKey, state, attr) {
+  const cls = state === 'off' ? ' is-off' : (state === 'on' ? ' is-on' : '');
+  return `<button type="button" class="addrow-cell${cls}" ${attr}="${kind}"${state === 'off' ? ' aria-disabled="true"' : ''}><span class="addrow-disc">${ADDROW_ICONS[kind]}</span><span class="addrow-lab">${esc(t(labelKey))}</span></button>`;
+}
+function trainAddRowHTML(plan, di, iso) {
+  if (!plan || di == null) return '';
+  const picking = !!(GRP_DAY_PICK && GRP_DAY_PICK.planId === plan.id && GRP_DAY_PICK.di === di);
+  let grpState = 'off';
+  if (picking) grpState = 'on';
+  else if (di >= 0 && typeof trainReorderAllowed === 'function' && trainReorderAllowed() && grpDayGuard(plan, di)) {
+    const effR = trainEffectiveList(plan, di, iso);
+    if (effR.filter(it => it.kind === 'plan' && it.slot >= 0 && !it.grp).length >= 2) grpState = 'ok';
+  }
+  return `<div class="addrow addrow-day" data-addrow-di="${di}" data-addrow-iso="${esc(iso || '')}">`
+    + addRowCellHTML('dict', 'addrow.dict', '', 'data-addrow')
+    + addRowCellHTML('photo', 'addrow.scan', '', 'data-addrow')
+    + addRowCellHTML('lib', 'addrow.lib', '', 'data-addrow')
+    + addRowCellHTML('tpl', 'addrow.tpl', '', 'data-addrow')
+    + addRowCellHTML('grp', 'addrow.grp', grpState, 'data-addrow')
+    + `</div>`;
+}
+/* La hoja de «Cambiar ejercicio» lleva la misma fila con 4
+   botones (sin Combinaciones: allí se sustituye UN ejercicio;
+   las combinaciones se crean desde el día). */
+function swapAddRowHTML() {
+  return `<div class="addrow addrow-sheet">`
+    + addRowCellHTML('dict', 'addrow.dict', '', 'data-swap-addrow')
+    + addRowCellHTML('photo', 'addrow.scan', '', 'data-swap-addrow')
+    + addRowCellHTML('lib', 'addrow.lib', '', 'data-swap-addrow')
+    + addRowCellHTML('tpl', 'addrow.tpl', '', 'data-swap-addrow')
+    + `</div>`;
+}
+/* El contenedor del antiguo desplegable (hoy solo espacio de
+   trabajo de los procesos de plantilla y de las notas y
+   puertas de estado) se enseña SOLO con contenido: en estado
+   menú no pinta ni su caja. */
+function trainCustomVisSync() {
+  const panel = $('train-custom-panel'); const body = $('train-custom-body'); const tools = $('train-custom-tools');
+  const has = !!(tools && tools.innerHTML.trim());
+  if (body) body.style.display = has ? '' : 'none';
+  if (panel) panel.style.display = has ? '' : 'none';
 }
 /* ═══ EL PANEL «AÑADIR EJERCICIOS A MI RUTINA» (simplificación
    pedida por Ronald, correo 2026-11-24 20:35 CST) ═══
@@ -43127,20 +43188,17 @@ function trainAddPaint(plan, di, iso) {
   if (!tools || !plan) return;
   TRAIN_ADD_CTX = { plan, di, iso };
   const head = trainAddHeadHTML(iso);
-  if (TRAIN_ADD_VIEW === 'tpl') { tools.innerHTML = head + trainAddTplHTML(); trainAddWireTpl(plan, di, iso); return; }
-  if (TRAIN_ADD_VIEW === 'tplday') { tools.innerHTML = head + trainAddTplDayHTML(); trainAddWireTplDay(plan, di, iso); return; }
-  if (TRAIN_ADD_VIEW === 'review') { tools.innerHTML = head + trainAddReviewHTML(); trainAddWireReview(plan, di, iso); return; }
-  /* 'menu': las cuatro opciones, y nada más. */
-  const eff = di == null ? [] : trainEffectiveList(plan, di, iso);
-  tools.innerHTML = head + `
-    ${!eff.length ? `<p class="progress-hint">${t('addx.emptyHint')}</p>` : ''}
-    <div class="addx-menu">
-      <button type="button" class="btn-primary addx-opt dict-open-btn" data-addx="dict">${t('dict.open')}</button>
-      <button type="button" class="btn-secondary addx-opt photo-open-btn" data-addx="photo">${t('mph.open')}</button>
-      <button type="button" class="btn-secondary addx-opt" data-addx="lib">${t('addx.libBtn')}</button>
-      <button type="button" class="btn-secondary addx-opt" data-addx="tpl">${t('addx.tplBtn')}</button>
-    </div>`;
-  tools.querySelectorAll('[data-addx]').forEach(b => b.onclick = () => trainAddChoose(b.dataset.addx, plan, di, iso));
+  if (TRAIN_ADD_VIEW === 'tpl') { tools.innerHTML = head + trainAddTplHTML(); trainAddWireTpl(plan, di, iso); trainCustomVisSync(); return; }
+  if (TRAIN_ADD_VIEW === 'tplday') { tools.innerHTML = head + trainAddTplDayHTML(); trainAddWireTplDay(plan, di, iso); trainCustomVisSync(); return; }
+  if (TRAIN_ADD_VIEW === 'review') { tools.innerHTML = head + trainAddReviewHTML(); trainAddWireReview(plan, di, iso); trainCustomVisSync(); return; }
+  /* 'menu' · PAQUETE 789: el menú apilado SALE — las cuatro
+     vías son la fila permanente de la tarjeta del día
+     (trainAddRowHTML), que corre por trainAddChoose con el
+     contexto de la tarjeta. En estado menú el contenedor
+     queda vacío y oculto; los procesos de plantilla de
+     arriba siguen pintándose aquí, como siempre. */
+  tools.innerHTML = '';
+  trainCustomVisSync();
 }
 async function trainAddChoose(kind, plan, di, iso) {
   if (kind === 'tpl') {
@@ -44115,6 +44173,9 @@ function swapEffHasIdOther(plan, di, id, idx, iso) {
    modos «cambiar» y «cambiar sobre un añadido» — el nombre se
    conserva por compatibilidad con el resto de la hoja. */
 let SWAP_ADD_FORMS_ID = null;
+let SWAP_TPL_VIEW = null;   /* PAQUETE 789: la consulta de plantillas DENTRO de la hoja de cambiar ('list' | 'days' | 'exs'); null = la hoja pinta su lista de siempre */
+let SWAP_TPL_ID = null;
+let SWAP_TPL_DAY = null;
 /* Variantes ELEGIBLES de una ficha: las no estándar con nombre
    resoluble — el mismo criterio con el que trainVariantOf pinta
    (una variante sin nombre no se puede mostrar ni guardar). */
@@ -45038,6 +45099,7 @@ function swapSheetWireResults(plan, di, iso) {
 function swapSheetRepaintResults(plan, di, iso) {
   const sheet = document.getElementById('swap-sheet');
   if (!sheet) return;
+  if (SWAP_TPL_VIEW) return;   /* PAQUETE 789: con la consulta de plantillas viva, la zona de resultados es suya (se repinta por swapSheetSync) */
   /* P5: resultados, atajos y parrilla se RECONCILIAN en su
      sitio (p5Reconcile) en vez de sustituirse con innerHTML:
      la tarjeta, el botón o el título que no cambió conserva su
@@ -45066,6 +45128,7 @@ function swapSheetSync(plan, di, iso) {
     SWAP_SHOW_ALL = false;
     SWAP_FAV_VIEW = false;
     SWAP_ADD_FORMS_ID = null;
+    SWAP_TPL_VIEW = null; SWAP_TPL_ID = null; SWAP_TPL_DAY = null;
     EXFAV_SHEET_CTX = null;
     if (old) old.remove();
     document.body.classList.remove('swap-sheet-open');
@@ -45111,12 +45174,13 @@ function swapSheetSync(plan, di, iso) {
       ${headSpec ? `<span class="swap-drop-sub">${esc(headSpec)}</span>` : ''}</span>
     </div>` : ''}
     <div class="swap-search-row"><input type="text" id="swap-search" placeholder="${esc(t('train.prop.searchPh'))}" autocomplete="off" value="${esc(SWAP_QUERY)}"></div>
+    ${(TRAIN_PICK.kind === 'swap' || TRAIN_PICK.kind === 'replace-add') ? swapAddRowHTML() : ''}
     <div id="swap-presets-slot">${swapPresetRowHTML()}</div>
     ${TRAIN_PICK.kind === 'add' ? `<button type="button" class="swap-scan-btn" data-swap-scan="1">${t('train.pick.scan')}</button>` : ''}
     <button type="button" class="swap-fav-btn${SWAP_FAV_VIEW ? ' is-active' : ''}" data-swap-fav="1" aria-pressed="${SWAP_FAV_VIEW ? 'true' : 'false'}">★ ${esc(t('fav.mine'))}${EXFAV_SET && EXFAV_SET.size ? ` <span class="swap-group-n">${EXFAV_SET.size}</span>` : ''}</button>
     </div>
-    <div id="swap-groups-slot">${swapGroupsHTML()}</div>
-    <div id="swap-results" class="pick-results">${swapSheetResultsHTML(plan, di, iso)}</div>
+    <div id="swap-groups-slot">${SWAP_TPL_VIEW ? '' : swapGroupsHTML()}</div>
+    <div id="swap-results" class="pick-results">${SWAP_TPL_VIEW ? swapTplFlowHTML() : swapSheetResultsHTML(plan, di, iso)}</div>
     ${TRAIN_PICK.kind === 'add' ? `<div class="myb-pick-foot"><span class="myb-pick-count" id="swap-pick-count">${esc(swapPickCountText(plan, iso))}</span><button type="button" class="myb-pick-done" data-swap-close="1">${esc(t('train.n09.mybDone'))}</button></div>` : ''}`;
   sheet.querySelectorAll('[data-swap-close]').forEach(b => b.onclick = () => { TRAIN_PICK = null; SWAP_QUERY = ''; SWAP_SHOW_ALL = false; trainDayRepaint(); });
   /* AUTH-370: la puerta del escáner de máquinas DENTRO del
@@ -45133,9 +45197,11 @@ function swapSheetSync(plan, di, iso) {
     mphSheetOpen(plan, di, iso);
   });
   swapSheetWireResults(plan, di, iso);
+  swapTplWire(sheet, plan, di, iso);
   const search = sheet.querySelector('#swap-search');
   if (search) search.oninput = () => {
     SWAP_QUERY = search.value;
+    SWAP_TPL_VIEW = null; SWAP_TPL_ID = null; SWAP_TPL_DAY = null;   /* PAQUETE 789: buscar sale de la consulta de plantillas */
     SWAP_SHOW_ALL = false;   /* PAQUETE 671: buscar (y borrar la búsqueda) vuelve al nacimiento por grupos */
     SWAP_FAV_VIEW = false;   /* PAQUETE «FAVORITOS»: buscar también sale de la vista de favoritos */
     SWAP_ADD_FORMS_ID = null;
@@ -45144,6 +45210,147 @@ function swapSheetSync(plan, di, iso) {
        tecla, desprendiendo las tarjetas a mitad del gesto). */
     swapSheetRepaintResults(plan, di, iso);
   };
+}
+
+/* PAQUETE 789 · LA CONSULTA DE PLANTILLAS DENTRO DE
+   «CAMBIAR EJERCICIO»: la misma lectura de siempre (TPL con
+   tplCanRead; las del Reto 21 no prestan ejercicios — su
+   puerta es empezar el reto, como en el panel) en tres pasos
+   con su «Volver» — plantilla, su día, sus ejercicios — y
+   tocar UN ejercicio escribe el cambio por el camino
+   compartido (trainSwapWritePicked): la plantilla presta el
+   sustituto, no se vuelca al día. Las filas sin ficha de
+   biblioteca (nombre libre) no pueden ser el cambio — la
+   edición de sesión escribe exerciseId — y se enseñan sin
+   botón, con su nombre. */
+function swapTplFlowHTML() {
+  const back = step => `<button type="button" class="btn-ghost addx-back" data-swaptpl-back="${step}">← ${t('dict.back')}</button>`;
+  if (SWAP_TPL_VIEW === 'list') {
+    let h = back('root') + `<h4 class="tcu-title">${t('addx.tplHead')}</h4>`;
+    if (TPL_STATE === 'unavailable') return h + `<div class="wempty compact">${t('train.prop.tplUnavailable')}</div>`;
+    if (TPL_STATE !== 'ok' || !TPL) return h + `<div class="wempty compact">${t('train.loading')}</div>`;
+    const vis = TPL.filter(tplCanRead).filter(x => x.plan21 !== true);
+    if (!vis.length) return h + `<div class="wempty compact">${t('addx.tplNone')}</div>`;
+    return h + vis.map(tpl => {
+      const meta = [tplField(tpl, 'nivel'), t('train.tpl.perWeek', { n: tpl.dias_por_semana }), tplField(tpl, 'objetivo')].filter(Boolean).join(' · ');
+      const nEx = (tpl.days || []).reduce((a, d) => a + ((d.exercises || []).length), 0);
+      return `<button type="button" class="addx-tplcard" data-swaptpl-tpl="${esc(tpl.id)}"><span class="addx-tplname">${esc(tplField(tpl, 'nombre'))}</span>${meta ? `<span class="addx-tplmeta">${esc(meta)}</span>` : ''}<span class="addx-tplmeta">${esc(t('train.daysCount', { n: (tpl.days || []).length }))} · ${esc(t('train.exCount', { n: nEx }))}</span></button>`;
+    }).join('');
+  }
+  const tpl = SWAP_TPL_ID ? TPL_BY_ID[SWAP_TPL_ID] : null;
+  if (SWAP_TPL_VIEW === 'days') {
+    let h = back('list') + `<h4 class="tcu-title">${t('addx.tplDayHead')}</h4>`;
+    if (!tpl) return h + `<div class="wempty compact">${t('addx.tplNone')}</div>`;
+    h += `<p class="progress-hint">${esc(tplField(tpl, 'nombre'))}</p>`;
+    return h + (tpl.days || []).map((d, di2) => {
+      const dName = LANG === 'es' ? (d.dia_nombre_es || d.dia_nombre_en || '') : (d.dia_nombre_en || d.dia_nombre_es || '');
+      return `<button type="button" class="addx-tplcard" data-swaptpl-day="${di2}"><span class="addx-tplname">${esc(dName || t('train.n09.mybDayTag', { n: di2 + 1 }))}</span><span class="addx-tplmeta">${esc(t('train.exCount', { n: (d.exercises || []).length }))}</span></button>`;
+    }).join('');
+  }
+  let h = back('days') + `<h4 class="tcu-title">${t('swapx.tplPickHead')}</h4>`;
+  if (!tpl) return h + `<div class="wempty compact">${t('addx.tplNone')}</div>`;
+  h += `<p class="progress-hint">${esc(tplField(tpl, 'nombre'))}</p>`;
+  const day = (tpl.days || [])[SWAP_TPL_DAY] || {};
+  return h + (day.exercises || []).map(te => {
+    const entry = te.exerciseId ? (LIB_BY_ID[te.exerciseId] || null) : null;
+    const name = entry ? libNameOf(entry) : (te.nombre_libre || te.exerciseId || '');
+    const spec = [te.series, te.repeticiones].filter(x => x != null && x !== '').join(' × ');
+    if (!entry) return `<div class="addx-tplcard is-static"><span class="addx-tplname">${esc(name)}</span>${spec ? `<span class="addx-tplmeta">${esc(spec)}</span>` : ''}</div>`;
+    return `<button type="button" class="addx-tplcard" data-swaptpl-ex="${esc(entry.id)}"><span class="addx-tplname">${esc(name)}</span>${spec ? `<span class="addx-tplmeta">${esc(spec)}</span>` : ''}</button>`;
+  }).join('');
+}
+function swapTplWire(sheet, plan, di, iso) {
+  if (!sheet) return;
+  sheet.querySelectorAll('[data-swap-addrow]').forEach(b => b.onclick = () => {
+    const kind = b.dataset.swapAddrow;
+    if (kind === 'lib') {
+      const s = sheet.querySelector('#swap-search'); if (s) s.focus();
+      const r = sheet.querySelector('#swap-results'); if (r) r.scrollIntoView({ block: 'start' });
+      return;
+    }
+    if (kind === 'tpl') {
+      SWAP_TPL_VIEW = 'list'; SWAP_TPL_ID = null; SWAP_TPL_DAY = null;
+      swapSheetSync(plan, di, iso);
+      tplEnsure().then(() => { if (SWAP_TPL_VIEW) swapSheetSync(plan, di, iso); });
+      libEnsure().then(() => { if (SWAP_TPL_VIEW) swapSheetSync(plan, di, iso); });
+      return;
+    }
+    if (kind === 'dict' || kind === 'photo') {
+      /* El mismo patrón de la puerta del escáner de la hoja
+         (AUTH-370): sin biblioteca legible, el aviso honesto
+         y la hoja se queda abierta. */
+      if (typeof LIB === 'undefined' || !LIB || !LIB.length) { toast(t('train.lib.unavailable'), true); return; }
+      const pick = { kind: TRAIN_PICK.kind, idx: TRAIN_PICK.idx };
+      TRAIN_PICK = null; SWAP_QUERY = ''; SWAP_PRESET_GROUP = null; SWAP_NAV_GROUP = null; SWAP_NAV_POINT = null; SWAP_SHOW_ALL = false; SWAP_TPL_VIEW = null;
+      swapSheetSync(null);
+      if (kind === 'dict') { dictSheetOpen(plan, di, iso); if (TRAIN_DICT) TRAIN_DICT.swapPick = pick; }
+      else { mphSheetOpen(plan, di, iso); if (TRAIN_PHOTO) TRAIN_PHOTO.swapPick = pick; }
+    }
+  });
+  sheet.querySelectorAll('[data-swaptpl-back]').forEach(b => b.onclick = () => {
+    SWAP_TPL_VIEW = b.dataset.swaptplBack === 'root' ? null : b.dataset.swaptplBack;
+    swapSheetSync(plan, di, iso);
+  });
+  sheet.querySelectorAll('[data-swaptpl-tpl]').forEach(b => b.onclick = () => { SWAP_TPL_ID = b.dataset.swaptplTpl; SWAP_TPL_VIEW = 'days'; swapSheetSync(plan, di, iso); });
+  sheet.querySelectorAll('[data-swaptpl-day]').forEach(b => b.onclick = () => { SWAP_TPL_DAY = Number(b.dataset.swaptplDay); SWAP_TPL_VIEW = 'exs'; swapSheetSync(plan, di, iso); });
+  sheet.querySelectorAll('[data-swaptpl-ex]').forEach(b => b.onclick = () => {
+    const entry = LIB_BY_ID[b.dataset.swaptplEx];
+    if (!entry || !TRAIN_PICK) return;
+    const pick = { kind: TRAIN_PICK.kind, idx: TRAIN_PICK.idx };
+    if (!trainSwapWritePicked(plan, di, iso, pick, entry, null)) return;
+    TRAIN_PICK = null; SWAP_QUERY = ''; SWAP_TPL_VIEW = null;
+    trainDayRepaint();
+  });
+}
+
+/* PAQUETE 789 · LA ESCRITURA DE CAMBIO COMPARTIDA: las vías
+   que la fila de «Cambiar ejercicio» abre (dictado, foto de
+   máquina y plantilla) escriben la sustitución por EL MISMO
+   camino del selector — las ramas 'swap' y 'replace-add' de
+   swapSheetApplyVariantPick, con su candado de duplicados por
+   ficha excluyendo el propio puesto y su marca limpia
+   (FIX-LISTA S5) —: escribe la edición de sesión y devuelve
+   true; si la ficha ya vive en otro puesto, avisa con el
+   aviso de siempre y devuelve false sin escribir nada. El
+   cierre de cada hoja y el repintado quedan en cada vía,
+   como en sus caminos de agregar. */
+function trainSwapWritePicked(plan, di, iso, pick, entry, vi) {
+  if (!plan || !pick || !entry) return false;
+  const v = Number.isInteger(vi) && Array.isArray(entry.variantes) ? entry.variantes[vi] : null;
+  const withVar = !!(v && !v.es_estandar && libField(v, 'nombre'));
+  if (pick.kind === 'swap') {
+    const it2 = trainEffectiveList(plan, di, iso)[pick.idx];
+    if (!it2 || it2.slot < 0) return false;
+    if (swapEffHasIdOther(plan, di, entry.id, pick.idx, iso)) { toast(t('train.pick.inSession')); return false; }
+    const ed = trainEditsRead(plan.id, iso) || { swaps: {}, added: [] };
+    if (!ed.swaps || typeof ed.swaps !== 'object') ed.swaps = {};
+    const rec = { exerciseId: entry.id, name: libNameOf(entry) };
+    if (withVar) rec.variantIndex = vi;
+    ed.swaps[String(it2.slot)] = rec;
+    if (!trainEditsWrite(plan.id, ed, iso)) return false;
+    trainSwapClearMark(plan, di, pick.idx, it2.ex, swapFormKey(entry.id, withVar ? vi : -1), iso);
+    return true;
+  }
+  if (pick.kind === 'replace-add') {
+    const effR = trainEffectiveList(plan, di, iso);
+    const itR = effR[pick.idx];
+    if (!itR || itR.kind !== 'add') return false;
+    const dupR = effR.some((x, xi) => xi !== pick.idx && x && x.ex && x.ex.exerciseId === entry.id);
+    if (dupR) { toast(t('train.pick.inSession')); return false; }
+    const ed = trainEditsRead(plan.id, iso) || { swaps: {}, added: [] };
+    if (!Array.isArray(ed.added)) ed.added = [];
+    const addPos = effR.slice(0, pick.idx).filter(x => x.kind === 'add').length;
+    const old = ed.added[addPos];
+    if (!old) return false;
+    const rec = { exerciseId: entry.id, name: libNameOf(entry), sets: old.sets || '', reps: old.reps || '' };
+    if (typeof old.load === 'number' && old.load > 0) { rec.load = old.load; rec.loadUnit = old.loadUnit === 'lb' ? 'lb' : 'kg'; }
+    if (withVar) rec.variantIndex = vi;
+    ed.added[addPos] = rec;
+    if (!trainEditsWrite(plan.id, ed, iso)) return false;
+    trainSwapClearMark(plan, di, pick.idx, itR.ex, swapFormKey(entry.id, withVar ? vi : -1), iso);
+    return true;
+  }
+  return false;
 }
 
 /* ================================================================
@@ -45507,27 +45714,46 @@ function dictSheetApply() {
     okRows.push(r);
   }
   if (!okRows.length) { if (D.rows.some(r => r.status === 'ok' && r.entry)) toast(t('train.pick.inSession')); return; }
-  const ed = trainEditsRead(D.plan.id, D.iso) || { swaps: {}, added: [] };
-  if (!ed.swaps || typeof ed.swaps !== 'object') ed.swaps = {};
-  if (!Array.isArray(ed.added)) ed.added = [];
-  for (const r of okRows) {
-    const rec = { exerciseId: r.entry.id, name: libNameOf(r.entry), sets: String(r.sets || ''), reps: String(r.reps || '') };
-    const v = r.vi != null && Array.isArray(r.entry.variantes) ? r.entry.variantes[r.vi] : null;
-    if (v && !v.es_estandar && Number.isInteger(r.vi)) rec.variantIndex = r.vi;
-    if (typeof r.load === 'number' && r.load > 0) { rec.load = r.load; rec.loadUnit = r.loadUnit === 'lb' ? 'lb' : 'kg'; }
-    ed.added.push(rec);
+  /* PAQUETE 789: abierta desde «Cambiar ejercicio» (la fila
+     de la hoja de cambiar), la PRIMERA fila reconocida
+     escribe el CAMBIO por el camino compartido
+     (trainSwapWritePicked) y las demás entran como agregadas
+     de siempre. Si el cambio no se puede escribir (la ficha
+     ya vive en otro puesto, con el aviso del propio camino),
+     la hoja sigue abierta y nada se agrega. */
+  let rowsToAdd = okRows;
+  let swappedName = '';
+  if (D.swapPick) {
+    const r0 = okRows[0];
+    const v0 = r0.vi != null && Array.isArray(r0.entry.variantes) ? r0.entry.variantes[r0.vi] : null;
+    const vi0 = (v0 && !v0.es_estandar && Number.isInteger(r0.vi)) ? r0.vi : null;
+    if (!trainSwapWritePicked(D.plan, D.di, D.iso, D.swapPick, r0.entry, vi0)) return;
+    swappedName = libNameOf(r0.entry);
+    rowsToAdd = okRows.slice(1);
   }
-  const okDict = trainEditsWrite(D.plan.id, ed, D.iso);
-  /* CAND-535: el dictado confirma en voz alta como el resto de
-     vías desde AUTH-523 («✓ Añadido: {nombre}», con los nombres
-     de todo lo agregado) y si el guardado falla avisa con el
-     error honesto y la hoja queda abierta para reintentar —
-     hasta este paquete esta puerta guardaba en silencio. */
-  if (!okDict) { toast(t('common.error'), true); return; }
-  trainAddPlaceFront(D.plan, D.di, D.iso, okRows.length);   /* AUTH-490: el bloque dictado nace al frente de los pendientes */
+  if (rowsToAdd.length) {
+    const ed = trainEditsRead(D.plan.id, D.iso) || { swaps: {}, added: [] };
+    if (!ed.swaps || typeof ed.swaps !== 'object') ed.swaps = {};
+    if (!Array.isArray(ed.added)) ed.added = [];
+    for (const r of rowsToAdd) {
+      const rec = { exerciseId: r.entry.id, name: libNameOf(r.entry), sets: String(r.sets || ''), reps: String(r.reps || '') };
+      const v = r.vi != null && Array.isArray(r.entry.variantes) ? r.entry.variantes[r.vi] : null;
+      if (v && !v.es_estandar && Number.isInteger(r.vi)) rec.variantIndex = r.vi;
+      if (typeof r.load === 'number' && r.load > 0) { rec.load = r.load; rec.loadUnit = r.loadUnit === 'lb' ? 'lb' : 'kg'; }
+      ed.added.push(rec);
+    }
+    const okDict = trainEditsWrite(D.plan.id, ed, D.iso);
+    /* CAND-535: el dictado confirma en voz alta como el resto de
+       vías desde AUTH-523 («✓ Añadido: {nombre}», con los nombres
+       de todo lo agregado) y si el guardado falla avisa con el
+       error honesto y la hoja queda abierta para reintentar —
+       hasta este paquete esta puerta guardaba en silencio. */
+    if (!okDict) { toast(t('common.error'), true); return; }
+    trainAddPlaceFront(D.plan, D.di, D.iso, rowsToAdd.length);   /* AUTH-490: el bloque dictado nace al frente de los pendientes */
+  }
   dictSheetClose();
   trainDayRepaint();
-  toast(t('train.pick.addedOk', { name: okRows.map(r => libNameOf(r.entry)).join(', ') }));
+  toast(t('train.pick.addedOk', { name: [swappedName].concat(rowsToAdd.map(r => libNameOf(r.entry))).filter(Boolean).join(', ') }));
 }
 
 /* ═══════════ FOTO DE MÁQUINA → FICHA DE BIBLIOTECA
@@ -45977,6 +46203,20 @@ async function mphSheetApply() {
        (su variantIndex válido, o la estándar) — la misma forma
        exacta, no cualquier forma de la ficha. */
     const v = r.vi != null && Array.isArray(r.entry.variantes) ? r.entry.variantes[r.vi] : null;
+    /* PAQUETE 789: abierta desde «Cambiar ejercicio» (la fila
+       de la hoja de cambiar), la máquina identificada escribe
+       el CAMBIO por el camino compartido (trainSwapWritePicked,
+       con su candado de duplicados) en vez de agregarse al
+       día; si el cambio no se puede escribir, la hoja sigue
+       abierta con el aviso, como en las guardas del selector. */
+    if (D.swapPick) {
+      const mphNameS = v && !v.es_estandar ? (trainVariantSoloName(r.entry, v) || (libNameOf(r.entry) + ' — ' + libField(v, 'nombre'))) : libNameOf(r.entry);
+      if (!trainSwapWritePicked(D.plan, D.di, D.iso, D.swapPick, r.entry, (v && !v.es_estandar && Number.isInteger(r.vi)) ? r.vi : null)) return;
+      mphSheetClose();
+      trainDayRepaint();
+      toast(t('train.pick.addedOk', { name: mphNameS }));
+      return;
+    }
     if (mphAlreadyInSession(D.plan, D.di, D.iso, r.entry.id, (v && !v.es_estandar && Number.isInteger(r.vi)) ? r.vi : -1)) {
       mphSheetClose();
       trainDayRepaint();
@@ -46023,7 +46263,11 @@ async function mphSheetApply() {
     const full = { ...data, estado: 'pendiente', createdBy: uid, createdByName: myName, createdAt: serverTimestamp() };
     await setDoc(ref, full);
     libMemPut({ ...data, id: ref.id, estado: 'pendiente', createdBy: uid, createdByName: myName, createdAt: new Date() });
-    mphPushAdded(D, { exerciseId: ref.id, name: libNameOf({ id: ref.id, ...data }), sets: r.sets, reps: r.reps, load: r.load, loadUnit: r.loadUnit, variantIndex: null });
+    /* PAQUETE 789: desde «Cambiar ejercicio», el borrador
+       recién nacido es el sustituto (el camino compartido);
+       sin contexto de cambio, se agrega como siempre. */
+    if (D.swapPick) trainSwapWritePicked(D.plan, D.di, D.iso, D.swapPick, { id: ref.id, ...data }, null);
+    else mphPushAdded(D, { exerciseId: ref.id, name: libNameOf({ id: ref.id, ...data }), sets: r.sets, reps: r.reps, load: r.load, loadUnit: r.loadUnit, variantIndex: null });
     mphSheetClose();
     loadMyTraining();
     toast(t('mph.addedDraft'));
@@ -50607,7 +50851,7 @@ function sessEditFocusCardHTML(plan, di) {
   if (chkF && chkF.done === true) { SESS_EDIT_FOCUS = null; return ''; }
   let cardF = trainExCompactHTML(itF.ex, di, pF[1], 'edit', null, null);
   cardF = cardF.replace('<div class="train-ex-card', `<div data-train-row="${di}:${pF[1]}:edit" style="--stripe:#0fb5a3" class="train-ex-card`);
-  return `<div class="train-day train-day-dressed train-edit-focus" data-edit-focus="${key}"><img class="train-dressed-wm" src="icons/icon-512.png" alt="" aria-hidden="true" onerror="this.remove()"><div class="train-dressed-content"><div class="tef-bar"><button type="button" class="tef-back" data-edit-focus-exit="1">‹ ${esc(t('train.editFocus.back'))}</button><span class="tef-tag">${esc(t('sess.edit'))}</span></div>${cardF}</div></div>`;
+  return `<div class="train-day train-day-dressed train-edit-focus" data-edit-focus="${key}"><img class="train-dressed-wm" src="icons/icon-512.png" alt="" aria-hidden="true" onerror="this.remove()"><div class="train-dressed-content"><div class="tef-bar"><button type="button" class="tef-back" data-edit-focus-exit="1">‹ ${esc(t('train.editFocus.back'))}</button><span class="tef-tag">${esc(t('sess.edit'))}</span></div>${trainAddRowHTML(plan, di, todayISO())}${cardF}</div></div>`;
 }
 function sessPanelWire(el, surface) {
   if (!el || el.dataset.panelWired) return;
@@ -57924,8 +58168,8 @@ function trainDressedHeadHTML(plan, logs, di, iso) {
     <span class="train-dressed-ring"><svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="24" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="5"/><circle cx="28" cy="28" r="24" fill="none" stroke="#C6FF4A" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - pct / 100)).toFixed(1)}" transform="rotate(-90 28 28)"/></svg><span class="train-dressed-pct">${pct}%</span></span></div>
   </div>`;
 }
-function trainDressedCardHTML(plan, logs, di, iso, innerHTML, extraCls) {
-  return `<div class="train-day ${extraCls || ''} train-day-dressed"><img class="train-dressed-wm" src="icons/icon-512.png" alt="" aria-hidden="true" onerror="this.remove()"><div class="train-dressed-content">${trainDressedHeadHTML(plan, logs, di, iso)}${innerHTML}</div></div>`;
+function trainDressedCardHTML(plan, logs, di, iso, innerHTML, extraCls, addRowHTML) {
+  return `<div class="train-day ${extraCls || ''} train-day-dressed"><img class="train-dressed-wm" src="icons/icon-512.png" alt="" aria-hidden="true" onerror="this.remove()"><div class="train-dressed-content">${trainDressedHeadHTML(plan, logs, di, iso)}${addRowHTML || ''}${innerHTML}</div></div>`;
 }
 let TRAIN_FLOAT = null;   // { di, ei, mode, iso, draft } — borrador de la flotante; nada se confirma hasta Guardar
 /* UNIDAD DE CARGA EN EL PUNTO DE REGISTRO (2026-10-26, instrucción
@@ -60875,9 +61119,9 @@ async function trainViewPaint(light) {
       const lgD = logByDay[di]; if (lgD && trainLogStatus(lgD) === 'partial') TRAIN_MANAGE_DOOR = { plan, di, log: lgD };
     }
     if (!done && sel === today && trainGuidePref() === 'guided' && !trainAddLandActive(plan.id, di))
-      return trainDressedCardHTML(plan, logs, di, sel, restructureInject(trainGuidedHTML(plan, day, di), plan, di, sel, false), '');
+      return trainDressedCardHTML(plan, logs, di, sel, restructureInject(trainGuidedHTML(plan, day, di), plan, di, sel, false), '', done ? '' : trainAddRowHTML(plan, di, sel));
     const inner0 = dayCompactHTML(day, di, done ? 'done' : 'edit', logByDay[di] || null, null);
-    return trainDressedCardHTML(plan, logs, di, sel, restructureInject(dressExRows(inner0, di, done ? 'read' : 'edit'), plan, di, sel, done), '');
+    return trainDressedCardHTML(plan, logs, di, sel, restructureInject(dressExRows(inner0, di, done ? 'read' : 'edit'), plan, di, sel, done), '', done ? '' : trainAddRowHTML(plan, di, sel));
   };
   const dressedHistCard = (day, log) => {
     const inner = `<h4>${esc(log.dayLabel || day.label || '')}</h4>` + trainCardioWarmHTML(plan, log.dayIndex, log.date, log) + dressExRows(trainDayCompactHistHTML(day, log, log.dayIndex), log.dayIndex, 'read') + trainSessionHTML(day)
@@ -60949,11 +61193,11 @@ async function trainViewPaint(light) {
           : (other.length ? `${trainStatusBadge(trainLogStatus(other[0]))} <span class="muted">${esc(t('train.today.loggedOther', { label: other[0].dayLabel || dayLabelOf(other[0].dayIndex) }))}</span>`
             : trainStatusBadge('none'));
         const innerP = `<h4>${esc(dayLabelOf(selDi))}</h4>` + dressExRows(trainDayCompactHistHTML(day, logSD, selDi), selDi, 'read') + trainSessionHTML(day) + `<div style="margin-top:8px">${stLine}${logSD ? trainLogMetaHTML(logSD) : ''}</div>`;
-        selCard = trainDressedCardHTML(plan, logs, selDi, sel, innerP, 'is-readonly') + trainShareRowHTML(selDi, sel);
+        selCard = trainDressedCardHTML(plan, logs, selDi, sel, innerP, 'is-readonly', trainPastEditable() ? trainAddRowHTML(plan, selDi, sel) : '') + trainShareRowHTML(selDi, sel);
       } else {
         const copyNoteF = (() => { const bf2 = trainBaseRead(plan.id, sel); return (bf2 && bf2.kind === 'copied') ? `<p class="progress-hint">${esc(t('train.copy.note', { date: dateName(bf2.srcDate || sel) }))}</p>` : ''; })();
         const innerF = restructureInject(`<h4>${esc(selDi === -1 ? (day.label || dayLabelOf(selDi)) : dayLabelOf(selDi))}</h4>` + dressExRows((day.exercises || []).map((ex, ei) => trainExCompactHTML(ex, selDi, ei, 'ficha', null)).join(''), selDi, 'ficha') + trainSessionHTML(day) + `<div style="margin-top:8px"><span class="train-status st-skipped">● ${t('train.today.scheduled')}</span></div>`, plan, selDi, sel, false);
-        selCard = trainDressedCardHTML(plan, logs, selDi, sel, innerF, 'is-readonly') + trainShareRowHTML(selDi, sel) + copyNoteF;
+        selCard = trainDressedCardHTML(plan, logs, selDi, sel, innerF, 'is-readonly', trainAddRowHTML(plan, selDi, sel)) + trainShareRowHTML(selDi, sel) + copyNoteF;
       }
     } else {
       const logsSel = logs.filter(l => l.date === sel).sort((a, b) => a.dayIndex - b.dayIndex);
@@ -61021,7 +61265,7 @@ async function trainViewPaint(light) {
     } else if (looseBase) {
       const effL = trainEffectiveList(plan, -1, sel);
       const innerL = `<h4>${esc(trainTrainedLabelFor(plan, -1, sel))}</h4>` + dressExRows(effL.map((it, ei) => trainExCompactHTML(it.ex, -1, ei, 'ficha', null)).join(''), -1, 'ficha') + `<div style="margin-top:8px"><span class="train-status st-skipped">● ${t('train.today.scheduled')}</span></div>`;
-      selCard = trainDressedCardHTML(plan, logs, -1, sel, innerL, 'is-readonly') + trainShareRowHTML(-1, sel);
+      selCard = trainDressedCardHTML(plan, logs, -1, sel, innerL, 'is-readonly', trainAddRowHTML(plan, -1, sel)) + trainShareRowHTML(-1, sel);
     } else {
       selCard = `<div class="train-day train-rest"><img class="train-rest-face" src="${PLAN_FACE_REST}" alt="" onerror="this.remove()"><h4>${t('train.today.restDay')}</h4></div>` + blankDoorHTML(sel);
     }
@@ -61338,6 +61582,28 @@ function trainTodayWire(box, W) {
      las tarjetas sueltas y del bloque. */
   box.querySelectorAll('[data-grp-pick-open]').forEach(b => b.onclick = () => { GRP_DAY_PICK = { planId: plan.id, di: Number(b.dataset.grpPickOpen), sel: [] }; trainDayRepaint(); });
   box.querySelectorAll('[data-grp-cancel]').forEach(b => b.onclick = () => { GRP_DAY_PICK = null; trainDayRepaint(); });
+  box.querySelectorAll('[data-addrow]').forEach(b => b.onclick = () => {
+    /* PAQUETE 789 · LA FILA PERMANENTE DE AÑADIR: las cuatro
+       vías corren por trainAddChoose (los procesos de
+       siempre) con el contexto de ESTA tarjeta — su día y su
+       fecha, sellados en la fila —; Combinaciones entra en la
+       elección de grupo de la 747 o la cancela si ya se
+       estaba eligiendo; atenuado, no hace nada. */
+    const rowEl = b.closest('[data-addrow-di]');
+    if (!rowEl) return;
+    const diR = Number(rowEl.dataset.addrowDi);
+    const isoR = rowEl.dataset.addrowIso || todayISO();
+    const kindR = b.dataset.addrow;
+    if (kindR === 'grp') {
+      if (b.classList.contains('is-off')) return;
+      if (GRP_DAY_PICK && GRP_DAY_PICK.planId === plan.id && GRP_DAY_PICK.di === diR) { GRP_DAY_PICK = null; trainDayRepaint(); return; }
+      GRP_DAY_PICK = { planId: plan.id, di: diR, sel: [] };
+      trainDayRepaint();
+      return;
+    }
+    trainAddChoose(kindR, plan, diR, isoR);
+    if (kindR === 'tpl') setTimeout(() => { const el = $('train-custom-panel'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+  });
   box.querySelectorAll('[data-grp-pick]').forEach(b => b.onclick = () => {
     if (!GRP_DAY_PICK) return;
     const slot = Number(String(b.dataset.grpPick).split(':')[1]);
