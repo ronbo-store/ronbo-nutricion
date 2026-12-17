@@ -58416,8 +58416,8 @@ function resultsSync() {
   }
   const m = resultsModel(log);
   const plan = m.plan;
-  const unit = (typeof PREFS !== 'undefined' && PREFS && PREFS.unit) || 'kg';
-  const unitLab = unit === 'lb' ? 'lb' : 'kg';
+  const unit = (typeof UNIT_PREFS !== 'undefined' && UNIT_PREFS && UNIT_PREFS.mass === 'lb') ? 'lb' : 'kg';
+  const unitLab = unit;
   const fmt1 = v => { const s = (Math.round(v * 10) / 10).toFixed(1); return (typeof LANG !== 'undefined' && LANG === 'es') ? s.replace('.', ',') : s; };
   /* — Banda de identidad — */
   const dayLabel = log.dayLabel || (plan ? trainDayLabelOf(plan, log.dayIndex) : '') || '';
