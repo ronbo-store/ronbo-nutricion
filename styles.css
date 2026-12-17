@@ -7501,7 +7501,7 @@ body.sess-on .train-ex-card, body.sess-on .train-ex-last { scroll-margin-bottom:
    etiqueta cambia de lado con el avance (tras el marcador,
    ámbar sobre el carril oscuro · delante del marcador, azul
    oscuro sobre el relleno) para no chocar con nada. */
-.sf2-franja { position: relative; height: 48px; margin-top: 2px; }
+.sf2-franja { position: relative; height: 48px; min-height: 48px; flex: 0 0 48px; margin-top: 2px; }
 .sf2-bar { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); height: 30px; border-radius: 999px; background: rgba(255, 255, 255, .18); overflow: hidden; }
 .sf2-bar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, #FFB300, #C6FF4A); }
 .sf2-franja .sp-tip { width: 48px; height: 48px; z-index: 3; }
