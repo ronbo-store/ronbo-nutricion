@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261217-cierre">
+<link rel="stylesheet" href="styles.css?v=20261217-comida">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1688,6 +1688,7 @@
       </div>
       <div id="close-page-body"></div>
     </div>
+
     <!-- 791 «RESULTADOS DEL DÍA» (AUTH-2026-12-17-787): la página del
          rendimiento del día cerrado — página completa del navegador de
          páginas, NO flotante; su cuerpo lo pinta resultsSync (app.js). -->
@@ -1699,6 +1700,202 @@
       </div>
       <div id="results-page-body"></div>
     </div>
+
+  <!-- 793 · COMIDA ES UNA PÁGINA DEL NAVEGADOR DE PÁGINAS
+       (orden de Ronald, 2026-12-17: «Esta pantalla flotante ya
+       no la quiero flotante»): #food-float conserva su id y TODO
+       su contenido (Balance, Registro, Detalle y las vistas de
+       siempre) y vive como las páginas de Progreso,
+       Entrenamiento y el Cierre, con su Volver y su Cerrar en la
+       cabecera de la casa; la abre y la cierra el navegador
+       (NAV_PAGE 'food') por el embudo de su familia,
+       foodShowOnly. Sus hojas hermanas de registro (foto, voz,
+       texto, escáner, recetario, ayuda, IA, solicitud) NO
+       cambian: siguen siendo hojas y viven más abajo. -->
+  <!-- ============ ENTRADA DE COMIDA — REDISEÑO FLOTANTE (2026-10-24) =====
+       Mismo modelo que ACTIVIDAD (orden de Ronald, chat 2026-10-24
+       20:37 CDT): al presionar COMIDA ya NO se abre la tarjeta-puerta
+       «Analizar una comida desde una foto» con la pared de texto
+       (ai.photoNotSaved + ai.limitNote) ni hace falta un segundo toque
+       para llegar a la foto; se abre esta hoja flotante con TRES
+       botones EN HORIZONTAL — 📷 Foto (directo al selector vigente,
+       con su flujo multi-foto 1–5 y báscula), ✍️ Texto (la hoja de
+       análisis por texto) y ✋ Manual (el formulario de registro de
+       siempre). Los dos textos largos viven ÍNTEGROS solo en la hoja
+       de AYUDA (#food-help), byte-idénticos a los valores del
+       diccionario — textos de honestidad/consentimiento, sin
+       reescribir — y la advertencia de la foto se repite en una línea
+       breve SOLO dentro de la confirmación de un guardado por foto
+       (ai.savedPhotoNote; corrección de Ronald, 20:39 CDT: sin línea
+       permanente en la superficie). ===== -->
+  <div id="food-float" style="display:none">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-food-back"></button>
+      <h2 class="nav-page-title" data-i18n="main.food">Food</h2>
+      <button type="button" class="btn-secondary meal-manual-pill" id="btn-food-help" aria-label="Help" data-i18n-aria="food.help">❓</button>
+      <button type="button" class="pend-close nav-page-x" id="btn-food-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <!-- VARIANTE A (AUTH-125): los 4 botones en rejilla 2×2 de tarjetas
+         iguales con objetivos táctiles generosos (clase .meal-chips);
+         los ids y el cableado de cada chip no cambian. -->
+    <!-- ═══ 763 «INICIO Y COMIDA» (AUTH-2026-12-16-757; maquetas
+         01–09 de Ronald, correo 2026-12-15 23:42 CST; su condición:
+         revisa el resultado ANTES de publicar — esta ventana integra
+         Balance (02) y Día (03) en UNA sola pantalla: la tarjeta de
+         balance con los cinco anillos de siempre (render()/METRICS/
+         totals()/goalOf()), la fibra y el agua de siempre, el botón
+         grande de registro, la tira de días de la semana, el
+         segmentado Día/Semana/Galería, la sugerencia del menú real
+         y el diario de siempre (#detailBody con sus acciones). Las
+         vistas Detalle (04) y Registro (06) viven en esta misma
+         ventana (#food-detail / #food-register); las hojas hermanas
+         de registro (foto, voz, texto, escáner, recetario) y sus
+         ids NO cambian. Cada id de siempre existe UNA sola vez. -->
+    <div id="food-main">
+    <div class="date-row food-date-row">
+      <label for="dateSel" data-i18n="track.date">📅 Date:</label>
+      <select id="dateSel"></select>
+    </div>
+    <section class="food-balance">
+      <div class="food-balance-head"><h3 data-i18n="food763.balance">Today's balance</h3><button type="button" class="food-detail-link" id="food-detail-open"><span data-i18n="food763.detailLink">See detail</span><span aria-hidden="true"> ›</span></button></div>
+      <div class="rings" id="rings"></div>
+      <p class="rings-first-note" id="rings-note" style="display:none"></p>
+      <div class="food-fiber-row"><p class="fiber-line" id="fiber-line" style="display:none"></p><span class="food-meals-count" id="food-meals-count"></span></div>
+      <div class="water-card" id="water-card" style="display:none">
+        <div class="water-head-row">
+        <button type="button" class="water-fold-head" id="water-fold-btn" aria-expanded="false" aria-controls="water-body"><span class="water-t">💧 <span data-i18n="nutri.water">Water today</span></span><span class="water-v" id="nutri-water-ml">0 ml</span><span class="water-fold-chev" aria-hidden="true">▾</span></button>
+        <button type="button" class="water-quick" id="water-quick-add" data-i18n="food763.waterQuick">+ 250 ml</button>
+        </div>
+        <div class="nutri-water-row" id="water-body" style="display:none"><input type="number" id="nutri-water-in" min="1" max="5000" step="50" placeholder="250" aria-label="Add water (ml)" data-i18n-aria="nutri.waterAdd"><button type="button" class="btn-ghost" id="nutri-water-add">＋ <span data-i18n="nutri.water">Water today</span></button></div>
+      </div>
+    </section>
+    <button type="button" class="food-register-btn" id="btn-food-register"><span aria-hidden="true">＋</span> <span data-i18n="meal.title">Log meal</span></button>
+    <!-- TARJETA DEL PLANIFICADOR SEMANAL (AUTH-486/568): la línea
+         de siempre que pinta renderPlanCard — es la puerta «Planificador
+         semanal» de la maqueta 02 (data-plan-open, hoja #plan-float). -->
+    <div id="plan-card" style="display:none"></div>
+    <div id="sched-card" style="display:none"></div>
+    <div class="food-daystrip" id="food-daystrip" role="tablist"></div>
+    <div class="food-seg" role="tablist">
+      <button type="button" class="food-seg-btn active" id="food-seg-dia" role="tab" aria-selected="true" data-i18n="food763.segDay">Day</button>
+      <button type="button" class="food-seg-btn" id="food-seg-semana" role="tab" aria-selected="false" data-i18n="food763.segWeek">Week</button>
+      <button type="button" class="food-seg-btn" id="food-seg-galeria" role="tab" aria-selected="false" data-i18n="food763.segGallery">Gallery</button>
+    </div>
+    <div id="food-view-dia">
+      <!-- 784: la línea «Hoy en detalle» vive AQUÍ, en Comida
+           (salió de la tarjeta de metas de Inicio): la pinta
+           renderGoalsEngine (homeLinePaint) con su dato de
+           comidas y abre la hoja de hoy cerrando esta ventana;
+           al cerrar la hoja, Comida vuelve a esta vista. -->
+      <div id="food-today-slot"></div>
+      <div id="food-suggest"></div>
+      <h3 class="food-reg-title" data-i18n="food763.registered">Logged</h3>
+      <div class="bottom">
+        <div class="panel food-diary-panel">
+          <!-- VARIANTE A (AUTH-125): filas al 100% del ancho; #detailBody
+               lo sigue pintando render() y existe una sola vez. -->
+          <div id="detailBody" class="meal-rows"></div>
+        </div>
+      </div>
+    </div>
+    <div id="food-view-semana" style="display:none">
+      <!-- 781 (lámina 07): la tarjeta «Menú sugerido» — el título
+           y la navegación de semana en la misma fila de cabecera
+           de la tarjeta, y las filas de día dentro. -->
+      <div class="food-week-card">
+      <div class="food-week-head"><h3 class="food-week-title" data-i18n="food763.weekMenu">Suggested menu</h3><div class="food-week-nav"><button type="button" class="food-week-arrow" id="food-week-prev" aria-label="Previous week">‹</button><span class="food-week-range" id="food-week-range"></span><button type="button" class="food-week-arrow" id="food-week-next" aria-label="Next week">›</button></div></div>
+      <div id="food-week"></div>
+      </div>
+      <button type="button" class="food-shop-btn" id="food-shop-open"><span aria-hidden="true">🛒</span> <span data-i18n="menu.shopping">Shopping list</span></button>
+    </div>
+    <div id="food-view-galeria" style="display:none">
+      <div class="food-week-nav"><button type="button" class="food-week-arrow" id="food-gal-prev" aria-label="Previous week">‹</button><span class="food-week-range" id="food-gal-range"></span><button type="button" class="food-week-arrow" id="food-gal-next" aria-label="Next week">›</button></div>
+      <div id="foodWeekDiary"></div>
+      <p class="food-gal-hint" data-i18n="food763.galHint">Tap a photo to see the record.</p>
+    </div>
+    </div>
+    <!-- 04 · DETALLE NUTRICIONAL: lo pinta foodDetailPaint con los
+         datos de siempre (totals/goalOf/fiberGoalFromKcal); sus
+         puertas son el detalle por métrica (openRingDetail) y el
+         detalle de metas (openGmiDetail), los de siempre. -->
+    <div id="food-detail" style="display:none">
+      <button type="button" class="back-row" id="food-detail-back">‹ <span data-i18n="pendact.back">Back</span></button>
+      <h3 class="food-detail-title" data-i18n="food763.nutriTitle">My nutrition</h3>
+      <div id="food-detail-body"></div>
+      <button type="button" class="food-big-btn" id="food-detail-today" data-i18n="food763.viewToday">See today's meals</button>
+    </div>
+    <!-- 06 · REGISTRAR COMIDA: la cuadrícula de la maqueta con los
+         chips de siempre (mismos ids, mismo cableado), el selector
+         de fecha y momento, y la fila de repetición. Sin exigir
+         plan: ninguna vía de la cuadrícula depende del plan. -->
+    <div id="food-register" style="display:none">
+      <button type="button" class="back-row" id="food-register-back">‹ <span data-i18n="pendact.back">Back</span></button>
+      <h3 class="food-reg-h" data-i18n="meal.title">Log meal</h3>
+      <div class="food-reg-sels">
+        <select id="food-reg-date"></select>
+        <select id="food-reg-meal"></select>
+      </div>
+      <p class="food-reg-q" data-i18n="food763.howQ">How do you want to log it?</p>
+    <div class="food-chip-row meal-chips">
+      <button type="button" class="act-chip" id="btn-food-photo">
+        <span class="act-chip-ico" aria-hidden="true">📷</span>
+        <span class="act-chip-lab" data-i18n="food.photo">Photo</span><span class="act-chip-sub" data-i18n="food763.subPhoto">Toma o sube una foto</span>
+      </button>
+      <button type="button" class="act-chip" id="btn-food-text">
+        <span class="act-chip-ico" aria-hidden="true">✍️</span>
+        <span class="act-chip-lab" data-i18n="food.text">Text</span><span class="act-chip-sub" data-i18n="food763.subText">Describe tu plato</span>
+      </button>
+      <!-- BOTÓN DE VOZ (2026-10-26): cuarto chip — abre la hoja de
+           dictado #food-voice, espejo de la de texto.
+           ICONO DE VOZ AFUERA (2026-10-26, orden de Ronald 18:28 CDT):
+           el icono del chip ES el botón de ondas — círculo en el verde
+           de marca #0d9488 con sus 5 barras blancas — en miniatura
+           fiel, para que la vía de dictado se reconozca en esta
+           superficie exterior (junto a foto, escribir y manual) igual
+           que dentro del formulario y de la hoja de dictado. -->
+      <button type="button" class="act-chip" id="btn-food-voice">
+        <span class="act-chip-ico voice-chip-ico" aria-hidden="true"><span class="voice-bars"><i></i><i></i><i></i><i></i><i></i></span></span>
+        <span class="act-chip-lab" data-i18n="food.voice">Voice</span><span class="act-chip-sub" data-i18n="food763.subVoice">Dicta lo que comiste</span>
+      </button>
+      <button type="button" class="act-chip" id="btn-food-manual">
+        <span class="act-chip-ico" aria-hidden="true">🔍</span>
+        <span class="act-chip-lab" data-i18n="food.manual">Manual</span><span class="act-chip-sub" data-i18n="food763.subManual">Busca alimentos</span>
+      </button>
+      <!-- ESCÁNER DE CÓDIGOS DE BARRAS (AUTH-2026-11-10-363, serie
+           HubFit paquete 1): quinta vía de registro, a todo el ancho
+           bajo las cuatro de siempre. Su icono son las barras del
+           código en el círculo verde de la casa, espejo del de voz.
+           Abre la hoja hermana #food-scan. -->
+      <button type="button" class="act-chip scan-wide" id="btn-food-scan">
+        <span class="act-chip-ico scan-chip-ico" aria-hidden="true"><span class="barcode-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+        <span class="act-chip-lab" data-i18n="food.scan">Scan barcode</span><span class="act-chip-sub" data-i18n="food763.subScan">Código de barras</span>
+      </button>
+      <!-- RECETARIO CON FILTROS (AUTH-2026-11-10-364, serie HubFit
+           paquete 2): sexta vía de la ventana de Comida, a todo el
+           ancho bajo la del escáner. Su icono es el libro en el
+           círculo de la casa. Abre la hoja hermana #food-recipes. -->
+      <button type="button" class="act-chip scan-wide" id="btn-food-recipes">
+        <span class="act-chip-ico" aria-hidden="true">📖</span>
+        <span class="act-chip-lab" data-i18n="food.recipes">Recipe book</span><span class="act-chip-sub" data-i18n="food763.subRecipes">Elige una receta</span>
+      </button>
+    </div>
+    <p class="progress-hint aiusage-line aiusage-meal-line" id="aiusage-meal-float" style="display:none"></p>
+      <button type="button" class="food-repeat-row" id="food-reg-repeat"><span class="food-repeat-main"><span class="food-repeat-t" data-i18n="food763.repeat">Repeat a meal</span><span class="food-repeat-s" data-i18n="food763.repeatSub">See my recent records</span></span><span aria-hidden="true">›</span></button>
+      <!-- COMIDAS ASIGNADAS (AUTH-486, orden de Ronald 2026-11-16):
+           tercera vía a todo el ancho, bajo la del recetario y en su
+           misma familia. No registra comida: es la puerta al
+           planificador semanal — abre la hoja #plan-float con el
+           atributo data-plan-open de siempre. Es la ÚNICA puerta al
+           planificador en esta ventana: la tarjeta «Mi planificador
+           de la semana» conserva su información y pierde su botón,
+           cuyo nombre viejo quedó condenado. -->
+      <button type="button" class="act-chip scan-wide food-assigned-row" id="btn-food-assigned" data-plan-open>
+        <span class="act-chip-ico" aria-hidden="true">📅</span>
+        <span class="act-chip-lab" data-i18n="food.assigned">See my assigned meals</span>
+      </button>
+    </div>
+  </div>
+
   <!-- 703 · EL MINI CONTROL DE LA ESCUCHA DE LA REFLEXIÓN: flotante, solo mientras la escucha vive fuera de su despliegue (su pintor es reflMiniSync, en app.js). -->
   <div id="refl-mini" style="display:none" role="region"></div>
   <!-- VENTANA (2026-12-04) · LA HOJA DEL ARTÍCULO y la hoja del mensaje se retiraron: el texto completo de la Reflexión y del Mensaje del día y la escucha de la Reflexión viven en el despliegue en el sitio de sus líneas, dentro del panel. -->
@@ -1888,188 +2085,12 @@
     </div>
     <div id="act-day-body"></div>
   </div>
-  <!-- ============ ENTRADA DE COMIDA — REDISEÑO FLOTANTE (2026-10-24) =====
-       Mismo modelo que ACTIVIDAD (orden de Ronald, chat 2026-10-24
-       20:37 CDT): al presionar COMIDA ya NO se abre la tarjeta-puerta
-       «Analizar una comida desde una foto» con la pared de texto
-       (ai.photoNotSaved + ai.limitNote) ni hace falta un segundo toque
-       para llegar a la foto; se abre esta hoja flotante con TRES
-       botones EN HORIZONTAL — 📷 Foto (directo al selector vigente,
-       con su flujo multi-foto 1–5 y báscula), ✍️ Texto (la hoja de
-       análisis por texto) y ✋ Manual (el formulario de registro de
-       siempre). Los dos textos largos viven ÍNTEGROS solo en la hoja
-       de AYUDA (#food-help), byte-idénticos a los valores del
-       diccionario — textos de honestidad/consentimiento, sin
-       reescribir — y la advertencia de la foto se repite en una línea
-       breve SOLO dentro de la confirmación de un guardado por foto
-       (ai.savedPhotoNote; corrección de Ronald, 20:39 CDT: sin línea
-       permanente en la superficie). ===== -->
-  <div class="act-float" id="food-float" style="display:none" role="dialog" aria-label="Log meal" data-i18n-aria="meal.title">
-    <div class="pend-head">
-      <h2 data-i18n="main.food">Food</h2>
-      <button type="button" class="btn-secondary meal-manual-pill" id="btn-food-help" aria-label="Help" data-i18n-aria="food.help">❓</button>
-      <button type="button" class="pend-close" id="btn-food-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
-    </div>
-    <!-- VARIANTE A (AUTH-125): los 4 botones en rejilla 2×2 de tarjetas
-         iguales con objetivos táctiles generosos (clase .meal-chips);
-         los ids y el cableado de cada chip no cambian. -->
-    <!-- ═══ 763 «INICIO Y COMIDA» (AUTH-2026-12-16-757; maquetas
-         01–09 de Ronald, correo 2026-12-15 23:42 CST; su condición:
-         revisa el resultado ANTES de publicar — esta ventana integra
-         Balance (02) y Día (03) en UNA sola pantalla: la tarjeta de
-         balance con los cinco anillos de siempre (render()/METRICS/
-         totals()/goalOf()), la fibra y el agua de siempre, el botón
-         grande de registro, la tira de días de la semana, el
-         segmentado Día/Semana/Galería, la sugerencia del menú real
-         y el diario de siempre (#detailBody con sus acciones). Las
-         vistas Detalle (04) y Registro (06) viven en esta misma
-         ventana (#food-detail / #food-register); las hojas hermanas
-         de registro (foto, voz, texto, escáner, recetario) y sus
-         ids NO cambian. Cada id de siempre existe UNA sola vez. -->
-    <div id="food-main">
-    <div class="date-row food-date-row">
-      <label for="dateSel" data-i18n="track.date">📅 Date:</label>
-      <select id="dateSel"></select>
-    </div>
-    <section class="food-balance">
-      <div class="food-balance-head"><h3 data-i18n="food763.balance">Today's balance</h3><button type="button" class="food-detail-link" id="food-detail-open"><span data-i18n="food763.detailLink">See detail</span><span aria-hidden="true"> ›</span></button></div>
-      <div class="rings" id="rings"></div>
-      <p class="rings-first-note" id="rings-note" style="display:none"></p>
-      <div class="food-fiber-row"><p class="fiber-line" id="fiber-line" style="display:none"></p><span class="food-meals-count" id="food-meals-count"></span></div>
-      <div class="water-card" id="water-card" style="display:none">
-        <div class="water-head-row">
-        <button type="button" class="water-fold-head" id="water-fold-btn" aria-expanded="false" aria-controls="water-body"><span class="water-t">💧 <span data-i18n="nutri.water">Water today</span></span><span class="water-v" id="nutri-water-ml">0 ml</span><span class="water-fold-chev" aria-hidden="true">▾</span></button>
-        <button type="button" class="water-quick" id="water-quick-add" data-i18n="food763.waterQuick">+ 250 ml</button>
-        </div>
-        <div class="nutri-water-row" id="water-body" style="display:none"><input type="number" id="nutri-water-in" min="1" max="5000" step="50" placeholder="250" aria-label="Add water (ml)" data-i18n-aria="nutri.waterAdd"><button type="button" class="btn-ghost" id="nutri-water-add">＋ <span data-i18n="nutri.water">Water today</span></button></div>
-      </div>
-    </section>
-    <button type="button" class="food-register-btn" id="btn-food-register"><span aria-hidden="true">＋</span> <span data-i18n="meal.title">Log meal</span></button>
-    <!-- TARJETA DEL PLANIFICADOR SEMANAL (AUTH-486/568): la línea
-         de siempre que pinta renderPlanCard — es la puerta «Planificador
-         semanal» de la maqueta 02 (data-plan-open, hoja #plan-float). -->
-    <div id="plan-card" style="display:none"></div>
-    <div id="sched-card" style="display:none"></div>
-    <div class="food-daystrip" id="food-daystrip" role="tablist"></div>
-    <div class="food-seg" role="tablist">
-      <button type="button" class="food-seg-btn active" id="food-seg-dia" role="tab" aria-selected="true" data-i18n="food763.segDay">Day</button>
-      <button type="button" class="food-seg-btn" id="food-seg-semana" role="tab" aria-selected="false" data-i18n="food763.segWeek">Week</button>
-      <button type="button" class="food-seg-btn" id="food-seg-galeria" role="tab" aria-selected="false" data-i18n="food763.segGallery">Gallery</button>
-    </div>
-    <div id="food-view-dia">
-      <!-- 784: la línea «Hoy en detalle» vive AQUÍ, en Comida
-           (salió de la tarjeta de metas de Inicio): la pinta
-           renderGoalsEngine (homeLinePaint) con su dato de
-           comidas y abre la hoja de hoy cerrando esta ventana;
-           al cerrar la hoja, Comida vuelve a esta vista. -->
-      <div id="food-today-slot"></div>
-      <div id="food-suggest"></div>
-      <h3 class="food-reg-title" data-i18n="food763.registered">Logged</h3>
-      <div class="bottom">
-        <div class="panel food-diary-panel">
-          <!-- VARIANTE A (AUTH-125): filas al 100% del ancho; #detailBody
-               lo sigue pintando render() y existe una sola vez. -->
-          <div id="detailBody" class="meal-rows"></div>
-        </div>
-      </div>
-    </div>
-    <div id="food-view-semana" style="display:none">
-      <!-- 781 (lámina 07): la tarjeta «Menú sugerido» — el título
-           y la navegación de semana en la misma fila de cabecera
-           de la tarjeta, y las filas de día dentro. -->
-      <div class="food-week-card">
-      <div class="food-week-head"><h3 class="food-week-title" data-i18n="food763.weekMenu">Suggested menu</h3><div class="food-week-nav"><button type="button" class="food-week-arrow" id="food-week-prev" aria-label="Previous week">‹</button><span class="food-week-range" id="food-week-range"></span><button type="button" class="food-week-arrow" id="food-week-next" aria-label="Next week">›</button></div></div>
-      <div id="food-week"></div>
-      </div>
-      <button type="button" class="food-shop-btn" id="food-shop-open"><span aria-hidden="true">🛒</span> <span data-i18n="menu.shopping">Shopping list</span></button>
-    </div>
-    <div id="food-view-galeria" style="display:none">
-      <div class="food-week-nav"><button type="button" class="food-week-arrow" id="food-gal-prev" aria-label="Previous week">‹</button><span class="food-week-range" id="food-gal-range"></span><button type="button" class="food-week-arrow" id="food-gal-next" aria-label="Next week">›</button></div>
-      <div id="foodWeekDiary"></div>
-      <p class="food-gal-hint" data-i18n="food763.galHint">Tap a photo to see the record.</p>
-    </div>
-    </div>
-    <!-- 04 · DETALLE NUTRICIONAL: lo pinta foodDetailPaint con los
-         datos de siempre (totals/goalOf/fiberGoalFromKcal); sus
-         puertas son el detalle por métrica (openRingDetail) y el
-         detalle de metas (openGmiDetail), los de siempre. -->
-    <div id="food-detail" style="display:none">
-      <button type="button" class="back-row" id="food-detail-back">‹ <span data-i18n="pendact.back">Back</span></button>
-      <h3 class="food-detail-title" data-i18n="food763.nutriTitle">My nutrition</h3>
-      <div id="food-detail-body"></div>
-      <button type="button" class="food-big-btn" id="food-detail-today" data-i18n="food763.viewToday">See today's meals</button>
-    </div>
-    <!-- 06 · REGISTRAR COMIDA: la cuadrícula de la maqueta con los
-         chips de siempre (mismos ids, mismo cableado), el selector
-         de fecha y momento, y la fila de repetición. Sin exigir
-         plan: ninguna vía de la cuadrícula depende del plan. -->
-    <div id="food-register" style="display:none">
-      <button type="button" class="back-row" id="food-register-back">‹ <span data-i18n="pendact.back">Back</span></button>
-      <h3 class="food-reg-h" data-i18n="meal.title">Log meal</h3>
-      <div class="food-reg-sels">
-        <select id="food-reg-date"></select>
-        <select id="food-reg-meal"></select>
-      </div>
-      <p class="food-reg-q" data-i18n="food763.howQ">How do you want to log it?</p>
-    <div class="food-chip-row meal-chips">
-      <button type="button" class="act-chip" id="btn-food-photo">
-        <span class="act-chip-ico" aria-hidden="true">📷</span>
-        <span class="act-chip-lab" data-i18n="food.photo">Photo</span><span class="act-chip-sub" data-i18n="food763.subPhoto">Toma o sube una foto</span>
-      </button>
-      <button type="button" class="act-chip" id="btn-food-text">
-        <span class="act-chip-ico" aria-hidden="true">✍️</span>
-        <span class="act-chip-lab" data-i18n="food.text">Text</span><span class="act-chip-sub" data-i18n="food763.subText">Describe tu plato</span>
-      </button>
-      <!-- BOTÓN DE VOZ (2026-10-26): cuarto chip — abre la hoja de
-           dictado #food-voice, espejo de la de texto.
-           ICONO DE VOZ AFUERA (2026-10-26, orden de Ronald 18:28 CDT):
-           el icono del chip ES el botón de ondas — círculo en el verde
-           de marca #0d9488 con sus 5 barras blancas — en miniatura
-           fiel, para que la vía de dictado se reconozca en esta
-           superficie exterior (junto a foto, escribir y manual) igual
-           que dentro del formulario y de la hoja de dictado. -->
-      <button type="button" class="act-chip" id="btn-food-voice">
-        <span class="act-chip-ico voice-chip-ico" aria-hidden="true"><span class="voice-bars"><i></i><i></i><i></i><i></i><i></i></span></span>
-        <span class="act-chip-lab" data-i18n="food.voice">Voice</span><span class="act-chip-sub" data-i18n="food763.subVoice">Dicta lo que comiste</span>
-      </button>
-      <button type="button" class="act-chip" id="btn-food-manual">
-        <span class="act-chip-ico" aria-hidden="true">🔍</span>
-        <span class="act-chip-lab" data-i18n="food.manual">Manual</span><span class="act-chip-sub" data-i18n="food763.subManual">Busca alimentos</span>
-      </button>
-      <!-- ESCÁNER DE CÓDIGOS DE BARRAS (AUTH-2026-11-10-363, serie
-           HubFit paquete 1): quinta vía de registro, a todo el ancho
-           bajo las cuatro de siempre. Su icono son las barras del
-           código en el círculo verde de la casa, espejo del de voz.
-           Abre la hoja hermana #food-scan. -->
-      <button type="button" class="act-chip scan-wide" id="btn-food-scan">
-        <span class="act-chip-ico scan-chip-ico" aria-hidden="true"><span class="barcode-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
-        <span class="act-chip-lab" data-i18n="food.scan">Scan barcode</span><span class="act-chip-sub" data-i18n="food763.subScan">Código de barras</span>
-      </button>
-      <!-- RECETARIO CON FILTROS (AUTH-2026-11-10-364, serie HubFit
-           paquete 2): sexta vía de la ventana de Comida, a todo el
-           ancho bajo la del escáner. Su icono es el libro en el
-           círculo de la casa. Abre la hoja hermana #food-recipes. -->
-      <button type="button" class="act-chip scan-wide" id="btn-food-recipes">
-        <span class="act-chip-ico" aria-hidden="true">📖</span>
-        <span class="act-chip-lab" data-i18n="food.recipes">Recipe book</span><span class="act-chip-sub" data-i18n="food763.subRecipes">Elige una receta</span>
-      </button>
-    </div>
-    <p class="progress-hint aiusage-line aiusage-meal-line" id="aiusage-meal-float" style="display:none"></p>
-      <button type="button" class="food-repeat-row" id="food-reg-repeat"><span class="food-repeat-main"><span class="food-repeat-t" data-i18n="food763.repeat">Repeat a meal</span><span class="food-repeat-s" data-i18n="food763.repeatSub">See my recent records</span></span><span aria-hidden="true">›</span></button>
-      <!-- COMIDAS ASIGNADAS (AUTH-486, orden de Ronald 2026-11-16):
-           tercera vía a todo el ancho, bajo la del recetario y en su
-           misma familia. No registra comida: es la puerta al
-           planificador semanal — abre la hoja #plan-float con el
-           atributo data-plan-open de siempre. Es la ÚNICA puerta al
-           planificador en esta ventana: la tarjeta «Mi planificador
-           de la semana» conserva su información y pierde su botón,
-           cuyo nombre viejo quedó condenado. -->
-      <button type="button" class="act-chip scan-wide food-assigned-row" id="btn-food-assigned" data-plan-open>
-        <span class="act-chip-ico" aria-hidden="true">📅</span>
-        <span class="act-chip-lab" data-i18n="food.assigned">See my assigned meals</span>
-      </button>
-    </div>
-  </div>
+  <!-- 793 · LA VENTANA DE COMIDA YA NO VIVE AQUÍ: dejó de ser
+       una capa flotante (.act-float) y es la página 'food' del
+       navegador de páginas (#food-float, junto a #close-content,
+       arriba); su familia (foodShowOnly en app.js) la abre y la
+       cierra por el mismo navegador y sus hojas hermanas de
+       registro siguen viviendo aquí abajo, como siempre. -->
 
   <div class="act-float act-sheet" id="food-text" style="display:none" role="dialog" aria-label="Describe your meal" data-i18n-aria="aiText.label">
     <div class="pend-head">
@@ -4487,7 +4508,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261217-cierre"></script>
+<script type="module" src="app.js?v=20261217-comida"></script>
 
 </body>
 </html>
