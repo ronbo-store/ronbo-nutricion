@@ -58438,7 +58438,7 @@ function resultsSync() {
   const foc = resultsFocusOf(plan, m.counts, m.totSets);
   let focusRow = '';
   if (foc.groups.length) {
-    const names = foc.groups.map(g => t('results.grp.' + g.k));
+    const names = foc.groups.map(g => t('results.grpT.' + g.k));
     const joined = names.length > 1 ? names.slice(0, -1).join(', ') + t('results.joinAnd') + names[names.length - 1] : names[0];
     const line = foc.bestSets > 0
       ? t('results.focusTodayLine', { g: t('results.grp.' + foc.best.k), x: foc.bestSets, n: m.totSets, g1: t('results.grp1.' + foc.best.k) })
