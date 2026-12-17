@@ -10920,8 +10920,12 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .home-car-arrow.prev { left: 6px; }
 .home-car-arrow.next { right: 6px; }
 .home-car-dots { height: 22px; display: flex; align-items: center; justify-content: center; gap: 5px; }
-.home-car-dot { width: 7px; height: 7px; border-radius: 99px; border: none; background: #cfd9de; padding: 0; cursor: pointer; }
-.home-car-dot.on { width: 18px; background: #0aa67c; }
+/* La zona de toque de cada punto es de 22×22 con el círculo
+   visible centrado en ::after: un punto de 7 px no se acierta
+   con el dedo (cazado en batería: el toque caía entre puntos). */
+.home-car-dot { width: 22px; height: 22px; border: none; background: transparent; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.home-car-dot::after { content: ''; width: 7px; height: 7px; border-radius: 99px; background: #cfd9de; flex: none; transition: width .25s ease, background .25s ease; }
+.home-car-dot.on::after { width: 18px; background: #0aa67c; }
 
 /* — El pie respira lo que mide el dock plano (57), no los
    132 de la época del dock redondo: la página de Inicio
