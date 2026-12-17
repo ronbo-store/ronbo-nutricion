@@ -95310,14 +95310,48 @@ let SW_ACTX = null;
 /* (swAlertValid/swAlertLoad/swAlertSave/swAlertBase, la
    maquinaria de la preferencia de intervalo, se retiró con
    ella el 2026-11-25; ver la nota junto a SW_ACTX.) */
+/* ═══ AUTH-2026-12-17-788 · EL AUDIO SOLO CUANDO SUENA ═══
+   (defecto reportado por Ronald el 2026-12-17: con la pantalla
+   de la sesión abierta, la música del teléfono se cortaba y no
+   volvía, sin que sonara ninguna voz). El culpable: este
+   contexto se encendía en los gestos de la sesión (el armado de
+   AUTH-498) y NUNCA se suspendía ni se cerraba — en iOS un
+   AudioContext en «running» mantiene tomada la sesión de audio
+   del sistema en categoría no mezclable, y la interrupción de
+   las demás apps dura mientras el contexto siga corriendo.
+   Desde este paquete el contexto solo se asegura (sin resume()
+   de efecto lateral), se retiene lo justo para que suene lo
+   que tenga que sonar (el pulso de desbloqueo al armar, el
+   pitido al sonar) y se SUELTA (suspend) al vencer la
+   retención: ni abrir el panel ni correr un temporizador en
+   silencio tocan la música. El pitido con el contexto
+   suspendido pero ya desbloqueado bajo un gesto pide resume()
+   y suena al resolverse; sin desbloqueo previo en esta vida de
+   página devuelve false, como siempre (el aviso espera al
+   próximo gesto: las banderas finPend/markPend no cambian). */
+let SW_AUDIO_UNLOCKED = false;
+let SW_HOLD_UNTIL = 0;
+let SW_REL_TIMER = 0;
 function swAlertAudio() {
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     if (!SW_ACTX) SW_ACTX = new AC();
-    if (SW_ACTX.state !== 'running') SW_ACTX.resume();
     return SW_ACTX;
   } catch { return null; }
+}
+/* Retiene el contexto despierto ms milisegundos y agenda su
+   suspend() al vencer la retención; si llega una retención más
+   nueva, la agenda se reprograma a la más lejana. */
+function swAlertRelease(ms) {
+  const until = Date.now() + Math.max(0, Number(ms) || 0);
+  if (until > SW_HOLD_UNTIL) SW_HOLD_UNTIL = until;
+  if (SW_REL_TIMER) { clearTimeout(SW_REL_TIMER); SW_REL_TIMER = 0; }
+  SW_REL_TIMER = setTimeout(() => {
+    SW_REL_TIMER = 0;
+    if (Date.now() < SW_HOLD_UNTIL) { swAlertRelease(0); return; }
+    try { if (SW_ACTX && SW_ACTX.state === 'running') SW_ACTX.suspend(); } catch {}
+  }, Math.max(0, SW_HOLD_UNTIL - Date.now()));
 }
 /* ═══ AUTH-498 · EL ARMADO DEL SONIDO (pieza compartida) ═══
    El diagnóstico del reporte de Ronald del 2026-11-18 («da una
@@ -95361,20 +95395,25 @@ function swAlertArm() {
     o.connect(g); g.connect(ctx.destination);
     o.start(t0); o.stop(t0 + 0.06);
   } catch {}
-  if (ctx.state !== 'running') {
+  if (ctx.state === 'running') SW_AUDIO_UNLOCKED = true;
+  else {
     try {
       const p = ctx.resume();
-      if (p && typeof p.then === 'function') p.then(() => { swAlertPrime(); }, () => {});
+      if (p && typeof p.then === 'function') p.then(() => { SW_AUDIO_UNLOCKED = true; swAlertPrime(); }, () => {});
     } catch {}
   }
+  /* AUTH-788: el armado retiene el contexto lo justo para que
+     el pulso renderice (~300 ms) y lo suelta — la sesión de
+     audio del sistema queda libre y la música del teléfono
+     sigue sonando con la sesión abierta. */
+  swAlertRelease(300);
   return ctx;
 }
-/* Devuelve true SOLO si el pitido doble quedó efectivamente
-   programado (contexto sonando y osciladores arrancados): quien
-   llama decide qué hacer con un aviso que no pudo sonar. */
-function swAlertBeep() {
-  const ctx = swAlertAudio();
-  if (!ctx || ctx.state !== 'running') return false;
+/* El pitido doble de la casa, extraído (AUTH-788) para poder
+   sonarlo también tras un resume() asíncrono: programa los dos
+   osciladores sobre el contexto ya sonando y devuelve true
+   SOLO si quedaron efectivamente programados. */
+function swBeepSound(ctx) {
   try {
     const t0 = ctx.currentTime + 0.02;
     for (const dt of [0, 0.19]) {
@@ -95387,6 +95426,32 @@ function swAlertBeep() {
       o.start(t0 + dt); o.stop(t0 + dt + 0.17);
     }
     return true;
+  } catch { return false; }
+}
+/* Devuelve true SOLO si el pitido doble quedó efectivamente
+   programado (contexto sonando y osciladores arrancados): quien
+   llama decide qué hacer con un aviso que no pudo sonar.
+   AUTH-788: con el contexto suspendido pero desbloqueado, el
+   pitido se entrega al resolverse el resume() pedido aquí —
+   también devuelve true, porque el aviso sonará; y al terminar
+   de sonar, la retención de ~700 ms suelta el contexto. */
+function swAlertBeep() {
+  const ctx = swAlertAudio();
+  if (!ctx) return false;
+  if (ctx.state === 'running') {
+    if (!swBeepSound(ctx)) return false;
+    swAlertRelease(700);
+    return true;
+  }
+  if (!SW_AUDIO_UNLOCKED) return false;
+  try {
+    const p = ctx.resume();
+    if (p && typeof p.then === 'function') {
+      p.then(() => { try { if (ctx.state === 'running' && swBeepSound(ctx)) swAlertRelease(700); } catch {} }, () => {});
+      return true;
+    }
+    if (ctx.state === 'running' && swBeepSound(ctx)) { swAlertRelease(700); return true; }
+    return false;
   } catch { return false; }
 }
 /* EL SONIDO ESPERA AL PRÓXIMO GESTO (corrección 2026-11-13,
@@ -108498,7 +108563,7 @@ function fitRunStop() {
   fitCamStopAll();
 }
 let FIT_AUDIO = null;
-function fitMetroOff() { if (FIT_RUN && FIT_RUN.metroInt) { clearInterval(FIT_RUN.metroInt); FIT_RUN.metroInt = 0; } if (FIT_RUN) FIT_RUN.metroOn = false; }
+function fitMetroOff() { if (FIT_RUN && FIT_RUN.metroInt) { clearInterval(FIT_RUN.metroInt); FIT_RUN.metroInt = 0; } if (FIT_RUN) FIT_RUN.metroOn = false; try { if (FIT_AUDIO && FIT_AUDIO.state === 'running') FIT_AUDIO.suspend(); } catch {} /* AUTH-788: al apagar el metrónomo su contexto también se suelta (al encenderlo, fitMetroToggle ya lo reanuda) */ }
 function fitMetroToggle() {
   if (!FIT_RUN) return;
   if (FIT_RUN.metroOn) { fitMetroOff(); fitRunPaint(); return; }
