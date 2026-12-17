@@ -10815,3 +10815,115 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
    pisarse a 390 y a 430. El alto de Inicio NO cambia: el dock
    es fijo y esta regla solo toca el texto de sus rótulos. */
 @media (max-width: 600px) { .round-label { font-size: 10px; letter-spacing: -.3px; } }
+/* ════════════════════════════════════════════════════════════════
+   787 · SUGERENCIA DEL MENÚ + CARRUSEL DE INICIO + INICIO COMPACTO
+   (AUTH-2026-12-17-783; maquetas A y B aprobadas por Ronald el
+   2026-12-17 02:07 CST). La pastilla verde sobre la tarjeta con
+   menú; el carrusel de 12 láminas en la MISMA caja (166 px) cuando
+   no hay menú; y la composición compacta de una pantalla: cabecera
+   46, anillo de Metas de 76 con su centro en tres líneas (% chico,
+   número grande, etiqueta), tarjetas de foto de 118, botones de 34
+   y el dock compacto. Sin tocar márgenes laterales: los anchos
+   iguales (Δ=0) son de la corrección en curso y se conservan.
+   ════════════════════════════════════════════════════════════════ */
+
+/* — La cabecera, a 46 — */
+.app-header { height: 46px; }
+.hdr-wordmark { font-size: 23px; }
+.hdr-photo { width: 38px; height: 38px; }
+
+/* — El saludo, compacto — */
+#home-greet { margin: 6px 2px 8px; }
+.greet-name { font-size: 19px; }
+.greet-date { font-size: 13px; margin-top: 2px; }
+.dg-streak { font-size: 12.5px; padding: 6px 10px; }
+
+/* — Metas: la tarjeta respira menos; el anillo baja a 76 y su
+   columna (124) lleva la pastilla de saltar DEBAJO, como la
+   maqueta; las barras ocupan las dos filas a la derecha. — */
+.goals-card { padding: 10px 12px; margin-bottom: 8px; }
+.goals-card .fb3-card { padding: 10px 12px; margin: 0; }
+.goals-card .gmi-head { padding-bottom: 0; margin-bottom: 0; border-bottom: none; }
+.gmi-head-title { font-size: 19px; font-weight: 800; }
+.gmi-daynote { font-size: 11.5px; line-height: 1.3; padding: 7px 10px; margin: 6px 0; }
+.gmi-head .fused-main { display: grid; grid-template-columns: 124px minmax(0, 1fr); column-gap: 10px; align-items: start; margin-top: 8px; }
+.gmi-head .fused-main .hs-ringwrap { grid-column: 1; grid-row: 1; justify-self: center; }
+.gmi-head .fused-main .hs-skip { grid-column: 1; grid-row: 2; justify-self: center; margin-top: 6px; }
+.gmi-head .fused-main .fused-bars { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.gmi-head .fused-ring781 { width: 76px; height: 76px; }
+.fused-bars { gap: 7px; }
+.fused-bar-line { margin-top: 3px; }
+.fused-bar-track { height: 8px; }
+.gmi-head .fused-note { padding: 7px 11px; font-size: 12.5px; line-height: 1.3; margin-top: 9px; }
+
+/* — La pastilla de la sugerencia — */
+.home-sug-pill { align-self: flex-start; background: #0aa67c; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .8px; padding: 4px 10px; border-radius: 999px; }
+
+/* — Las tarjetas con foto, a la medida de la maqueta: foto de
+   118, botones de 34 y la caja del hueco fija en 166 — la misma
+   para la tarjeta con menú y para el carrusel (Δ=0). — */
+#home-nextmeal .home-next-card { height: 166px; }
+.home-next-main { padding: 9px 13px; gap: 3px; justify-content: flex-start; }
+.home-next-img { width: 118px; min-height: 0; }
+.home-next-t { font-size: 18px; }
+.home-next-name { font-size: 15px; line-height: 1.25; }
+.home-next-meta { font-size: 13px; }
+.home-next-btn { min-height: 34px; padding: 6px 16px; font-size: 15px; margin-top: auto; }
+.home-train-card .home-next-t { font-size: 18px; }
+.home-train-line { font-size: 14.5px; line-height: 1.3; }
+/* 787 · SUMA · el botón ÚNICO de empezar: el naranja de la casa
+   (la paleta y el flasheo hs-flash del disco de AUTH-524, el
+   degradado de la pastilla #bub-mini), dentro de la tarjeta. */
+.home787-start { background: linear-gradient(180deg, #ffc53d 0%, #ff9d0a 55%, #ff6a00 100%); border: 3px solid rgba(255, 110, 0, .55); color: #fff; font-weight: 900; letter-spacing: .6px; text-shadow: 0 1px 6px rgba(120, 20, 0, .45); animation: hs-flash 1.15s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .home787-start { animation: none; } }
+/* 787 · PRECISIÓN (Ronald, 2026-12-17 02:22 CST): «Entrenando»
+   es AZUL (el azul del panel) con un flasheo SUAVE — pulso
+   lento y tenue que dice «está entrenando ahora», no el
+   flasheo fuerte del naranja. */
+.home787-working { background: linear-gradient(180deg, #1d4e79, #0d3054); color: #fff; animation: home787-softblue 2.6s ease-in-out infinite; }
+@keyframes home787-softblue { 0%, 100% { filter: brightness(1); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); } 50% { filter: brightness(1.22); box-shadow: 0 0 16px 5px rgba(59, 130, 246, .38); } }
+@media (prefers-reduced-motion: reduce) { .home787-working { animation: none; } }
+.home787-results { background: #fff; border: 2px solid #0d4a6e; color: #0d4a6e; }
+/* 787 · SUMA: el cuadro grueso minimizado entero es zona de
+   toque que reabre el panel — el cursor lo anuncia. */
+#sess-pill { cursor: pointer; }
+.home-train-ghost { min-height: 34px; padding: 6px 18px; margin-top: 6px; }
+.home-train-pill { margin-top: 6px; }
+#home-train-slot { margin-top: 10px; }
+
+/* — El carrusel: vista de 144 + fila de puntos de 22 = 166 — */
+.home-car-card { display: flex; flex-direction: column; padding: 0; }
+.home-car-view { position: relative; overflow: hidden; height: 144px; flex: none; }
+.home-car-track { display: flex; height: 100%; transition: transform .38s ease; }
+.home-car-slide { flex: 0 0 100%; display: flex; align-items: stretch; text-align: left; background: #fff; border: none; padding: 0; margin: 0; cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; }
+.home-car-zone { width: 42%; flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.home-car-zone.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.home-car-zone.photo.ph { background: #eef4f2; }
+.home-car-zone.mint { background: #e6f7ec; }
+.home-car-zone.navy { background: linear-gradient(135deg, #0d3054, #0a2543); }
+.home-car-glyph { font-size: 44px; line-height: 1; display: flex; align-items: center; justify-content: center; }
+.home-car-ronbo { width: 74px; height: 74px; border-radius: 50%; object-fit: cover; background: #fff; display: block; }
+.home-car-zone.navy .home-car-ronbo { border: 2px solid rgba(255, 255, 255, .85); }
+.home-car-ring { width: 52px; height: 52px; display: block; }
+.home-car-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; padding: 9px 30px 8px 13px; }
+.home-car-chip { align-self: flex-start; font-size: 10px; font-weight: 800; letter-spacing: .8px; padding: 3px 8px; border-radius: 999px; color: #fff; background: #0b7d80; white-space: nowrap; }
+.home-car-chip.green { background: #0aa67c; }
+.home-car-chip.navy { background: #0d3054; }
+.home-car-chip.amber { background: #b45309; }
+.home-car-h { font-size: 17px; font-weight: 800; color: #0a2543; line-height: 1.18; margin-top: 5px; }
+.home-car-tx { font-size: 12.5px; color: #51606e; line-height: 1.32; margin-top: 3px; }
+.home-car-bot { margin-top: auto; display: flex; align-items: center; gap: 8px; }
+.home-car-price { font-size: 19px; font-weight: 800; color: #0a2543; }
+.home-car-price small { font-size: 11.5px; font-weight: 600; color: #71808e; }
+.home-car-free { background: #0aa67c; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .5px; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
+.home-car-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 26px; height: 44px; border-radius: 999px; border: 1px solid #e2e8f0; background: rgba(255, 255, 255, .92); color: #33475c; font-size: 20px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 3; padding: 0; font-family: inherit; }
+.home-car-arrow.prev { left: 6px; }
+.home-car-arrow.next { right: 6px; }
+.home-car-dots { height: 22px; display: flex; align-items: center; justify-content: center; gap: 5px; }
+.home-car-dot { width: 7px; height: 7px; border-radius: 99px; border: none; background: #cfd9de; padding: 0; cursor: pointer; }
+.home-car-dot.on { width: 18px; background: #0aa67c; }
+
+/* — El dock, compacto — */
+.actions-dock { padding: 6px 4px calc(8px + env(safe-area-inset-bottom, 0px)); }
+.round-circle svg { width: 22px; height: 22px; }
+.round-label { font-size: 10.5px; }

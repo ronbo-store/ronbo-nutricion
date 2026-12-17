@@ -24428,8 +24428,34 @@ function homeTrainPaint() {
   if (running && running.planId) {
     const rp = (MY_PLANS_ALL || []).find(p => p && p.id === running.planId) || null;
     const label = running.label || '';
-    slot.innerHTML = `<div class="home-next-card home-train-card"><div class="home-next-main"><span class="home-next-t">${esc(t('main.training'))}</span>${label ? `<span class="home-train-line">${esc(label)}</span>` : ''}<span class="home-next-meta">${esc(t('sess.pillPlain'))}</span><button type="button" class="home-next-btn home-train-start" id="home-train-btn">${esc(t('home785.continue'))}</button>${rp && rp.title ? `<span class="home-train-pill">${esc(String(rp.title).toUpperCase())}</span>` : ''}</div></div>`;
-    wire(() => { try { navOpenPage('train'); } catch {} });
+    /* 787 · SUMA (Ronald, 2026-12-17 02:18/02:20 CST) · estado
+       «en curso»: el ÚNICO botón de la tarjeta dice «Entrenando»
+       y re-entra a la sesión viva. */
+    slot.innerHTML = `<div class="home-next-card home-train-card"><div class="home-next-main"><span class="home-next-t">${esc(t('main.training'))}</span>${label ? `<span class="home-train-line">${esc(label)}</span>` : ''}<span class="home-next-meta">${esc(t('sess.pillPlain'))}</span><button type="button" class="home-next-btn home787-working" id="home-train-btn">${esc(t('home787.workingOut'))}</button>${rp && rp.title ? `<span class="home-train-pill">${esc(String(rp.title).toUpperCase())}</span>` : ''}</div></div>`;
+    /* 787 · SUMA: el botón azul abre el panel azul COMPLETO
+       (maximizado), no un estado intermedio. */
+    wire(() => { try { navOpenPage('train'); } catch {} try { sessViewSet('full'); } catch {} });
+    return;
+  }
+  /* 787 · SUMA · estado «terminada hoy»: si la sesión de hoy ya
+     quedó cerrada en los registros, la tarjeta NO vuelve a
+     ofrecer empezar ese día: su botón pasa a «Resultados del
+     día» y lleva a Progreso (la superficie del progreso del
+     día que la app ya tiene). Va ANTES del estado «debida»
+     porque homeStartState aún puede resolver un día cuando
+     TRAIN_CHECKS_CTX no está cargado. */
+  const plan787 = (typeof MY_PLAN !== 'undefined') ? MY_PLAN : null;
+  let done787 = null;
+  if (plan787) {
+    try {
+      const logs787 = (typeof MY_LOGS !== 'undefined' && Array.isArray(MY_LOGS)) ? MY_LOGS : [];
+      done787 = logs787.find(l => l && l.planId === plan787.id && l.date === todayISO() && wkIsClosed(l)) || null;
+    } catch {}
+  }
+  if (done787) {
+    const label = done787.dayLabel || trainDayLabelOf(plan787, done787.dayIndex) || '';
+    slot.innerHTML = `<div class="home-next-card home-train-card"><div class="home-next-main"><span class="home-next-t">${esc(t('main.training'))}</span>${label ? `<span class="home-train-line">${esc(label)}</span>` : ''}<span class="home-next-meta">${esc(t('home785.doneToday'))}</span><button type="button" class="home-next-btn home787-results" id="home-train-btn">${esc(t('home787.dayResults'))}</button>${plan787.title ? `<span class="home-train-pill">${esc(String(plan787.title).toUpperCase())}</span>` : ''}</div></div>`;
+    wire(() => { try { navOpenPage('progress'); } catch {} });
     return;
   }
   const st = (() => { try { return homeStartState(); } catch { return null; } })();
@@ -24440,7 +24466,7 @@ function homeTrainPaint() {
     const meta = [ph.n ? t('home785.exercises', { n: ph.n }) : '', mins ? mins + ' ' + t('entry.minUnit') : ''].filter(Boolean).join(' · ');
     const w = (() => { try { return myPlanWindow(st.plan, (typeof MY_LOGS !== 'undefined' && Array.isArray(MY_LOGS)) ? MY_LOGS : []); } catch { return null; } })();
     const pill = [String(st.plan.title || ''), (w && w.weekNow) ? t('home785.week', { n: w.weekNow }) : ''].filter(Boolean).join(' · ');
-    slot.innerHTML = `<div class="home-next-card home-train-card">${ph.url ? `<img class="home-next-img" src="${esc(ph.url)}" alt="">` : `<div class="home-next-img home-next-ph" aria-hidden="true">🏋️</div>`}<div class="home-next-main"><span class="home-next-t">${esc(t('main.training'))}</span>${label ? `<span class="home-train-line">${esc(label)}</span>` : ''}${meta ? `<span class="home-next-meta">${esc(meta)}</span>` : ''}<button type="button" class="home-next-btn home-train-start" id="home-train-btn">${esc(t('home785.start'))}</button>${pill ? `<span class="home-train-pill">${esc(pill.toUpperCase())}</span>` : ''}</div></div>`;
+    slot.innerHTML = `<div class="home-next-card home-train-card">${ph.url ? `<img class="home-next-img" src="${esc(ph.url)}" alt="">` : `<div class="home-next-img home-next-ph" aria-hidden="true">🏋️</div>`}<div class="home-next-main"><span class="home-next-t">${esc(t('main.training'))}</span>${label ? `<span class="home-train-line">${esc(label)}</span>` : ''}${meta ? `<span class="home-next-meta">${esc(meta)}</span>` : ''}<button type="button" class="home-next-btn home787-start" id="home-train-btn">▶ ${esc(t('home.start.go'))}</button>${pill ? `<span class="home-train-pill">${esc(pill.toUpperCase())}</span>` : ''}</div></div>`;
     wire(() => { try { homeStartPress(); } catch {} });
     return;
   }
@@ -24711,12 +24737,14 @@ function bubMinimize() {
     if (BUB.raf) cancelAnimationFrame(BUB.raf);
     document.body.style.overflow = BUB.prevOverflow || '';
   }
+  /* 787 · SUMA (Ronald, 2026-12-17 02:18 CST): en Inicio NO se
+     pinta la pastilla naranja — el único control de empezar de
+     Inicio es el botón «▶ EMPEZAR» de la tarjeta
+     «Entrenamiento». La pieza minimizada queda viva en su
+     estado (BUB.minimized) y la burbuja se reabre por la
+     tarjeta; fuera de Inicio nada cambia. */
   const mn = $('bub-mini');
-  if (mn) {
-    const tx = $('bub-mini-tx'); if (tx) tx.textContent = t('home.start.go');
-    mn.setAttribute('aria-label', t('bub.miniAria'));
-    mn.style.display = '';
-  }
+  if (mn) mn.style.display = 'none';
 }
 /* PAQUETE 697 · REABRIR DESDE LA PIEZA: un toque y la
    burbuja vuelve tal cual (misma entrada, misma marca). Si
@@ -25033,8 +25061,9 @@ function fusedRing781SVG(d) {
     <circle cx="75" cy="75" r="62" fill="none" stroke="#0d9488" stroke-width="14"
       stroke-linecap="round" stroke-dasharray="${(frac * C).toFixed(1)} ${C.toFixed(1)}"
       transform="rotate(-90 75 75)"/>
-    <text x="75" y="80" text-anchor="middle" font-size="34" font-weight="800" fill="#0f766e">${d.pct}%</text>
-    <text x="75" y="104" text-anchor="middle" font-size="12" fill="#6b7280">${over ? t('x781.kcalOver') : t('x781.kcalLeft')}</text>
+    <text x="75" y="57" text-anchor="middle" font-size="21" font-weight="700" fill="#64748b">${d.pct}%</text>
+    <text x="75" y="89" text-anchor="middle" font-size="40" font-weight="800" fill="#0a1f44">${fmt(Math.round(Math.abs(d.left)))}</text>
+    <text x="75" y="108" text-anchor="middle" font-size="16" fill="#64748b">${over ? t('x781.kcalOver') : t('x781.kcalLeft')}</text>
   </svg>`;
 }
 /* 781 · las tres barras de la lámina 01 (proteínas, carbos y
@@ -32429,6 +32458,7 @@ function homeNextMealPaint() {
     box.innerHTML = `<div class="home-next-card">
       ${dish.photo ? `<img class="home-next-img" src="${esc(dish.photo)}" alt="">` : `<div class="home-next-img home-next-ph" aria-hidden="true">🍽️</div>`}
       <div class="home-next-main">
+        <span class="home-sug-pill">${esc(t('home787.suggestion'))}</span>
         <span class="home-next-t">${esc(t('home763.nextMeal'))}</span>
         <span class="home-next-name">${esc(dish.title || mealName(dish.moment))}</span>
         <span class="home-next-meta">${dish.kcal} kcal · ${esc(t('home763.registeredOf', { n: reg, m: total }))}</span>
@@ -32437,10 +32467,106 @@ function homeNextMealPaint() {
   } else if (f && f.day && total && reg >= total) {
     box.innerHTML = `<div class="home-next-card"><div class="home-next-main"><span class="home-next-t">${esc(t('home763.nextMeal'))}</span><span class="home-next-meta">${esc(t('home763.allDone'))}</span><button type="button" class="home-next-btn" id="home-next-btn">${esc(t('meal.title'))}</button></div></div>`;
   } else {
-    box.innerHTML = `<div class="home-next-card"><div class="home-next-main"><span class="home-next-t">${esc(t('home763.nextMeal'))}</span><button type="button" class="home-next-btn" id="home-next-btn">${esc(t('meal.title'))}</button></div></div>`;
+    /* 787 · SIN MENÚ: el mismo hueco y la misma caja llevan el
+       carrusel de 12 láminas aprobado (maqueta B); cada lámina es
+       un botón con destino real (home787Go). */
+    box.innerHTML = home787CarouselHTML();
+    home787CarouselWire(box);
+    return;
   }
   const b = $('home-next-btn');
   if (b) b.onclick = () => { try { foodOpenRegister(dish ? dish.moment : null); } catch {} };
+}
+
+/* ════════════════════════════════════════════════════════════════
+   787 · EL CARRUSEL DE INICIO (AUTH-2026-12-17-783; maqueta B
+   aprobada por Ronald el 2026-12-17 02:07 CST). 12 láminas en
+   su orden: 8 bondades + 4 planes. Cada lámina es UN botón con
+   destino real de la app (home787Go); ninguna lámina muerta.
+   ════════════════════════════════════════════════════════════════ */
+let HOME787_IDX = 0;
+function home787Slides() {
+  const ronbo = `<img class="home-car-ronbo" src="icons/ronbo-mascota.png" alt="" onerror="this.style.display='none'">`;
+  const ring = `<svg class="home-car-ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="17" fill="none" stroke="#dcebe4" stroke-width="6"/><circle cx="22" cy="22" r="17" fill="none" stroke="#0aa67c" stroke-width="6" stroke-linecap="round" stroke-dasharray="106.8" stroke-dashoffset="19.2" transform="rotate(-90 22 22)"/><text x="22" y="26" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0a2543">82%</text></svg>`;
+  return [
+    { go: 'train',    zone: 'photo', img: 'assets/r21pub-ex1.webp', chip: 's1chip',  cls: 'teal',  title: 's1title',  text: 's1text' },
+    { go: 'food',     zone: 'photo', img: 'assets/car-guia-comida.webp', chip: 's2chip', cls: 'green', title: 's2title', text: 's2text' },
+    { go: 'library',  zone: 'mint',  glyph: '📚', chip: 's3chip',  cls: 'teal',  title: 's3title',  text: 's3text' },
+    { go: 'progress', zone: 'mint',  glyph: ring, chip: 's4chip',  cls: 'teal',  title: 's4title',  text: 's4text' },
+    { go: 'coach',    zone: 'mint',  glyph: ronbo, chip: 's5chip', cls: 'teal',  title: 's5title',  text: 's5text' },
+    { go: 'scan',     zone: 'mint',  glyph: '📷', chip: 's6chip',  cls: 'teal',  title: 's6title',  text: 's6text' },
+    { go: 'ai',       zone: 'mint',  glyph: '✨', chip: 's7chip',  cls: 'teal',  title: 's7title',  text: 's7text' },
+    { go: 'daily',    zone: 'mint',  glyph: '🎧', chip: 's8chip',  cls: 'teal',  title: 's8title',  text: 's8text' },
+    { go: 'plan',     zone: 'navy',  glyph: ronbo, chip: 's9chip', cls: 'navy',  title: 's9title',  text: 's9text',  price: '$9.99' },
+    { go: 'plan',     zone: 'navy',  glyph: ronbo, chip: 's10chip', cls: 'navy', title: 's10title', text: 's10text', price: '$4.99' },
+    { go: 'plan',     zone: 'navy',  glyph: ronbo, chip: 's11chip', cls: 'navy', title: 's11title', text: 's11text', price: '$29.99' },
+    { go: 'retos',    zone: 'mint',  glyph: '🏆', chip: 's12chip', cls: 'amber', title: 's12title', text: 's12text', price: '$9.99', oneTime: true, free: true },
+  ];
+}
+function home787CarouselHTML() {
+  const slides = home787Slides();
+  if (!(HOME787_IDX >= 0 && HOME787_IDX < slides.length)) HOME787_IDX = 0;
+  const track = slides.map((s, i) => {
+    const zone = s.zone === 'photo'
+      ? `<span class="home-car-zone photo"><img src="${s.img}" alt="" onerror="this.parentNode.classList.add('ph');this.remove()"></span>`
+      : `<span class="home-car-zone ${s.zone}"><span class="home-car-glyph">${s.glyph}</span></span>`;
+    const bot = s.price
+      ? `<span class="home-car-bot">${s.free ? `<span class="home-car-free">${esc(t('car787.free21'))}</span>` : ''}<span class="home-car-price">${s.price}<small> ${esc(s.oneTime ? t('car787.oneTime') : t('car787.perMonth'))}</small></span></span>`
+      : `<span class="home-car-bot"></span>`;
+    return `<button type="button" class="home-car-slide" data-car-go="${s.go}" data-car-i="${i}" tabindex="${i === HOME787_IDX ? '0' : '-1'}" aria-hidden="${i === HOME787_IDX ? 'false' : 'true'}">${zone}<span class="home-car-main"><span class="home-car-chip ${s.cls}">${esc(t('car787.' + s.chip))}</span><span class="home-car-h">${esc(t('car787.' + s.title))}</span><span class="home-car-tx">${esc(t('car787.' + s.text))}</span>${bot}</span></button>`;
+  }).join('');
+  const dots = slides.map((s, i) => `<button type="button" class="home-car-dot${i === HOME787_IDX ? ' on' : ''}" data-car-dot="${i}" aria-label="${esc(t('car787.go', { n: i + 1 }))}"></button>`).join('');
+  return `<div class="home-next-card home-car-card"><div class="home-car-view"><div class="home-car-track" style="transform:translateX(-${HOME787_IDX * 100}%)">${track}</div><button type="button" class="home-car-arrow prev" data-car-nav="-1" aria-label="${esc(t('car787.prev'))}">‹</button><button type="button" class="home-car-arrow next" data-car-nav="1" aria-label="${esc(t('car787.next'))}">›</button></div><div class="home-car-dots">${dots}</div></div>`;
+}
+function home787CarouselShow(box, idx) {
+  const slides = home787Slides();
+  HOME787_IDX = ((idx % slides.length) + slides.length) % slides.length;
+  const track = box.querySelector('.home-car-track');
+  if (track) track.style.transform = `translateX(-${HOME787_IDX * 100}%)`;
+  box.querySelectorAll('.home-car-dot').forEach((d, i) => d.classList.toggle('on', i === HOME787_IDX));
+  box.querySelectorAll('.home-car-slide').forEach((sl, i) => { sl.tabIndex = i === HOME787_IDX ? 0 : -1; sl.setAttribute('aria-hidden', i === HOME787_IDX ? 'false' : 'true'); });
+}
+function home787CarouselWire(box) {
+  box.querySelectorAll('[data-car-nav]').forEach(b => { b.onclick = () => home787CarouselShow(box, HOME787_IDX + Number(b.getAttribute('data-car-nav'))); });
+  box.querySelectorAll('[data-car-dot]').forEach(b => { b.onclick = () => home787CarouselShow(box, Number(b.getAttribute('data-car-dot'))); });
+  box.querySelectorAll('[data-car-go]').forEach(b => { b.onclick = () => home787Go(b.getAttribute('data-car-go')); });
+  const view = box.querySelector('.home-car-view');
+  if (view) {
+    let sx = null;
+    view.addEventListener('touchstart', e => { sx = e.touches && e.touches[0] ? e.touches[0].clientX : null; }, { passive: true });
+    view.addEventListener('touchend', e => {
+      if (sx == null) return;
+      const ex = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : sx;
+      const dx = ex - sx; sx = null;
+      if (Math.abs(dx) > 42) home787CarouselShow(box, HOME787_IDX + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+  }
+}
+/* Los destinos REALES de las 12 láminas. Declarado: la reflexión
+   del día y el mensaje viven dentro del panel de la sesión (no
+   hay página propia de reflexiones) → la lámina 8 lleva a
+   Entrenamiento, donde vive. Los planes (9-11) no tienen página
+   propia para quien ya entró: la elección de plan vive en la
+   entrada (E724) y «Mi perfil» es la superficie real de la
+   cuenta y su plan → las tres láminas llevan a Mi perfil, en
+   modo prueba y sin checkout falso. */
+function home787Go(k) {
+  try {
+    if (k === 'train') { navOpenPage('train'); return; }
+    if (k === 'food') { foodOpenFloat(); return; }
+    if (k === 'library') { navGuarded(() => switchTab('library')); return; }
+    if (k === 'progress') { navOpenPage('progress'); return; }
+    if (k === 'coach') { asstOpen(); return; }
+    if (k === 'scan') {
+      const st = (typeof homeStartState === 'function') ? homeStartState() : null;
+      if (st && st.plan) { mphSheetOpen(st.plan, st.di, todayISO()); return; }
+      navOpenPage('train'); return;
+    }
+    if (k === 'ai') { foodOpenRegister(null); return; }
+    if (k === 'daily') { navOpenPage('train'); return; }
+    if (k === 'plan') { navGuarded(() => switchTab('profile')); return; }
+    if (k === 'retos') { navGuarded(() => switchTab('challenges')); return; }
+  } catch {}
 }
 
 /* Cableado de las vistas nuevas (una sola vez, al cargar). */
@@ -46851,6 +46977,11 @@ let SESS_BAR_SIG = '';
 let SESS_FULL_SIG = '';
 let SESS_BORN_FULL = false;   /* AUTH-482: ¿esta aparición de la sesión ya nació maximizada? */
 function sessViewSet(v) {
+  /* 787 · SUMA (Ronald, 2026-12-17 02:22 CST): la línea
+     delgada («bar») deja de ser un estado del panel — el
+     único estado reducido es la píldora gruesa. Toda orden
+     de «bar» aterriza en «pill». */
+  if (v === 'bar') v = 'pill';
   if (v !== 'bar' && v !== 'full') v = 'pill';
   if (v !== 'full') { try { sessAudioStop(); } catch {} }   /* AUTH-518: fuera de la vista completa, la indicación se detiene — su control vive en la fila de la completa */
   SESS_VIEW = v;
@@ -47262,7 +47393,10 @@ function sessPillInit() {
    la completa), SIN resucitar la navegación por toque en
    el cuerpo que AUTH-454 retiró. Coste de altura: 0 px. */
 function sessDoorsHTML() {
-  return `<div class="sp-doors"><button type="button" class="sp-door" data-sess-view="full" aria-label="${esc(t('sess.viewFull'))}"><span class="sp-door-g" aria-hidden="true">⤢</span><small>${esc(t('sess.viewFull'))}</small></button><button type="button" class="sp-door" data-sess-view="bar" aria-label="${esc(t('sess.viewBar'))}"><span class="sp-door-g" aria-hidden="true">⌄</span><small>${esc(t('sess.viewBar'))}</small></button></div>`;
+  /* 787 · SUMA: la puerta a la línea delgada se retira — la
+     píldora gruesa es el estado reducido único y su única
+     puerta de tamaño es la completa (⤢). */
+  return `<div class="sp-doors"><button type="button" class="sp-door" data-sess-view="full" aria-label="${esc(t('sess.viewFull'))}"><span class="sp-door-g" aria-hidden="true">⤢</span><small>${esc(t('sess.viewFull'))}</small></button></div>`;
 }
 /* ── LA BARRA: UNA SOLA LÍNEA en todas las bandas
    (AUTH-465, decisión D-BARRA-2 de Ronald, 2026-11-14
@@ -49781,7 +49915,7 @@ function sessFullSync(run) {
   const head = `<div class="sf-head"><span class="sess-pill-dot" aria-hidden="true"></span><span class="sf-training">${esc(t('sess.pillPlain'))}</span>${run.label ? `<span class="sf-day">${esc(run.label)}</span>` : ''}</div>`;
   const clockBlk = `<div class="sf-clockrow"><span class="sf-clock" id="sess-full-time">00:00:00</span>${sessTotalTagHTML()}</div>` + sessCardioLineHTML('sf-cardio', cMin);
   const msgBlk = sessMsgHTML(msg);   /* 695: el mensaje nace desplegado en su tarjeta (sessMsgHTML) — sin línea plegada ni hoja */
-  const minBtn = `<button type="button" class="sf-min" data-sess-view="bar">⌄ ${esc(t('sess.minimize'))}</button>`;
+  const minBtn = `<button type="button" class="sf-min" data-sess-view="pill">⌄ ${esc(t('sess.minimize'))}</button>`;
   let sig, html;
   let l8On = false;   /* VISTA EN UNA PANTALLA · L8: la composición de cardio final pendiente a ≤740 px de alto lleva la hora total en la cabecera y no la fila del reloj grande — la clase la lee el CSS; esta función la pone y la quita en cada sincronización */
   if (!st && !dc) {
@@ -50817,6 +50951,18 @@ document.addEventListener('click', ev => {
   const b = (ev.target && ev.target.closest) ? ev.target.closest('[data-sess-view]') : null;
   if (!b) return;
   sessViewSet(b.dataset.sessView);
+});
+/* 787 · SUMA (Ronald, 2026-12-17 02:22/02:23 CST): TODO el
+   cuadro grueso minimizado (la píldora) es la zona de toque
+   que reabre el panel completo — sin botón aparte de
+   maximizar. Un toque dentro de la píldora que NO caiga en
+   un control propio (botones del flujo, puertas, la puerta
+   ⤢) maximiza el panel; los controles conservan su gesto. */
+document.addEventListener('click', ev => {
+  const pill = (ev.target && ev.target.closest) ? ev.target.closest('#sess-pill') : null;
+  if (!pill || pill.style.display === 'none') return;
+  if (ev.target.closest('button, a, input, select, textarea, [role="button"], [data-sess-view], [data-pill-start], [data-pill-pause], [data-pill-resume], [data-pill-finish]')) return;
+  try { sessViewSet('full'); } catch {}
 });
 /* AUTH-540: las puertas de la selección de géneros — la del
    panel azul (data-genre-open) y los controles de la hoja —
