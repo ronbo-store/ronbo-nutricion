@@ -34285,6 +34285,14 @@ document.addEventListener('click', e => {
   if (e.target && e.target.isConnected === false) return;
   if (!['food-float', 'food-text', 'food-help', 'food-voice', 'food-ai', 'food-scan', 'food-recipes'].some(foodIsOpen)) return;
   for (const id of ['food-float', 'food-text', 'food-help', 'food-voice', 'food-ai', 'food-scan', 'food-recipes', 'rcpfilt-float']) { const el = $(id); if (el && el.contains(e.target)) return; }
+  /* 793: la hoja del planificador (#plan-float y su velo) se abre
+     DESDE la página de Comida y vuelve a ella: sus toques no son
+     «fuera» — sin esta exclusión, el mismo toque que usa el
+     planificador cerraba la ventana de Comida que lo abrió y al
+     cerrar la hoja se aterrizaba en Inicio. Con la página, la
+     hoja queda encima y al cerrarse la página sigue ahí, como
+     con las hojas hermanas de la familia. */
+  for (const id of ['plan-float', 'plan-backdrop']) { const el = $(id); if (el && el.contains(e.target)) return; }
   const l = $('btn-round-food'); if (l && l.contains(e.target)) return;
   /* Superficies cuyos botones ABREN una hoja de Comida (puntos
      19–20): el aviso del borrador (#ai-draft-notice: «Revisarla») y
