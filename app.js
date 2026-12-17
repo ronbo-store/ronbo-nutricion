@@ -61601,8 +61601,16 @@ function trainTodayWire(box, W) {
       trainDayRepaint();
       return;
     }
-    trainAddChoose(kindR, plan, diR, isoR);
-    if (kindR === 'tpl') setTimeout(() => { const el = $('train-custom-panel'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+    /* El catálogo se calienta ANTES de abrir la vía: las hojas
+       de siempre lo dan por cargado (el panel plegado lo
+       cargaba al pintarse); la fila, que es ahora la primera
+       puerta del día, lo carga ella — sin esto la hoja de
+       biblioteca revienta con LIB en null (visto en la
+       batería del paquete 789). */
+    libEnsure().then(() => {
+      trainAddChoose(kindR, plan, diR, isoR);
+      if (kindR === 'tpl') setTimeout(() => { const el = $('train-custom-panel'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+    });
   });
   box.querySelectorAll('[data-grp-pick]').forEach(b => b.onclick = () => {
     if (!GRP_DAY_PICK) return;
