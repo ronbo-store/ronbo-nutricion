@@ -630,6 +630,20 @@ input.pl-mth-p { width: 64px; }
    segmento (currentColor): gris-verdoso en reposo, teal en el
    activo — ya no se pinta en verde fijo ni en blanco. */
 .main-tab svg { width: 22px; height: 22px; flex: none; }
+/* 784 (diagnóstico DIAGNOSTICO-VISTA-REAL): con SIETE pastillas
+   (administrador) la franja se cortaba a mitad de
+   «Comunicaciones» en el borde derecho. Marcada «tabs-many»
+   por applyRoleTabs, en teléfono la franja ajusta letra,
+   iconos y huecos para que las siete se vean ENTERAS en
+   reposo: sin desplazamiento horizontal y sin el desvanecido
+   de la derecha (que solo anuncia desplazamiento). Los roles
+   con menos pastillas conservan la letra de siempre. */
+@media (max-width: 560px) {
+  .main-tabs.tabs-many { gap: 2px; padding: 4px; overflow-x: hidden; }
+  .main-tabs.tabs-many .main-tab { font-size: 10px; padding: 6px 1px; gap: 2px; letter-spacing: -.1px; }
+  .main-tabs.tabs-many .main-tab svg { width: 19px; height: 19px; }
+  .main-tabs-wrap.tabs-many::after { display: none; }
+}
 
 /* ===== ayuda con comidas ===== */
 .mealhelp-panel { margin-top: 18px; }
@@ -915,6 +929,17 @@ input.pl-mth-p { width: 64px; }
    #tab-track visible y desde el dock global (2026-10-24) es
    permanente, porque la pastilla acompaña en las tres áreas. */
 .main-actions { margin-top: 18px; }
+/* 784 (diagnóstico DIAGNOSTICO-VISTA-REAL): la cáscara
+   .panel.main-actions se pintaba VACÍA al pie de Inicio (una
+   franja blanca de ~28 px bajo el check-in) porque sus dos
+   contenidos (#progress-content / #train-content) viven
+   ocultos hasta que su página se abre — y al abrirse son
+   position:fixed con su propio fondo, fuera de la cáscara.
+   La cáscara deja de pintar caja propia: ni fondo, ni borde,
+   ni sombra, ni relleno, ni margen. Las páginas no la
+   necesitan para nada y la franja fantasma desaparece para
+   toda cuenta. */
+.panel.main-actions { margin-top: 0; padding: 0; background: none; border: none; box-shadow: none; }
 /* Dock compacto y centrado (Ronald, 2026-10-21, con captura de
    producción): los círculos de 68 px se veían enormes, la pastilla
    ocupaba casi todo el ancho y la etiqueta «PENDIENTES» se cortaba
@@ -10465,6 +10490,23 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
 .fused-bar-track { flex: 1 1 auto; display: block; height: 9px; border-radius: 99px; background: #e8eef3; overflow: hidden; }
 .fused-bar-track i { display: block; height: 100%; border-radius: 99px; }
 .fused-bar-pct { font-size: 13px; font-weight: 800; min-width: 38px; text-align: right; }
+/* 784 (lámina 01): la pastilla de racha vive en su línea SOBRE
+   la tarjeta de metas, a la derecha como en la lámina va junto
+   al saludo — línea fina, sin tarjeta ni bloque nuevo en la
+   pila. Vacía (sin sesión) no pinta nada. */
+#goals-streak-line { display: flex; justify-content: flex-end; align-items: center; padding: 0 2px; margin-bottom: 6px; }
+#goals-streak-line:empty { display: none; margin: 0; }
+/* 784: el pliegue «Hoy en tu plan» vive bajo la tarjeta
+   «Próxima comida»: su envoltorio lleva la superficie de línea
+   de acción de Inicio (la de las líneas de semana/mes), con
+   la zona segura de la columna flotante; oculto (sin plan) no
+   pinta nada. */
+#home-plan-slot { margin-top: 10px; }
+#home-plan-slot #ffold-wrap-plantoday { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 4px 16px; margin-right: 88px; }
+/* 784: la línea «Hoy en detalle» en la vista Día de Comida —
+   la fila plegada de la casa, a todo el ancho de la ventana. */
+#food-today-slot:empty { display: none; }
+#food-today-slot .home-fold-line { border-bottom: 1px dashed #eef1f3; margin-bottom: 6px; }
 .gmi-head .fused-note, .fused-nullhead .fused-note { display: block; background: #d9f2e7; color: #0a5c46; border-radius: 11px; padding: 10px 13px; font-size: 14px; font-weight: 600; margin-top: 12px; text-align: left; }
 
 /* — 01 · «Próxima comida» — */

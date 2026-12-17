@@ -7920,6 +7920,21 @@ function applyRoleTabs() {
      esta flecha sigue siendo solo del alumno.) */
   const profBackBtn = $('btn-profile-back');
   if (profBackBtn) profBackBtn.style.display = ROLE === 'usuario' ? '' : 'none';
+  /* 784 (diagnóstico DIAGNOSTICO-VISTA-REAL): con SIETE
+     pastillas visibles (el administrador: + «Comunicaciones»)
+     la franja se cortaba en el borde derecho a 390 px — la
+     batería de la 783 medía el ancho del documento, no el
+     desborde INTERNO de la franja. La franja se marca
+     «tabs-many» y su CSS de teléfono ajusta letra, iconos y
+     huecos para que las siete se vean ENTERAS en reposo, sin
+     desplazamiento horizontal ni desvanecido. */
+  const tabsNav784 = $('main-tabs');
+  if (tabsNav784) {
+    const n784 = [...tabsNav784.querySelectorAll('.main-tab')].filter(b => b.style.display !== 'none').length;
+    tabsNav784.classList.toggle('tabs-many', n784 >= 7);
+    const wrap784 = tabsNav784.closest('.main-tabs-wrap');
+    if (wrap784) wrap784.classList.toggle('tabs-many', n784 >= 7);
+  }
 }
 
 /* PAQUETE 685 (C2): el cuerpo de la entrada que antes vivía en
@@ -24215,7 +24230,7 @@ function fusedObjHTML(gmiD) {
    retirado hacía para cualquier usuario con sesión. */
 function fusedNullHeadHTML() {
   const c = fusedTodayData(null);
-  let h = `<div class="fused-nullhead"><span class="gmi-head-top fused-headrow"><span class="gmi-head-title">🎯 ${esc(t('gmi.title'))}</span>${fusedStreakChip(c.streak)}</span>`;
+  let h = `<div class="fused-nullhead"><span class="gmi-head-top fused-headrow"><span class="gmi-head-title">🎯 ${esc(t('gmi.title'))}</span></span>`;   /* 784: sin pastilla de racha en la cabecera — vive sobre la tarjeta (#goals-streak-line) */
   /* AUTH-524: esta cabecera es siempre la de HOY — el disco
      de empezar sobre su anillo y el botoncito de saltar
      debajo, cuando el entrenamiento está pendiente. */
@@ -24810,7 +24825,11 @@ function gmiHeadHTML(d) {
      disco de empezar y el botón de saltar (AUTH-524) quedan
      montados sobre el anillo como siempre. */
   let h = `<button type="button" class="gmi-head fused-head" id="gmi-open" aria-haspopup="dialog" aria-label="${esc(t('gmi.open'))}">`;
-  h += `<span class="gmi-head-top fused-headrow"><span class="gmi-head-title">🎯 ${esc(gmiTitleFor(d.iso))}</span>${gmiIsToday(d.iso) ? fusedStreakChip(fusedStreakToday()) : ''}</span>`;
+  /* 784 (lámina 01): la pastilla de racha SALE de la cabecera
+     de la tarjeta — vive en su línea sobre la tarjeta
+     (#goals-streak-line, la pinta renderGoalsEngine), como en
+     la lámina va junto al saludo, fuera de la tarjeta. */
+  h += `<span class="gmi-head-top fused-headrow"><span class="gmi-head-title">🎯 ${esc(gmiTitleFor(d.iso))}</span></span>`;
   if (d.dayNote) h += `<span class="gmi-daynote">${esc(d.dayNote)}</span>`;
   const hsH = gmiIsToday(d.iso) ? homeStartParts() : { disc: '', skip: '' };
   h += `<span class="fused-main"><span class="hs-ringwrap">${fusedRing781SVG(d)}${hsH.disc}</span>${hsH.skip}<span class="fused-bars">${fusedBars781HTML(d)}</span></span>`;
@@ -24849,7 +24868,12 @@ function fusedBars781HTML(d) {
        cabía junto al valor y se salía de la tarjeta. */
     const lbl = t('metric.' + k);
     const lblT = lbl.charAt(0).toUpperCase() + lbl.slice(1).toLowerCase();
-    return `<span class="fused-bar"><span class="fused-bar-top"><span class="fused-bar-name">${esc(lblT)}</span><span class="fused-bar-val">${fmt(Math.round(val))} / ${fmt(Math.round(g))} g</span></span><span class="fused-bar-line"><span class="fused-bar-track"><i style="width:${Math.min(100, pct)}%;background:${m.color}"></i></span><span class="fused-bar-pct" style="color:${m.color}">${pct}%</span></span></span>`;
+    /* 784 (lámina 01): la barra trae SOLO nombre, «x / y g» y la
+       barra — el % que la 781 añadió sale (en la cuenta real
+       caía en segunda línea bajo el valor y alargaba la
+       tarjeta); el % sigue viviendo en el anillo y en la
+       ventana de metas. */
+    return `<span class="fused-bar"><span class="fused-bar-top"><span class="fused-bar-name">${esc(lblT)}</span><span class="fused-bar-val">${fmt(Math.round(val))} / ${fmt(Math.round(g))} g</span></span><span class="fused-bar-line"><span class="fused-bar-track"><i style="width:${Math.min(100, pct)}%;background:${m.color}"></i></span></span></span>`;
   }).join('');
 }
 /* 781 · la franja menta de la lámina 01: con margen, el texto de
@@ -24894,6 +24918,23 @@ function gmiWindowHTML(d) {
   }
   h += `<div class="gmi-bars">` + METRICS.map(m => gmiBarHTML(m, d.tot[m.key], (m.key === 'kcal' && d.kcalBudget != null) ? d.kcalBudget : d.goals[m.key], true)).join('') + gmiFiberBarHTML(d) + `</div>`;   /* AUTH-533: la barra de kcal va contra el presupuesto */
   h += `<p class="gmi-found">${esc(t('gmi.foundNote'))}</p>`;
+  h += gmiWinDoorsHTML();
+  return h;
+}
+/* 784: las puertas de metas viven DENTRO de la ventana — el
+   pliegue «Tus metas, con fundamento» con la prosa fundada
+   entera (la misma de siempre, gmCalcProseHTML + la nota
+   educativa) y la puerta «Editar metas» con su línea del
+   período, que abre la pantalla de edición completa
+   (gmEditOpen: objetivo, fechas, enfoque, fundamento, ritmo
+   y editor). En Inicio ya no quedan puertas sueltas de metas:
+   la tarjeta abre esta ventana y todo se alcanza desde aquí
+   en un toque más. */
+function gmiWinDoorsHTML() {
+  const prov = (typeof UDATA !== 'undefined' && UDATA) ? (UDATA.goalsProvenance || null) : null;
+  let h = '';
+  if (prov) h += fichaFoldHead('gmiwin', 'gm.title') + `<div id="ffold-body-gmiwin"${fichaFoldBodyAttr('gmiwin')}>` + gmCalcProseHTML(prov, GOALS, true, gmHasTrainer()) + `<p class="progress-hint">${esc(t('gm.eduNote'))}</p></div>`;
+  h += `<button type="button" class="gm-edit-btn" id="gmi-edit-open">${esc(t('gm.editBtn'))}</button>` + gmPeriodLineHTML(UDATA, 'gm-period-line');
   return h;
 }
 function openGmiDetail() {
@@ -24902,13 +24943,24 @@ function openGmiDetail() {
   const d = gmiDayData();
   if (!d) {
     /* Sin metas fundadas: la ventana muestra el estado honesto de
-       siempre (el mismo texto de la tarjeta), sin anillo ni resumen. */
+       siempre (el mismo texto de la tarjeta), sin anillo ni resumen.
+       784: la puerta «Editar metas» queda también aquí — es la
+       vía a la pantalla donde el objetivo y los datos se fijan. */
     if (title) title.textContent = t('gmi.title');
-    body.innerHTML = `<p class="ring-detail-empty">${esc(t('gm.needData'))}</p>`;
+    body.innerHTML = `<p class="ring-detail-empty">${esc(t('gm.needData'))}</p><button type="button" class="gm-edit-btn" id="gmi-edit-open">${esc(t('gm.editBtn'))}</button>`;
   } else {
     if (title) title.textContent = gmiTitleFor(d.iso);
     body.innerHTML = gmiWindowHTML(d);
   }
+  /* 784: cableado de las puertas de la ventana (la puerta de
+     edición y, si la prosa fundada los pinta, los botones de la
+     liberación de metas retenidas — los mismos de siempre). */
+  const fe784 = $('gmi-edit-open'); if (fe784) fe784.onclick = () => { closeGmiDetail(); gmEditOpen(null); };
+  try { fichaFoldWire('gmiwin'); } catch {}
+  const hr784 = $('gm-held-release'); if (hr784) hr784.onclick = gmHeldReleaseOpen;
+  const hu784 = $('gm-held-undo'); if (hu784) hu784.onclick = gmHeldReleaseUndo;
+  const ha784 = $('gm-held-accept'); if (ha784) ha784.onclick = gmHeldReleaseAccept;
+  const hc784 = $('gm-held-cancel'); if (hc784) hc784.onclick = () => { GM_HELD_PENDING = null; closeGmiDetail(); renderGoalsEngine(); };
   const bd = $('gmi-backdrop'); if (bd) bd.style.display = '';
   box.style.display = '';
 }
@@ -24948,6 +25000,16 @@ function homeLinePaint(slotId, key, title, datum, onOpen) {
 }
 function homeWeekLineSync(datum) { homeLinePaint('week-slot', 'week', t('track.weekTitle'), datum || ''); }
 function homeConstLineSync(datum) { homeLinePaint('const-slot', 'const', t('const.title'), datum || ''); }
+/* 784: «Hoy en detalle» vive en Comida — su línea abre la hoja
+   cerrando la ventana de Comida, y al cerrar la hoja la ventana
+   de Comida vuelve a su vista Día (la persona no pierde su
+   sitio: un toque para entrar, un toque para volver). */
+let HOME_TODAY_FROM_FOOD = false;
+function homeTodayFromFood() {
+  HOME_TODAY_FROM_FOOD = true;
+  try { foodCloseAll(); } catch {}
+  homeSheetOpen('today');
+}
 function homeSheetOpen(key) {
   if (HOME_SHEET && HOME_SHEET.key === key) return;
   if (HOME_SHEET) homeSheetClose();
@@ -24977,6 +25039,12 @@ function homeSheetClose() {
   });
   const sheet = $('home-sheet'); if (sheet) sheet.style.display = 'none';
   const body = $('home-sheet-body'); if (body) body.innerHTML = '';
+  /* 784: si la hoja de hoy se abrió desde Comida, al cerrarla
+     la ventana de Comida se reabre en su vista Día. */
+  if (S.key === 'today' && HOME_TODAY_FROM_FOOD) {
+    HOME_TODAY_FROM_FOOD = false;
+    try { foodOpenFloat(); foodSetSeg('dia'); } catch {}
+  }
 }
 /* Al repintar la tarjeta de metas (renderGoalsEngine pinta
    todo de nuevo) la hoja se vacía sin devolver nodos: sus
@@ -24990,6 +25058,7 @@ function homeSheetClose() {
 function homeSheetReset() {
   if (HOME_SHEET && HOME_SHEET.key !== 'today') { homeSheetClose(); return; }
   HOME_SHEET = null;
+  HOME_TODAY_FROM_FOOD = false;   /* 784: un repintado descarta la hoja sin reabrir Comida */
   const sheet = $('home-sheet'); if (sheet) sheet.style.display = 'none';
   const body = $('home-sheet-body'); if (body) body.innerHTML = '';
 }
@@ -25117,42 +25186,49 @@ function renderGoalsEngine() {
   const todayInner = fusedTodayHTML(gmiD);
   let todayBlock = '';
   if (todayInner) {
+    /* 784 (diagnóstico DIAGNOSTICO-VISTA-REAL; orden de Ronald
+       2026-12-16 21:30 CST «exactamente igual» a la lámina 01):
+       la LÍNEA «Hoy en detalle» SALE de Inicio — es contenido de
+       Comida: se pinta en la vista Día de la ventana de Comida
+       (#food-today-slot) y abre la misma hoja con el mismo
+       bloque. En la tarjeta queda solo el almacén oculto del
+       bloque, que sigue viajando a la hoja como siempre. */
     const tc = fusedTodayData(gmiD);
     const nHas = tc.perMeal.filter(p => p.has).length;
-    todayBlock = homeFoldLineHTML('today', t('home567.todayDetail'), t('home567.mealsOf', { a: nHas, b: tc.perMeal.length }))
-      + `<div id="home-today-store" style="display:none"><div id="home-today-block">${todayInner}</div></div>`;
+    todayBlock = `<div id="home-today-store" style="display:none"><div id="home-today-block">${todayInner}</div></div>`;
+    homeLinePaint('food-today-slot', 'today', t('home567.todayDetail'), t('home567.mealsOf', { a: nHas, b: tc.perMeal.length }), () => homeTodayFromFood());
+  } else {
+    const fs = $('food-today-slot'); if (fs) fs.innerHTML = '';
   }
-  let html = `<div class="fb3-card" id="gm-card">` + (gmiD ? gmiHeadHTML(gmiD) : fusedNullHeadHTML()) + todayBlock + `<div id="ffold-wrap-plantoday" style="display:none">${fichaFoldHead('plantoday', 'planau.todayPlan')}<div id="ffold-body-plantoday"${fichaFoldBodyAttr('plantoday')}><div id="plan-today-zone"></div></div></div>` + fusedObjHTML(gmiD) + (gmiD ? gmEditDoorHTML() : '') + gmHeadHTML(!!gmiD);
-  if (GM_CARD_OPEN) {
-  html += `<p class="progress-hint">${esc(t('gm.objective'))}</p><div class="eval-actions" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">${objBtns}</div>`;
-  /* AUTH-377 (punto 2): una línea bajo el grupo con la explicación
-     del objetivo SELECCIONADO — el patrón que Enfoque ya usa; sin
-     objetivo elegido no se pinta línea. Los textos (gm.objExpl.*)
-     describen el significado; las cifras siguen saliendo del
-     motor fundado. */
-  if (['mantener', 'bajar', 'ganar'].includes(obj)) html += `<p class="progress-hint">${esc(t('gm.objExpl.' + obj))}</p>`;
-  html += gmFocusSectionHTML();
-  if (!prov) html += `<p class="progress-hint">${esc(t('gm.needData'))}</p>`;
-  /* La nota educativa (gm.eduNote) cierra la prosa DENTRO del
-     pliegue: ya no se pinta tras el editor. */
-  if (prov) html += fichaFoldHead('calc', 'gm.howCalc') + `<div id="ffold-body-calc"${fichaFoldBodyAttr('calc')}>` + gmCalcProseHTML(prov, GOALS, true, gmHasTrainer()) + `<p class="progress-hint">${esc(t('gm.eduNote'))}</p></div>`;
-  html += gmPaceHTML(fx, obj, UDATA, prov, gmHasTrainer());
-  html += gmEditSectionHTML(prov);
-  }
+  /* 784: la tarjeta de Inicio queda como la lámina 01 — SOLO la
+     cabecera (título, anillo, barras sin % y franja menta), que
+     es el botón que abre la ventana de metas. La pila que la
+     alargaba sale entera: «Hoy en tu plan» se pinta bajo la
+     tarjeta «Próxima comida» (#home-plan-slot, su sitio junto
+     al plan), y «Tu objetivo» · «Editar metas» · «Tus metas,
+     con fundamento» viven DENTRO de la ventana de metas
+     (gmiWindowHTML / gmEditPaint las trae todas: la caja del
+     objetivo, la prosa fundada y la pantalla de edición
+     completa — nada se pierde ni se duplica). La pastilla de
+     racha sale de la cabecera a su línea sobre la tarjeta
+     (#goals-streak-line), como en la lámina va junto al saludo. */
+  let html = `<div class="fb3-card" id="gm-card">` + (gmiD ? gmiHeadHTML(gmiD) : fusedNullHeadHTML()) + todayBlock;
   html += `</div>`;
   box.innerHTML = html;
+  const sl784 = $('goals-streak-line'); if (sl784) sl784.innerHTML = fusedStreakChip(fusedStreakToday());
+  const ps784 = $('home-plan-slot');
+  if (ps784) ps784.innerHTML = `<div id="ffold-wrap-plantoday" style="display:none">${fichaFoldHead('plantoday', 'planau.todayPlan')}<div id="ffold-body-plantoday"${fichaFoldBodyAttr('plantoday')}><div id="plan-today-zone"></div></div></div>`;
   /* 692: el anuncio de las comidas planificadas se rellena en
      cuanto los menús de la persona están en memoria. */
   try { planTodayZoneFill(); } catch {}
   try { fichaFoldWire('plantoday'); } catch {}
-  const tg = $('gm-toggle'); if (tg) tg.onclick = () => { GM_CARD_OPEN = !GM_CARD_OPEN; renderGoalsEngine(); };
-  const eb = $('gm-edit-open'); if (eb) eb.onclick = () => gmEditOpen(null);
+  /* 784: las puertas «Editar metas» (gm-edit-open) y «Tu
+     objetivo» (gmi-objline) ya no se pintan en la tarjeta — la
+     primera vive en la ventana de metas (gmi-edit-open, la
+     cablea openGmiDetail) y la segunda ES la caja del objetivo
+     de esa misma ventana. La línea «Hoy en detalle» vive en
+     Comida y la pinta/cablea homeLinePaint más arriba. */
   const go = $('gmi-open'); if (go) go.onclick = () => openGmiDetail();
-  const ol = $('gmi-objline'); if (ol) ol.onclick = () => openGmiDetail();
-  /* AUTH-567: la línea «Hoy en detalle» abre la hoja de Inicio
-     con las secciones de hoy. */
-  const tl = box.querySelector('[data-home-line="today"]');
-  if (tl) tl.onclick = () => homeSheetOpen('today');
   /* AUTH-524: el disco y el botoncito de saltar de Inicio —
      su toque es SUYO, no el del anillo: se detiene antes de
      que suba a la cabecera-botón (que abre el detalle de
@@ -25170,18 +25246,10 @@ function renderGoalsEngine() {
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') goSkip(e); });
   });
   try { fusedWire(box); } catch {}
-  if (GM_CARD_OPEN) {
-    box.querySelectorAll('[data-gm-obj]').forEach(b => b.onclick = () => gmSetObjective(b.dataset.gmObj));
-    try { gmFocusWire(); } catch {}
-    const send = $('gm-pace-send'); if (send) send.onclick = gmSuggestPace;
-    const acc = $('gm-terms-accept'); if (acc) acc.onclick = gmAcceptTerms;
-    try { gmWireEditor(); } catch {}
-    const hr = $('gm-held-release'); if (hr) hr.onclick = gmHeldReleaseOpen;
-    const hu = $('gm-held-undo'); if (hu) hu.onclick = gmHeldReleaseUndo;
-    const ha = $('gm-held-accept'); if (ha) ha.onclick = gmHeldReleaseAccept;
-    const hc = $('gm-held-cancel'); if (hc) hc.onclick = () => { GM_HELD_PENDING = null; renderGoalsEngine(); };
-    try { fichaFoldWire('calc'); } catch {}
-  }
+  /* 784: el despliegue en línea de la tarjeta (GM_CARD_OPEN) se
+     retira — su contenido entero (objetivo, enfoque, prosa
+     fundada, ritmo y editor) vive en la pantalla «Editar metas»
+     (gmEditPaint) y en la ventana de metas, sin duplicar. */
 }
 async function gmSetObjective(o) {
   if (!['mantener', 'bajar', 'ganar'].includes(o)) return;
@@ -25638,6 +25706,10 @@ function gmHeldReleaseOpen() {
     const conds = (typeof activeDecl === 'function' && declLoadState === 'ok') ? ((activeDecl() || {}).conditions || []) : [];
     GM_HELD_PENDING = { items, foundedList, fingerprint: gmHeldFingerprint(conds, goalsHealthMap(conds).held) };
     renderGoalsEngine();
+    /* 784: la prosa fundada vive ahora en la ventana de metas:
+       si está abierta, se repinta para que la hoja de la
+       liberación aparezca donde la persona está mirando. */
+    const gd784 = $('gmi-detail'); if (gd784 && gd784.style.display !== 'none') openGmiDetail();
   } catch {}
 }
 async function gmHeldReleaseAccept() {
@@ -33876,6 +33948,12 @@ document.addEventListener('click', e => {
      clic que abre la ventana burbujea hasta aquí y la cierra
      con el mismo toque. */
   const hn = $('home-nextmeal'); if (hn && hn.contains(e.target)) return;
+  /* 784: la hoja de Inicio abierta DESDE Comida («Hoy en detalle»):
+     su ✕ y su «Volver atrás» REABREN la ventana de Comida en el
+     mismo gesto (homeSheetClose) — sin esta exclusión, el clic que
+     la reabre burbujea hasta aquí y la vuelve a cerrar en el acto,
+     y la persona perdía su sitio en Comida. */
+  const hs = $('home-sheet'); if (hs && hs.contains(e.target)) return;
   foodCloseAll();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') foodCloseAll(); });

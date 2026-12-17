@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261216-untoque">
+<link rel="stylesheet" href="styles.css?v=20261216-exacto">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -345,24 +345,25 @@
        app.js, gancho en switchTab, espejo de los flotantes de
        Inicio (helpFabSync/swFabSync), la muestra solo con esa
        pestaña activa y la oculta en todas las demás. -->
+  <!-- 784 (lámina 01): la pastilla de racha vive en esta línea
+       SOBRE la tarjeta, junto a la zona del saludo — FUERA de
+       la tarjeta, como en la lámina. La pinta renderGoalsEngine
+       (fusedStreakChip) en cada repintado de la tarjeta. -->
+  <div id="goals-streak-line"></div>
   <div class="goals-card">
     <div id="goals-engine"></div>
   </div>
 
-  <!-- Línea de acción «⚖️ Registrar mi peso» en Inicio
-       (AUTH-463; decisiones de Ronald 2026-11-14: D1 + S1).
-       Aquí vivía la tarjeta «Tu peso» entera (PESO-VISIBLE,
-       2026-11-01); la tarjeta SE MUDÓ a Progreso — vive en
-       #mp-weight, bajo la rejilla, plegada en una línea — y
-       en su sitio queda SOLO esta línea de acción: una PUERTA
-       discreta que abre EL MISMO modal de pesaje de siempre
-       (openWeightModal), sin copiar la tarjeta (ni el número
-       ni el historial viven aquí). Visible SOLO en Inicio:
-       nace oculta y weightCardSync (app.js, gancho en
-       switchTab, espejo de goalsCardSync) la muestra
-       únicamente con la pestaña «Mi registro» activa. Su
-       cableado vive en la cola de renderWeightCard. -->
-  <button type="button" class="weight-log-line" id="weight-log-line" style="display:none"><span class="wll-ico" aria-hidden="true">⚖️</span><span class="wll-txt" data-i18n="wcard.log">Log my weight</span><span class="wll-chev" aria-hidden="true">›</span></button>
+  <!-- La línea de acción «⚖️ Registrar mi peso» que vivía aquí
+       (AUTH-463) SALE de Inicio con la 784 (diagnóstico
+       DIAGNOSTICO-VISTA-REAL; orden de Ronald 2026-12-16 21:30
+       CST «exactamente igual» a la lámina 01, que no la trae):
+       el registro de peso es de Progreso/Medidas — la tarjeta
+       «Tu peso» de #mp-weight (plegada en su línea, AUTH-463)
+       abre EL MISMO modal de pesaje de siempre
+       (openWeightModal), sin copiar nada. weightCardSync y la
+       cola de renderWeightCard quedan null-seguros sin el
+       elemento. -->
 
   <!-- El código QR de invitación YA NO vive como tarjeta
        grande en Inicio (745, orden de Ronald 2026-12-15):
@@ -493,6 +494,13 @@
        botón abre la ventana de Comida de siempre (foodOpenFloat).
        Sin menú no inventa plato: la tarjeta es solo la puerta. -->
   <div id="home-nextmeal"></div>
+  <!-- 784: el pliegue «Hoy en tu plan» sale de la tarjeta de
+       metas y vive AQUÍ, pegado bajo la tarjeta «Próxima
+       comida» (su sitio junto al plan; en Comida el plan ya
+       vive en su vista Semana, sin duplicar). Lo pinta
+       renderGoalsEngine y lo rellena planTodayZoneFill, como
+       siempre — solo cambia dónde vive su nodo. -->
+  <div id="home-plan-slot"></div>
   <!-- ANILLOS Y DIARIO EN LA VENTANA DE COMIDA (AUTH-2026-10-31-115):
        #rings, #rings-note y el panel del diario (#detailBody) se
        MUDARON a la ventana flotante de Comida (#food-float), como
@@ -1899,6 +1907,12 @@
       <button type="button" class="food-seg-btn" id="food-seg-galeria" role="tab" aria-selected="false" data-i18n="food763.segGallery">Gallery</button>
     </div>
     <div id="food-view-dia">
+      <!-- 784: la línea «Hoy en detalle» vive AQUÍ, en Comida
+           (salió de la tarjeta de metas de Inicio): la pinta
+           renderGoalsEngine (homeLinePaint) con su dato de
+           comidas y abre la hoja de hoy cerrando esta ventana;
+           al cerrar la hoja, Comida vuelve a esta vista. -->
+      <div id="food-today-slot"></div>
       <div id="food-suggest"></div>
       <h3 class="food-reg-title" data-i18n="food763.registered">Logged</h3>
       <div class="bottom">
@@ -4403,7 +4417,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261216-untoque"></script>
+<script type="module" src="app.js?v=20261216-exacto"></script>
 
 </body>
 </html>
