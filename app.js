@@ -58392,15 +58392,19 @@ function resultsMoment(log, exs, per) {
   return best;
 }
 function resultsBodySVG(view, counts, maxSets) {
-  const zones = MUSMAP_ZONES[view] || [];
-  let paths = '';
-  for (const z of zones) {
-    const n = counts[z.muscle] || 0;
+  /* MUSMAP_ZONES es un mapa vista → músculo → fragmento SVG (el
+     de muscleMapSVG, AUTH-588); MUSMAP_BODY es el <g> del cuerpo.
+     Cada zona se pinta con el relleno de intensidad del día. */
+  const zones = MUSMAP_ZONES[view] || {};
+  let z = '';
+  for (const code of MUSCLE_KEYS) {
+    if (!zones[code]) continue;
+    const n = counts[code] || 0;
     const inten = maxSets > 0 ? n / maxSets : 0;
     const fill = n <= 0 ? '#d8dfe0' : inten >= 0.95 ? '#0B6B54' : inten >= 0.7 ? '#00937E' : inten >= 0.45 ? '#00ACA1' : '#8FD0C9';
-    paths += `<path class="musmap-zone" data-muscle="${esc(z.muscle)}" data-sets="${n}" d="${z.d}" fill="${fill}"/>`;
+    z += `<g class="musmap-zone" data-muscle="${esc(code)}" data-sets="${n}" fill="${fill}">${zones[code]}</g>`;
   }
-  return `<svg class="musmap-svg" viewBox="0 0 100 212" role="img" aria-label="${esc(t(view === 'front' ? 'musmap.front' : 'musmap.back'))}"><path d="${MUSMAP_BODY}" fill="#eef3f1"/>${paths}</svg>`;
+  return `<svg class="musmap-svg" viewBox="0 0 100 212" role="img" aria-label="${esc(t(view === 'front' ? 'musmap.front' : 'musmap.back'))}">${MUSMAP_BODY}${z}</svg>`;
 }
 function resultsSync() {
   const fl = $('results-page-body');
