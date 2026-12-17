@@ -10480,10 +10480,14 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
    vivía la encuesta, para que el sistema de tapas las tome
    por la tapa vigente. */
 #close-content.nav-page-on { padding-top: 10px; }
-#survey-content.nav-page-on, #close-content.nav-page-on { z-index: 49; }
+#survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on { z-index: 49; }
 #close-content .nav-page-head, #survey-content .nav-page-head { margin-bottom: 8px; }
 #close-content .nav-page-title, #survey-content .nav-page-title { margin-bottom: 0; }
 #close-content .tc-page { padding: 0 4px 6px; }
+#results-content.nav-page-on { padding-top: 10px; }
+#results-content .nav-page-head { margin-bottom: 8px; }
+#results-content .nav-page-title { margin-bottom: 0; }
+#results-content .rd-page { padding: 0 4px 6px; }
 #survey-content .sess-survey-card { position: static; transform: none; left: auto; bottom: auto; width: 100%; max-width: 430px; margin: 10px auto 0; max-height: none; overflow: visible; }
 .tc-hero { position: relative; overflow: hidden; border-radius: 24px; padding: 16px 20px 14px; color: #fff; background: linear-gradient(160deg, #00e2c4 0%, #00c2ae 30%, #00aca1 55%, #00836f 82%, #005c4f 100%); box-shadow: 0 12px 30px rgba(8, 84, 74, .28); margin-bottom: 8px; }
 .tc-dot { position: absolute; width: 5px; height: 5px; border-radius: 50%; opacity: .59; pointer-events: none; }
@@ -10527,6 +10531,70 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
 .tc-share { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; padding: 12px 14px; border: 0; border-radius: 14px; background: linear-gradient(90deg, #0a7a5f, #00aca1); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 20px rgba(8, 84, 74, .25); box-sizing: border-box; }
 .tc-share-ico { width: 19px; height: 19px; flex: none; }
 .tc-foot { margin-top: 7px; text-align: center; font-size: 9px; font-weight: 700; letter-spacing: .6px; color: #84938d; }
+/* ═══ 791 «RESULTADOS DEL DÍA · LA PÁGINA DEL RENDIMIENTO»
+   (AUTH-2026-12-17-787) — la página del navegador de páginas que
+   resume el día cerrado en UNA pantalla (704 px a 390): banda de
+   identidad sobria de la casa, tres tarjetas PROMEDIO por
+   ejercicio, «Cómo aporta a tus metas», el espacio reservado del
+   cuerpo 3D con los músculos del día y el Momento del día. Nada
+   de aquí duplica el Cierre (790) ni Progreso. ═══ */
+.rd-page { display: flex; flex-direction: column; gap: 8px; }
+.rd-band { border-radius: 22px; padding: 11px 18px 10px; color: #fff; background: linear-gradient(118deg, #009684 0%, #007a68 46%, #005c4f 78%, #004239 100%); box-shadow: 0 10px 24px rgba(8, 84, 74, .25); box-sizing: border-box; }
+.rd-kick { font-size: 9px; font-weight: 800; letter-spacing: 1.6px; color: #b8f53d; }
+.rd-day { margin-top: 3px; font-size: 15.5px; font-weight: 800; line-height: 1.22; }
+.rd-date { margin-top: 2px; font-size: 11px; font-weight: 600; color: rgba(255,255,255,.82); }
+.rd-meta { margin-top: 6px; font-size: 10.5px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.rd-meta .rd-dotsep { width: 3px; height: 3px; border-radius: 50%; background: rgba(255,255,255,.55); flex: none; }
+.rd-tiles { display: flex; gap: 10px; }
+.rd-tile { flex: 1; min-width: 0; background: #fff; border-radius: 18px; padding: 10px 13px 9px; box-shadow: 0 2px 8px rgba(20,32,31,.05); box-sizing: border-box; }
+.rd-tile-top { display: flex; align-items: center; gap: 5px; }
+.rd-tile-dot { width: 9px; height: 9px; border-radius: 50%; background: #00aca1; flex: none; }
+.rd-tile-dot.is-amber { background: #ffb300; }
+.rd-pill { font-size: 7px; font-weight: 800; letter-spacing: .8px; color: #0a7a5f; }
+.rd-num { margin-top: 3px; font-size: 20px; font-weight: 800; color: #14201f; line-height: 1.05; white-space: nowrap; }
+.rd-num small { font-size: 12px; font-weight: 800; color: #0a7a5f; }
+.rd-lab { margin-top: 2px; font-size: 8px; font-weight: 800; letter-spacing: .5px; color: #84938d; }
+.rd-card { background: #fff; border-radius: 20px; padding: 11px 16px 10px; box-shadow: 0 2px 8px rgba(20,32,31,.05); box-sizing: border-box; }
+.rd-card-t { font-size: 9px; font-weight: 800; letter-spacing: 1.4px; color: #0a7a5f; }
+.rd-row { display: flex; align-items: center; gap: 10px; padding: 6px 0 2px; }
+.rd-row + .rd-row { border-top: 1px solid #eef2f1; margin-top: 4px; padding-top: 8px; }
+.rd-ic { flex: none; width: 24px; height: 24px; border-radius: 50%; background: rgba(0,172,161,.13); color: #0a7a5f; display: flex; align-items: center; justify-content: center; }
+.rd-ic svg { width: 14px; height: 14px; }
+.rd-ic.is-amber { background: rgba(255,179,0,.16); color: #b97e04; font-size: 12px; }
+.rd-row-tx { flex: 1; min-width: 0; }
+.rd-row-t { font-size: 12px; font-weight: 700; color: #14201f; line-height: 1.25; }
+.rd-row-s { margin-top: 1px; font-size: 10.5px; color: #6e7a76; line-height: 1.3; }
+.rd-bar { margin-top: 4px; height: 5px; border-radius: 3px; background: #e7efec; overflow: hidden; }
+.rd-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #ffb300, #c6ff4a); }
+.rd-big { flex: none; font-size: 14px; font-weight: 800; color: #14201f; white-space: nowrap; }
+.rd-discs { flex: none; display: flex; gap: 4px; }
+.rd-disc { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #cfe0db; box-sizing: border-box; }
+.rd-disc.is-on { background: #00aca1; border-color: #00aca1; }
+.rd-body-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rd-body-t { font-size: 15px; font-weight: 800; color: #14201f; }
+.rd-chip { flex: none; padding: 3px 9px; border-radius: 99px; background: #005c4f; color: #b8f53d; font-size: 8px; font-weight: 800; letter-spacing: 1px; }
+.rd-body-sub { margin-top: 2px; font-size: 9.5px; color: #84938d; }
+.rd-zone { position: relative; margin-top: 8px; background: #f3f8f6; border-radius: 14px; padding: 6px 10px 4px; }
+.rd-corner { position: absolute; width: 13px; height: 13px; border: 0 solid #00aca1; pointer-events: none; }
+.rd-corner.c1 { top: 5px; left: 5px; border-top-width: 2.5px; border-left-width: 2.5px; border-top-left-radius: 5px; }
+.rd-corner.c2 { top: 5px; right: 5px; border-top-width: 2.5px; border-right-width: 2.5px; border-top-right-radius: 5px; }
+.rd-corner.c3 { bottom: 5px; left: 5px; border-bottom-width: 2.5px; border-left-width: 2.5px; border-bottom-left-radius: 5px; }
+.rd-corner.c4 { bottom: 5px; right: 5px; border-bottom-width: 2.5px; border-right-width: 2.5px; border-bottom-right-radius: 5px; }
+.rd-musmap { display: flex; justify-content: center; gap: 34px; }
+.rd-musmap .musmap-fig { display: flex; flex-direction: column; align-items: center; }
+.rd-musmap .musmap-svg { width: 62px; height: auto; display: block; }
+.rd-musmap .musmap-cap { margin-top: 1px; font-size: 8px; font-weight: 800; letter-spacing: 1.2px; color: #84938d; }
+.rd-legend { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 5px; }
+.rd-lchip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 4px; border-radius: 99px; background: #fff; border: 1px solid #dfe8e5; font-size: 10px; font-weight: 700; color: #33413d; }
+.rd-lchip i { width: 15px; height: 15px; border-radius: 50%; background: #0b6b54; color: #fff; font-size: 9px; font-weight: 800; font-style: normal; display: flex; align-items: center; justify-content: center; flex: none; }
+.rd-lchip.is-mid i { background: #00aca1; }
+.rd-lchip.is-low i { background: #8fd0c9; color: #0b4f43; }
+.rd-mom { display: flex; align-items: center; gap: 11px; border-radius: 18px; padding: 8px 15px; color: #fff; background: linear-gradient(100deg, #00705f 0%, #00503f 55%, #00382c 100%); box-shadow: 0 8px 20px rgba(8, 84, 74, .25); box-sizing: border-box; }
+.rd-mom-flame { flex: none; font-size: 22px; line-height: 1; }
+.rd-mom-k { font-size: 8px; font-weight: 800; letter-spacing: 1.4px; color: #b8f53d; }
+.rd-mom-t { margin-top: 1px; font-size: 12.5px; font-weight: 700; line-height: 1.3; }
+.rd-foot { text-align: center; font-size: 9px; font-weight: 700; letter-spacing: .6px; color: #84938d; padding-bottom: 2px; }
+.rd-empty { margin: 24px 0; text-align: center; font-size: 13px; color: #6e7a76; }
 /* ═══ 775 «PERSONAS · OPCIÓN A»: el centro y sus puertas ═══
    Las tarjetas del centro calcan la maqueta aprobada: tarjeta
    pálida, círculo verde azulado con el glifo en blanco, título

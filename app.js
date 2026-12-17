@@ -24443,7 +24443,12 @@ function homeTrainPaint() {
      día» y lleva a Progreso (la superficie del progreso del
      día que la app ya tiene). Va ANTES del estado «debida»
      porque homeStartState aún puede resolver un día cuando
-     TRAIN_CHECKS_CTX no está cargado. */
+     TRAIN_CHECKS_CTX no está cargado.
+     791 · CAMBIO DE DESTINO DECLARADO (AUTH-2026-12-17-787): la
+     página «Resultados del día» ya existe como página propia del
+     navegador de páginas — este botón aterriza AHORA en ella
+     (resultsOpen), no en Progreso. Es el cambio de destino que el
+     paquete 791 declara sobre el cable de la 787. */
   const plan787 = (typeof MY_PLAN !== 'undefined') ? MY_PLAN : null;
   let done787 = null;
   if (plan787) {
@@ -24455,7 +24460,7 @@ function homeTrainPaint() {
   if (done787) {
     const label = done787.dayLabel || trainDayLabelOf(plan787, done787.dayIndex) || '';
     slot.innerHTML = `<div class="home-next-card home-train-card"><div class="home-next-main"><span class="home-next-t">${esc(t('main.training'))}</span>${label ? `<span class="home-train-line">${esc(label)}</span>` : ''}<span class="home-next-meta">${esc(t('home785.doneToday'))}</span><button type="button" class="home-next-btn home787-results" id="home-train-btn">${esc(t('home787.dayResults'))}</button>${plan787.title ? `<span class="home-train-pill">${esc(String(plan787.title).toUpperCase())}</span>` : ''}</div></div>`;
-    wire(() => { try { navOpenPage('progress'); } catch {} });
+    wire(() => { try { resultsOpen(); } catch {} });
     return;
   }
   const st = (() => { try { return homeStartState(); } catch { return null; } })();
@@ -36209,7 +36214,7 @@ function navGoHome() {
    en el acto. Si el navegador no soporta `inert`, se degrada a
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #signup-card';
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #signup-card';
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
 let COVER_INERTS = new Set(); // raíces inertadas por este sistema
@@ -36240,7 +36245,7 @@ function coverFind() {
   return found; // gana la última en el DOM: la que pinta encima
 }
 function coverIsSoft(cover) { // página o lámina: el dock sigue vivo
-  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.getAttribute('role') === 'dialog');
+  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.getAttribute('role') === 'dialog');
 }
 function coverSetInert(root, on) {
   if (COVER_INERT_OK) {
@@ -36465,19 +36470,19 @@ try { scrollLockSync(); } catch {}
    aiDiscardGuarded y los caminos vivos del modal ya funcionan
    como fueron diseñados. */
 let NAV_UNSAVED_ACTION = null;
-let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | null
+let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | null
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0 };
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results']) {
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
     el.classList.toggle('nav-page-on', open);
@@ -36505,6 +36510,8 @@ function navRender() {
      de Progreso y Entrenamiento. */
   document.body.classList.toggle('survey-page', NAV_PAGE === 'survey');
   document.body.classList.toggle('close-page', NAV_PAGE === 'close');
+  /* 791: la página de resultados gana su marca, simétrica. */
+  document.body.classList.toggle('results-page', NAV_PAGE === 'results');
   const hb = $('btn-nav-home'); if (hb) hb.classList.toggle('nav-on', !NAV_PAGE && NAV_TAB === 'track');
   try { coverSync(); } catch {} // A-N2: la contención de foco sigue a la página en el acto
 }
@@ -58201,6 +58208,302 @@ function trainCloseScreenSync() {
     trainShareOpen(trainShareModel(m.plan, logs, m.di, m.today));
   };
 }
+/* ════════════════════════════════════════════════════════════════
+   791 · «RESULTADOS DEL DÍA · LA PÁGINA DEL RENDIMIENTO»
+   (AUTH-2026-12-17-787; propuesta aprobada por Ronald el
+   2026-12-17 sobre su cuarta revisión, 704 px a 390 — UNA
+   pantalla). La página #results-content del navegador de
+   páginas — página completa, NO flotante, con Volver y Cerrar —
+   a la que lleva el botón «Resultados del día» de Inicio (la
+   787 lo mandaba a Progreso; el cambio de destino es de este
+   paquete y queda declarado en el cable de Inicio).
+
+   Todo se calcula EN VIVO del registro del día cerrado, sobre
+   los ejercicios HECHOS de verdad (variantes contadas como
+   ejercicios propios, como en la maqueta aprobada):
+   · TRES PROMEDIOS por ejercicio: reps ÷ ejercicios, series ÷
+     ejercicios y peso = media de las medias de carga de cada
+     ejercicio CON carga. Los ejercicios a peso corporal sin
+     carga registrada NO entran en el promedio de peso — no se
+     les inventa carga (honestidad declarada en el informe).
+   · «CÓMO APORTA A TUS METAS»: el enfoque se lee del TÍTULO del
+     plan activo (los planes no guardan un campo de enfoque: se
+     reconoce por palabras — piernas/pecho/espalda/hombros/
+     brazos… — y se cuentan las series del día en esos grupos);
+     la semana sale del modelo de cumplimiento de la casa
+     (stuCumplModel: semana natural, días del plan contra días
+     cerrados); el objetivo es el de la persona (goalObjective +
+     goalFocus) con las kcal GUARDADAS de la sesión. NO existe
+     meta numérica de peso guardada: no se pinta ninguna.
+   · EL CUERPO: el panel reservado del cuerpo 3D (proyecto
+     hermano) pinta las siluetas de la casa (MUSMAP) con los
+     músculos del día marcados por intensidad (series del grupo
+     contra el máximo del día) y la leyenda de series DENTRO del
+     panel. El músculo de cada ejercicio es el PRIMERO de
+     musculos_principales de su forma (la variante manda si trae
+     los suyos; si no, los de la ficha base); un ejercicio sin
+     ficha o sin músculo principal no entra en el mapa.
+   · MOMENTO DEL DÍA — la regla: misma FORMA (exerciseId +
+     variantIndex crudo); el registro anterior es el día MÁS
+     RECIENTE con esa forma y con las reps COMPLETAS en todas
+     sus series (un registro incompleto no compite: comparar
+     contra él sería injusto); sobresale si las reps de hoy ÷
+     las de esa vez ≥ 1,5; gana la forma de mayor cociente
+     (empate: la primera del día). Si ninguna sobresale, la
+     banda NO se pinta.
+   Nada de aquí duplica el Cierre (790: héroe, cajitas,
+   Compartir) ni Progreso: esta página es el rendimiento. */
+let RD_FROM = null;   // página de origen al abrir (Volver vuelve ahí)
+let RD_LOG = null;    // el registro del día cerrado que se resume
+const RD_FOCUS = [
+  { k: 'legs', mus: ['quadriceps', 'hamstrings', 'glutes', 'calves', 'adductors', 'abductors'], re: /\b(pierna|piernas|leg|legs)\b/ },
+  { k: 'chest', mus: ['chest'], re: /\b(pecho|chest|pectoral|pectorales)\b/ },
+  { k: 'back', mus: ['lats', 'middle back', 'lower back', 'traps'], re: /\b(espalda|back)\b/ },
+  { k: 'shoulders', mus: ['shoulders'], re: /\b(hombro|hombros|shoulder|shoulders)\b/ },
+  { k: 'arms', mus: ['biceps', 'triceps', 'forearms'], re: /\b(brazo|brazos|arm|arms)\b/ },
+  { k: 'biceps', mus: ['biceps'], re: /\bbiceps\b/ },
+  { k: 'triceps', mus: ['triceps'], re: /\btriceps\b/ },
+  { k: 'glutes', mus: ['glutes'], re: /\b(gluteo|gluteos|glute|glutes)\b/ },
+  { k: 'abs', mus: ['abdominals'], re: /\b(abdomen|abdominales|core)\b/ },
+];
+function resultsLogToday() {
+  const plan = (typeof MY_PLAN !== 'undefined') ? MY_PLAN : null;
+  if (!plan) return null;
+  const logs = (typeof MY_LOGS !== 'undefined' && Array.isArray(MY_LOGS)) ? MY_LOGS : [];
+  return logs.find(l => l && l.planId === plan.id && l.date === todayISO() && wkIsClosed(l)) || null;
+}
+function resultsModel(log) {
+  const plan = (typeof MY_PLAN !== 'undefined') ? MY_PLAN : null;
+  const exs = Array.isArray(log.exercisesDone) ? log.exercisesDone : [];
+  const per = exs.map(e => mpExAgg(e));
+  let totReps = 0, totSets = 0;
+  per.forEach(a => { totReps += a.reps; totSets += a.sets; });
+  /* Peso por ejercicio: la media de carga de cada ejercicio CON
+     carga registrada, promediada entre esos ejercicios. El
+     ejercicio a peso corporal sin carga NO entra (no se le
+     inventa carga). */
+  const perLoads = [];
+  exs.forEach(e => {
+    const ls = (Array.isArray(e.sets) ? e.sets : []).filter(s => s && typeof s.loadKg === 'number' && isFinite(s.loadKg) && s.loadKg > 0);
+    if (ls.length) perLoads.push(ls.reduce((a, s) => a + s.loadKg, 0) / ls.length);
+  });
+  /* Músculos del día: series por músculo principal de la forma. */
+  const counts = {};
+  exs.forEach((e, i) => {
+    const entry = e.exerciseId ? LIB_BY_ID[e.exerciseId] : null;
+    if (!entry) return;
+    let prim = [];
+    const v = trainVariantOf(e);
+    if (v) prim = muscleListOf(v, 'musculos_principales');
+    if (!prim.length) prim = muscleListOf(entry, 'musculos_principales');
+    if (!prim.length) return;
+    counts[prim[0]] = (counts[prim[0]] || 0) + per[i].sets;
+  });
+  return { plan, exs, per, totReps, totSets, counts,
+    avgReps: exs.length ? totReps / exs.length : 0,
+    avgSets: exs.length ? totSets / exs.length : 0,
+    avgLoadKg: perLoads.length ? perLoads.reduce((a, b) => a + b, 0) / perLoads.length : null };
+}
+function resultsFocusOf(plan, counts, totSets) {
+  const title = plan && plan.title ? trainNameNorm(plan.title) : '';
+  const groups = [];
+  const covered = new Set();
+  for (const g of RD_FOCUS) {
+    if (!g.re.test(title)) continue;
+    if (g.mus.every(m => covered.has(m))) continue;
+    groups.push(g);
+    g.mus.forEach(m => covered.add(m));
+  }
+  const setsOf = g => g.mus.reduce((a, m) => a + (counts[m] || 0), 0);
+  if (groups.length) {
+    let best = groups[0];
+    groups.forEach(g => { if (setsOf(g) > setsOf(best)) best = g; });
+    const focusSets = groups.reduce((a, g) => a + setsOf(g), 0);
+    return { groups, best, bestSets: setsOf(best), focusSets };
+  }
+  return { groups, best: null, bestSets: 0, focusSets: 0 };
+}
+function resultsWeek(plan, log) {
+  let week = null;
+  try {
+    const all = (typeof MY_LOGS_ALL !== 'undefined' && Array.isArray(MY_LOGS_ALL) && MY_LOGS_ALL.length) ? MY_LOGS_ALL : ((typeof MY_LOGS !== 'undefined' && Array.isArray(MY_LOGS)) ? MY_LOGS : []);
+    const plans = (typeof MY_PLANS_ALL !== 'undefined' && Array.isArray(MY_PLANS_ALL) && MY_PLANS_ALL.length) ? MY_PLANS_ALL : (plan ? [plan] : []);
+    const cm = stuCumplModel(all, plans);
+    if (cm && cm.week) week = cm.week;
+  } catch {}
+  const nums = [];
+  try {
+    const mon = mondayISO(todayISO());
+    const sun = addDaysISO(mon, 6);
+    const logs = (typeof MY_LOGS !== 'undefined' && Array.isArray(MY_LOGS)) ? MY_LOGS : [];
+    logs.forEach(l => {
+      if (l && l.date >= mon && l.date <= sun && wkIsClosed(l) && Number.isInteger(l.dayIndex)) {
+        const n = l.dayIndex + 1;
+        if (!nums.includes(n)) nums.push(n);
+      }
+    });
+    nums.sort((a, b) => a - b);
+  } catch {}
+  return { week, nums };
+}
+function resultsFormKey(e) {
+  const vi = (e.variantIndex == null || e.variantIndex === '') ? 'std' : String(e.variantIndex);
+  return String(e.exerciseId || e.name || '') + '|' + vi;
+}
+function resultsMoment(log, exs, per) {
+  const todayByForm = new Map();
+  exs.forEach((e, i) => {
+    const k = resultsFormKey(e);
+    const cur = todayByForm.get(k) || { reps: 0, name: '' };
+    cur.reps += per[i].reps;
+    if (!cur.name) cur.name = trainExName(e) || e.name || '';
+    todayByForm.set(k, cur);
+  });
+  const all = (typeof MY_LOGS_ALL !== 'undefined' && Array.isArray(MY_LOGS_ALL)) ? MY_LOGS_ALL : [];
+  const prevLogs = all.filter(l => l && l.date && l.date < log.date && Array.isArray(l.exercisesDone))
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  let best = null;
+  for (const [k, cur] of todayByForm) {
+    if (!cur.reps) continue;
+    for (const pl of prevLogs) {
+      const match = pl.exercisesDone.filter(x => resultsFormKey(x) === k);
+      if (!match.length) continue;
+      /* Solo compite un registro anterior COMPLETO: todas las
+         series de la forma traen sus reps. */
+      let antes = 0, completo = true;
+      for (const x of match) {
+        const sets = Array.isArray(x.sets) ? x.sets : [];
+        if (!sets.length || sets.some(s => !s || s.repsDone == null)) { completo = false; break; }
+        antes += mpExAgg(x).reps;
+      }
+      if (completo && antes > 0) {
+        const ratio = cur.reps / antes;
+        if (!best || ratio > best.ratio) best = { name: cur.name, hoy: cur.reps, antes, ratio };
+      }
+      break; /* solo la última vez de ESTA forma */
+    }
+  }
+  if (!best || best.ratio < 1.5) return null;
+  const r = best.ratio;
+  best.frase = (r >= 1.8 && r <= 2.2) ? t('results.momDouble')
+    : (r >= 2.7 && r <= 3.3) ? t('results.momTriple')
+    : (r >= 3.6 && r <= 4.4) ? t('results.momQuad')
+    : t('results.momMore', { p: Math.round((r - 1) * 100) });
+  return best;
+}
+function resultsBodySVG(view, counts, maxSets) {
+  const zones = MUSMAP_ZONES[view] || [];
+  let paths = '';
+  for (const z of zones) {
+    const n = counts[z.muscle] || 0;
+    const inten = maxSets > 0 ? n / maxSets : 0;
+    const fill = n <= 0 ? '#d8dfe0' : inten >= 0.95 ? '#0B6B54' : inten >= 0.7 ? '#00937E' : inten >= 0.45 ? '#00ACA1' : '#8FD0C9';
+    paths += `<path class="musmap-zone" data-muscle="${esc(z.muscle)}" data-sets="${n}" d="${z.d}" fill="${fill}"/>`;
+  }
+  return `<svg class="musmap-svg" viewBox="0 0 100 212" role="img" aria-label="${esc(t(view === 'front' ? 'musmap.front' : 'musmap.back'))}"><path d="${MUSMAP_BODY}" fill="#eef3f1"/>${paths}</svg>`;
+}
+function resultsSync() {
+  const fl = $('results-page-body');
+  if (!fl) return;
+  const log = RD_LOG;
+  if (!log) {
+    fl.innerHTML = `<div class="rd-page"><p class="rd-empty">${esc(t('results.empty'))}</p><div class="rd-foot">${esc(t('train.close.foot'))}</div></div>`;
+    return;
+  }
+  const m = resultsModel(log);
+  const plan = m.plan;
+  const unit = (typeof PREFS !== 'undefined' && PREFS && PREFS.unit) || 'kg';
+  const unitLab = unit === 'lb' ? 'lb' : 'kg';
+  const fmt1 = v => { const s = (Math.round(v * 10) / 10).toFixed(1); return (typeof LANG !== 'undefined' && LANG === 'es') ? s.replace('.', ',') : s; };
+  /* — Banda de identidad — */
+  const dayLabel = log.dayLabel || (plan ? trainDayLabelOf(plan, log.dayIndex) : '') || '';
+  const dateTxt = [weekdayName(log.date), dateName(log.date)].filter(Boolean).join(' ');
+  const meta = [];
+  const durTxt = tcDurTxt(0, Number(log.durationMin) || 0);
+  if (durTxt) meta.push(`${esc(durTxt)} ${esc(t('results.sessionWord'))}`);
+  if (typeof log.sessionKcal === 'number' && isFinite(log.sessionKcal) && log.sessionKcal > 0) meta.push(esc(t('results.kcalBurned', { n: fmt(Math.round(log.sessionKcal)) })));
+  const doneN = m.exs.filter((e, i) => m.per[i].sets > 0).length;
+  const totN = m.exs.length;
+  meta.push(log.status === 'done' ? esc(t('results.exOf', { n: doneN, m: totN })) : esc(t('results.exOnly', { n: doneN })));
+  const band = `<div class="rd-band"><div class="rd-kick">${esc(t('results.kicker'))}</div><div class="rd-day">${esc(dayLabel)}</div><div class="rd-date">${esc(dateTxt)}</div><div class="rd-meta">${meta.map(x => `<span>${x}</span>`).join('<span class="rd-dotsep"></span>')}</div></div>`;
+  /* — Tres PROMEDIO — */
+  const avgLoad = m.avgLoadKg == null ? '—' : `${fmt(Math.round(massFromCanonicalIn(m.avgLoadKg, unit)))} <small>${esc(unitLab)}</small>`;
+  const tile = (num, lab, amber) => `<div class="rd-tile"><div class="rd-tile-top"><span class="rd-tile-dot${amber ? ' is-amber' : ''}"></span><span class="rd-pill">${esc(t('results.avgPill'))}</span></div><div class="rd-num">${num}</div><div class="rd-lab">${esc(lab)}</div></div>`;
+  const tiles = `<div class="rd-tiles">${tile(fmt(Math.round(m.avgReps)), t('results.repsPerEx'), false)}${tile(avgLoad, t('results.weightPerEx'), false)}${tile(fmt1(m.avgSets), t('results.setsPerEx'), true)}</div>`;
+  /* — Metas: enfoque del plan — */
+  const foc = resultsFocusOf(plan, m.counts, m.totSets);
+  let focusRow = '';
+  if (foc.groups.length) {
+    const names = foc.groups.map(g => t('results.grp.' + g.k));
+    const joined = names.length > 1 ? names.slice(0, -1).join(', ') + t('results.joinAnd') + names[names.length - 1] : names[0];
+    const line = foc.bestSets > 0
+      ? t('results.focusTodayLine', { g: t('results.grp.' + foc.best.k), x: foc.bestSets, n: m.totSets, g1: t('results.grp1.' + foc.best.k) })
+      : t('results.focusShare', { x: foc.focusSets, n: m.totSets });
+    const pct = m.totSets > 0 ? Math.round(100 * (foc.bestSets > 0 ? foc.bestSets : foc.focusSets) / m.totSets) : 0;
+    focusRow = `<div class="rd-row"><span class="rd-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></span><div class="rd-row-tx"><div class="rd-row-t">${esc(t('results.focusPlan'))} · ${esc(joined)}</div><div class="rd-row-s">${esc(line)}</div><div class="rd-bar"><i style="width:${pct}%"></i></div></div><span class="rd-big">${foc.bestSets > 0 ? foc.bestSets : foc.focusSets} / ${m.totSets}</span></div>`;
+  } else {
+    const dom = Object.keys(m.counts).sort((a, b) => m.counts[b] - m.counts[a])[0];
+    if (dom) {
+      const pct = m.totSets > 0 ? Math.round(100 * m.counts[dom] / m.totSets) : 0;
+      focusRow = `<div class="rd-row"><span class="rd-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></span><div class="rd-row-tx"><div class="rd-row-t">${esc(t('results.focusDayTitle'))} · ${esc(muscleName(dom))}</div><div class="rd-row-s">${esc(t('results.focusDayLine', { x: m.counts[dom], n: m.totSets, g: muscleName(dom) }))}</div><div class="rd-bar"><i style="width:${pct}%"></i></div></div><span class="rd-big">${m.counts[dom]} / ${m.totSets}</span></div>`;
+    }
+  }
+  /* — Metas: semana del plan — */
+  const wk = resultsWeek(plan, log);
+  let weekRow = '';
+  if (wk.week && wk.week.planned > 0) {
+    const discs = Array.from({ length: wk.week.planned }, (_, i) => `<span class="rd-disc${i < wk.week.done ? ' is-on' : ''}"></span>`).join('');
+    const list = wk.nums.length ? t('results.weekDays', { list: wk.nums.join(' · ') }) : t('results.weekNone');
+    weekRow = `<div class="rd-row"><span class="rd-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.8h17M8 3v4M16 3v4"/></svg></span><div class="rd-row-tx"><div class="rd-row-t">${esc(t('results.weekTitle'))}</div><div class="rd-row-s">${esc(list)}</div></div><span class="rd-discs">${discs}</span><span class="rd-big">${esc(t('results.weekOf', { done: wk.week.done, planned: wk.week.planned }))}</span></div>`;
+  }
+  /* — Metas: objetivo de la persona — */
+  let objRow = '';
+  const objKey = (typeof UDATA !== 'undefined' && UDATA && UDATA.goalObjective) || '';
+  let focKey = '';
+  try { focKey = gmFocusOf(UDATA).focus || ''; } catch {}
+  const objParts = [];
+  if (objKey && t('results.objShort.' + objKey) !== 'results.objShort.' + objKey) objParts.push(t('results.objShort.' + objKey));
+  if (focKey && t('results.focShort.' + focKey) !== 'results.focShort.' + focKey) objParts.push(t('results.focShort.' + focKey));
+  if (objParts.length || (typeof log.sessionKcal === 'number' && log.sessionKcal > 0)) {
+    const title = objParts.length ? t('results.objTitle') + ' · ' + objParts.join(t('results.joinAnd')) : t('results.objTitle');
+    const sub = (typeof log.sessionKcal === 'number' && isFinite(log.sessionKcal) && log.sessionKcal > 0) ? t('results.objKcal', { n: fmt(Math.round(log.sessionKcal)) }) : '';
+    objRow = `<div class="rd-row"><span class="rd-ic is-amber" aria-hidden="true">🔥</span><div class="rd-row-tx"><div class="rd-row-t">${esc(title)}</div>${sub ? `<div class="rd-row-s">${esc(sub)}</div>` : ''}</div></div>`;
+  }
+  const goals = (focusRow || weekRow || objRow)
+    ? `<div class="rd-card"><div class="rd-card-t">${esc(t('results.goalsTitle'))}</div>${focusRow}${weekRow}${objRow}</div>` : '';
+  /* — El cuerpo: espacio reservado del cuerpo 3D — */
+  const entries = Object.entries(m.counts).sort((a, b) => b[1] - a[1]);
+  const maxSets = entries.length ? entries[0][1] : 0;
+  const legend = entries.map(([mus, n]) => {
+    const inten = maxSets > 0 ? n / maxSets : 0;
+    const cls = inten >= 0.7 ? '' : inten >= 0.45 ? ' is-mid' : ' is-low';
+    return `<span class="rd-lchip${cls}"><i>${n}</i>${esc(muscleName(mus))}</span>`;
+  }).join('');
+  const body = `<div class="rd-card"><div class="rd-body-head"><span class="rd-body-t">${esc(t('results.bodyTitle'))}</span><span class="rd-chip">${esc(t('results.bodyChip'))}</span></div><div class="rd-body-sub">${esc(t('results.bodySub', { n: m.totSets }))}</div><div class="rd-zone"><span class="rd-corner c1"></span><span class="rd-corner c2"></span><span class="rd-corner c3"></span><span class="rd-corner c4"></span><div class="rd-musmap"><div class="musmap-fig">${resultsBodySVG('front', m.counts, maxSets)}<span class="musmap-cap">${esc(t('musmap.front'))}</span></div><div class="musmap-fig">${resultsBodySVG('back', m.counts, maxSets)}<span class="musmap-cap">${esc(t('musmap.back'))}</span></div></div></div>${legend ? `<div class="rd-legend">${legend}</div>` : ''}</div>`;
+  /* — Momento del día (solo si un ejercicio sobresale) — */
+  const mom = resultsMoment(log, m.exs, m.per);
+  const momBand = mom ? `<div class="rd-mom"><span class="rd-mom-flame" aria-hidden="true">🔥</span><div><div class="rd-mom-k">${esc(t('results.momKicker'))}</div><div class="rd-mom-t">${esc(t('results.momText', { name: mom.name, hoy: mom.hoy, frase: mom.frase, antes: mom.antes }))}</div></div></div>` : '';
+  fl.innerHTML = `<div class="rd-page">${band}${tiles}${goals}${body}${momBand}<div class="rd-foot">${esc(t('train.close.foot'))}</div></div>`;
+}
+function resultsOpen() {
+  RD_FROM = (typeof NAV_PAGE !== 'undefined') ? NAV_PAGE : null;
+  RD_LOG = resultsLogToday();
+  const backEl = $('btn-results-back');
+  if (backEl) backEl.innerHTML = '‹ ' + esc(t('nav.back'));
+  resultsSync();
+  navPageShow('results');
+  /* Los nombres y los músculos salen de la Biblioteca: si aún no
+     está cargada, la página se repinta cuando llega. */
+  if (typeof libEnsure === 'function') {
+    try { libEnsure().then(() => { if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'results') resultsSync(); }); } catch {}
+  }
+}
+function resultsClose() { navPageShow(RD_FROM); }
+(function wireResultsPage() {
+  const back = $('btn-results-back'), x = $('btn-results-x');
+  if (back) back.addEventListener('click', resultsClose);
+  if (x) x.addEventListener('click', resultsClose);
+})();
 function trainShareOpen(model) {
   SHARE.type = 'workout'; SHARE.workout = model;
   shareIconEnsure();

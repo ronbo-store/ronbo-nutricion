@@ -1688,6 +1688,17 @@
       </div>
       <div id="close-page-body"></div>
     </div>
+    <!-- 791 «RESULTADOS DEL DÍA» (AUTH-2026-12-17-787): la página del
+         rendimiento del día cerrado — página completa del navegador de
+         páginas, NO flotante; su cuerpo lo pinta resultsSync (app.js). -->
+    <div id="results-content" style="display:none">
+      <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-results-back"></button>
+      <h2 class="nav-page-title" data-i18n="results.title">Resultados del día</h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-results-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+      </div>
+      <div id="results-page-body"></div>
+    </div>
   <!-- 703 · EL MINI CONTROL DE LA ESCUCHA DE LA REFLEXIÓN: flotante, solo mientras la escucha vive fuera de su despliegue (su pintor es reflMiniSync, en app.js). -->
   <div id="refl-mini" style="display:none" role="region"></div>
   <!-- VENTANA (2026-12-04) · LA HOJA DEL ARTÍCULO y la hoja del mensaje se retiraron: el texto completo de la Reflexión y del Mensaje del día y la escucha de la Reflexión viven en el despliegue en el sitio de sus líneas, dentro del panel. -->
