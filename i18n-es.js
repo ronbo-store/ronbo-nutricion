@@ -8107,6 +8107,7 @@ export default {
   'rcp763.planned': 'Planificada',
   'rcp763.registerMeal': 'Registrar {meal}',
   'rcp763.backRecipe': 'Volver a la receta',
+  'food783.carbShort': 'Carbos',
   'x781.stripOk': 'Vas bien: aún puedes comer {n} kcal hoy.',
   'x781.kcalLeft': 'kcal restantes',
   'x781.kcalOver': 'kcal de más',

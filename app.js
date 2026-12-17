@@ -24201,7 +24201,12 @@ function fusedObjHTML(gmiD) {
   if (!gmiD) return '';
   const c = gmiCombo();
   if (!c) return '';
-  return `<div class="fused-sep" aria-hidden="true"></div>` + (gmiFirstWeek() ? gmiObjBoxHTML(c, 'div') : gmiObjLineHTML(c));
+  /* 783 (mandato 3 · lámina 01): en Inicio el objetivo va
+     SIEMPRE en su línea-puerta; la caja completa (gmiObjBoxHTML)
+     sigue viva en la ventana de metas (gmiWindowHTML la pinta
+     igual), así que nada se pierde y la tarjeta deja de alargarse
+     la primera semana. */
+  return `<div class="fused-sep" aria-hidden="true"></div>` + gmiObjLineHTML(c);
 }
 /* Sin metas fundadas (gmiDayData a null) la tarjeta no lleva el
    botón del detalle: lleva la cabecera con el anillo honesto del
@@ -24839,7 +24844,12 @@ function fusedBars781HTML(d) {
     const m = METRICS.find(x => x.key === k) || { color: '#0d9488' };
     const val = d.tot[k] || 0;
     const pct = Math.round(val / g * 100);
-    return `<span class="fused-bar"><span class="fused-bar-top"><span class="fused-bar-name">${esc(t('metric.' + k))}</span><span class="fused-bar-val">${fmt(Math.round(val))} / ${fmt(Math.round(g))} g</span></span><span class="fused-bar-line"><span class="fused-bar-track"><i style="width:${Math.min(100, pct)}%;background:${m.color}"></i></span><span class="fused-bar-pct" style="color:${m.color}">${pct}%</span></span></span>`;
+    /* 783 (lámina 01): el nombre como en la lámina — «Proteína»,
+       no el rótulo en mayúsculas de metric.*, que a 390 px no
+       cabía junto al valor y se salía de la tarjeta. */
+    const lbl = t('metric.' + k);
+    const lblT = lbl.charAt(0).toUpperCase() + lbl.slice(1).toLowerCase();
+    return `<span class="fused-bar"><span class="fused-bar-top"><span class="fused-bar-name">${esc(lblT)}</span><span class="fused-bar-val">${fmt(Math.round(val))} / ${fmt(Math.round(g))} g</span></span><span class="fused-bar-line"><span class="fused-bar-track"><i style="width:${Math.min(100, pct)}%;background:${m.color}"></i></span><span class="fused-bar-pct" style="color:${m.color}">${pct}%</span></span></span>`;
   }).join('');
 }
 /* 781 · la franja menta de la lámina 01: con margen, el texto de
@@ -25112,7 +25122,7 @@ function renderGoalsEngine() {
     todayBlock = homeFoldLineHTML('today', t('home567.todayDetail'), t('home567.mealsOf', { a: nHas, b: tc.perMeal.length }))
       + `<div id="home-today-store" style="display:none"><div id="home-today-block">${todayInner}</div></div>`;
   }
-  let html = `<div class="fb3-card" id="gm-card">` + (gmiD ? gmiHeadHTML(gmiD) : fusedNullHeadHTML()) + todayBlock + `<div id="plan-today-zone"></div>` + fusedObjHTML(gmiD) + (gmiD ? gmEditDoorHTML() : '') + gmHeadHTML(!!gmiD);
+  let html = `<div class="fb3-card" id="gm-card">` + (gmiD ? gmiHeadHTML(gmiD) : fusedNullHeadHTML()) + todayBlock + `<div id="ffold-wrap-plantoday" style="display:none">${fichaFoldHead('plantoday', 'planau.todayPlan')}<div id="ffold-body-plantoday"${fichaFoldBodyAttr('plantoday')}><div id="plan-today-zone"></div></div></div>` + fusedObjHTML(gmiD) + (gmiD ? gmEditDoorHTML() : '') + gmHeadHTML(!!gmiD);
   if (GM_CARD_OPEN) {
   html += `<p class="progress-hint">${esc(t('gm.objective'))}</p><div class="eval-actions" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">${objBtns}</div>`;
   /* AUTH-377 (punto 2): una línea bajo el grupo con la explicación
@@ -25134,6 +25144,7 @@ function renderGoalsEngine() {
   /* 692: el anuncio de las comidas planificadas se rellena en
      cuanto los menús de la persona están en memoria. */
   try { planTodayZoneFill(); } catch {}
+  try { fichaFoldWire('plantoday'); } catch {}
   const tg = $('gm-toggle'); if (tg) tg.onclick = () => { GM_CARD_OPEN = !GM_CARD_OPEN; renderGoalsEngine(); };
   const eb = $('gm-edit-open'); if (eb) eb.onclick = () => gmEditOpen(null);
   const go = $('gmi-open'); if (go) go.onclick = () => openGmiDetail();
@@ -31820,6 +31831,18 @@ document.addEventListener('click', e => {
   b.setAttribute('aria-expanded', open ? 'true' : 'false');
 });
 function foodOpenFloat() { foodShowOnly('float'); /* CONSERVAR Y SUBIR DESPUÉS: abrir Comida es uno de los disparadores de la subida de pendientes. */ try { pendFlush(); } catch {} }
+/* 783 (mandato 1 · un toque): abrir DIRECTAMENTE el panel de
+   registro (la parrilla de la 06) — desde el botón «Registrar
+   comida» de la tarjeta «Próxima comida» de Inicio y desde
+   cualquier puerta que prometa registrar — sin pasar por la
+   pantalla principal de Comida. Si la puerta trae el momento
+   (la próxima comida del menú), el panel nace con ese momento
+   preseleccionado (FOOD763_REG_MEAL, el que foodRegSync lee). */
+function foodOpenRegister(moment) {
+  if (moment) FOOD763_REG_MEAL = moment;
+  foodOpenFloat();
+  foodShowView('registro');
+}
 function foodOpenText() { foodShowOnly('text'); const ta = $('food-text-desc'); if (ta) { try { ta.focus(); } catch {} } }
 function foodOpenHelp() { foodShowOnly('help'); }
 function foodOpenVoice() { foodShowOnly('voice'); }
@@ -32158,7 +32181,7 @@ function homeNextMealPaint() {
     box.innerHTML = `<div class="home-next-card"><div class="home-next-main"><span class="home-next-t">${esc(t('home763.nextMeal'))}</span><button type="button" class="home-next-btn" id="home-next-btn">${esc(t('meal.title'))}</button></div></div>`;
   }
   const b = $('home-next-btn');
-  if (b) b.onclick = () => { try { foodOpenFloat(); } catch {} };
+  if (b) b.onclick = () => { try { foodOpenRegister(dish ? dish.moment : null); } catch {} };
 }
 
 /* Cableado de las vistas nuevas (una sola vez, al cargar). */
@@ -83173,7 +83196,13 @@ function render(date) {
     const sub = goal === null
       ? `${fmt(vals[m.key])} ${m.unit}`
       : `${fmt(vals[m.key])}/${fmt(goal)}${m.key === 'kcal' ? '' : ' ' + m.unit}`;
-    return `<button type="button" class="ring-mini" data-ring="${m.key}" aria-haspopup="dialog" aria-label="${esc(t('metric.' + m.key))}">${ringMiniSVG(m, vals[m.key], goal)}<span class="ring-mini-name">${t('metric.' + m.key)}</span><span class="ring-mini-sub">${sub}</span></button>`;
+    /* 783 (lámina 02): el nombre visible como en la lámina —
+       «Calorías», «Proteína», «Carbos», «Azúcares», «Grasas» —;
+       el rótulo en mayúsculas de metric.* no cabía en la columna
+       del anillo a 390 px y los nombres se pisaban entre sí. El
+       aria-label conserva el nombre completo de la métrica. */
+    const nm783 = m.key === 'carb' ? t('food783.carbShort') : (t('metric.' + m.key).charAt(0).toUpperCase() + t('metric.' + m.key).slice(1).toLowerCase());
+    return `<button type="button" class="ring-mini" data-ring="${m.key}" aria-haspopup="dialog" aria-label="${esc(t('metric.' + m.key))}">${ringMiniSVG(m, vals[m.key], goal)}<span class="ring-mini-name">${esc(nm783)}</span><span class="ring-mini-sub">${sub}</span></button>`;
   }).join('');
   document.querySelectorAll('[data-ring]').forEach(b =>
     b.onclick = () => openRingDetail(b.dataset.ring, date));
@@ -100540,6 +100569,10 @@ async function planTodayZoneFill() {
   const html = line(hoy, 'planau.todayPlan') + line(addDaysISO(hoy, 1), 'planau.tomorrowPlan');
   const zone = $('plan-today-zone');
   if (zone) zone.innerHTML = html;
+  /* 783: el pliegue «Hoy en tu plan» solo se enseña si la zona
+     trae líneas (sin plan no se anuncia lo que no existe). */
+  const wrap = $('ffold-wrap-plantoday');
+  if (wrap) wrap.style.display = html ? '' : 'none';
 }
 function planBandChip(kcal, targetKcal, hasItems) {
   if (!hasItems || targetKcal == null) return '';

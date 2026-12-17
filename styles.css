@@ -10606,3 +10606,59 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .ap-chip { background: #F0FDF9; border: 1px solid #A7F3D0; color: #065F46; border-radius: 99px; padding: 3px 10px; font-size: 12.5px; font-weight: 600; }
 #aporte-foot { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
 #aporte-close { width: 100%; min-height: 48px; font-size: 15px; font-weight: 700; }
+
+/* ════════════════════════════════════════════════════════════════
+   783 · CORRECCIÓN DE LA 781 (queja de Ronald, 2026-12-16 18:33):
+   «todo se sale de la pantalla y se alargan las páginas».
+   · La tarjeta de metas recupera su ancho entero en el teléfono:
+     el margen derecho de 88 px (reserva de la columna de botones
+     flotantes) la dejaba en ~278 px y las barras de macros se
+     salían de la tarjeta — medido a 390 px: el valor de la barra
+     terminaba FUERA de la tarjeta. Las demás líneas que comparten
+     ese margen lo conservan; solo la tarjeta de metas lo suelta,
+     y solo en el teléfono (en tableta y escritorio sobra ancho).
+   · La cabecera de metas, un punto más compacta (anillo 124,
+     hueco 14, nombre de barra a 13), en las proporciones de la 01.
+   · La fila de fecha de Comida va en UNA línea (etiqueta +
+     selector que se encoge), no en dos pisos.
+   · La ventana de Comida respira al pie lo que mide el dock
+     (84 px), no 120: la vista deja de estirarse sin motivo.
+   · La fila de fibra puede envolverse: si el conteo no cabe a la
+     derecha, baja a su propia línea en vez de pisarse con el %.
+   ════════════════════════════════════════════════════════════════ */
+@media (max-width: 600px) {
+  .goals-card { margin-right: 0; }
+}
+.gmi-head .fused-main { gap: 14px; margin-top: 6px; }
+.gmi-head .fused-ring781 { width: 118px; height: 118px; }
+.gmi-head .fused-note { padding: 8px 12px; margin-top: 10px; }
+.fused-bar-name { font-size: 13px; }
+.goals-card { padding: 12px 20px; margin-bottom: 10px; }
+#food-float .food-balance { padding: 14px 14px 12px; margin-bottom: 10px; }
+#food-float .date-row { flex-wrap: nowrap; align-items: center; margin: 10px 0 12px; }
+#food-float .date-row label { white-space: nowrap; font-size: 13.5px; }
+#food-float .date-row select { flex: 1 1 auto; min-width: 0; font-size: 13px; }
+#food-float { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+.food-fiber-row { flex-wrap: wrap; row-gap: 4px; }
+.food-fiber-row .food-meals-count { margin-left: auto; }
+
+/* 783 · la línea-puerta del planificador (02): a 390 px el título
+   (235 px, sin corte) + el texto de la semana + el chip de banda
+   NO caben en una fila: el texto quedaba aplastado en una columna
+   de 0 px de ancho y 246 de alto, y la flecha se salía 19 px por
+   la derecha de la pantalla (medido). La puerta pasa a dos filas
+   — título + flecha arriba; texto de la semana y chip debajo —
+   sin perder ningún dato y sin salirse: 272 px → ~90. */
+.food-plan-line { flex-wrap: wrap; row-gap: 6px; }
+.food-plan-line-t { flex: 1 1 auto; min-width: 0; }
+.food-plan-line-chev { order: 2; margin-left: auto; }
+.food-plan-line-d { order: 3; flex: 1 1 55%; }
+.food-plan-line .plan-chip { order: 4; flex: none; align-self: center; }
+
+/* 783 · los selectores del panel de registro (06): a 390 px la
+   fecha («16 de diciembre de 2026») no cabía en su pastilla a
+   medias con el momento y se cortaba; la fecha toma el 57% y la
+   letra baja un punto — la fecha entera, como en la lámina. */
+#food-register .food-reg-sels select { font-size: 13px; padding: 12px 10px; }
+#food-register #food-reg-date { flex: 1.4 1 0; font-size: 12.5px; }
+#food-register #food-reg-meal { flex: 1 1 0; }
