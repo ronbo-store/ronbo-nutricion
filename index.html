@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261216-marco">
+<link rel="stylesheet" href="styles.css?v=20261217-margenes">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1442,7 +1442,6 @@
     <div class="menu-sec" data-i18n="home785.tools">Tools</div>
     <div class="menu-rows">
       <button type="button" class="menu-row" id="menu-qr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><path d="M13.5 13.5h3.2v3.2h-3.2z"/><path d="M20.5 13.5v.01M13.5 20.5v.01M17.3 17.3h3.2v3.2h-3.2z"/></svg><span data-i18n="qrreg.alt">Registration QR code</span></button>
-      <button type="button" class="menu-row" id="menu-asst"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.4 0-2.8-.3-4-.9L3 20l1-5.3a8.5 8.5 0 1 1 17-3.2z"/></svg><span data-i18n="asst.title">RONBO VIRTUAL COACH</span></button>
       <button type="button" class="menu-row" id="menu-share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.4 10.8l6.8-4M8.4 13.2l6.8 4"/></svg><span data-i18n="share.title">Share your achievements</span></button>
       <button type="button" class="menu-row" id="menu-help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.8"/><path d="M9.7 9.5A2.5 2.5 0 1 1 12 12.3v.9"/><path d="M12 16.9v.01"/></svg><span data-i18n="faq.open">Help</span></button>
       <button type="button" class="menu-row" id="menu-sw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.6"/><path d="M12 9.6v3.9l2.7 2.7"/><path d="M9.2 2.8h5.6"/><path d="M12 2.8v3"/></svg><span data-i18n="sw.open">Stopwatch</span></button>
@@ -3577,10 +3576,14 @@ cuando no hay declaración legible (decisión 5). -->
         <span class="round-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 15.8v-5.3a5.8 5.8 0 0 1 11.6 0v5.3l1.1 2.4a.7.7 0 0 1-.64 1H5.74a.7.7 0 0 1-.64-1z"/><path d="M10.2 20.6a2 2 0 0 0 3.6 0"/></svg><span class="dock-badge" id="pend-badge" style="display:none"></span></span>
         <span class="round-label" data-i18n="main.pendings">Pendings</span>
       </button>
+      <button type="button" class="round-action" id="btn-open-ronbo" aria-label="Ronbo" data-i18n-aria="nav.ronbo">
+        <span class="round-circle"><img class="dock-ronbo-img" src="icons/ronbo-mascota.png" alt=""></span>
+        <span class="round-label" data-i18n="nav.ronbo">Ronbo</span>
+      </button>
     </div>
   </div>
 
-  <div class="foot"><span class="foot-brand">RONBO.FIT</span> <span data-i18n="foot">· private · only you can see your data</span></div>
+  <div class="foot"><span class="foot-brand">RONBO.FIT</span> <span data-i18n="foot">· Made by Ronbo LLC</span></div>
 </div>
 
 <!-- ============ DOSSIER DEL ENTRENADOR (2026-10-24, SOLO desarrollo) ============
@@ -4439,7 +4442,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261216-marco"></script>
+<script type="module" src="app.js?v=20261217-margenes"></script>
 
 </body>
 </html>
