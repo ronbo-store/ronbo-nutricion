@@ -7885,6 +7885,12 @@ function applyRoleTabs() {
      Ronald 2026-10-28). */
   const commsTabBtn = document.querySelector('.main-tab[data-tab="comms"]');
   if (commsTabBtn) commsTabBtn.style.display = ROLE === 'administrador' ? '' : 'none';
+  /* 785: las filas del menú de la cabecera siguen las mismas
+     reglas que las pastillas de la franja retirada: todo para
+     todos, menos «Comunicaciones», solo del administrador. */
+  document.querySelectorAll('[data-menutab]').forEach(row => {
+    row.style.display = (row.getAttribute('data-menutab') === 'comms' && ROLE !== 'administrador') ? 'none' : '';
+  });
   /* «Personas» (775, decisión de Ronald 2026-12-16): la pastilla
      ocupa el sitio de «Mis alumnos» y es de TODOS los roles —
      escrita en claro, como las demás «para todos». Dentro, cada
@@ -8093,7 +8099,9 @@ async function authStateEntry(user) {
   /* ADMIN-TODOS (2026-11-03, decisión de Ronald): la barra ya es
      de TODOS los roles — también del alumno, que la estrena con
      UNA sola pastilla («Administración», ver la regla de abajo). */
-  $('main-tabs').style.display = '';
+  /* 785: la franja de pestañas se retiró del DOM — sus secciones
+     viven en la hoja del menú (#menu-float). */
+  const mt785 = $('main-tabs'); if (mt785) mt785.style.display = '';
   /* El dock vive fuera de #app-view (hijo de body): nace oculto y
      solo se muestra aquí, con la app ya dentro (corrección
      2026-11-15: sin sesión no se ve). */
@@ -12715,7 +12723,7 @@ function stuLiveStripSync() {
     if (!strip.innerHTML) { strip.style.display = 'none'; try { document.body.classList.remove('sls-on'); } catch {} return; }
     let hidden = f.style.display === 'none';
     try { const cs = window.getComputedStyle(f); if (cs.display === 'none' || cs.visibility === 'hidden') hidden = true; } catch {}
-    if (hidden) { strip.style.display = 'none'; try { document.body.classList.remove('sls-on'); } catch {} return; }
+    if (hidden) { /* 785: el disco del Coach ya no se pinta (vive en el menú) — la franja se ancla bajo la cabecera, arriba a la derecha. */ strip.style.display = ''; try { document.body.classList.add('sls-on'); } catch {} strip.style.top = '66px'; strip.style.left = 'auto'; strip.style.right = '14px'; try { tfabSync(); } catch {} return; }
     const r = f.getBoundingClientRect();
     if (!r || !r.width) { strip.style.display = 'none'; try { document.body.classList.remove('sls-on'); } catch {} return; }
     strip.style.display = '';
@@ -12959,8 +12967,13 @@ function tfabSync() {
   const hide = () => { col.style.display = 'none'; tfabYieldStack(false); };
   if (!tfabActive() || !fab || !col.innerHTML) { hide(); return; }
   if (document.body.classList.contains('swap-sheet-open')) { hide(); return; }
-  const r = fab.getBoundingClientRect();
-  if (!r.width || fab.style.display === 'none') { hide(); return; }
+  let r = fab.getBoundingClientRect();
+  if (!r.width || fab.style.display === 'none') {
+    /* 785: el disco del Coach ya no se pinta (vive en el menú):
+       la columna se ancla bajo la cabecera, arriba a la derecha,
+       con un rectángulo virtual en su sitio. */
+    r = { bottom: 56, right: window.innerWidth - 14, left: window.innerWidth - 60, width: 46, height: 46 };
+  }
   const stackOn = tfabStackPresent();   /* AUTH-738: presencia real de la pila, no el display en línea de compartir */
   let top = r.bottom + 10;   /* AUTH-738: +10 y el relleno de 4 de la columna = el aire de la casa (14) al primer botón; antes +8 dejaba 12 y el anillo pulsante del botón (12) tocaba el disco */
   const strip = $('students-live-strip');
@@ -17084,7 +17097,7 @@ function smsgBubbleSync() {
     const f = $('btn-asst-fab'); if (!f) return;
     let hidden = f.style.display === 'none';
     try { const cs = window.getComputedStyle(f); if (cs.display === 'none' || cs.visibility === 'hidden') hidden = true; } catch {}
-    if (hidden) { el.style.display = 'none'; return; }
+    if (hidden) { /* 785: el disco del Coach ya no se pinta (vive en el menú) — la burbuja se ancla sobre el dock, a la derecha, y su «Entendido» sigue alcanzable. */ el.style.display = ''; el.style.right = '14px'; el.style.bottom = '96px'; return; }
     const r = f.getBoundingClientRect();
     if (!r || !r.width) { el.style.display = 'none'; return; }
     el.style.display = '';
@@ -24331,6 +24344,172 @@ async function homeStartPress() {
   try { navOpenPage('train'); } catch {}
   try { sessPillTick(); } catch {}
   loadMyTraining();
+}
+
+/* ═══ EL MARCO DE LA MAQUETA (785, AUTH-2026-12-16-781; maqueta
+   aprobada por Ronald el 2026-12-16 23:11 CST): la hoja del menú
+   de la cabecera, el saludo de Inicio, la tarjeta
+   «Entrenamiento» con su «▶ Comenzar» real y la banda del reto.
+   Todo se pinta con los datos vivos de la persona; nada
+   simulado. ═══ */
+function homeGreetPaint(date) {
+  const gn = $('greet-name'), gd = $('greet-date');
+  if (gn) {
+    let nm = '';
+    try { nm = (typeof UDATA !== 'undefined' && UDATA && UDATA.name) || ''; } catch {}
+    if (!nm) { try { nm = String((typeof auth !== 'undefined' && auth && auth.currentUser && auth.currentUser.email) || '').split('@')[0]; } catch {} }
+    const first = String(nm || '').trim().split(/\s+/)[0] || '';
+    gn.textContent = first ? t('home785.greet', { name: first }) : t('home785.greetPlain');
+  }
+  if (gd && date) {
+    const wd = weekdayName(date);
+    gd.textContent = (wd ? wd.charAt(0).toUpperCase() + wd.slice(1) : '') + ', ' + dateName(date);
+  }
+}
+/* El reto activo de la persona, si su plan nació de un reto del
+   catálogo: devuelve la clave de CHALX_META o null. */
+function home785RetoOf(plan) {
+  try {
+    const k = plan && plan.genSource && plan.genSource.kind;
+    if (!k) return null;
+    if (k === 'plan21') return 'plan21';
+    if (typeof CPROG_DEFS !== 'undefined' && CPROG_DEFS && CPROG_DEFS[k]) return k;
+    return null;
+  } catch { return null; }
+}
+/* La banda del reto: nombre, día x de y y % — solo si salen de
+   los campos reales del plan (startsAt/endsAt); si no, no hay
+   banda. */
+function home785BandHTML() {
+  try {
+    const plans = (typeof MY_PLANS_ALL !== 'undefined' && Array.isArray(MY_PLANS_ALL)) ? MY_PLANS_ALL : [];
+    const rp = plans.find(p => p && p.active === true && !p.healthHold && home785RetoOf(p));
+    if (!rp) return '';
+    const s = String(rp.startsAt || '').slice(0, 10), e = String(rp.endsAt || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || !/^\d{4}-\d{2}-\d{2}$/.test(e)) return '';
+    const today = todayISO();
+    const d0 = Math.round((new Date(today + 'T12:00:00') - new Date(s + 'T12:00:00')) / 86400000) + 1;
+    const dN = Math.round((new Date(e + 'T12:00:00') - new Date(s + 'T12:00:00')) / 86400000) + 1;
+    if (!(dN > 0) || d0 < 1 || d0 > dN) return '';
+    const pct = Math.round(d0 / dN * 100);
+    let name = '';
+    try { const meta = (typeof CHALX_META !== 'undefined') ? CHALX_META[home785RetoOf(rp)] : null; if (meta && meta.nameKey) name = t(meta.nameKey); } catch {}
+    if (!name) name = String(rp.title || '');
+    if (!name) return '';
+    return `<div class="home-chal-band"><span class="hcb-trophy" aria-hidden="true">🏆</span><span class="hcb-div" aria-hidden="true"></span><span class="hcb-main"><span class="hcb-name">${esc(name.toUpperCase())}</span><span class="hcb-row"><span class="hcb-day">${esc(t('home785.dayOf', { x: d0, y: dN }))}</span><span class="hcb-track"><i style="width:${pct}%"></i></span><span class="hcb-pct">${pct}%</span></span></span><img class="hcb-ronbo" src="icons/ronbo-mascota.png" alt="" onerror="this.style.display='none'"></div>`;
+  } catch { return ''; }
+}
+let HOME785_LIB_WANTED = false;
+/* La foto de la tarjeta: la de la ficha del primer ejercicio de
+   hoy que la tenga (la Biblioteca, por id); si el espejo aún no
+   está cargado, se pide una vez y se repinta al llegar. */
+function home785Photo(plan, di) {
+  try {
+    const list = trainEffectiveList(plan, di) || [];
+    for (const it of list) {
+      const ex = (it && it.ex) || it; if (!ex || !ex.exerciseId) continue;
+      const f = (typeof LIB_BY_ID !== 'undefined') ? LIB_BY_ID[ex.exerciseId] : null;
+      if (f && f.foto_url) return { url: f.foto_url, n: list.length };
+    }
+    if (!HOME785_LIB_WANTED && typeof libEnsure === 'function' && (typeof LIB_STATE === 'undefined' || LIB_STATE !== 'ready')) {
+      HOME785_LIB_WANTED = true;
+      libEnsure().then(() => { try { homeTrainPaint(); } catch {} }).catch(() => {});
+    }
+    return { url: '', n: list.length };
+  } catch { return { url: '', n: 0 }; }
+}
+function homeTrainPaint() {
+  const slot = $('home-train-slot'); if (!slot) return;
+  const band = $('home-chal-slot');
+  if (typeof MY_PLANS_ALL === 'undefined' || !Array.isArray(MY_PLANS_ALL)) { slot.innerHTML = ''; if (band) band.innerHTML = ''; return; }
+  if (band) band.innerHTML = home785BandHTML();
+  const wire = fn => { const b = $('home-train-btn'); if (b) b.onclick = fn; };
+  const running = (() => { try { return sessRunning(); } catch { return null; } })();
+  if (running && running.planId) {
+    const rp = (MY_PLANS_ALL || []).find(p => p && p.id === running.planId) || null;
+    const label = running.label || '';
+    slot.innerHTML = `<div class="home-next-card home-train-card"><div class="home-next-main"><span class="home-next-t">${esc(t('main.training'))}</span>${label ? `<span class="home-train-line">${esc(label)}</span>` : ''}<span class="home-next-meta">${esc(t('sess.pillPlain'))}</span><button type="button" class="home-next-btn home-train-start" id="home-train-btn">${esc(t('home785.continue'))}</button>${rp && rp.title ? `<span class="home-train-pill">${esc(String(rp.title).toUpperCase())}</span>` : ''}</div></div>`;
+    wire(() => { try { navOpenPage('train'); } catch {} });
+    return;
+  }
+  const st = (() => { try { return homeStartState(); } catch { return null; } })();
+  if (st && st.plan) {
+    const ph = home785Photo(st.plan, st.di);
+    const label = trainDayLabelOf(st.plan, st.di);
+    const mins = Number(st.plan.minsPerDay) || 0;
+    const meta = [ph.n ? t('home785.exercises', { n: ph.n }) : '', mins ? mins + ' ' + t('entry.minUnit') : ''].filter(Boolean).join(' · ');
+    const w = (() => { try { return myPlanWindow(st.plan, (typeof MY_LOGS !== 'undefined' && Array.isArray(MY_LOGS)) ? MY_LOGS : []); } catch { return null; } })();
+    const pill = [String(st.plan.title || ''), (w && w.weekNow) ? t('home785.week', { n: w.weekNow }) : ''].filter(Boolean).join(' · ');
+    slot.innerHTML = `<div class="home-next-card home-train-card">${ph.url ? `<img class="home-next-img" src="${esc(ph.url)}" alt="">` : `<div class="home-next-img home-next-ph" aria-hidden="true">🏋️</div>`}<div class="home-next-main"><span class="home-next-t">${esc(t('main.training'))}</span>${label ? `<span class="home-train-line">${esc(label)}</span>` : ''}${meta ? `<span class="home-next-meta">${esc(meta)}</span>` : ''}<button type="button" class="home-next-btn home-train-start" id="home-train-btn">${esc(t('home785.start'))}</button>${pill ? `<span class="home-train-pill">${esc(pill.toUpperCase())}</span>` : ''}</div></div>`;
+    wire(() => { try { homeStartPress(); } catch {} });
+    return;
+  }
+  const plan = (typeof MY_PLAN !== 'undefined') ? MY_PLAN : null;
+  if (plan) {
+    let done = false;
+    try {
+      const today = todayISO();
+      done = ((typeof MY_LOGS !== 'undefined' && Array.isArray(MY_LOGS)) ? MY_LOGS : []).some(l => l && l.planId === plan.id && l.date === today && wkIsClosed(l));
+    } catch {}
+    slot.innerHTML = `<div class="home-next-card home-train-card"><div class="home-next-main"><span class="home-next-t">${esc(t('main.training'))}</span><span class="home-train-line">${esc(t(done ? 'home785.doneToday' : 'home785.restDay'))}</span>${plan.title ? `<span class="home-train-pill">${esc(String(plan.title).toUpperCase())}</span>` : ''}<button type="button" class="home-train-ghost" id="home-train-btn">${esc(t('home785.goTrain'))}</button></div></div>`;
+    wire(() => { try { navOpenPage('train'); } catch {} });
+    return;
+  }
+  slot.innerHTML = `<div class="home-next-card home-train-card"><div class="home-next-main"><span class="home-next-t">${esc(t('main.training'))}</span><span class="home-train-line home-train-bold">${esc(t('home785.noPlan'))}</span><span class="home-next-meta">${esc(t('home785.noPlanBody'))}</span><button type="button" class="home-train-ghost" id="home-train-btn">${esc(t('home785.goTrain'))}</button></div></div>`;
+  wire(() => { try { navOpenPage('train'); } catch {} });
+}
+/* La hoja del menú de la cabecera: se abre con la hamburguesa y
+   se cierra con ✕, con «‹ Volver», con Escape o al elegir
+   destino. Las secciones van por el embudo de siempre
+   (navGuarded → switchTab) y las herramientas llaman a las
+   mismas funciones que llamaban los discos de la columna
+   retirada — ninguna función se pierde ni se duplica. */
+let MENU785_OPEN = false;
+function menu785Paint() {
+  const v = $('menu-act-val');
+  if (v) {
+    const n = $('act-flame-num'), l = $('act-flame-lab');
+    const num = n ? n.textContent.trim() : '', lab = l ? l.textContent.trim() : '';
+    v.textContent = num ? (num + (lab ? ' ' + lab : '')) : '';
+  }
+}
+function menu785Open() {
+  const f = $('menu-float'); if (!f) return;
+  MENU785_OPEN = true;
+  try { menu785Paint(); } catch {}
+  f.style.display = '';
+  try { f.scrollTop = 0; } catch {}
+}
+function menu785Close() {
+  const f = $('menu-float'); if (!f) return;
+  MENU785_OPEN = false;
+  f.style.display = 'none';
+}
+{ const b = $('btn-menu'); if (b) b.addEventListener('click', () => { try { menu785Open(); } catch {} }); }
+{ const x = $('menu-x'); if (x) x.addEventListener('click', () => menu785Close()); }
+{ const bk = $('menu-back'); if (bk) bk.addEventListener('click', () => menu785Close()); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && MENU785_OPEN) menu785Close(); });
+document.querySelectorAll('[data-menutab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const name = btn.getAttribute('data-menutab');
+    menu785Close();
+    try { navGuarded(() => switchTab(name)); } catch {}
+  });
+});
+{ const w = (id, fn) => { const b = $(id); if (b) b.addEventListener('click', e => { if (e) e.stopPropagation(); menu785Close(); try { fn(); } catch {} }); };
+  /* 785 (corrección de batería): el clic de la fila detiene su
+     propagación — el cierre «tocando fuera» de la familia de
+     Actividad (y cualquier cierre documental hermano) cerraba
+     la hoja recién abierta por la misma fila, porque el blanco
+     del clic queda fuera de la hoja; la casa usa el mismo
+     stopPropagation en la línea de la tarjeta que abre la hoja
+     de hobbies. */
+  w('menu-qr', () => qrRegOpen());
+  w('menu-asst', () => asstOpen());
+  w('menu-share', () => { const f = $('share-float'); if (f && f.style.display !== 'none') shareClose(); else { if (SHARE.type === 'workout') SHARE.type = 'day'; shareOpen(); } });
+  w('menu-help', () => faqOpenPanel());
+  w('menu-sw', () => swOpenTool());
+  w('menu-act', () => actOpenFloat());
 }
 /* El botoncito de Inicio salta el día por la puerta y el
    cuerpo de siempre (los de la vista del día); al
@@ -32213,6 +32392,10 @@ function food763OnRender(date) {
   if (FOOD763_VIEW === 'main') foodSuggestPaint();
   if (FOOD763_VIEW === 'detalle') foodDetailPaint(date);
   homeNextMealPaint();
+  /* 785: el saludo de la maqueta y la tarjeta «Entrenamiento»
+     con la banda del reto se repintan con cada render. */
+  try { homeGreetPaint(date); } catch {}
+  try { homeTrainPaint(); } catch {}
 }
 
 /* 01 · La tarjeta «Próxima comida» de Inicio: el plato siguiente
@@ -81803,6 +81986,9 @@ function switchTab(name) {
   try { ucMaybeReport(); } catch {}
   if (name !== 'track' && NAV_PAGE) navClosePagesForce();
   document.querySelectorAll('.main-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  /* 785: la franja se retiró — las filas del menú marcan la
+     sección activa como la marcaban las pastillas. */
+  document.querySelectorAll('[data-menutab]').forEach(b => b.classList.toggle('active', b.getAttribute('data-menutab') === name));
   document.querySelectorAll('.tab-pane').forEach(p => { p.style.display = (p.id === 'tab-' + name) ? '' : 'none'; });
   /* Subnavegación «Personas» persistente (AUTH-2026-11-08-300):
      pinta la fila en las tres vistas del campo y marca el área
@@ -88529,6 +88715,8 @@ function pendActiveCount() {
 function pendSyncDock() {
   const b = $('btn-toggle-pend'); if (!b) return;
   b.classList.toggle('pend-alert', pendActiveCount() > 0);
+  /* 785: el dock plano enseña el conteo en su insignia roja. */
+  const pb = $('pend-badge'); if (pb) { const n = pendActiveCount(); pb.textContent = n > 99 ? '99' : String(n); pb.style.display = n > 0 ? '' : 'none'; }
   try { if (typeof chalCardSync === 'function') chalCardSync(); } catch {}
 }
 /* Corrección «pendientes que no se actualizan al guardar»
@@ -93898,7 +94086,7 @@ function swFabSync(tabName) { const f = $('btn-stopwatch'); if (f) f.style.displ
    NO toca el motor: render() sigue llamando a renderGoalsEngine()
    y el HTML interno se actualiza igual, así que al volver a Inicio
    el anillo trae el consumo al día sin recargar. */
-function goalsCardSync(tabName) { const c = document.querySelector('.goals-card'); if (c) c.style.display = (tabName === 'track') ? '' : 'none'; }
+function goalsCardSync(tabName) { const c = document.querySelector('.goals-card'); if (c) c.style.display = (tabName === 'track') ? '' : 'none'; /* 785: el saludo de la maqueta vive y se oculta con la tarjeta — solo en Inicio. */ const g = $('home-greet'); if (g) g.style.display = (tabName === 'track') ? '' : 'none'; }
 /* ---------- Editor del administrador (Administración, solo dueño) ---------- */
 let FAQ_ED = null;   // borrador editable del editor
 async function renderFaqEditorBox() {

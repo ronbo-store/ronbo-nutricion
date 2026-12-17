@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261216-exacto">
+<link rel="stylesheet" href="styles.css?v=20261216-marco">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -255,101 +255,44 @@
   <!-- L-5 «PUERTA QUE PINTA PRIMERO» (AUTH-2026-11-22-554): el aviso discreto de la entrada provisional — lo pinta y lo apaga app.js (gateShowChip/gateHideChip) con los textos gate.provVerifying / gate.provOffline. -->
   <div id="gate-prov-chip" class="ai-draft-notice" style="display:none"><span class="ai-draft-notice-txt" id="gate-prov-chip-txt"></span></div>
     <!-- AUTH-2026-10-28-068: tarjeta flotante de los enlaces de registro (confirmación de correo / aprobación en un toque); la pinta app.js (bloque signup) --><div id="signup-card" class="signup-card" style="display:none"></div>
-  <div class="topbar">
-    <!-- CABECERA EN FRANJA (AUTH-2026-11-03-194 · punto 108/P15 de
-         la cola): la cabecera pasa a ser UNA SOLA FRANJA CONTINUA
-         (idea dictada por Ronald el 2026-11-03; él eligió la
-         variante 1 a las 01:37 CST — «Elijo la uno» —, pidió sus
-         dos refinamientos en el mismo mensaje y aprobó la maqueta
-         ronda 4 a las 01:59 CST: «Aprobado»; carpeta
-         diseno-cabecera-franja-2026-11-03, generador
-         html/gen_maquetas_r4.py). A la izquierda, pegado a los
-         bordes izquierdo, superior e inferior, el bloque del logo
-         RELLENO COMPLETO con la insignia aprobada
-         (icons/logo-franja.png, la misma ronbofit-perfil-instagram,
-         en su teal propio #07949e) a todo el alto de la franja, con
-         su MARCO cuadrado de línea blanca fina alrededor por
-         dentro de su teal, sin tocar las letras. Desde el bloque,
-         ese color se DIFUMINA en degradado suave hacia la derecha
-         hasta el azul oscuro de siempre en el extremo derecho
-         (fondo por capas en styles.css, bloque CABECERA EN FRANJA).
-         NO hay fila de letras: el nombre vive solo dentro del logo
-         (la fila «RONBO.FIT» de la v4, AUTH-126/127, desaparece de
-         la cabecera). Zona de la persona, a la derecha del bloque:
-         línea superior con la pareja de botones — idioma EN/ES y
-         «Salir» DEL MISMO TAMAÑO EXACTO (la misma caja) y ALINEADOS
-         en la misma línea, a la derecha —; fila del nombre solo con
-         el nombre; la fecha en su propia fila dentro de la columna,
-         COMPLETA y sin tocar ningún botón (la pareja vive en la
-         línea superior, con la zona de la persona de por medio:
-         el invariante de AUTH-127 se cumple por construcción). La
-         foto MÁS GRANDE (64 px · 56 px a ≤480), a la izquierda de
-         la zona de la persona — inmediatamente a la derecha del
-         bloque del logo — y CENTRADA en vertical con su columna
-         nombre+fecha; su aro teal y su punto de presencia se
-         conservan. Mismos ids y mismas funciones: cambiar de
-         idioma, salir, la foto como entrada a «Mi perfil» y el
-         selector de archivo, intactos; solo cambia la
-         presentación. -->
-    <div class="title-card hdr-v5">
-      <div class="hdr-logo" aria-hidden="true"><span class="hdr-logo-badge"><img src="icons/logo-franja.png" alt=""></span></div>
-      <div class="hdr-side">
-        <div class="hdr-toprow">
-          <span class="lang-toggle"><button type="button" data-lang="en" class="active">EN</button><button type="button" data-lang="es">ES</button></span>
-          <button type="button" id="btn-logout" class="btn-out"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span data-i18n="app.logout">log out</span></button>
-        </div>
-        <div class="hdr-person">
-          <span id="avatar-btn" class="avatar-btn" aria-hidden="true"><img id="avatar" class="avatar" data-i18n-alt="app.myPhoto" alt="My photo"><span class="live-dot"></span></span>
-          <span class="hdr-who"><span class="hdr-namerow"><span id="who">—</span><span id="who-discs" class="role-discs" role="img" aria-label=""></span></span><span class="hdr-date"><span id="dateWeekday"></span> · <span id="dateTitle">Loading…</span></span></span>
-        </div>
-      </div>
-      <input type="file" id="avatar-file" accept="image/*" style="display:none">
-      <input type="file" id="mph-file" accept="image/*" style="display:none">
+  <!-- MARCO DE LA MAQUETA (785, AUTH-2026-12-16-781; maqueta
+       aprobada por Ronald el 2026-12-16 23:11 CST: «Sí, ejecútalo
+       así»): la cabecera de la app es la de la maqueta —
+       hamburguesa · RONBO.FIT · la foto de la persona — y es la
+       misma en toda la app. La tarjeta grande de identidad (logo
+       de franja + nombre + medallas + EN/ES + Salir) y la franja
+       de pestañas dejan de encabezar: el nombre, las medallas, la
+       fecha, el idioma y Salir viven en la hoja del menú
+       (#menu-float), y las secciones de la franja son las filas
+       de esa hoja. La navegación principal es el dock inferior
+       de 5. La foto sigue siendo SOLO identidad (AUTH-287): no
+       es puerta; «Mi perfil» se abre desde el menú. -->
+  <header class="app-header">
+    <button type="button" class="hdr-burger" id="btn-menu" aria-label="Menu" data-i18n-aria="home785.menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></button>
+    <span class="hdr-wordmark" aria-hidden="true">RONBO.FIT</span>
+    <button type="button" class="hdr-photo" id="avatar-btn" aria-label="My photo" data-i18n-aria="app.myPhoto"><img id="avatar" alt="" style="display:none"><span class="live-dot" aria-hidden="true"></span><span id="avatar-fallback" aria-hidden="true"></span></button>
+  </header>
+  <input type="file" id="avatar-file" accept="image/*" style="display:none">
+  <input type="file" id="mph-file" accept="image/*" style="display:none">
+  <!-- LA FRANJA DE PESTAÑAS SE RETIRA (785): sus secciones
+       viven como filas de la hoja del menú (#menu-float,
+       data-menutab) y la navegación principal es el dock
+       inferior de 5. switchTab sigue marcando la sección
+       activa, ahora sobre las filas del menú. -->
+  <!-- SALUDO DE LA MAQUETA (785): «¡Hola, {nombre}!», la fecha
+       y la pastilla de racha JUNTO al saludo, fuera de la tarjeta
+       de metas. #goals-streak-line conserva su id y su pintor
+       (renderGoalsEngine pinta la pastilla dentro); la
+       visibilidad del bloque la manda goalsCardSync con la de la
+       tarjeta: solo en Inicio. El nombre y la fecha los pinta
+       homeGreetPaint (app.js, módulo 785). -->
+  <div id="home-greet" style="display:none">
+    <div class="greet-row">
+      <h1 class="greet-name" id="greet-name"></h1>
+      <div id="goals-streak-line"></div>
     </div>
+    <div class="greet-date" id="greet-date"></div>
   </div>
-
-  <!-- Barra superior de navegación (PASTILLAS PROPUESTA A,
-       2026-10-29): las pastillas principales pasan a UNA barra de
-       segmentos en la cabecera — icono arriba y nombre completo
-       debajo, el activo como tarjeta blanca — que se desliza de
-       lado cuando las secciones no caben. El envoltorio solo
-       pinta el desvanecido del borde derecho que anuncia el
-       desplazamiento; el pintado por rol y los botones son los
-       de siempre (switchTab y app.js intactos).
-       MOVIDA a la cabecera (BARRA-SUSTITUYE-METAS, 2026-10-30,
-       orden de Ronald): la barra es lo primero bajo la tarjeta de
-       cabecera, en el puesto del bloque «Tus metas diarias»
-       retirado; su aspecto y su comportamiento no cambian. -->
-  <div class="main-tabs-wrap">
-  <nav class="main-tabs" id="main-tabs" style="display:none">
-    <button type="button" class="main-tab active" data-tab="track" data-i18n="tabs.track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="M9 10h6M9 14h4"/></svg> Home</button>
-    <button type="button" class="main-tab" data-tab="profile" data-i18n="tabs.profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.4 3.6-5 7-5s6.2 1.6 7 5"/></svg> My profile</button>
-    <button type="button" class="main-tab" data-tab="people" data-i18n="tabs.people"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s5 1.5 5.5 4.5"/><path d="M15.8 5.3a3.2 3.2 0 0 1 0 5.8"/><path d="M17.4 14.9c1.7.6 2.7 1.9 3.1 4.1"/></svg> People</button>
-    <button type="button" class="main-tab" data-tab="library" data-i18n="tabs.library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.6A1.6 1.6 0 0 1 6.6 3H19v15H6.6A1.6 1.6 0 0 0 5 19.4z"/><path d="M5 16.4A1.6 1.6 0 0 1 6.6 14.8H19V18"/><path d="M9 7h6"/></svg> Library</button>
-    <button type="button" class="main-tab" data-tab="admin" data-i18n="tabs.admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3"/><path d="M12 18.2v3"/><path d="M2.8 12h3"/><path d="M18.2 12h3"/><path d="M5.2 5.2l2.1 2.1"/><path d="M16.7 16.7l2.1 2.1"/><path d="M18.8 5.2l-2.1 2.1"/><path d="M7.3 16.7l-2.1 2.1"/></svg> Administration</button>
-    <button type="button" class="main-tab" data-tab="challenges" data-i18n="tabs.challenges"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v4.5a5 5 0 0 1-10 0z"/><path d="M7 5.5H4.2A2.8 2.8 0 0 0 7 9.7"/><path d="M17 5.5h2.8A2.8 2.8 0 0 1 17 9.7"/><path d="M12 13.5V17"/><path d="M9.8 20l.7-3h3l.7 3"/></svg> Challenges</button>
-    <button type="button" class="main-tab" data-tab="comms" data-i18n="tabs.comms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/></svg> Communications</button>
-  </nav>
-  </div>
-
-  <!-- Tarjeta del motor de metas («Metas de hoy» + «Tus metas,
-       con fundamento»): intacta. El bloque de texto «Tus metas
-       diarias» (h2 + #goals-row) que la precedía en la cabecera
-       se retiró para todos los roles (BARRA-SUSTITUYE-METAS,
-       2026-10-30, orden de Ronald): las cifras del día viven en
-       el anillo maestro y en su ventana de detalle.
-       SOLO EN INICIO (METAS-SOLO-INICIO, 2026-10-30, orden de
-       Ronald): la tarjeta vive en el flujo común, fuera de los
-       paneles, y se pinta ÚNICAMENTE en la pantalla principal
-       («Mi registro», el Inicio del dock) — goalsCardSync en
-       app.js, gancho en switchTab, espejo de los flotantes de
-       Inicio (helpFabSync/swFabSync), la muestra solo con esa
-       pestaña activa y la oculta en todas las demás. -->
-  <!-- 784 (lámina 01): la pastilla de racha vive en esta línea
-       SOBRE la tarjeta, junto a la zona del saludo — FUERA de
-       la tarjeta, como en la lámina. La pinta renderGoalsEngine
-       (fusedStreakChip) en cada repintado de la tarjeta. -->
-  <div id="goals-streak-line"></div>
   <div class="goals-card">
     <div id="goals-engine"></div>
   </div>
@@ -501,6 +444,14 @@
        renderGoalsEngine y lo rellena planTodayZoneFill, como
        siempre — solo cambia dónde vive su nodo. -->
   <div id="home-plan-slot"></div>
+  <!-- TARJETA «ENTRENAMIENTO» Y BANDA DEL RETO (785): las pinta
+       homeTrainPaint (app.js) con los datos vivos de la persona:
+       su plan o reto activo y la sesión que le corresponde hoy;
+       el botón «▶ Comenzar» es el gesto real de siempre
+       (homeStartPress), no una copia. Sin plan ni reto activo,
+       el estado honesto de la maqueta sin plan. -->
+  <div id="home-train-slot"></div>
+  <div id="home-chal-slot"></div>
   <!-- ANILLOS Y DIARIO EN LA VENTANA DE COMIDA (AUTH-2026-10-31-115):
        #rings, #rings-note y el panel del diario (#detailBody) se
        MUDARON a la ventana flotante de Comida (#food-float), como
@@ -534,7 +485,6 @@
        entero vive en su almacén (#week-store) y VIAJA a la hoja
        de Inicio (#home-sheet) al tocar la línea, volviendo a su
        ancla al cerrar — el patrón de AUTH-563/565/566. -->
-  <div id="week-slot"></div>
   <div id="week-store" style="display:none">
   <div class="panel week-panel" id="week-panel-box">
     <h2 data-i18n="track.weekTitle">📈 Weekly goal compliance</h2>
@@ -562,7 +512,6 @@
        solo la línea «🗓️ Mes · racha del mes ›» (#const-slot, la
        pinta homeConstLineSync); el panel vive en su almacén y
        viaja a la hoja de Inicio. -->
-  <div id="const-slot"></div>
   <div id="const-store" style="display:none">
   <div class="panel const-panel" id="const-panel-box">
     <h2 data-i18n="const.title">🗓️ Your month of constancy</h2>
@@ -581,7 +530,6 @@
        única línea plegada «📋 Check-in · estado ›» SIN panel
        separado — la pinta chkCardSyncPaint en #chk-slot y su
        toque abre la vista del check-in, como hacía su botón. -->
-  <div id="chk-slot"></div>
   <div id="chat-slot"></div>
 
   </div>
@@ -630,6 +578,16 @@
   </div>
   <div id="mp-comments"></div>
 </div>
+  <!-- LÍNEAS QUE VIVÍAN EN INICIO (785): el «Cumplimiento
+       semanal», «Tu mes de constancia» y el «Check-in» salen de
+       la primera pantalla de Inicio a esta página, donde viven
+       sus datos. Sus pintores (homeLinePaint, homeConstLineSync,
+       chkCardSyncPaint) y su hoja (#home-sheet) son los de
+       siempre y pintan por id; sus almacenes (#week-store y
+       #const-store) no se mueven. -->
+  <div id="week-slot"></div>
+  <div id="const-slot"></div>
+  <div id="chk-slot"></div>
     <!-- AUTH-2026-11-09-339 («Progreso en cuatro cuadros»):
          los grupos Medidas y Fotos viven ahora dentro de la vista
          de 🧍 Composición corporal de la hoja #mp-hist (contenedor
@@ -1448,6 +1406,54 @@
        ancla al cerrar (el patrón de AUTH-563/565/566). La pintan
        y la mueven homeSheetOpen / homeSheetClose (app.js); el
        título lo pone la línea que la abre. -->
+  <!-- HOJA DEL MENÚ (785, marco de la maqueta aprobada por
+       Ronald el 2026-12-16 23:11 CST): la abre la hamburguesa de
+       la cabecera. Pantalla completa con «‹ Volver» y ✕, patrón
+       de la casa (.pend-float). Arriba, la persona: su nombre,
+       sus medallas y la fecha — los nodos de siempre (#who,
+       #who-discs, #dateWeekday, #dateTitle), que app.js sigue
+       pintando por id. Después, las SECCIONES que vivían en la
+       franja de pestañas (filas data-menutab: las gobiernan
+       switchTab y applyRoleTabs con las reglas de siempre) y
+       las HERRAMIENTAS que vivían en la columna flotante de la
+       derecha (QR de registro, Coach, Compartir, Ayuda,
+       Cronómetro y Actividad con el total de su llama). Al pie,
+       el idioma EN/ES y Salir: los mismos nodos únicos que
+       vivían en la cabecera, sin duplicar. -->
+  <div class="pend-float menu-sheet" id="menu-float" style="display:none" role="dialog" aria-label="Menu" data-i18n-aria="home785.menu">
+    <div class="pend-head">
+      <h2><span data-i18n="home785.menu">Menu</span></h2>
+      <button type="button" class="pend-close" id="menu-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <button type="button" class="back-row menu-back" id="menu-back">‹ <span data-i18n="nav.back">Back</span></button>
+    <div class="menu-person">
+      <div class="menu-who"><span id="who">—</span><span id="who-discs" class="role-discs" role="img" aria-label=""></span></div>
+      <div class="menu-date"><span id="dateWeekday"></span> · <span id="dateTitle">Loading…</span></div>
+    </div>
+    <div class="menu-sec" data-i18n="home785.sections">Sections</div>
+    <div class="menu-rows">
+      <button type="button" class="menu-row" data-menutab="profile" data-i18n="tabs.profile">My profile</button>
+      <button type="button" class="menu-row" data-menutab="people" data-i18n="tabs.people">People</button>
+      <button type="button" class="menu-row" data-menutab="library" data-i18n="tabs.library">Library</button>
+      <button type="button" class="menu-row" data-menutab="admin" data-i18n="tabs.admin">Administration</button>
+      <button type="button" class="menu-row" data-menutab="challenges" data-i18n="tabs.challenges">Challenges</button>
+      <button type="button" class="menu-row" data-menutab="comms" data-i18n="tabs.comms">Communications</button>
+    </div>
+    <div class="menu-sec" data-i18n="home785.tools">Tools</div>
+    <div class="menu-rows">
+      <button type="button" class="menu-row" id="menu-qr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><path d="M13.5 13.5h3.2v3.2h-3.2z"/><path d="M20.5 13.5v.01M13.5 20.5v.01M17.3 17.3h3.2v3.2h-3.2z"/></svg><span data-i18n="qrreg.alt">Registration QR code</span></button>
+      <button type="button" class="menu-row" id="menu-asst"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.4 0-2.8-.3-4-.9L3 20l1-5.3a8.5 8.5 0 1 1 17-3.2z"/></svg><span data-i18n="asst.title">RONBO VIRTUAL COACH</span></button>
+      <button type="button" class="menu-row" id="menu-share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.4 10.8l6.8-4M8.4 13.2l6.8 4"/></svg><span data-i18n="share.title">Share your achievements</span></button>
+      <button type="button" class="menu-row" id="menu-help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.8"/><path d="M9.7 9.5A2.5 2.5 0 1 1 12 12.3v.9"/><path d="M12 16.9v.01"/></svg><span data-i18n="faq.open">Help</span></button>
+      <button type="button" class="menu-row" id="menu-sw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.6"/><path d="M12 9.6v3.9l2.7 2.7"/><path d="M9.2 2.8h5.6"/><path d="M12 2.8v3"/></svg><span data-i18n="sw.open">Stopwatch</span></button>
+      <button type="button" class="menu-row" id="menu-act"><span class="menu-flame" aria-hidden="true">🔥</span><span data-i18n="main.activity">Activity</span><span class="menu-row-val" id="menu-act-val"></span></button>
+    </div>
+    <div class="menu-foot">
+      <span class="lang-toggle"><button type="button" data-lang="en">EN</button><button type="button" data-lang="es" class="active">ES</button></span>
+      <button type="button" id="btn-logout" class="menu-out"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span data-i18n="app.logout">log out</span></button>
+    </div>
+  </div>
+
   <div class="pend-float home-sheet" id="home-sheet" style="display:none" role="dialog">
     <div class="pend-head">
       <h2><span id="home-sheet-title"></span></h2>
@@ -3550,11 +3556,27 @@ cuando no hay declaración legible (decisión 5). -->
        por id, como siempre. -->
   <div class="actions-dock" id="actions-dock" style="display:none">
     <div class="rounds-row">
-      <button type="button" class="round-action" id="btn-nav-home" aria-label="Home" data-i18n-aria="nav.home"><span class="round-circle" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 25 L24 9 L41 25"/><path d="M13.5 21.5 V39 H34.5 V21.5"/><path d="M20.5 39 V29.5 H27.5 V39"/></svg></span><span class="round-label" data-i18n="nav.home">Home</span></button>
-      <button type="button" class="round-action" id="btn-toggle-progress" aria-expanded="false" aria-label="My progress" data-i18n-aria="progress.title"><span class="round-circle" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 48 48" fill="#fff" aria-hidden="true" focusable="false"><rect x="9" y="32" width="6" height="7" rx="1.5"/><rect x="17.5" y="27" width="6" height="12" rx="1.5"/><rect x="26" y="22" width="6" height="17" rx="1.5"/><rect x="28.5" y="15" width="13" height="4.6" rx="2.3" transform="rotate(-45 35 17.3)"/><polygon points="31.5,6.8 44,6.8 44,19.3"/></svg></span><span class="round-label"><span data-i18n="main.progress">Progress</span> <span class="round-chev" id="chev-progress" aria-hidden="true">▾</span></span></button>
-      <label class="round-action" id="btn-round-food" aria-label="Analyze the food" data-i18n-aria="ai.analyze"><span class="round-circle" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 48 48" fill="#fff" aria-hidden="true" focusable="false"><circle cx="24" cy="18.8" r="2.8"/><path d="M9 36 A15 15 0 0 1 39 36 Z"/><rect x="5.5" y="37.6" width="37" height="3.6" rx="1.8"/></svg></span><span class="round-label" data-i18n="main.food">Food</span><span class="dock-badge" id="food-ai-badge" style="display:none" aria-hidden="true">1</span><input type="file" id="ai-file" accept="image/*" multiple style="display:none"></label>
-      <button type="button" class="round-action" id="btn-toggle-train" aria-expanded="false" aria-label="My training plan" data-i18n-aria="train.title"><span class="round-circle" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 48 48" fill="#fff" aria-hidden="true" focusable="false"><rect x="6" y="22.2" width="36" height="3.6" rx="1.8"/><rect x="9.5" y="17.5" width="4.6" height="13" rx="2"/><rect x="16.4" y="13.5" width="5" height="21" rx="2.2"/><rect x="26.6" y="13.5" width="5" height="21" rx="2.2"/><rect x="33.9" y="17.5" width="4.6" height="13" rx="2"/></svg></span><span class="round-label"><span data-i18n="main.training">Training</span> <span class="round-chev" id="chev-train" aria-hidden="true">▾</span></span></button>
-      <button type="button" class="round-action" id="btn-toggle-pend" aria-expanded="false" aria-label="Pendings" data-i18n-aria="main.pendings"><span class="round-circle" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 48 48" fill="#fff" aria-hidden="true" focusable="false"><circle cx="24" cy="7.5" r="2.7"/><path d="M24 11.5c-6.4 0-10.8 4.7-10.8 11.2 0 4.9-1 7.2-2.6 9.4-.5.7-.1 1.7.8 1.7h25.2c.9 0 1.3-1 .8-1.7-1.6-2.2-2.6-4.5-2.6-9.4 0-6.5-4.4-11.2-10.8-11.2z"/><rect x="8.5" y="35.6" width="31" height="3.6" rx="1.8"/><circle cx="24" cy="42.6" r="3"/></svg></span><span class="round-label" data-i18n="main.pendings">Pendings</span></button>
+      <button type="button" class="round-action" id="btn-nav-home" aria-label="Home" data-i18n-aria="nav.home">
+        <span class="round-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.2V20h11v-9.8"/><path d="M10.2 20v-4.8h3.6V20"/></svg></span>
+        <span class="round-label" data-i18n="nav.home">Home</span>
+      </button>
+      <button type="button" class="round-action" id="btn-toggle-progress" aria-expanded="false" aria-label="Progress" data-i18n-aria="main.progress">
+        <span class="round-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v15.5h16"/><path d="M8.5 16v-4"/><path d="M12.5 16V8.5"/><path d="M16.5 16v-6"/></svg><svg class="chev" id="chev-progress" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M6 14l6-6 6 6"/></svg></span>
+        <span class="round-label" data-i18n="main.progress">Progress</span>
+      </button>
+      <label class="round-action" id="btn-round-food" aria-label="Food" data-i18n-aria="main.food">
+        <span class="round-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 3v6.4"/><path d="M3.9 3v3.6a2.3 2.3 0 0 0 4.6 0V3"/><path d="M6.2 11.6V21"/><path d="M17.6 3c-1.7 1.9-2.6 4.3-2.6 7 0 1.9.9 2.9 2.6 2.9V21"/><path d="M17.6 3v18"/></svg><span class="food-ai-badge" id="food-ai-badge" style="display:none">IA</span></span>
+        <span class="round-label" data-i18n="main.food">Food</span>
+        <input type="file" id="ai-file" accept="image/*" style="display:none">
+      </label>
+      <button type="button" class="round-action" id="btn-toggle-train" aria-expanded="false" aria-label="Training" data-i18n-aria="main.training">
+        <span class="round-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.8 7.5v9"/><path d="M4 9.8v4.4"/><path d="M17.2 7.5v9"/><path d="M20 9.8v4.4"/><path d="M6.8 12h10.4"/></svg><svg class="chev" id="chev-train" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M6 14l6-6 6 6"/></svg></span>
+        <span class="round-label" data-i18n="main.training">Training</span>
+      </button>
+      <button type="button" class="round-action" id="btn-toggle-pend" aria-expanded="false" aria-label="Pendings" data-i18n-aria="main.pendings">
+        <span class="round-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 15.8v-5.3a5.8 5.8 0 0 1 11.6 0v5.3l1.1 2.4a.7.7 0 0 1-.64 1H5.74a.7.7 0 0 1-.64-1z"/><path d="M10.2 20.6a2 2 0 0 0 3.6 0"/></svg><span class="dock-badge" id="pend-badge" style="display:none"></span></span>
+        <span class="round-label" data-i18n="main.pendings">Pendings</span>
+      </button>
     </div>
   </div>
 
@@ -4417,7 +4439,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261216-exacto"></script>
+<script type="module" src="app.js?v=20261216-marco"></script>
 
 </body>
 </html>
