@@ -36295,7 +36295,7 @@ function navGoHome() {
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
 
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #signup-card';
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #signup-card';
 
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
@@ -36328,7 +36328,7 @@ function coverFind() {
 }
 function coverIsSoft(cover) { // página o lámina: el dock sigue vivo
 
-  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.getAttribute('role') === 'dialog');
+  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.id === 'mp-quick' || cover.id === 'mp-hist' || cover.id === 'mp-report' || cover.getAttribute('role') === 'dialog');
 
 }
 function coverSetInert(root, on) {
@@ -36558,18 +36558,18 @@ let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'acts', 'appr', 'nutri']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -36618,6 +36618,11 @@ function navRender() {
 
   /* 798: la página del nutricionista gana su marca, simétrica a las demás. */
   document.body.classList.toggle('nutri-page', NAV_PAGE === 'nutri');
+
+  /* 799: las páginas de las hojas de Progreso ganan su marca, simétricas. */
+  document.body.classList.toggle('mpquick-page', NAV_PAGE === 'mpquick');
+  document.body.classList.toggle('mphist-page', NAV_PAGE === 'mphist');
+  document.body.classList.toggle('mpreport-page', NAV_PAGE === 'mpreport');
 
   const hb = $('btn-nav-home'); if (hb) hb.classList.toggle('nav-on', !NAV_PAGE && NAV_TAB === 'track');
   try { coverSync(); } catch {} // A-N2: la contención de foco sigue a la página en el acto
@@ -105986,15 +105991,56 @@ function mpRenderHome() {
 }
 
 /* ---------- Hojas (sábanas) ---------- */
-function mpSheetOpen(id) { const el = $(id); if (el) el.style.display = ''; try { coverSync(); } catch {} }
-function mpSheetClose(id) { if (id === 'mp-tests') { try { fitRunStop(); } catch {} } try { p4FootClear(id); } catch {} const el = $(id); if (el) el.style.display = 'none'; try { coverSync(); } catch {} }
+/* 799: las tres hojas de Progreso con vida propia (Registro rápido,
+   Historial y Mi reporte de composición) son PÁGINAS del navegador
+   de páginas — 'mpquick', 'mphist' y 'mpreport' — y este embudo las
+   gobierna: al abrirse una desde cerrado se captura la página de
+   origen (la de Progreso, que queda intacta debajo, u otra abierta)
+   y al cerrarse se vuelve a ella, como hacen Comida (793), el
+   planificador (794), Actividad (796), Aprobaciones (797) y el
+   nutricionista (798). Los pasos DENTRO de la familia (hist→quick,
+   hist→report) cierran una página y abren la otra: el cierre vuelve
+   al origen y la apertura lo recaptura, así que el origen se
+   conserva entero. Las hojas hermanas que NO son de esta familia
+   (#mp-tests y #mp-air) siguen por la vía flotante de siempre. */
+const MP_PAGE_OF = { 'mp-quick': 'mpquick', 'mp-hist': 'mphist', 'mp-report': 'mpreport' };
+const MP_BACK_OF = { 'mp-quick': 'btn-mp-quick-back', 'mp-hist': 'btn-mp-hist-back', 'mp-report': 'btn-mp-report-back' };
+let MP_PAGE_ORIGIN = null;
+function mpSheetOpen(id) {
+  const page = MP_PAGE_OF[id];
+  if (!page) { const el = $(id); if (el) el.style.display = ''; try { coverSync(); } catch {} return; }
+  if (NAV_PAGE !== page) {
+    if (!MP_PAGE_OF[Object.keys(MP_PAGE_OF).find(k => MP_PAGE_OF[k] === NAV_PAGE) || '']) MP_PAGE_ORIGIN = NAV_PAGE || null;
+    navSaveScroll();
+    NAV_PAGE = page;
+    navRender();
+    navRestoreScroll(page);
+  }
+  const bb = $(MP_BACK_OF[id]); if (bb) bb.textContent = '‹ ' + t('pendact.back');
+  try { coverSync(); } catch {}
+}
+function mpSheetClose(id) {
+  if (id === 'mp-tests') { try { fitRunStop(); } catch {} }
+  try { p4FootClear(id); } catch {}
+  const page = MP_PAGE_OF[id];
+  if (page && NAV_PAGE === page) {
+    navSaveScroll();
+    NAV_PAGE = MP_PAGE_ORIGIN || null;
+    MP_PAGE_ORIGIN = null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+    return;
+  }
+  const el = $(id); if (el) el.style.display = 'none'; try { coverSync(); } catch {}
+}
+{ for (const id of Object.keys(MP_PAGE_OF)) { const b = document.getElementById(MP_BACK_OF[id]); if (b) b.onclick = () => mpSheetClose(id); } }
 /* Registro en el gestor central de cubiertas (pase a producción):
    las hojas del módulo se cierran por la vía forzada del gesto del
    dock (navClosePagesForce, AUTH-312) y con Escape, como las demás
    familias; el candado de scroll (AUTH-285) y el ancla bajo la
    cabecera (AUTH-326) los heredan de COVER_SEL (role="dialog") y
    de la familia .act-float. Ocultar nunca destruye (D3). */
-function mpCloseAll() { mpSheetClose('mp-quick'); mpSheetClose('mp-hist'); mpSheetClose('mp-report'); mpSheetClose('mp-air'); mpSheetClose('mp-tests'); try { fitRunStop(); } catch {} }
+function mpCloseAll() { mpSheetClose('mp-quick'); mpSheetClose('mp-hist'); mpSheetClose('mp-report'); MP_PAGE_ORIGIN = null; mpSheetClose('mp-air'); mpSheetClose('mp-tests'); try { fitRunStop(); } catch {} }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') mpCloseAll(); });
 
 /* ---------- Registro rápido ---------- */

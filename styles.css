@@ -3074,7 +3074,7 @@ div.cgrid-cell { cursor: default; }
    El dock, sus discos y su comportamiento no se tocan. */
 .nav-veil { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 37; }
 
-#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
+#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
 
 body.nav-lock { overflow: hidden; }
 /* EL SCROLL SE QUEDA EN LA VENTANA (orden de Ronald, 2026-11-06):
@@ -10523,6 +10523,16 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
 #nutri-float.nav-page-on { z-index: 49; background: #fff; }
 #nutri-float .nav-page-head { margin-bottom: 8px; }
 #nutri-float .nav-page-title { margin-bottom: 0; }
+/* 799: las páginas de las hojas de Progreso (#mp-quick, #mp-hist y
+   #mp-report) conservan la capa que sus hojas flotantes tenían
+   (.act-float, z-index 49) y el fondo blanco de su tarjeta; sus
+   cabeceras de página llevan el mismo aire que las de Comida, el
+   planificador, Actividad, Aprobaciones y el nutricionista. El pie
+   fijo del Registro rápido (.p4-foot, AUTH-582) sigue pegado al
+   fondo de su página, como lo estaba al de su hoja. */
+#mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on { z-index: 49; background: #fff; }
+#mp-quick .nav-page-head, #mp-hist .nav-page-head, #mp-report .nav-page-head { margin-bottom: 8px; }
+#mp-quick .nav-page-title, #mp-hist .nav-page-title, #mp-report .nav-page-title { margin-bottom: 0; }
 
 #close-content .nav-page-head, #survey-content .nav-page-head { margin-bottom: 8px; }
 #close-content .nav-page-title, #survey-content .nav-page-title { margin-bottom: 0; }
