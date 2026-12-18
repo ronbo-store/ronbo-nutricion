@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261217-regcomida">
+<link rel="stylesheet" href="styles.css?v=20261217-retopag">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1538,6 +1538,15 @@
        estado) — las mismas acciones de siempre, ya sin botones
        sueltos en la tarjeta. La pinta chalItemActionsOpen (app.js);
        abrirla no escribe nada. -->
+  <!-- 801 · DECLARADA SIN CONVERTIR: #chalact-float es el menú
+       auxiliar inseparable de la tarjeta de reto que lo abre — no
+       tiene vida ni destino propios fuera de ella: sus opciones SON
+       las acciones de esa tarjeta y al tocarlas la hoja se cierra y
+       la acción ocurre en la superficie de debajo (la pestaña de
+       Retos o la ficha del reto). Sigue siendo hoja sobre su
+       superficie madre, como plandish/planpick/planfix sobre la
+       página del planificador en la 794 y #stu-sheet sobre la
+       página de la ficha en la 800. -->
   <div id="chalact-backdrop" style="display:none"></div>
   <div class="act-float act-sheet" id="chalact-float" style="display:none" role="dialog" aria-modal="true" aria-label="Challenge actions">
     <div class="act-sheet-head"><h2 class="act-sheet-title" id="chalact-title"></h2><button type="button" class="act-sheet-x" id="chalact-close" aria-label="Close" data-i18n-aria="client.close">✕</button></div>
@@ -1554,13 +1563,10 @@
        por id, sin saber que el bloque cambió de casa. Cerrar la hoja
        no toca el panel: su estado queda como estaba. -->
   <div id="plauto-backdrop" style="display:none"></div>
-  <div class="act-float act-sheet pl594-auto-sheet" id="plauto-float" style="display:none" role="dialog" aria-modal="true" aria-label="Automatic training program" data-i18n-aria="train.auto.title">
-    <div class="act-sheet-head"><button type="button" class="pl594-back" id="plauto-back">‹ <span data-i18n="nav.back">Back</span></button><h2 class="act-sheet-title" data-i18n="train.auto.title">✨ Automatic training program</h2><button type="button" class="act-sheet-x" id="plauto-close" aria-label="Close" data-i18n-aria="client.close">✕</button></div>
-    <div id="pl-auto" class="pl-auto">
-      <div id="pl-auto-note" class="pl-lib-note"></div>
-      <div id="pl-auto-body"></div>
-    </div>
-  </div>
+  <!-- 801 · El PROGRAMA AUTOMÁTICO ya no vive aquí: su pantalla es
+       la página 'plauto' del navegador de páginas y su bloque vive
+       tras #plan-modal en el DOM (ver allí). -->
+  
 
   <!-- ASIGNACIONES (pedido de Ronald, chat RONBO.NUTRI, 2026-11-03
        21:12 CST): hoja flotante para asignar · cambiar · quitar el
@@ -4441,6 +4447,34 @@ cuando no hay declaración legible (decisión 5). -->
     </form>
   </div>
 </div>
+<!-- 801 · EL PROGRAMA AUTOMÁTICO ES UNA PÁGINA DEL NAVEGADOR DE
+     PÁGINAS (orden de Ronald, 2026-12-17 18:24 CST: convertir a
+     páginas completas las pantallas flotantes hermanas; familia 7
+     de 7, la última): la pantalla propia del «Programa automático»
+     del editor de planes (AUTH-594) deja la capa flotante
+     (.act-float/.act-sheet, 366 px centrada con el editor asomando)
+     y vive como la página 'plauto' del navegador, con su «‹ Volver»
+     de siempre (#plauto-back), su título de siempre y su ✕ de
+     siempre (#plauto-close) en la cabecera de la casa. Conserva su
+     id y TODO su contenido: aquí sigue viviendo el bloque #pl-auto
+     con sus ids de siempre (#pl-auto-note y #pl-auto-body) —
+     autoRenderPanel y autoGenerate pintan y leen por id, sin saber
+     que el bloque cambió de casa; cerrar la página no toca el
+     panel: su estado queda como estaba. La gobiernan
+     pl594AutoOpen / pl594AutoClose por su embudo, que captura la
+     página de origen y vuelve a ella; el modal del plan sigue
+     abierto debajo y la página conserva su capa de siempre SOBRE
+     él (z-index 60). Vive DESPUÉS de #plan-modal en el DOM, como
+     #pl-auto-page: al abrirse sobre el editor, ella es la tapa del
+     sistema de tapas y el editor queda inerte debajo, como manda
+     la casa. Su velo #plauto-backdrop queda en el DOM, apagado. -->
+<div id="plauto-float" style="display:none" aria-label="Automatic training program" data-i18n-aria="train.auto.title">
+  <div class="act-sheet-head nav-page-head"><button type="button" class="pl594-back nav-page-back" id="plauto-back">‹ <span data-i18n="nav.back">Back</span></button><h2 class="act-sheet-title nav-page-title" data-i18n="train.auto.title">✨ Automatic training program</h2><button type="button" class="act-sheet-x nav-page-x" id="plauto-close" aria-label="Close" data-i18n-aria="client.close">✕</button></div>
+  <div id="pl-auto" class="pl-auto">
+    <div id="pl-auto-note" class="pl-lib-note"></div>
+    <div id="pl-auto-body"></div>
+  </div>
+</div>
 
 <!-- ============ GUARDAR EL DÍA COMO PLANTILLA (editor de ejercicios, 2026-11-25) ============ -->
 <div id="edex-tpl-sheet" class="edex-sheet" style="display:none" role="dialog" aria-modal="true">
@@ -4668,7 +4702,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261217-regcomida"></script>
+<script type="module" src="app.js?v=20261217-retopag"></script>
 
 </body>
 </html>

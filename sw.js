@@ -55,7 +55,7 @@
  * app.js). La caché de imágenes NO se borra entre versiones: guarda
  * contenido ya visto, con su tope.
  */
-const SW_VERSION = '20261217-regcomida';
+const SW_VERSION = '20261217-retopag';
 
 const CACHE_NAME = 'ronbofit-shell-' + SW_VERSION;
 const IMG_CACHE_NAME = 'ronbofit-img-v1';
@@ -63,12 +63,12 @@ const IMG_CACHE_MAX = 300;
 const SHELL_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261217-regcomida',
-  './app.js?v=20261217-regcomida',
-  './i18n-en.js?v=20261217-regcomida',
-  './i18n-es.js?v=20261217-regcomida',
-  './view-comms.js?v=20261217-regcomida',
-  './view-library.js?v=20261217-regcomida',
+  './styles.css?v=20261217-retopag',
+  './app.js?v=20261217-retopag',
+  './i18n-en.js?v=20261217-retopag',
+  './i18n-es.js?v=20261217-retopag',
+  './view-comms.js?v=20261217-retopag',
+  './view-library.js?v=20261217-retopag',
 
   './manifest.json',
   './icons/icon-192.png',
