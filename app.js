@@ -33090,6 +33090,41 @@ function scanPairFor(d) {
   return { qtyText, vals: { kcal: nn(v.kcal), prot: nn(v.prot), carb: nn(v.carb), sugar: nn(v.sugar), fat: nn(v.fat), fiber: nn(v.fiber) } };
 }
 /* SCAN-PURE-END */
+/* 804 · LA CONSULTA DEL CÓDIGO CON EL TRATAMIENTO DE LA 795:
+   tras la detección, «Buscando el producto…» deja de ser solo la
+   línea #scan-status: #scan-wait gana la tarjeta de avance de la
+   casa (Ronbo + los pasos reales de la consulta: Código leído ✓ ·
+   Buscando el producto, activo con pulso suave, con las fuentes
+   reales nombradas en su línea: USDA primero, Open Food Facts
+   si no lo conoce). La cámara apuntando NO se tapa — el
+   tratamiento empieza cuando scanStop ya detuvo la cámara —; el
+   vídeo y la línea de estado se ocultan durante la consulta y se
+   restauran en cada salida, y la tarjeta se retira siempre en el
+   finally de scanHandleCode. Pintado DIFERIDO (WAIT_DELAY_MS). */
+let scanWaitTimer = 0, scanWaitOn = false;
+function scanWaitHTML() {
+  return `<div class="ai-steps-card ai-wait-card"><div class="ai-steps-head"><img class="ai-face" src="${AI_FACE_THINKING}" alt="" onerror="this.remove()"><div><p class="ai-steps-title">${t('scan.looking')}</p><p class="ai-steps-sub">${t('scan.waitSub')}</p></div></div><div class="ai-stepper">${fvWaitStep(t('scan.stepRead'), 'done', '✓')}<span class="ai-step-line on"></span>${fvWaitStep(t('scan.stepLooking'), 'active', '🔎')}</div></div></div>`;
+}
+function scanWaitBegin() {
+  scanWaitEnd();
+  scanWaitTimer = setTimeout(() => {
+    scanWaitTimer = 0;
+    const w = $('scan-wait'); if (!w) return;
+    w.innerHTML = scanWaitHTML();
+    scanWaitOn = true;
+    const v = $('scan-video'); if (v) v.style.display = 'none';
+    const s = $('scan-status'); if (s) s.style.display = 'none';
+  }, WAIT_DELAY_MS);
+}
+function scanWaitEnd() {
+  if (scanWaitTimer) { clearTimeout(scanWaitTimer); scanWaitTimer = 0; }
+  if (!scanWaitOn) return;
+  scanWaitOn = false;
+  const w = $('scan-wait');
+  if (w && w.querySelector && w.querySelector('.ai-wait-card')) w.innerHTML = '';
+  const v = $('scan-video'); if (v) v.style.display = '';
+  const s = $('scan-status'); if (s) s.style.display = '';
+}
 async function scanHandleCode(raw) {
   if (scanBusy) return;
   const code = String(raw == null ? '' : raw).replace(/\D/g, '');
@@ -33097,6 +33132,7 @@ async function scanHandleCode(raw) {
   scanBusy = true;
   scanStop();
   scanSetStatus(t('scan.looking'));
+  try { scanWaitBegin(); } catch {}
   try {
     const ep = aiEndpoint();
     if (!ep || !auth.currentUser) throw new Error('no-endpoint');
@@ -33120,7 +33156,7 @@ async function scanHandleCode(raw) {
     }
     scanPrefill(d);
   } catch { toast(t('scan.failed'), true); }
-  finally { scanBusy = false; }
+  finally { try { scanWaitEnd(); } catch {} scanBusy = false; }
 }
 function scanPrefill(d) {
   const pair = scanPairFor(d);
@@ -34634,6 +34670,46 @@ function voicePaint(state, msg) {
     if (s) s.textContent = state === 'rec' ? t('aiVoice.listening') : state === 'busy' ? t('aiVoice.processing') : (msg || t('aiVoice.tap'));
   }
 }
+/* 804 · LA ESPERA DE LA NOTA DE VOZ CON EL TRATAMIENTO DE LA 795:
+   al detenerse la grabación dictada desde la hoja #food-voice, la
+   espera «Analizando tu nota de voz…» deja de ser una línea suelta
+   en #fv-voice-status: la hoja gana la tarjeta de avance de la
+   casa (Ronbo expectante + los pasos reales de la etapa: Nota
+   recibida ✓ · Escuchando tu nota, activo con pulso suave ·
+   Identificando, el que sigue en la página foodai de la 795).
+   Pintado DIFERIDO con la constante de la casa (WAIT_DELAY_MS:
+   la espera corta ni se anuncia) y retirado en cada salida real
+   del lector (entrega → la página recibe el flujo; error → la
+   hoja queda como estaba). Vía declarada: se viste la hoja y no
+   se entra antes a la página, porque aiStartAudio necesita el
+   data URL ya leído para abrirla y llamar a /identify-audio.
+   La instancia del formulario manual (m-voice-*) no cambia. */
+let fvWaitTimer = 0, fvWaitOn = false;
+function fvWaitStep(label, state, ico) {
+  return `<div class="ai-step ${state}"><span class="ai-step-disc">${state === 'done' ? '✓' : ico}</span><span class="ai-step-lbl">${label}</span></div>`;
+}
+function fvWaitHTML() {
+  return `<div class="ai-steps-card ai-wait-card"><div class="ai-steps-head"><img class="ai-face" src="${AI_FACE_THINKING}" alt="" onerror="this.remove()"><div><p class="ai-steps-title">${t('aiVoice.processing')}</p><p class="ai-steps-sub">${t('aiVoice.waitSub')}</p></div></div><div class="ai-stepper">${fvWaitStep(t('aiVoice.stepHeard'), 'done', '✓')}<span class="ai-step-line on"></span>${fvWaitStep(t('aiVoice.stepListen'), 'active', '🎙')}<span class="ai-step-line"></span>${fvWaitStep(t('ai.stepIdentify'), '', '🔍')}</div></div><p class="ai-steps-wait">${t('ai.stepsWait')}</p></div>`;
+}
+function fvWaitBegin() {
+  fvWaitEnd();
+  fvWaitTimer = setTimeout(() => {
+    fvWaitTimer = 0;
+    const w = $('fv-wait'); if (!w) return;
+    w.innerHTML = fvWaitHTML();
+    fvWaitOn = true;
+    const box = document.querySelector('#food-voice .voice-box');
+    if (box) box.style.display = 'none';
+  }, WAIT_DELAY_MS);
+}
+function fvWaitEnd() {
+  if (fvWaitTimer) { clearTimeout(fvWaitTimer); fvWaitTimer = 0; }
+  if (!fvWaitOn) return;
+  fvWaitOn = false;
+  const w = $('fv-wait'); if (w) w.innerHTML = '';
+  const box = document.querySelector('#food-voice .voice-box');
+  if (box) box.style.display = '';
+}
 function voiceBarsReset() {
   document.querySelectorAll('.voice-bars i').forEach(i => { i.style.height = '8px'; });
 }
@@ -34698,9 +34774,11 @@ async function voiceToggle(fromModal) {
     if (!blob.size) { voicePaint('idle', t('aiVoice.tooShort')); toast(t('aiVoice.tooShort'), true); return; }
     voiceCtl.busy = true;
     voicePaint('busy');
+    if (!voiceCtl.fromModal) { try { fvWaitBegin(); } catch {} }
     const rd = new FileReader();
     rd.onload = () => {
       voiceCtl.busy = false;
+      try { fvWaitEnd(); } catch {}
       voicePaint('idle');
       const dataUrl = String(rd.result || '');
       if (!dataUrl.startsWith('data:')) { toast(t('aiVoice.unsupported'), true); return; }
@@ -34718,7 +34796,7 @@ async function voiceToggle(fromModal) {
         aiStartAudio(dataUrl);
       }
     };
-    rd.onerror = () => { voiceCtl.busy = false; voicePaint('idle'); toast(t('aiVoice.unsupported'), true); };
+    rd.onerror = () => { voiceCtl.busy = false; try { fvWaitEnd(); } catch {} voicePaint('idle'); toast(t('aiVoice.unsupported'), true); };
     rd.readAsDataURL(blob);
   };
   try { rec.start(250); } catch { voiceStopTracks(); toast(t('aiVoice.unsupported'), true); return; }
