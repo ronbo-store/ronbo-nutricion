@@ -30813,7 +30813,7 @@ function aporteSuggHTML(weekSum, ref, myFdcs) {
   }
   return h || `<p class="ap-empty">${esc(t('aporte.sugg.none'))}</p>`;
 }
-async function aporteLoad(uid) {
+async function aporteLoad(uid, extraDate) {
   const out = { sex: null, birthYear: null, byDay: {}, recipes: {} };
   try {
     const s = await getDoc(doc(db, 'users', uid, 'energyPrivate', 'sex'));
@@ -30826,6 +30826,7 @@ async function aporteLoad(uid) {
   const days = [];
   { const p = todayISO().split('-').map(Number); for (let i = 0; i < 7; i++) { const d = new Date(p[0], p[1] - 1, p[2] - i); days.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')); } }
   const want = new Set(days);
+  if (extraDate) want.add(extraDate);
   try {
     const q = query(collection(db, 'nutrition_meals'), where('ownerUid', '==', uid), limit(300));
     const snap = await getDocs(q);
@@ -32622,7 +32623,110 @@ function foodGalRangePaint() {
    y fiberGoalFromKcal(); el exceso enlaza al detalle por
    métrica de siempre (openRingDetail) y el fundamento al
    detalle de metas de siempre (openGmiDetail). */
+/* ═══════════════════════════════════════════════════════════════
+   805 · LA TABLA COMPLETA DE NUTRIENTES EN EL DETALLE DE COMIDA
+   (AUTH-2026-12-18-801; propuesta aprobada por Ronald el
+   2026-12-17 23:10 CST con sus precisiones de las 23:10 y 23:12).
+   La MISMA tabla de la 779 — mismo motor (APORTE_NUTS /
+   APORTE_DRI / aporteSum), mismos datos, su sección «Hoy» — bajo
+   las barras de macros del detalle de Comida, en tres tarjetas de
+   grupo (Vitaminas · Minerales · Omega-3). La pantalla de la 779
+   conserva lo suyo (Semana, por alimento, sugerencias y temas) y
+   esta sección cierra con su puerta: una sola lista, dos puertas.
+   La referencia de cada nutriente es la de ESA persona: su edad
+   y su sexo fijan su banda DRI; sin sexo o sin año de nacimiento
+   NO se usa tabla genérica — se pide completar la evaluación,
+   como ya hace la 779. Lenguaje informativo: aporte contra la
+   referencia y %; sin palabras de carencia. El EPA+DHA no tiene
+   DRI (o3: null): se muestra solo el aporte, sin número de
+   necesidad. Las filas de micro no llevan ›: su desglose por
+   alimento vive en la 779 (los ítems del registro no lo guardan).
+   ═══════════════════════════════════════════════════════════════ */
+const NUT805_GROUPS = [
+  { id: 'vit', keys: ['vd', 'va', 'vc', 've', 'vk', 'b1', 'b2', 'b3', 'b6', 'fol', 'b12'] },
+  { id: 'min', keys: ['ca', 'fe', 'mg', 'k', 'zn', 'se'] },
+  { id: 'o3', keys: ['ala', 'o3'] }
+];
+let FOOD_DETAIL_DATE = null;
+let FOOD_NUT805 = { key: '', sig: '', html: '' };
+function nut805Sig(date) {
+  const es = (typeof MEALS !== 'undefined' && MEALS && MEALS[date]) || [];
+  let k = 0; for (const e of es) k += Number(e && e.kcal) || 0;
+  return es.length + '|' + Math.round(k);
+}
+function nut805RowHTML(n, sum, refVal) {
+  const name = t('aporte.n.' + n.k);
+  const val = sum.tot[n.k];
+  const partial = sum.totalFoods > 0 && sum.cov[n.k] < sum.totalFoods;
+  const pre = partial ? '≥ ' : '';
+  if (refVal == null) {
+    return `<div class="nut805-row"><div class="nut805-top"><span class="nut805-name">${esc(name)}</span><span class="nut805-vals"><b>${esc(pre + aporteFmt(n, val) + ' ' + n.u)}</b></span></div>`
+      + `<div class="nut805-note">${esc(t('nut805.noref'))}</div></div>`;
+  }
+  const pct = refVal > 0 ? val / refVal * 100 : 0;
+  const cls = pct >= 100 ? 'ok' : (pct >= 50 ? 'mid' : 'low');
+  const w = Math.max(0, Math.min(100, pct));
+  return `<div class="nut805-row"><div class="nut805-top"><span class="nut805-name">${esc(name)}</span>`
+    + `<span class="nut805-vals">${esc(pre + aporteFmt(n, val))} <span class="nut805-of">/ ${esc(aporteFmt(n, refVal) + ' ' + n.u)}</span> <b class="nut805-pct ${cls}">${Math.round(pct)}%</b></span></div>`
+    + `<div class="nut805-bar"><i class="${cls}" style="width:${w.toFixed(1)}%"></i></div></div>`;
+}
+function nut805TableHTML(sum, ref) {
+  return NUT805_GROUPS.map(g => {
+    const rows = g.keys.map(k => {
+      const n = APORTE_NUTS.find(x => x.k === k);
+      return n ? nut805RowHTML(n, sum, ref[k]) : '';
+    }).join('');
+    return `<div class="nut805-card"><h4 class="nut805-h">${esc(t('nut805.g.' + g.id))}</h4>${rows}</div>`;
+  }).join('');
+}
+function nut805Wire(box) {
+  const d = box.querySelector('#nut805-door');
+  if (d) d.onclick = () => { try { aporteOpen(); } catch {} };
+  const g = box.querySelector('#nut805-gobase');
+  if (g) g.onclick = () => { try { navOpenPage('progress'); } catch {} };
+}
+async function foodAportePaint(date) {
+  const box = $('food-nuts805'); if (!box) return;
+  const uid = auth.currentUser && auth.currentUser.uid;
+  if (!uid) { box.innerHTML = ''; return; }
+  const key = uid + '|' + date, sig = nut805Sig(date);
+  if (FOOD_NUT805.key === key && FOOD_NUT805.sig === sig && FOOD_NUT805.html) {
+    box.innerHTML = FOOD_NUT805.html; nut805Wire(box); return;
+  }
+  let data = null;
+  try { data = await aporteLoad(uid, date); } catch {}
+  const cur = $('food-nuts805');
+  if (!cur || FOOD_DETAIL_DATE !== date) return;
+  if (!data) { cur.innerHTML = ''; return; }
+  const age = data.birthYear ? (Number(todayISO().slice(0, 4)) - data.birthYear) : null;
+  const band = aporteBand(age);
+  const ref = (data.sex && band && APORTE_DRI[data.sex] && APORTE_DRI[data.sex][band]) || null;
+  let h = `<div class="nut805-sec"><h3 class="nut805-title">${esc(t(date === todayISO() ? 'nut805.title' : 'nut805.titleDay'))}</h3>`
+    + `<p class="nut805-sub">${esc(t('nut805.sub'))}</p>`;
+  if (!ref) {
+    h += `<div class="nut805-card"><p class="ap-empty">${esc(t('aporte.needbase'))}</p>`
+      + `<button type="button" class="btn-primary ap-bigbtn" id="nut805-gobase">${esc(t('aporte.gobase'))}</button></div>`;
+  } else {
+    h += `<div class="nut805-band"><div class="nut805-band-t">🧮 ${esc(t('nut805.band'))}</div><p>${esc(t('nut805.bandSub'))}</p></div>`;
+    const entries = data.byDay[date] || [];
+    if (!entries.length) {
+      h += `<div class="nut805-card"><p class="ap-empty">${esc(t('aporte.nofood'))}</p></div>`;
+    } else {
+      const sum = aporteSum(entries, data.recipes);
+      h += nut805TableHTML(sum, ref);
+      if (sum.totalFoods) h += `<p class="nut805-note">${esc(t('aporte.coverage', { a: sum.withData, b: sum.totalFoods }))}</p>`;
+      if (sum.folFs) h += `<p class="nut805-note">${esc(t('aporte.folnote'))}</p>`;
+    }
+    h += `<div class="nut805-card nut805-fund"><div class="nut805-band-t">📚 ${esc(t('nut805.fundTitle'))}</div><p>${esc(t('nut805.fund'))}</p></div>`
+      + `<button type="button" class="food-door-row nut805-door" id="nut805-door"><span class="nut805-door-main"><span class="nut805-door-t">🥦 ${esc(t('nut805.door'))}</span><span class="nut805-door-s">${esc(t('nut805.doorSub'))}</span></span><span aria-hidden="true">›</span></button>`;
+  }
+  h += '</div>';
+  FOOD_NUT805 = { key, sig, html: h };
+  cur.innerHTML = h;
+  nut805Wire(cur);
+}
 function foodDetailPaint(date) {
+  FOOD_DETAIL_DATE = date;
   const body = $('food-detail-body'); if (!body) return;
   const tot = totals(date);
   const kcalGoalRaw = goalOf('kcal');
@@ -32660,9 +32764,11 @@ function foodDetailPaint(date) {
       ${METRICS.filter(m => m.key !== 'kcal').map(m => bar(m, tot[m.key], (m.key === 'carb' || m.key === 'gras') && typeof goalOfDay === 'function' ? goalOfDay(m.key, date) : goalOf(m.key))).join('')}
       ${fib.meals ? bar(null, fib.grams, fibGoal, t('food763.fiber')) : ''}
     </div>
-    <button type="button" class="food-door-row" id="food-detail-goals">📖 <span>${esc(t('food763.howGoals'))}</span><span aria-hidden="true">›</span></button>`;
+    <button type="button" class="food-door-row" id="food-detail-goals">📖 <span>${esc(t('food763.howGoals'))}</span><span aria-hidden="true">›</span></button>
+    <div id="food-nuts805"><p class="nut805-loading">${esc(t('access.loading'))}</p></div>`;
   body.querySelectorAll('[data-food-nut]').forEach(b => b.onclick = () => { try { openRingDetail(b.dataset.foodNut, date); } catch {} });
   const g = $('food-detail-goals'); if (g) g.onclick = () => { try { openGmiDetail(); } catch {} };
+  try { foodAportePaint(date); } catch {}
 }
 
 /* 06 · La vista Registro: sus selectores espejo de los de

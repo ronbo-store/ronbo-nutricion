@@ -11392,3 +11392,34 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 /* La puerta en el panel del cuerpo de Resultados (791) */
 .rd-card[data-rd-body3d] { cursor: pointer; }
 .rd-body-open { margin-top: 10px; text-align: center; color: #0284c7; font-size: 14px; font-weight: 700; }
+
+/* ═══ 805 · LA TABLA COMPLETA DE NUTRIENTES EN EL DETALLE DE COMIDA ═══ */
+.nut805-sec { margin-top: 22px; }
+.nut805-title { font-size: 19px; font-weight: 800; color: #0a2543; margin: 0 0 2px; text-transform: uppercase; letter-spacing: .2px; }
+.nut805-sub { color: #64748b; font-size: 14.5px; margin: 0 0 12px; }
+.nut805-band { background: #e7f6f0; border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
+.nut805-band-t { font-weight: 800; color: #0b7a5c; font-size: 15px; text-transform: uppercase; letter-spacing: .3px; }
+.nut805-band p, .nut805-fund p { margin: 6px 0 0; color: #334155; font-size: 15px; line-height: 1.45; }
+.nut805-card { background: #fff; border-radius: 16px; box-shadow: 0 1px 3px rgba(10,37,67,.07); padding: 16px; margin-bottom: 14px; }
+.nut805-h { font-size: 16px; font-weight: 800; color: #0b7a5c; text-transform: uppercase; letter-spacing: .4px; margin: 0 0 6px; }
+.nut805-row { padding: 9px 0; border-bottom: 1px solid #eef2f7; }
+.nut805-row:last-child { border-bottom: none; padding-bottom: 2px; }
+.nut805-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.nut805-name { font-weight: 700; color: #0a2543; font-size: 16px; }
+.nut805-vals { color: #475569; font-size: 15px; white-space: nowrap; }
+.nut805-pct { font-weight: 800; margin-left: 4px; }
+.nut805-pct.ok { color: #0f766e; }
+.nut805-pct.mid { color: #d97706; }
+.nut805-pct.low { color: #c2613f; }
+.nut805-bar { height: 9px; background: #e6edf3; border-radius: 99px; margin-top: 6px; overflow: hidden; }
+.nut805-bar i { display: block; height: 100%; border-radius: 99px; background: #94a3b8; }
+.nut805-bar i.ok { background: #12b76a; }
+.nut805-bar i.mid { background: #e8930c; }
+.nut805-bar i.low { background: #d96f4e; }
+.nut805-note { color: #64748b; font-size: 13.5px; margin: 2px 0 12px; }
+.nut805-row .nut805-note { margin: 4px 0 0; }
+.nut805-door { margin-bottom: 12px; }
+.nut805-door-main { display: flex; flex-direction: column; gap: 1px; }
+.nut805-door-t { font-weight: 800; color: #0a2543; font-size: 16.5px; }
+.nut805-door-s { color: #64748b; font-size: 13.5px; font-weight: 500; }
+.nut805-loading { color: #64748b; font-size: 14px; margin: 18px 0; }
