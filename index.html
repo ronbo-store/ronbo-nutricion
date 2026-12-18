@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261217-progpag">
+<link rel="stylesheet" href="styles.css?v=20261217-stupag">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1147,11 +1147,20 @@
        assign, planhub, qprog, bcmp): coverSync corona la ÚLTIMA
        visible, así esas pantallas quedan encima y al cerrarlas
        se vuelve aquí. La gobierna stuFichaSync (app.js). -->
-  <div class="pend-float pend-consult r10-screen" id="stu-ficha-float" style="display:none" role="dialog">
-    <div class="pend-head stu-ficha-head">
-      <button type="button" class="pend-back" id="stu-ficha-back">‹ <span data-i18n="students.backToMine">Volver a mis alumnos</span></button>
-      <h2 class="stu-ficha-title"><span id="stu-ficha-name"></span></h2>
-      <button type="button" class="pend-close" id="stu-ficha-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+  <!-- 800 · LA FICHA DEL ALUMNO ES UNA PÁGINA DEL NAVEGADOR DE
+       PÁGINAS (orden de Ronald, 2026-12-17 18:24 CST: convertir a
+       páginas completas las pantallas flotantes hermanas; familia
+       6 de 7): #stu-ficha-float conserva su id y TODO su contenido
+       y vive como la página 'stuficha' del navegador, con su
+       «‹ Volver a mis alumnos» de siempre y su ✕ en la cabecera de
+       la casa; la gobiernan stuFichaSync / stuFichaHide por el
+       embudo de su familia (stuPageShow / stuPageHide), que captura
+       la página de origen y vuelve a ella. -->
+  <div id="stu-ficha-float" style="display:none">
+    <div class="pend-head nav-page-head stu-ficha-head">
+      <button type="button" class="pend-back nav-page-back" id="stu-ficha-back">‹ <span data-i18n="students.backToMine">Volver a mis alumnos</span></button>
+      <h2 class="stu-ficha-title nav-page-title"><span id="stu-ficha-name"></span></h2>
+      <button type="button" class="pend-close nav-page-x" id="stu-ficha-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
     <div id="stu-ficha-body" class="students-col-detail"></div>
   </div>
@@ -1242,6 +1251,13 @@
        patrón de AUTH-563). La pintan y la mueven stuSheetOpen /
        stuSheetClose (app.js); el título lo pone la línea que
        la abre. -->
+  <!-- 800 · DECLARADA SIN CONVERTIR: #stu-sheet es la hoja auxiliar
+       inseparable de la página de la ficha — su contenido SON los
+       bloques de la propia ficha (plan, retos y entrenamiento) que
+       viajan a la hoja y regresan a su ancla al cerrarla, sin vida
+       ni destino propios fuera de ella; sigue siendo hoja sobre la
+       página de la ficha, como plandish/planpick/planfix sobre la
+       página del planificador en la 794. -->
   <div class="pend-float stu-sheet" id="stu-sheet" style="display:none" role="dialog">
     <div class="pend-head">
       <h2><span id="stu-sheet-title"></span></h2>
@@ -2373,11 +2389,17 @@
        «Ver plan actual» y «Asignar plan» y, debajo, los bloques
        de siempre (plan y retos), que VIAJAN desde #stu-store
        como en la hoja del detalle. Abrirla no escribe nada. -->
-  <div class="act-float acts-sheet" id="stu-planhub-float" style="display:none" role="dialog" aria-label="Training plan">
-    <div class="reorg-head">
-      <button type="button" class="back-row" id="stu-planhub-back">‹ <span data-i18n="pendact.back">Back</span></button>
-      <h2 class="reorg-title" id="stu-planhub-title"></h2>
-      <button type="button" class="act-sheet-x" id="stu-planhub-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+  <!-- 800 · LA PANTALLA «PLAN DE ENTRENAMIENTO» ES UNA PÁGINA DEL
+       NAVEGADOR DE PÁGINAS (familia 6 de 7): #stu-planhub-float
+       conserva su id y TODO su contenido y vive como la página
+       'stuhub' del navegador, con su «‹ Volver» de siempre y su ✕
+       en la cabecera de la casa; la gobiernan stuPlanHubOpen /
+       stuPlanHubClose por el embudo de su familia. -->
+  <div id="stu-planhub-float" style="display:none">
+    <div class="reorg-head nav-page-head">
+      <button type="button" class="back-row nav-page-back" id="stu-planhub-back">‹ <span data-i18n="pendact.back">Back</span></button>
+      <h2 class="reorg-title nav-page-title" id="stu-planhub-title"></h2>
+      <button type="button" class="act-sheet-x nav-page-x" id="stu-planhub-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
     <div class="acts-body" id="stu-planhub-body"><div id="stu-planhub-top"></div><div id="stu-planhub-blocks"></div></div>
   </div>
@@ -2398,8 +2420,14 @@
        siempre (la respuesta, que se abre DESDE la bandeja,
        sigue tras ella y le gana su empate). Ninguna otra hoja
        cambia de sitio ni de empate. -->
-  <div class="act-float act-sheet" id="stu-tray-float" style="display:none" role="dialog" aria-label="Review proposals">
-    <div class="act-sheet-head"><h2 class="act-sheet-title" id="stu-tray-title"></h2><button type="button" class="act-sheet-x" id="btn-stu-tray-close" aria-label="Close">✕</button></div>
+  <!-- 800 · LA BANDEJA «REVISAR PROPUESTAS» ES UNA PÁGINA DEL
+       NAVEGADOR DE PÁGINAS (familia 6 de 7): #stu-tray-float
+       conserva su id y TODO su contenido y vive como la página
+       'stutray' del navegador, con su «‹ Volver» nuevo y su ✕ de
+       siempre en la cabecera de la casa; la gobierna stuTrayOpen
+       por el embudo de su familia. -->
+  <div id="stu-tray-float" style="display:none">
+    <div class="act-sheet-head nav-page-head"><button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-stu-tray-back"></button><h2 class="act-sheet-title nav-page-title" id="stu-tray-title"></h2><button type="button" class="act-sheet-x nav-page-x" id="btn-stu-tray-close" aria-label="Close">✕</button></div>
     <div id="stu-tray-body"></div>
   </div>
   <div class="pend-float pend-consult" id="treq-reply-float" style="display:none" role="dialog">
@@ -2447,23 +2475,29 @@
        (stuPlanProgressOpen) SOLO con datos del alumno; abrirla
        no escribe nada. «Revisar propuestas» (#stu-tray-float)
        sigue siendo la hoja de siempre, sin tocar. -->
-  <div class="act-float stu-prog-screen" id="stu-prog-float" style="display:none" role="dialog" aria-label="Progress in this plan">
+  <!-- 800 · «PROGRESO EN ESTE PLAN» ES UNA PÁGINA DEL NAVEGADOR DE
+       PÁGINAS (familia 6 de 7): #stu-prog-float conserva su id, su
+       cabecera fija propia con su «‹ Volver» (sin ✕, como nació en
+       AUTH-412) y TODO su contenido, y vive como la página
+       'stuprog' del navegador; la gobiernan stuPlanProgressOpen /
+       stuPlanProgressClose por el embudo de su familia. -->
+  <div class="stu-prog-screen" id="stu-prog-float" style="display:none">
     <div class="stu-prog-head">
       <button type="button" class="back-row stu-prog-back" id="btn-stu-prog-back">‹ <span data-i18n="pendact.back">Back</span></button>
       <h2 class="act-sheet-title" id="stu-prog-title"></h2>
     </div>
     <div id="stu-prog-body"></div>
   </div>
-  <div class="act-float act-sheet" id="stu-qprog-float" style="display:none" role="dialog" aria-label="Student progress summary">
-    <div class="act-sheet-head"><button type="button" class="back-row" id="stu-qprog-back">‹ <span data-i18n="pendact.back">Back</span></button><h2 class="act-sheet-title" id="stu-qprog-title"></h2><button type="button" class="act-sheet-x" id="btn-stu-qprog-close" aria-label="Close">✕</button></div>
+  <div id="stu-qprog-float" style="display:none" aria-label="Student progress summary">
+    <div class="act-sheet-head nav-page-head"><button type="button" class="back-row nav-page-back" id="stu-qprog-back">‹ <span data-i18n="pendact.back">Back</span></button><h2 class="act-sheet-title nav-page-title" id="stu-qprog-title"></h2><button type="button" class="act-sheet-x nav-page-x" id="btn-stu-qprog-close" aria-label="Close">✕</button></div>
     <div id="stu-qprog-body"></div>
   </div>
-  <div class="act-float act-sheet" id="stu-qdays-float" style="display:none" role="dialog" aria-label="Progress in this plan">
-    <div class="act-sheet-head"><button type="button" class="back-row" id="stu-qdays-back">‹ <span data-i18n="pendact.back">Back</span></button><h2 class="act-sheet-title" id="stu-qdays-title"></h2><button type="button" class="act-sheet-x" id="btn-stu-qdays-close" aria-label="Close">✕</button></div>
+  <div id="stu-qdays-float" style="display:none" aria-label="Progress in this plan">
+    <div class="act-sheet-head nav-page-head"><button type="button" class="back-row nav-page-back" id="stu-qdays-back">‹ <span data-i18n="pendact.back">Back</span></button><h2 class="act-sheet-title nav-page-title" id="stu-qdays-title"></h2><button type="button" class="act-sheet-x nav-page-x" id="btn-stu-qdays-close" aria-label="Close">✕</button></div>
     <div id="stu-qdays-body"></div>
   </div>
-  <div class="act-float act-sheet" id="stu-qday-float" style="display:none" role="dialog" aria-label="Plan day">
-    <div class="act-sheet-head"><button type="button" class="back-row" id="stu-qday-back">‹ <span data-i18n="pendact.back">Back</span></button><h2 class="act-sheet-title" id="stu-qday-title"></h2><button type="button" class="act-sheet-x" id="btn-stu-qday-close" aria-label="Close">✕</button></div>
+  <div id="stu-qday-float" style="display:none" aria-label="Plan day">
+    <div class="act-sheet-head nav-page-head"><button type="button" class="back-row nav-page-back" id="stu-qday-back">‹ <span data-i18n="pendact.back">Back</span></button><h2 class="act-sheet-title nav-page-title" id="stu-qday-title"></h2><button type="button" class="act-sheet-x nav-page-x" id="btn-stu-qday-close" aria-label="Close">✕</button></div>
     <div id="stu-qday-body"></div>
   </div>
 
@@ -4602,7 +4636,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261217-progpag"></script>
+<script type="module" src="app.js?v=20261217-stupag"></script>
 
 </body>
 </html>
