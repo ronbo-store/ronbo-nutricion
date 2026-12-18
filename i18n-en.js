@@ -4855,7 +4855,7 @@ export default {
   'sess.kicker': 'QUICK SURVEY', 'sess.title': 'Workout finished!',
   'sess.dur': 'Duration: {d}', 'sess.durMin': '{m} min', 'sess.durHM': '{h} h {m} min',
   'sess.q': 'How was your workout?',
-  'sess.face.1': 'Very bad', 'sess.face.2': 'Bad', 'sess.face.3': 'OK', 'sess.face.4': 'Good', 'sess.face.5': 'Excellent!',
+  'sess.face.1': 'Room to improve', 'sess.face.2': 'Room to improve', 'sess.face.3': 'OK', 'sess.face.4': 'Good', 'sess.face.5': 'Excellent!',
   'sess.send': 'Send', 'sess.skip': 'Not now',
   'train.durLabel': 'Session duration (minutes)',
   'train.durAutoNote': 'Filled from your session timer — correct it if it does not match.',
