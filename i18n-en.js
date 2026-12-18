@@ -3923,7 +3923,7 @@ export default {
   'entry.purp.habit': 'Build the habit and stay consistent',
   'entry.purp.stress': 'Lower stress and clear my mind',
   'entry.purp.start': 'I just want to start',
-  'e684.welcomeCreate': 'Create your account in about 2 minutes.',
+  'e684.welcomeCreate': 'Create your account in about 3–4 minutes.',
   /* PAQUETE 721: el Paso 1 del registro (perfil y servicios),
      los títulos propios de la rama, el recordatorio con
      desactivación visible y la sugerencia de coach propia. */
@@ -8276,7 +8276,7 @@ export default {
   'e724.workSub': 'Check one or both.',
   'e724.workTitle': 'How do you work?',
   'e724.yourPick': 'Your pick:',
-  'e724.tip.bienvenida': 'It will take you about 3 minutes. Have your weight at hand. The tape measure and a photo are NOT required, but with them your results come out complete.',
+  'e724.tip.bienvenida': 'It will take you about 5–6 minutes. Have your weight at hand. The tape measure and a photo are NOT required, but with them your results come out complete.',
   'e724.tip.uso': 'You can choose up to 3 at once. «Gym or business» is coming very soon.',
   'e724.tip.incluir': 'Only check what you really want to use.',
   'e724.tip.busqT': 'If your trainer is in Ronbo Fit, search for them by name. Without a trainer, you train on your own.',
