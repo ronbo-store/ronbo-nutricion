@@ -30824,7 +30824,7 @@ async function aporteLoad(uid, extraDate) {
     if (s.exists()) out.birthYear = Number(s.data().birthYear) || null;
   } catch {}
   const days = [];
-  { const p = todayISO().split('-').map(Number); for (let i = 0; i < 7; i++) { const d = new Date(p[0], p[1] - 1, p[2] - i); days.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')); } }
+  { const p = miDiaISO().split('-').map(Number); for (let i = 0; i < 7; i++) { const d = new Date(p[0], p[1] - 1, p[2] - i); days.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')); } }
   const want = new Set(days);
   if (extraDate) want.add(extraDate);
   try {
@@ -30882,7 +30882,7 @@ async function aporteOpen() {
     if (gb) gb.onclick = () => { aporteClose(); try { navOpenPage('progress'); } catch {} };
     return;
   }
-  const today = todayISO();
+  const today = miDiaISO();
   const dayEntries = data.byDay[today] || [];
   const weekEntries = [];
   for (const d of data.days) for (const e of (data.byDay[d] || [])) weekEntries.push(e);
@@ -31233,6 +31233,84 @@ function aiWireSplit() {
   const sel = $('ai-meal');
   if (sel && !sel.__splitWired) { sel.__splitWired = true; sel.addEventListener('change', () => { if (aiState && aiState.split) aiSplitSync(); }); }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   806 · LA PREGUNTA DE MEDIANOCHE (AUTH-2026-12-18-802; decisión
+   de Ronald 2026-12-18: «las dos cosas» — el corte de la 772
+   manda por defecto Y entre la medianoche y su corte la app
+   pregunta; maqueta aprobada por él el 2026-12-18, «Hecho»).
+   Ronald trabaja de noche y completa sus metas (sobre todo la
+   proteína) DESPUÉS de las 00:00: con el corte de «Mi día» esa
+   comida ya cae en su día de vigilia, y esta pregunta le deja
+   mandarla al día de calendario cuando de verdad es del día
+   nuevo. La pregunta vive SOLO en el borrador de guardar de la
+   IA (la pantalla de la 795) y SOLO en la franja en que el corte
+   y el calendario discrepan: ahora ∈ [00:00, corte). Con corte
+   00:00 no hay franja y no hay pregunta nunca. «Ayer» (la fecha
+   de miDiaISO()) nace preseleccionado y marcado — es lo que el
+   corte ya dice — y guardar sigue siendo UN toque; «Hoy» (la
+   fecha de todayISO()) escribe ESA fecha en el campo date del
+   registro (el reparto la hereda por la copia de mkHalf). La
+   elección NO se persiste con el borrador (aiDraftSync no la
+   lleva): un borrador restaurado nace siempre en «Ayer».
+   La pregunta solo se ofrece cuando el día que gobernaría por
+   defecto (el del selector de Comida) ES el día de vigilia: si
+   la persona navegó el selector a otro día, esa elección suya
+   ya es su respuesta y no se pregunta. El formulario manual NO
+   lleva la pregunta: su campo de fecha (m-date) ya es visible y
+   editable antes de guardar — la elección ya está a la vista y
+   ningún dato se pide dos veces. Los pendientes tampoco: el de
+   un análisis fallido vuelve al borrador (y ahí pregunta) y el
+   de un registro del formulario conserva la fecha que la
+   persona ya vio en su campo. El planificador trabaja con
+   fechas explícitas del plan: fuera, como declaró la 772.
+   ═══════════════════════════════════════════════════════════════ */
+function mid806Strip() {
+  if (!(MIDIA_MIN > 0)) return null;
+  const now = new Date();
+  if (now.getHours() * 60 + now.getMinutes() >= MIDIA_MIN) return null;
+  const ayer = miDiaISO(now), hoy = todayISO();
+  return ayer !== hoy ? { ayer, hoy } : null;
+}
+function mid806Applies() {
+  const s = mid806Strip(); if (!s) return null;
+  const def = ($('dateSel') && $('dateSel').value) || miDiaISO();
+  return def === s.ayer ? s : null;
+}
+function aiDayAskHTML() {
+  const s = mid806Applies(); if (!s) return '';
+  const pick = (aiState && aiState.dayPick === 'cal') ? 'cal' : 'vigil';
+  let time = '';
+  try { time = new Intl.DateTimeFormat(LANG === 'es' ? 'es' : 'en', { hour: 'numeric', minute: '2-digit' }).format(new Date()); } catch {}
+  const btn = (v, lk) => `<button type="button" class="ai-seg-btn${pick === v ? ' on' : ''}" data-daypick="${v}">${pick === v ? '✓ ' : ''}${esc(t(lk))}</button>`;
+  return `<div class="ai-dayask" id="ai-dayask"><div class="ai-dayask-head"><p class="ai-seg-q">${esc(t('ai.dayAsk'))}</p>${time ? `<span class="ai-dayask-time">${esc(time)}</span>` : ''}</div><div class="ai-seg" role="group" aria-label="${esc(t('ai.dayAsk'))}">${btn('vigil', 'ai.dayYesterday')}${btn('cal', 'ai.dayToday')}</div></div>`;
+}
+/* Repinta SOLO la fila de la pregunta (el patrón de aiSplitSync):
+   los campos de valores no se tocan. Si la franja se acabó, la
+   fila se retira. */
+function aiDayAskSync() {
+  const box = $('ai-dayask');
+  if (!box || !aiState || aiState.step !== 'draft') return;
+  const html = aiDayAskHTML();
+  if (!html) { box.remove(); return; }
+  const wrap = document.createElement('div');
+  wrap.innerHTML = html;
+  const fresh = wrap.firstElementChild;
+  if (fresh) box.replaceWith(fresh);
+  aiWireDayAsk();
+}
+function aiWireDayAsk() {
+  document.querySelectorAll('#ai-dayask [data-daypick]').forEach(b => { b.onclick = () => { aiCaptureMetrics(); aiCaptureMeal(); if (aiState) { aiState.dayPick = b.dataset.daypick; aiDraftSync(); } aiDayAskSync(); }; });
+}
+/* La fecha con la que nace el registro del borrador: la de por
+   defecto, salvo que la pregunta esté en juego AHORA y la
+   persona haya elegido «Hoy» — entonces manda el calendario. */
+function aiDayPickDate(defDate) {
+  const s = mid806Applies();
+  if (s && typeof aiState !== 'undefined' && aiState && aiState.dayPick === 'cal') return s.hoy;
+  return defDate;
+}
+
 /* ---------- ¿Lo repartiste? TAMBIÉN en el formulario manual ----------
    La misma facilidad de la hoja de la IA vive en el formulario manual:
    la pregunta, los dos botones de la casa, los botones del otro
@@ -32121,9 +32199,10 @@ function aiRenderInner() {
        maqueta manda): el nombre sigue siendo el sugerido de los
        alimentos y se edita en «Editar antes de guardar», como
        siempre — aiCaptureName ya es seguro sin el campo. */
-    aiShow(`<div class="ai-dband"><span class="ai-band-check" aria-hidden="true">✓</span><span><b>${t('ai.draftBand')}</b> · ${t('ai.draftBandSub')}</span></div><div class="ai-cards">${cards}</div><p class="ai-cards-hint">${t('ai.tapFoodHint')}</p>${aiDraftBandHTML()}<div class="ai-segcard"><p class="ai-seg-q">${t('ai.mealPrompt')}</p>${aiMealSegHTML()}${aiSplitHTML()}</div><div class="ai-vals"><div class="ai-vals-head"><span>${t('ai.valuesTitle')}</span><button type="button" class="ai-vals-edit" id="ai-vals-edit">${t('ai.editShort')}</button></div><div class="ai-vals-grid">${vfield('kcal', t('form.kcal'))}${vfield('prot', t('form.protein'))}${vfield('carb', t('form.carbs'))}${vfield('sugar', t('form.sugar'))}${vfield('fat', t('form.fat'))}${vfieldF}</div>${r2.local ? `<p class="progress-hint">${t('ai.localNote')}</p>` : ''}${aiState.saveError ? `<p class="ai-err">${t('ai.saveError')}</p>` : ''}</div><div class="ai-dactions"><button type="button" class="ai-save-main" id="ai-save">✓ ${t('ai.save')}</button><div class="ai-drow"><button type="button" class="ai-dbox" id="ai-use"><span class="ai-dbox-ico" aria-hidden="true">✎</span>${t('ai.useDraft')}</button><button type="button" class="ai-dbox" id="ai-foods"><span class="ai-dbox-ico" aria-hidden="true">☰</span>${t('ai.backToFoods')}</button><button type="button" class="ai-dbox" id="ai-recipe">${t('recipes.saveAsRecipe')}</button></div><button type="button" class="ai-discard" id="ai-cancel2">🗑 ${t('ai.discard')}</button></div>`);
+    aiShow(`<div class="ai-dband"><span class="ai-band-check" aria-hidden="true">✓</span><span><b>${t('ai.draftBand')}</b> · ${t('ai.draftBandSub')}</span></div><div class="ai-cards">${cards}</div><p class="ai-cards-hint">${t('ai.tapFoodHint')}</p>${aiDraftBandHTML()}<div class="ai-segcard"><p class="ai-seg-q">${t('ai.mealPrompt')}</p>${aiMealSegHTML()}${aiSplitHTML()}${aiDayAskHTML()}</div><div class="ai-vals"><div class="ai-vals-head"><span>${t('ai.valuesTitle')}</span><button type="button" class="ai-vals-edit" id="ai-vals-edit">${t('ai.editShort')}</button></div><div class="ai-vals-grid">${vfield('kcal', t('form.kcal'))}${vfield('prot', t('form.protein'))}${vfield('carb', t('form.carbs'))}${vfield('sugar', t('form.sugar'))}${vfield('fat', t('form.fat'))}${vfieldF}</div>${r2.local ? `<p class="progress-hint">${t('ai.localNote')}</p>` : ''}${aiState.saveError ? `<p class="ai-err">${t('ai.saveError')}</p>` : ''}</div><div class="ai-dactions"><button type="button" class="ai-save-main" id="ai-save">✓ ${t('ai.save')}</button><div class="ai-drow"><button type="button" class="ai-dbox" id="ai-use"><span class="ai-dbox-ico" aria-hidden="true">✎</span>${t('ai.useDraft')}</button><button type="button" class="ai-dbox" id="ai-foods"><span class="ai-dbox-ico" aria-hidden="true">☰</span>${t('ai.backToFoods')}</button><button type="button" class="ai-dbox" id="ai-recipe">${t('recipes.saveAsRecipe')}</button></div><button type="button" class="ai-discard" id="ai-cancel2">🗑 ${t('ai.discard')}</button></div>`);
     aiWireMealSeg();
     aiWireSplit();
+    aiWireDayAsk();
     p.querySelectorAll('.ai-m').forEach(inp => inp.addEventListener('input', aiMarkMetricsEdited));
     /* Tocar una cajita abre la corrección de los alimentos: el
        mismo salto del botón «Corregir alimentos», con las
@@ -32701,7 +32780,7 @@ async function foodAportePaint(date) {
   const age = data.birthYear ? (Number(todayISO().slice(0, 4)) - data.birthYear) : null;
   const band = aporteBand(age);
   const ref = (data.sex && band && APORTE_DRI[data.sex] && APORTE_DRI[data.sex][band]) || null;
-  let h = `<div class="nut805-sec"><h3 class="nut805-title">${esc(t(date === todayISO() ? 'nut805.title' : 'nut805.titleDay'))}</h3>`
+  let h = `<div class="nut805-sec"><h3 class="nut805-title">${esc(t(date === miDiaISO() ? 'nut805.title' : 'nut805.titleDay'))}</h3>`
     + `<p class="nut805-sub">${esc(t('nut805.sub'))}</p>`;
   if (!ref) {
     h += `<div class="nut805-card"><p class="ap-empty">${esc(t('aporte.needbase'))}</p>`
@@ -36141,7 +36220,7 @@ async function aiSaveDirect() {
   const val = k => Math.max(0, num((m[k] != null && m[k] !== '') ? m[k] : (tot[k] || 0)));
   const data = {
     ownerUid: auth.currentUser.uid,
-    date: ($('dateSel') && $('dateSel').value) || miDiaISO(),
+    date: aiDayPickDate(($('dateSel') && $('dateSel').value) || miDiaISO()),
     meal: aiState.meal || aiDefaultMeal(),
     /* FUENTE ÚNICA: el nombre y la cantidad son los del panel de
        resultado (vistos y editables allí), no una derivación oculta. */
