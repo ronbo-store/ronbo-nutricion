@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261217-apprpag">
+<link rel="stylesheet" href="styles.css?v=20261217-nutripag">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1640,9 +1640,23 @@
        profesional — en la familia de ventanas de la casa
        (pend-float pend-consult). El contenido lo pinta app.js
        (nutriRenderFloat y sus vistas). -->
-  <div class="pend-float pend-consult" id="nutri-float" style="display:none" role="dialog">
-    <div class="pend-head">
-      <h2 id="nutri-float-title">🥗</h2>
+  <!-- 798 · LA VENTANA DEL NUTRICIONISTA ES UNA PÁGINA DEL NAVEGADOR
+       DE PÁGINAS (orden de Ronald, 2026-12-17 18:24 CST: convertir
+       a páginas completas las pantallas flotantes hermanas;
+       familia 4 de 7): #nutri-float conserva su id y TODO su
+       contenido (todas las vistas que pinta nutriRenderFloat:
+       pool, seguimiento, consentimiento, recetas, deseos, plan,
+       menú, consola del profesional y su cliente) y vive como las
+       páginas de Comida, el planificador, Actividad y
+       Aprobaciones, con su «‹ Volver» y su Cerrar en la cabecera
+       de la casa; la abre y la cierra el navegador (NAV_PAGE
+       'nutri') por el embudo de su familia (nutriOpenFloat /
+       nutriCloseFloat), que captura la página de origen y vuelve
+       a ella. -->
+  <div id="nutri-float" style="display:none">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-nutri-back"></button>
+      <h2 class="nav-page-title" id="nutri-float-title">🥗</h2>
       <button type="button" class="pend-close nav-page-x" id="nutri-float-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
     <div id="nutri-float-body"><div class="wempty" data-i18n="access.loading">Loading…</div></div>
@@ -4565,7 +4579,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261217-apprpag"></script>
+<script type="module" src="app.js?v=20261217-nutripag"></script>
 
 </body>
 </html>
