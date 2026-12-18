@@ -31072,6 +31072,27 @@ function aiWireMeal() {
   const sel = $('ai-meal');
   if (sel) sel.addEventListener('change', () => { if (aiState) aiState.meal = sel.value; aiDraftSync(); });
 }
+/* 795 · LA COMIDA DEL BORRADOR SE ELIGE CON EL SEGMENTADO DE LA
+   CASA (maqueta aprobada): los botones nacen de AI_MEALS — la
+   lista real de comidas del vivo, la misma del selector de
+   siempre — y el valor sigue viviendo en un #ai-meal (oculto),
+   para que aiCaptureMeal y el reparto lean lo de siempre. El
+   paso de preguntas conserva su selector, sin tocar. */
+function aiMealSegHTML() {
+  const cur = (aiState && aiState.meal) || (typeof FOOD763_REG_MEAL !== 'undefined' && FOOD763_REG_MEAL) || aiDefaultMeal();
+  return `<input type="hidden" id="ai-meal" value="${esc(cur)}"><div class="ai-seg" role="group" aria-label="${t('ai.mealPrompt')}">${AI_MEALS.map(v => `<button type="button" class="ai-seg-btn${v === cur ? ' on' : ''}" data-meal="${v}">${esc(mealName(v))}</button>`).join('')}</div>`;
+}
+function aiWireMealSeg() {
+  const p = $('ai-panel'); if (!p) return;
+  p.querySelectorAll('.ai-seg-btn').forEach(b => b.onclick = () => {
+    aiCaptureMetrics();
+    if (aiState) aiState.meal = b.dataset.meal;
+    const hid = $('ai-meal');
+    if (hid) { hid.value = b.dataset.meal; hid.dispatchEvent(new Event('change')); }
+    aiDraftSync();
+    p.querySelectorAll('.ai-seg-btn').forEach(x => x.classList.toggle('on', x === b));
+  });
+}
 /* REPARTO EN DOS COMIDAS (Ronald, 2026-11-03: «quiero que la aplicación
    me lo facilite» — cocinó un plato, lo dividió mitad almuerzo / mitad
    cena y la IA lo estimó entero para el almuerzo; tuvo que partir los
@@ -31713,6 +31734,24 @@ const AI_FACE_DOWN = 'https://ronbo-store.github.io/ronbo-nutri-assets/avatar-co
 function aiFaceRow(htmlText, faceUrl) {
   return `<p class="progress-hint ai-face-row"><img class="ai-face" src="${faceUrl}" alt="" onerror="this.remove()"><span>${htmlText}</span></p>`;
 }
+/* 795 · EL «ANALIZANDO…» SIN VACÍO BLANCO (maqueta aprobada):
+   la foto presente en tarjeta grande con la banda de escaneo
+   suave, y debajo la tarjeta de avance con Ronbo y los 3 pasos
+   que calcan las dos llamadas reales del análisis (identificar
+   + calcular, las que cobra el contador de usos): el paso
+   activo sale de la etapa real del flujo (aiState.errStage,
+   la misma que gobierna el Reintentar), no de un temporizador.
+   Por texto y por voz no hay foto: la tarjeta de avance y la
+   línea de espera llenan la página igual. */
+function aiLoadingHTML() {
+  const mode = aiState.mode;
+  const calc = aiState.errStage === 'calculate';
+  const photo = mode === 'photo' ? (aiState.dataUrl || (aiState.photos && aiState.photos[0]) || '') : '';
+  const sub = mode === 'text' ? t('ai.stepsText') : mode === 'audio' ? t('ai.stepsAudio') : t('ai.stepsPhoto');
+  const s1 = mode === 'text' ? t('ai.stepText') : mode === 'audio' ? t('ai.stepAudio') : t('ai.stepPhoto');
+  const step = (label, state, ico) => `<div class="ai-step ${state}"><span class="ai-step-disc">${state === 'done' ? '✓' : ico}</span><span class="ai-step-lbl">${label}</span></div>`;
+  return `${photo ? `<div class="ai-photo-card"><img src="${photo}" alt=""><span class="ai-scan" aria-hidden="true"></span></div>` : ''}<div class="ai-steps-card"><div class="ai-steps-head"><img class="ai-face" src="${AI_FACE_THINKING}" alt="" onerror="this.remove()"><div><p class="ai-steps-title">${t('ai.analyzing')}</p><p class="ai-steps-sub">${sub}</p></div></div><div class="ai-stepper">${step(s1, 'done', '✓')}<span class="ai-step-line on"></span>${step(t('ai.stepIdentify'), calc ? 'done' : 'active', '🔍')}<span class="ai-step-line${calc ? ' on' : ''}"></span>${step(t('ai.stepCalc'), calc ? 'active' : '', '🧮')}</div></div><p class="ai-steps-wait">${t('ai.stepsWait')}</p>`;
+}
 function aiErrorCardHTML() {
   /* Interruptor del administrador: aviso propio, SIN reintento (el
      servidor negaría cada intento) y con la salida manual abierta. */
@@ -31869,6 +31908,23 @@ function nhDraftHTML() {
   if (aiState.r2.local) return '';
   return wk ? `<p class="nh-line nh-est">📐 ${t(wk)}</p>` : '';
 }
+/* 795 · LA BANDA DEL RANGO DEL BORRADOR, EN DOS LÍNEAS
+   (maqueta aprobada): la misma verdad de nhDraftHTML — pesado
+   sin rango, rango con su porqué y su consejo, cálculo local
+   sin banda (su nota ai.localNote ya lo dice) — pintada como
+   banda de la casa en vez de una sola línea larga. */
+function aiDraftBandHTML() {
+  if (!aiState || !aiState.r2) return '';
+  if (nhAllScale(aiKnownFoods()))
+    return `<div class="ai-dband"><span class="ai-band-check" aria-hidden="true">✓</span><span>${t('nh.weighed')}</span></div>`;
+  const tot = aiState.r2.totals || {};
+  const wk = nhWhyKey(aiState.mode === 'text' ? 'ai-text' : aiState.mode === 'audio' ? 'ai-audio' : 'ai');
+  const r = Array.isArray(tot.range_kcal) && tot.range_kcal.length === 2 ? tot.range_kcal : null;
+  if (r && isFinite(num(r[0])) && isFinite(num(r[1])) && num(r[1]) > num(r[0]))
+    return `<div class="ai-rband"><span class="ai-band-ico" aria-hidden="true">📐</span><span class="ai-band-lines"><b>${nhRangeText(r)}</b><small>${t(wk)} · ${t('nh.weighTip')}</small></span></div>`;
+  if (aiState.r2.local) return '';
+  return wk ? `<div class="ai-rband"><span class="ai-band-ico" aria-hidden="true">📐</span><span class="ai-band-lines"><b>${t(wk)}</b></span></div>` : '';
+}
 /* La parte estimada del día: suma de los rangos GUARDADOS de los
    registros estimados (los pesados quedan fuera: son medidos).
    Aritmética sobre datos reales; ningún rango nuevo. */
@@ -31937,7 +31993,7 @@ function aiRenderErrorFallback() {
 function aiRenderInner() {
   const p = $('ai-panel');
   if (!p || !aiState) return;
-  if (aiState.step === 'loading') { aiShow(aiFaceRow(t('ai.analyzing'), AI_FACE_THINKING)); aiProgShow(); return; }
+  if (aiState.step === 'loading') { aiShow(aiLoadingHTML()); aiProgShow(); return; }
   if (aiState.step === 'error') {
     aiProgHide(); // sin completar: manda el aviso honesto de error
     /* Tope diario alcanzado (aiState.cap, PAQUETE 2): mensaje
@@ -32028,32 +32084,51 @@ function aiRenderInner() {
        del cálculo, emparejadas por orden. */
     const known = aiKnownFoods();
     const items = r2.items || [];
-    const rows = items.length
+    /* 795: los alimentos del borrador son CAJITAS TOCABLES
+       (maqueta aprobada): nombre, cantidad con su insignia de
+       procedencia, las kcal en grande y el lápiz en su disco;
+       tocar una abre su corrección — la función real de siempre
+       (el paso de preguntas), sin salir de la página. */
+    const cards = items.length
       ? items.map((it, i) => {
           const f = known[i];
           const nm = f ? f.name : it.name;
-          const qty = f ? aiFoodQtyLabel(f) : (it.portion_g ? ` · ${Math.round(it.portion_g)} g` : '');
-          return `<li>${esc(nm)}${qty} — ${Math.round(it.kcal || 0)} kcal${f ? ' ' + aiQsrcBadge(f.qsrc) : ''}</li>`;
+          const qty = f ? aiFoodQtyLabel(f).replace(/^ · /, '') : (it.portion_g ? `${Math.round(it.portion_g)} g` : '');
+          return `<button type="button" class="ai-card" data-fix="${i}"><span class="ai-card-main"><span class="ai-card-name">${esc(nm)}</span><span class="ai-card-sub">${esc(qty)}${f ? ' ' + aiQsrcBadge(f.qsrc) : ''}</span></span><span class="ai-card-kcal"><b>${Math.round(it.kcal || 0)}</b><small>kcal</small></span><span class="ai-card-pen" aria-hidden="true">✎</span></button>`;
         }).join('')
-      : known.map(f => `<li>${esc(f.name)}${aiFoodQtyLabel(f)} ${aiQsrcBadge(f.qsrc)}</li>`).join('');
+      : known.map((f, i) => `<button type="button" class="ai-card" data-fix="${i}"><span class="ai-card-main"><span class="ai-card-name">${esc(f.name)}</span><span class="ai-card-sub">${esc(aiFoodQtyLabel(f).replace(/^ · /, ''))} ${aiQsrcBadge(f.qsrc)}</span></span><span class="ai-card-pen" aria-hidden="true">✎</span></button>`).join('');
     /* PAQUETE 2: las cinco métricas (kcal, proteína, carbos, AZÚCARES,
        grasas) se muestran EDITABLES en el propio resultado y son las
        que se guardan; la comida elegida sigue visible y cambiable. */
     const mv = aiState.metrics || {};
     const mval = k => (mv[k] != null && mv[k] !== '') ? mv[k] : Math.round(tot[k] || 0);
-    const mfield = (k, label) => `<label class="ai-metric"><span>${label}</span><input type="number" class="ai-m" data-k="${k}" value="${esc(String(mval(k)))}" min="0" step="any" inputmode="decimal"></label>`;
+    const vfield = (k, label) => `<label class="ai-val"><input type="number" class="ai-m" data-k="${k}" value="${esc(String(mval(k)))}" min="0" step="any" inputmode="decimal"><span>${label}</span></label>`;
     /* FIBRA (Fase 1): el sexto campo NO usa mval — sin dato en el
        cálculo el campo nace VACÍO (con su marca «—»), nunca con un
        0 que la persona no vio venir; con dato (ancla USDA o
        estimación del modelo) nace con él, editable como los demás. */
     const mfib = (mv.fiber != null && mv.fiber !== '') ? mv.fiber : (fiberOf(tot) != null ? Math.round(fiberOf(tot) * 10) / 10 : '');
-    const mfieldF = `<label class="ai-metric"><span>${t('form.fiber')}</span><input type="number" class="ai-m" data-k="fiber" value="${esc(String(mfib))}" min="0" step="any" inputmode="decimal" placeholder="—"></label>`;
-    aiShow(`<h3>${t('ai.draftTitle')}</h3><label class="ai-metric ai-name"><span>${t('form.food')}</span><input type="text" id="ai-name" value="${esc(aiState.name != null ? aiState.name : aiSuggestedName())}" maxlength="120" placeholder="${t('form.foodPh')}"></label><ul class="ai-foods">${rows}</ul>${nhDraftHTML()}${aiMealSelectHTML()}${aiSplitHTML()}<p class="ai-metrics-title">${t('ai.metricsTitle')}</p><div class="ai-metrics">${mfield('kcal', t('form.kcal'))}${mfield('prot', t('form.protein'))}${mfield('carb', t('form.carbs'))}${mfield('sugar', t('form.sugar'))}${mfield('fat', t('form.fat'))}${mfieldF}</div>${r2.local ? `<p class="progress-hint">${t('ai.localNote')}</p>` : ''}${aiState.saveError ? `<p class="ai-err">${t('ai.saveError')}</p>` : ''}<div class="ai-actions"><button type="button" class="btn-main btn-sm" id="ai-save">${t('ai.save')}</button><button type="button" class="btn-ghost btn-sm" id="ai-use">${t('ai.useDraft')}</button><button type="button" class="btn-ghost btn-sm" id="ai-recipe">${t('recipes.saveAsRecipe')}</button><button type="button" class="btn-ghost btn-sm" id="ai-foods">${t('ai.backToFoods')}</button><button type="button" class="btn-ghost btn-sm" id="ai-cancel2">${t('ai.discard')}</button></div>`);
-    aiWireMeal();
+    const vfieldF = `<label class="ai-val"><input type="number" class="ai-m" data-k="fiber" value="${esc(String(mfib))}" min="0" step="any" inputmode="decimal" placeholder="—"><span>${t('form.fiber')}</span></label>`;
+    /* 795 · EL BORRADOR EN UNA PANTALLA (maqueta aprobada): banda
+       lima de estado, cajitas, banda del rango, la tarjeta de
+       segmentados (comida de la lista real + el reparto de
+       siempre), la tira resumen de valores — los seis campos
+       reales de hoy: kcal, proteína, carbos, azúcares, grasas y
+       fibra —, UN Guardar ancho en el turquesa de la casa, la
+       fila secundaria de tres cajitas y el Descartar quieto. El
+       campo del nombre del registro sale de esta pantalla (la
+       maqueta manda): el nombre sigue siendo el sugerido de los
+       alimentos y se edita en «Editar antes de guardar», como
+       siempre — aiCaptureName ya es seguro sin el campo. */
+    aiShow(`<div class="ai-dband"><span class="ai-band-check" aria-hidden="true">✓</span><span><b>${t('ai.draftBand')}</b> · ${t('ai.draftBandSub')}</span></div><div class="ai-cards">${cards}</div><p class="ai-cards-hint">${t('ai.tapFoodHint')}</p>${aiDraftBandHTML()}<div class="ai-segcard"><p class="ai-seg-q">${t('ai.mealPrompt')}</p>${aiMealSegHTML()}${aiSplitHTML()}</div><div class="ai-vals"><div class="ai-vals-head"><span>${t('ai.valuesTitle')}</span><button type="button" class="ai-vals-edit" id="ai-vals-edit">${t('ai.editShort')}</button></div><div class="ai-vals-grid">${vfield('kcal', t('form.kcal'))}${vfield('prot', t('form.protein'))}${vfield('carb', t('form.carbs'))}${vfield('sugar', t('form.sugar'))}${vfield('fat', t('form.fat'))}${vfieldF}</div>${r2.local ? `<p class="progress-hint">${t('ai.localNote')}</p>` : ''}${aiState.saveError ? `<p class="ai-err">${t('ai.saveError')}</p>` : ''}</div><div class="ai-dactions"><button type="button" class="ai-save-main" id="ai-save">✓ ${t('ai.save')}</button><div class="ai-drow"><button type="button" class="ai-dbox" id="ai-use"><span class="ai-dbox-ico" aria-hidden="true">✎</span>${t('ai.useDraft')}</button><button type="button" class="ai-dbox" id="ai-foods"><span class="ai-dbox-ico" aria-hidden="true">☰</span>${t('ai.backToFoods')}</button><button type="button" class="ai-dbox" id="ai-recipe">${t('recipes.saveAsRecipe')}</button></div><button type="button" class="ai-discard" id="ai-cancel2">🗑 ${t('ai.discard')}</button></div>`);
+    aiWireMealSeg();
     aiWireSplit();
-    const nameInp = $('ai-name');
-    if (nameInp) nameInp.addEventListener('input', () => { aiCaptureName(); if (aiState) aiState.nameEdited = true; });
     p.querySelectorAll('.ai-m').forEach(inp => inp.addEventListener('input', aiMarkMetricsEdited));
+    /* Tocar una cajita abre la corrección de los alimentos: el
+       mismo salto del botón «Corregir alimentos», con las
+       métricas y la comida capturadas antes de cambiar de paso. */
+    p.querySelectorAll('.ai-card').forEach(c => c.onclick = () => { aiCaptureMetrics(); aiCaptureMeal(); aiState.step = 'questions'; aiRender(); });
+    const ve795 = $('ai-vals-edit'); if (ve795) ve795.onclick = () => { const f = p.querySelector('.ai-m'); if (f) { try { f.focus(); f.select(); } catch {} } };
     $('ai-cancel2').onclick = aiDiscardGuarded;
     $('ai-save').onclick = aiSaveDirect;
     const rb692 = $('ai-recipe'); if (rb692) { rb692.onclick = aiSaveAsRecipe; if (aiState.recipeSaved) rb692.disabled = true; }
@@ -32189,15 +32264,53 @@ const foodIsOpen = id => { const el = $(id); return !!el && el.style.display !==
    superficies (la página o una hoja hermana). */
 let FOOD_PAGE_ORIGIN = null;
 let FOOD_FAMILY_OPEN = false;
+/* 795 · LA REVISIÓN DEL ANÁLISIS ES LA PÁGINA 'foodai' DEL
+   NAVEGADOR DE PÁGINAS (propuesta aprobada por Ronald el
+   2026-12-17 18:44 CST; su recordatorio de las 18:45: «quiero
+   que llene toda la pantalla y que tenga sus botones de ida y
+   vuelta»): #food-ai conserva su id y TODO su contenido (el
+   panel de la revisión con sus pasos) y lo gobierna el
+   navegador como a Comida (793) y al planificador (794): al
+   abrirse se captura la página de origen (la de Comida, Inicio
+   u otra abierta) y su Volver y su ✕ vuelven a ella. */
+let AI_PAGE_ORIGIN = null;
+function aiPageOpen() {
+  if (NAV_PAGE !== 'foodai') {
+    AI_PAGE_ORIGIN = NAV_PAGE || null;
+    navSaveScroll();
+    NAV_PAGE = 'foodai';
+    navRender();
+    navRestoreScroll('foodai');
+  }
+  const bb = $('btn-food-ai-back'); if (bb) bb.textContent = '‹ ' + t('pendact.back');
+}
+function aiPageClose() {
+  if (NAV_PAGE === 'foodai') {
+    navSaveScroll();
+    NAV_PAGE = AI_PAGE_ORIGIN || null;
+    AI_PAGE_ORIGIN = null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  } else {
+    const f = $('food-ai'); if (f) f.style.display = 'none';
+    try { coverSync(); } catch {}
+  }
+}
 function foodShowOnly(which) {
   /* AUTH-568: al cambiar de hoja de la familia, la hoja de filtros
      del recetario se cierra y sus controles regresan al almacén. */
   if (which !== 'recipes') { try { recipesFilterClose(); } catch {} }
+  /* 795: si la página de la revisión ('foodai') es la vigente y
+     se va a otra superficie de la familia o al cierre total,
+     primero se vuelve a su página de origen (la de Comida o la
+     que hubiera abierta), como hacen las páginas de la casa. */
+  const wasAiPage = NAV_PAGE === 'foodai';
+  if (which !== 'ai' && wasAiPage) aiPageClose();
   /* Hoja 'ai' (puntos 19–20 de la cola): la revisión del análisis con
      IA es HERMANA de la familia — mismo velo, mismo cierre, misma
      gramática; funnels de entrada en aiStartPhotos/aiStartText/
      aiStartAudio/aiStageShow y en el disco/aviso (aiWaiting). */
-  const map = { float: 'food-float', text: 'food-text', help: 'food-help', voice: 'food-voice', ai: 'food-ai', scan: 'food-scan', recipes: 'food-recipes', req: 'food-req' };
+  const map = { float: 'food-float', text: 'food-text', help: 'food-help', voice: 'food-voice', scan: 'food-scan', recipes: 'food-recipes', req: 'food-req' };
   for (const [k, id] of Object.entries(map)) { if (id === 'food-float') continue; const el = $(id); if (el) el.style.display = (k === which) ? '' : 'none'; }
   /* 793 · COMIDA ES LA PÁGINA 'food' DEL NAVEGADOR DE PÁGINAS
      (orden de Ronald, 2026-12-17: «Esta pantalla flotante ya no
@@ -32220,14 +32333,20 @@ function foodShowOnly(which) {
       navRestoreScroll('food');
     }
     const fb = $('btn-food-back'); if (fb) fb.textContent = '‹ ' + t('pendact.back');
-  } else if (NAV_PAGE === 'food') {
+  } else if (which === 'ai') {
+    /* 795: la revisión se abre como la página 'foodai' del
+       navegador (aiPageOpen captura su origen: la página de
+       Comida si se viene de ella, Inicio u otra si el disco o
+       el aviso la traen con la familia cerrada). */
+    aiPageOpen();
+  } else if (NAV_PAGE === 'food' && !wasAiPage) {
     navSaveScroll();
     NAV_PAGE = FOOD_PAGE_ORIGIN || null;
     navRender();
     if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
   }
-  if (!which) FOOD_PAGE_ORIGIN = null;
-  FOOD_FAMILY_OPEN = !!which;
+  if (!which && NAV_PAGE !== 'food') FOOD_PAGE_ORIGIN = null;
+  FOOD_FAMILY_OPEN = !!which || NAV_PAGE === 'food';
   /* Escáner (AUTH-2026-11-10-363): cualquier salida de su hoja —
      otra hermana, el cierre total, Escape — apaga la cámara. */
   if (which !== 'scan') { try { scanStop(); } catch {} }
@@ -32860,6 +32979,7 @@ if (foodDockLabel) foodDockLabel.addEventListener('click', e => {
    la revisión abierta queda intacta; el descarte vive en los
    botones «Descartar» de cada paso (con su aviso, aiDiscardGuarded). */
 { const c = $('btn-food-ai-close'); if (c) c.onclick = () => foodCloseAll(); }
+{ const b = $('btn-food-ai-back'); if (b) b.onclick = () => foodCloseAll(); }
 { const c = $('btn-food-voice-close'); if (c) c.onclick = () => foodOpenFloat(); }
 /* «Analizar la descripción con IA» desde la hoja de texto: la
    MISMA validación honesta del botón del formulario manual
@@ -36368,7 +36488,7 @@ function navGoHome() {
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
 
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #signup-card';
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #signup-card';
 
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
@@ -36401,7 +36521,7 @@ function coverFind() {
 }
 function coverIsSoft(cover) { // página o lámina: el dock sigue vivo
 
-  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.id === 'mp-quick' || cover.id === 'mp-hist' || cover.id === 'mp-report' || cover.id === 'stu-ficha-float' || cover.id === 'stu-planhub-float' || cover.id === 'stu-tray-float' || cover.id === 'stu-prog-float' || cover.id === 'stu-qprog-float' || cover.id === 'stu-qdays-float' || cover.id === 'stu-qday-float' || cover.getAttribute('role') === 'dialog');
+  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'food-ai' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.id === 'mp-quick' || cover.id === 'mp-hist' || cover.id === 'mp-report' || cover.id === 'stu-ficha-float' || cover.id === 'stu-planhub-float' || cover.id === 'stu-tray-float' || cover.id === 'stu-prog-float' || cover.id === 'stu-qprog-float' || cover.id === 'stu-qdays-float' || cover.id === 'stu-qday-float' || cover.getAttribute('role') === 'dialog');
 
 }
 function coverSetInert(root, on) {
@@ -36627,22 +36747,22 @@ try { scrollLockSync(); } catch {}
    aiDiscardGuarded y los caminos vivos del modal ya funcionan
    como fueron diseñados. */
 let NAV_UNSAVED_ACTION = null;
-let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | null
+let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 'food' | 'plan' | 'plancook' | 'foodai' | null
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, foodai: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -36705,6 +36825,9 @@ function navRender() {
   document.body.classList.toggle('stuqprog-page', NAV_PAGE === 'stuqprog');
   document.body.classList.toggle('stuqdays-page', NAV_PAGE === 'stuqdays');
   document.body.classList.toggle('stuqday-page', NAV_PAGE === 'stuqday');
+  /* 795: la página de la revisión del análisis gana su marca,
+     simétrica a las demás. */
+  document.body.classList.toggle('foodai-page', NAV_PAGE === 'foodai');
 
   const hb = $('btn-nav-home'); if (hb) hb.classList.toggle('nav-on', !NAV_PAGE && NAV_TAB === 'track');
   try { coverSync(); } catch {} // A-N2: la contención de foco sigue a la página en el acto
@@ -36757,6 +36880,9 @@ function navClosePagesForce() {
   /* 800: el cierre forzado de la casa también cierra la familia
      de las ventanas del entrenador (la gobierna el navegador). */
   try { stuFamilyCloseAll(); } catch {}
+  /* 795: el cierre forzado también cierra la página de la
+     revisión del análisis (la gobierna el navegador). */
+  try { aiPageClose(); } catch {}
   NAV_PAGE = null;
   try { foodCloseAll(); } catch {}
   try { mpCloseAll(); } catch {}

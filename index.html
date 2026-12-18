@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261217-stupag">
+<link rel="stylesheet" href="styles.css?v=20261217-regcomida">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2276,10 +2276,25 @@
        en curso sigue y la revisión abierta queda intacta; el
        descarte vive en los botones explícitos de cada paso. El nodo
        #ai-panel vive aquí dentro: aiShow/aiRender lo pintan por id. -->
-  <div class="act-float act-sheet" id="food-ai" style="display:none" role="dialog" aria-label="Analyze the food" data-i18n-aria="ai.analyze">
-    <div class="pend-head">
-      <h2 data-i18n="meal.title">Log meal</h2>
-      <button type="button" class="pend-close" id="btn-food-ai-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
+  <!-- 795 · LA REVISIÓN DEL ANÁLISIS ES UNA PÁGINA DEL NAVEGADOR
+       DE PÁGINAS (propuesta aprobada por Ronald, 2026-12-17 18:44
+       CST; su recordatorio de las 18:45: «quiero que llene toda
+       la pantalla y que tenga sus botones de ida y vuelta para
+       facilitar el recorrido»): #food-ai conserva su id y TODO su
+       contenido (el panel de la revisión con sus pasos: el
+       «Analizando…», las preguntas, el borrador) y vive como las
+       páginas de Comida (793) y del planificador (794), con su
+       «‹ Volver» nuevo (#btn-food-ai-back) y su ✕ de siempre en
+       la cabecera de la casa; la abre y la cierra el navegador
+       (NAV_PAGE 'foodai') por el embudo de su familia,
+       foodShowOnly('ai'), que captura la página de origen y
+       vuelve a ella. El pie fijo de la casa (#food-ai-foot) sigue
+       alojando las acciones de los pasos que lo usan. -->
+  <div id="food-ai" style="display:none" aria-label="Analyze the food" data-i18n-aria="ai.analyze">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-food-ai-back"></button>
+      <h2 class="nav-page-title" data-i18n="meal.title">Log meal</h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-food-ai-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
     <p class="progress-hint aiusage-line aiusage-meal-line" style="display:none"></p>
     <div id="ai-panel" class="ai-panel" style="display:none"></div>
@@ -4636,7 +4651,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261217-stupag"></script>
+<script type="module" src="app.js?v=20261217-regcomida"></script>
 
 </body>
 </html>
