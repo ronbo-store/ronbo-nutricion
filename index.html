@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261218-panelwa">
+<link rel="stylesheet" href="styles.css?v=20261218-paneladm">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1781,6 +1781,22 @@
       <button type="button" class="pend-close nav-page-x" id="btn-body3d-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
       </div>
       <div id="body3d-page-body"></div>
+    </div>
+
+    <!-- 810 «EL MECANISMO DE ADMINISTRACIÓN DE WHATSAPP»
+         (AUTH-2026-12-18-806): página completa del navegador de
+         páginas (NAV_PAGE 'waadm'), NO flotante: los interruptores
+         de las funciones de WhatsApp y las plantillas de contenido,
+         con el estado viviendo en nutrition_progress/waadmin_panel
+         y obedecido por el Worker y los ejecutores. Su cuerpo lo
+         pinta el módulo WAADMP de app.js. -->
+    <div id="waadm-content" style="display:none">
+      <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-waadm-back"></button>
+      <h2 class="nav-page-title" data-i18n="wa.admPageTitle">WhatsApp · Panel de administración</h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-waadm-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+      </div>
+      <div id="waadm-page-body"></div>
     </div>
 
   <!-- 793 · COMIDA ES UNA PÁGINA DEL NAVEGADOR DE PÁGINAS
@@ -4720,7 +4736,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261218-panelwa"></script>
+<script type="module" src="app.js?v=20261218-paneladm"></script>
 
 </body>
 </html>

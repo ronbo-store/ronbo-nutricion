@@ -4205,7 +4205,7 @@ const WAADM = { users: [], windows: {}, recBlob: null, recUrl: '', wired: false 
 async function waAdmLoadData() {
   const us = [];
   const snap = await getDocs(query(collection(db, 'users'), where('waVoice.on', '==', true)));
-  snap.forEach(d => { const u = d.data() || {}; us.push({ uid: d.id, name: u.name || ADMIN_NAME_CACHE[d.id] || '', phone: (u.waVoice && u.waVoice.phone) || '', trainerUid: u.trainerUid || '' }); });
+  snap.forEach(d => { const u = d.data() || {}; us.push({ uid: d.id, name: u.name || ADMIN_NAME_CACHE[d.id] || '', phone: (u.waVoice && u.waVoice.phone) || '', trainerUid: u.trainerUid || '', email: u.email || '' }); });
   const wins = {};
   try {
     const ws = await getDocs(query(collection(db, 'nutrition_progress'), where('kind', '==', 'waWindow')));
@@ -4227,6 +4227,7 @@ function waLogStatusLabel(l) {
   if (l.status === 'failed') return t('wa.logFailed');
   if (l.status === 'read' || l.status === 'played') return t('wa.logRead');
   if (l.status === 'delivered') return t('wa.logDelivered');
+  if (l.leg === 'email') return t('wa.logEmail');
   if (l.leg === 'template') return t('wa.logTemplate');
   if (l.leg === 'audio' || l.leg === 'service-audio') return t('wa.logAudio');
   if (l.leg === 'app') return t('wa.campTitle');
@@ -4235,9 +4236,13 @@ function waLogStatusLabel(l) {
 function admSecMountWaPanel(body) {
   body.innerHTML = `<p class="progress-hint">${esc(t('wa.panelSub'))}</p>
     <p class="progress-hint" id="waadm-month">…</p>
-    <p><button type="button" class="btn-secondary" id="waadm-open">${esc(t('wa.panelOpen'))}</button></p>`;
+    <p><button type="button" class="btn-secondary" id="waadm-open">${esc(t('wa.admPageOpen'))}</button></p>`;
   const b = body.querySelector('#waadm-open');
-  if (b) b.addEventListener('click', () => { try { waAdmOpen(); } catch {} });
+  /* 810: el botón abre la PÁGINA del panel de administración
+     (interruptores y plantillas); la hoja de campañas de la 809
+     (#waadm-float) sigue viva y se abre desde la tarjeta
+     «Enviar y registro» de esa página. */
+  if (b) b.addEventListener('click', () => { try { waAdmPageOpen(); } catch {} });
   (async () => {
     try {
       const logs = await waAdmLoadLog(200);
@@ -4275,6 +4280,15 @@ async function waAdmPaint() {
     <label class="consent-check"><input type="radio" name="waadm-to" value="notrainer"><span>${esc(t('wa.toNoTrainer'))}</span></label>
     <label class="consent-check"><input type="radio" name="waadm-to" value="pick"><span>${esc(t('wa.toPick'))}</span></label>
     <div id="waadm-users" style="display:none">${userRows || `<p class="progress-hint">${esc(t('wa.logEmpty'))}</p>`}</div>
+  </div>
+  <div class="waadm-block"><h3>${esc(t('wa.chanLabel'))}</h3>
+    <label class="consent-check"><input type="radio" name="waadm-chan" value="wa" checked><span>${esc(t('wa.chanWa'))}</span></label>
+    <p class="progress-hint">${esc(t('wa.chanWaHint'))}</p>
+    <label class="consent-check"><input type="radio" name="waadm-chan" value="email"><span>${esc(t('wa.chanEmail'))}</span></label>
+    <p class="progress-hint">${esc(t('wa.chanEmailHint'))}</p>
+    <label class="consent-check"><input type="radio" name="waadm-chan" value="both"><span>${esc(t('wa.chanBoth'))}</span></label>
+    <p class="progress-hint">${esc(t('wa.chanBothHint'))}</p>
+    <p class="progress-hint" id="waadm-chan-media" style="display:none">${esc(t('wa.chanMediaNote'))}</p>
   </div>
   <div class="waadm-block"><h3>${esc(t('wa.purposeLabel'))}</h3>
     <label class="consent-check"><input type="radio" name="waadm-purpose" value="utilidad" checked><span>${esc(t('wa.purposeUtility'))}</span></label>
@@ -4321,12 +4335,31 @@ function waAdmRecipients() {
   }
   return list.map(u => ({ uid: u.uid, windowUntil: WAADM.windows[u.uid] || 0 }));
 }
+/* 810: por correo solo viaja el texto (el mensaje escrito o el
+   guion de la nota de voz de Ronbo); con foto, video o grabación
+   propia, Correo y Ambos se apagan y el canal vuelve a WhatsApp,
+   con su nota visible en el propio bloque del canal. */
+function waAdmChanSync() {
+  const ct = (document.querySelector('input[name="waadm-ct"]:checked') || {}).value || 'text';
+  const media = ct === 'photo' || ct === 'video' || ct === 'rec';
+  document.querySelectorAll('input[name="waadm-chan"]').forEach(r => {
+    if (r.value === 'wa') return;
+    r.disabled = media;
+    if (media && r.checked) {
+      r.checked = false;
+      const wa = document.querySelector('input[name="waadm-chan"][value="wa"]');
+      if (wa) wa.checked = true;
+    }
+  });
+  const note = $('waadm-chan-media'); if (note) note.style.display = media ? '' : 'none';
+}
 function waAdmForm() {
   const purpose = (document.querySelector('input[name="waadm-purpose"]:checked') || {}).value || 'utilidad';
   const ct = (document.querySelector('input[name="waadm-ct"]:checked') || {}).value || 'text';
   const when = (document.querySelector('input[name="waadm-when"]:checked') || {}).value || 'now';
+  const chan = (document.querySelector('input[name="waadm-chan"]:checked') || {}).value || 'wa';
   const txt = $('waadm-text'); const lang = $('waadm-lang'); const wat = $('waadm-when-at');
-  return { purpose, contentType: ct === 'rec' ? 'voice-own' : ct, rawCt: ct, when,
+  return { purpose, contentType: ct === 'rec' ? 'voice-own' : ct, rawCt: ct, when, channel: chan,
     text: txt ? txt.value.trim() : '', lang: lang ? lang.value : 'es',
     sendAt: (when === 'sched' && wat && wat.value) ? new Date(wat.value).getTime() : 0 };
 }
@@ -4335,13 +4368,21 @@ function waAdmPaintQuote() {
   const f = waAdmForm();
   const recips = waAdmRecipients();
   const q = waQuote(recips, f.purpose, f.contentType, Date.now());
-  box.innerHTML = `
+  /* 810 (precisión de Ronald, 2026-12-18): el canal manda en la
+     cotización — por correo cuentan las personas con correo
+     registrado (todas las de la lista lo traen de su registro) y
+     el costo es $0; por WhatsApp manda la cotización de siempre;
+     por ambos se suman las dos piernas. */
+  const mailN = recips.filter(r => r.email).length;
+  const waLines = `
     <p class="progress-hint">${esc(t('wa.quoteService', { n: q.service.length }))}</p>
     <p class="progress-hint">${esc(t('wa.quoteUtility', { n: q.utility.length, cost: WA_UTILITY_USD.toFixed(4) }))}</p>
-    <p class="progress-hint">${esc(t('wa.quoteApp', { n: q.app.length }))}</p>
-    <p><b>${esc(t('wa.quoteTotal', { cost: q.estUsd.toFixed(2) }))}</b></p>`;
+    <p class="progress-hint">${esc(t('wa.quoteApp', { n: q.app.length }))}</p>`;
+  const mailLine = `<p class="progress-hint">${esc(t('wa.quoteEmail', { n: mailN }))}</p>`;
+  box.innerHTML = (f.channel === 'email' ? mailLine : f.channel === 'both' ? waLines + mailLine : waLines) + `
+    <p><b>${esc(t('wa.quoteTotal', { cost: (f.channel === 'email' ? 0 : q.estUsd).toFixed(2) }))}</b></p>`;
   const sb = $('waadm-send');
-  if (sb) sb.textContent = (f.when === 'sched' ? t('wa.schedule') : t('wa.sendNow')) + ' · $' + q.estUsd.toFixed(2);
+  if (sb) sb.textContent = (f.when === 'sched' ? t('wa.schedule') : t('wa.sendNow')) + ' · $' + (f.channel === 'email' ? 0 : q.estUsd).toFixed(2);
 }
 function waAdmWire(body) {
   body.querySelectorAll('input[name="waadm-to"]').forEach(r => r.addEventListener('change', () => {
@@ -4355,8 +4396,10 @@ function waAdmWire(body) {
     const rb = $('waadm-recbox'); if (rb) rb.style.display = ct === 'rec' ? '' : 'none';
     const fb = $('waadm-filebox'); if (fb) fb.style.display = (ct === 'photo' || ct === 'video') ? '' : 'none';
     const tx = $('waadm-text'); if (tx) tx.placeholder = t(ct === 'voice' ? 'wa.scriptPh' : 'wa.textPh');
+    waAdmChanSync();
     waAdmPaintQuote();
   }));
+  body.querySelectorAll('input[name="waadm-chan"]').forEach(r => r.addEventListener('change', waAdmPaintQuote));
   body.querySelectorAll('input[name="waadm-when"]').forEach(r => r.addEventListener('change', () => {
     const sched = (document.querySelector('input[name="waadm-when"]:checked') || {}).value === 'sched';
     const wat = $('waadm-when-at'); if (wat) wat.style.display = sched ? '' : 'none';
@@ -4412,14 +4455,22 @@ async function waAdmSend() {
     mediaPath = 'wa_media/' + campaignId + '/' + mediaName;
     await uploadBytes(sRef(storage, mediaPath), file);
   }
+  /* 810: la pierna de correo la ejecuta el Worker (su gmailSendMail
+     es el correo de la casa) leyendo mailStatus; el ejecutor de
+     WhatsApp no toca las campañas de solo correo y en las de ambos
+     hace solo su pierna. Por correo solo viaja el texto. */
+  if (f.channel !== 'wa' && f.contentType !== 'text' && f.contentType !== 'voice') { toast(t('wa.chanMediaNote')); return; }
   const q = waQuote(recips, f.purpose, f.contentType, Date.now());
+  const mailN = recips.filter(r => r.email).length;
   const meUid = (auth.currentUser && auth.currentUser.uid) || '';
   await setDoc(doc(db, 'nutrition_progress', campaignId), {
     kind: 'waCampaign', ownerUid: meUid, createdBy: meUid, createdAt: serverTimestamp(),
     sendAt: f.sendAt || 0, status: f.sendAt ? 'scheduled' : 'queued',
     purpose: f.purpose, contentType: f.contentType, lang: f.lang, text: f.text || '',
+    channel: f.channel,
+    ...(f.channel !== 'wa' ? { mailStatus: 'queued', mailSent: 0 } : {}),
     mediaPath, mediaName, recipients: recips.map(r => r.uid),
-    quote: { service: q.service.length, utility: q.utility.length, app: q.app.length, estUsd: q.estUsd }
+    quote: { service: q.service.length, utility: q.utility.length, app: q.app.length, email: mailN, estUsd: f.channel === 'email' ? 0 : q.estUsd }
   });
   toast(t('wa.sentOk'));
   WAADM.recBlob = null; WAADM.recUrl = '';
@@ -4439,6 +4490,287 @@ async function waAdmPaintLog() {
     }).join('');
   } catch { box.innerHTML = `<p class="progress-hint">${esc(t('wa.logEmpty'))}</p>`; }
 }
+/* ════════════════════════════════════════════════════════════════════
+   810 «EL MECANISMO DE ADMINISTRACIÓN DE WHATSAPP» (AUTH-2026-12-18-806;
+   maqueta aprobada por Ronald el 2026-12-18): la página «WhatsApp ·
+   Panel de administración» (NAV_PAGE 'waadm', #waadm-content), abierta
+   desde la sección de Administración de la 809. El estado de las
+   funciones y los textos vigentes viven en nutrition_progress/
+   waadmin_panel (kind 'waAdminPanel'), que SOLO el administrador
+   escribe desde aquí (reglas vivas: isOwnerUser en nutrition_progress;
+   delta de reglas CERO). Lo obedecen el Worker (nota diaria y
+   recepción de la conversación), wa-conversar y wa-avisos; sin
+   documento, todo se comporta como antes de la 810: los cuatro
+   encendidos y los textos de fábrica. Cada cambio se guarda al
+   momento y queda registrado con su fecha en el propio documento
+   (history, tope 50). La hoja de campañas de la 809 (#waadm-float)
+   NO cambia: la tarjeta «Enviar y registro» de esta página es su
+   puerta. */
+const WAADMP_ID = 'waadmin_panel';
+const WAADMP = { doc: null, loaded: false, view: 'panel', month: '', wired: false };
+let WAADMP_FROM = '';
+const WAADMP_FNS = [
+  { key: 'note', icon: '🎙', titleKey: 'wa.fnNoteT', descKey: 'wa.fnNoteD' },
+  { key: 'conv', icon: '💬', titleKey: 'wa.fnConvT', descKey: 'wa.fnConvD' },
+  { key: 'notices', icon: '🔔', titleKey: 'wa.fnNoticesT', descKey: 'wa.fnNoticesD' },
+  { key: 'cooling', icon: '🧊', titleKey: 'wa.fnCoolingT', descKey: 'wa.fnCoolingD' }
+];
+const WAADMP_NOTE_CASES = [
+  { key: 'full', labelKey: 'wa.admCaseFull' },
+  { key: 'mealsTrain', labelKey: 'wa.admCaseMealsTrain' },
+  { key: 'mealsGoal', labelKey: 'wa.admCaseMealsGoal' },
+  { key: 'meals', labelKey: 'wa.admCaseMeals' },
+  { key: 'trainBurn', labelKey: 'wa.admCaseTrainBurn' },
+  { key: 'train', labelKey: 'wa.admCaseTrain' }
+];
+/* Los textos de fábrica EN FORMA DE PLANTILLA (con sus marcas): el
+   espejo exacto de lo que componen el Worker (waScript), wa-avisos.py
+   (COOL_TEXT y los formatos de admin_body) cuando no hay texto
+   vigente guardado. La nota usa {nombre} {comidas} {kcal} {entreno}
+   {gasto} {meta}; el enfriamiento, {nombre} y {días} (wa-avisos las
+   rellena por reemplazo); los avisos, {nombre} {correo} {cuándo}
+   {fecha}. */
+const WAADMP_DEF = {
+  note: {
+    es: {
+      full: 'Buenos días, {nombre}. Hoy tienes para comer {comidas}, que suman {kcal} calorías. Te corresponde porque hoy entrenas {entreno} y tu gasto estimado es de {gasto} calorías. ¡A darle!',
+      mealsTrain: 'Buenos días, {nombre}. Hoy tienes para comer {comidas}, que suman {kcal} calorías. Te corresponde porque hoy entrenas {entreno}. ¡A darle!',
+      mealsGoal: 'Buenos días, {nombre}. Hoy tienes para comer {comidas}, que suman {kcal} calorías, cerca de tu meta de {meta}. Hoy es día de descanso: come según tu plan y recupérate. ¡A darle!',
+      meals: 'Buenos días, {nombre}. Hoy tienes para comer {comidas}, que suman {kcal} calorías. Hoy es día de descanso: come según tu plan y recupérate. ¡A darle!',
+      trainBurn: 'Buenos días, {nombre}. Hoy entrenas {entreno} y tu gasto estimado es de {gasto} calorías. Tu menú de hoy aún no está listo en la app: revísalo cuando puedas. ¡A darle!',
+      train: 'Buenos días, {nombre}. Hoy entrenas {entreno}. Tu menú de hoy aún no está listo en la app: revísalo cuando puedas. ¡A darle!'
+    },
+    en: {
+      full: 'Good morning, {nombre}. Today you have to eat {comidas}, which add up to {kcal} calories. They are yours because today you train {entreno} and your estimated burn is {gasto} calories. Let\'s go!',
+      mealsTrain: 'Good morning, {nombre}. Today you have to eat {comidas}, which add up to {kcal} calories. They are yours because today you train {entreno}. Let\'s go!',
+      mealsGoal: 'Good morning, {nombre}. Today you have to eat {comidas}, which add up to {kcal} calories, close to your goal of {meta}. Today is a rest day: eat by your plan and recover. Let\'s go!',
+      meals: 'Good morning, {nombre}. Today you have to eat {comidas}, which add up to {kcal} calories. Today is a rest day: eat by your plan and recover. Let\'s go!',
+      trainBurn: 'Good morning, {nombre}. Today you train {entreno} and your estimated burn is {gasto} calories. Today\'s menu is not ready in the app yet: check it when you can. Let\'s go!',
+      train: 'Good morning, {nombre}. Today you train {entreno}. Today\'s menu is not ready in the app yet: check it when you can. Let\'s go!'
+    }
+  },
+  cool: {
+    es: 'Hola, {nombre}. Soy Ronbo. Llevas {días} días sin entrenar y tu plan te está esperando. Sin presión: retomamos hoy con lo que toca, o lo movemos a otro día. Tú mandas.',
+    en: 'Hi, {nombre}. It\'s Ronbo. You haven\'t trained in {días} days and your plan is waiting for you. No pressure: we pick it up today with what\'s on, or we move it to another day. Your call.'
+  },
+  notices: {
+    signup: '🆕 Nuevo registro en RONBO FIT\n{nombre} se registró en la app.\nCorreo: {correo}\nCuándo: {cuándo}',
+    start: '🏋️ Comenzó su entrenamiento\n{nombre} empezó su sesión de hoy ({fecha}).\nCuándo: {cuándo}'
+  }
+};
+function waAdmpFns() {
+  const f = (WAADMP.doc && WAADMP.doc.functions) || {};
+  return { note: f.note !== false, conv: f.conv !== false, notices: f.notices !== false, cooling: f.cooling !== false };
+}
+function waAdmpTpl() {
+  const tp = (WAADMP.doc && WAADMP.doc.templates) || {};
+  const pick = (o, k) => (o && typeof o[k] === 'string' && o[k].trim()) ? o[k] : null;
+  const note = { es: {}, en: {} };
+  for (const lg of ['es', 'en']) for (const c of WAADMP_NOTE_CASES) note[lg][c.key] = pick(tp.note && tp.note[lg], c.key) || WAADMP_DEF.note[lg][c.key];
+  return {
+    note,
+    cool: { es: pick(tp.cool, 'es') || WAADMP_DEF.cool.es, en: pick(tp.cool, 'en') || WAADMP_DEF.cool.en },
+    notices: { signup: pick(tp.notices, 'signup') || WAADMP_DEF.notices.signup, start: pick(tp.notices, 'start') || WAADMP_DEF.notices.start },
+    custom: {
+      note: !!(tp.note && (Object.keys(tp.note.es || {}).length || Object.keys(tp.note.en || {}).length)),
+      cool: !!(tp.cool && (tp.cool.es || tp.cool.en)),
+      notices: !!(tp.notices && (tp.notices.signup || tp.notices.start))
+    }
+  };
+}
+function waAdmpLastChange(key) {
+  const h = (WAADMP.doc && Array.isArray(WAADMP.doc.history)) ? WAADMP.doc.history : [];
+  for (let i = h.length - 1; i >= 0; i--) if (h[i] && h[i].what === 'fn.' + key && h[i].at) return h[i].at;
+  return '';
+}
+async function waAdmpLoad() {
+  try {
+    const s = await getDoc(doc(db, 'nutrition_progress', WAADMP_ID));
+    WAADMP.doc = s.exists() ? (s.data() || {}) : null;
+  } catch { WAADMP.doc = null; }
+  WAADMP.loaded = true;
+}
+async function waAdmpSave(what, to, mutate) {
+  const meUid = (auth.currentUser && auth.currentUser.uid) || '';
+  const cur = WAADMP.doc || {};
+  const next = { kind: 'waAdminPanel', ownerUid: meUid, functions: { ...waAdmpFns() }, templates: JSON.parse(JSON.stringify(cur.templates || {})), history: Array.isArray(cur.history) ? [...cur.history] : [] };
+  mutate(next);
+  next.history.push({ at: new Date().toISOString(), by: meUid, what, to: to === undefined ? null : to });
+  if (next.history.length > 50) next.history = next.history.slice(-50);
+  next.updatedAt = new Date().toISOString();
+  next.updatedBy = meUid;
+  await setDoc(doc(db, 'nutrition_progress', WAADMP_ID), { ...next, updatedAt: serverTimestamp() }, { merge: true });
+  WAADMP.doc = next;
+}
+function waAdmPageOpen() {
+  if (typeof IS_OWNER !== 'undefined' && !IS_OWNER) return;
+  waAdmpWireHead();
+  WAADMP_FROM = NAV_PAGE || '';
+  WAADMP.view = 'panel';
+  const back = $('btn-waadm-back'); if (back) back.textContent = '‹ ' + t('nav.back');
+  navPageShow('waadm');
+  waAdmpPaint();
+  (async () => {
+    await waAdmpLoad();
+    try {
+      const logs = await waAdmLoadLog(200);
+      const mk = new Date().toISOString().slice(0, 7);
+      WAADMP.month = t('wa.monthCost', { cost: waMonthCostOf(logs, mk).toFixed(2) });
+    } catch { WAADMP.month = ''; }
+    if (NAV_PAGE === 'waadm') waAdmpPaint();
+  })();
+}
+function waAdmPageClose() { navPageShow(WAADMP_FROM || null); }
+function waAdmpPaint() {
+  const host = $('waadm-page-body'); if (!host) return;
+  if (WAADMP.view === 'note') return waAdmpPaintNoteEd(host);
+  if (WAADMP.view === 'cool') return waAdmpPaintCoolEd(host);
+  if (WAADMP.view === 'notices') return waAdmpPaintNoticesEd(host);
+  const fns = waAdmpFns();
+  const tpl = waAdmpTpl();
+  const lg = LANG === 'en' ? 'en' : 'es';
+  const fnRow = f => {
+    const on = fns[f.key];
+    const last = waAdmpLastChange(f.key);
+    const when = last ? new Date(last).toLocaleString(LANG === 'es' ? 'es-MX' : 'en-US') : '';
+    return `<div class="waadmp-fn">
+      <span class="waadmp-ic" aria-hidden="true">${f.icon}</span>
+      <span class="waadmp-fntx"><b>${esc(t(f.titleKey))}</b><small>${esc(t(f.descKey))}</small>${when ? `<small class="waadmp-last">${esc(t('wa.admLastChange', { date: when }))}</small>` : ''}</span>
+      <span class="waadmp-state ${on ? 'on' : 'off'}">${esc(t(on ? 'wa.admOn' : 'wa.admOff'))}</span>
+      <button type="button" class="waadmp-sw ${on ? 'on' : ''}" role="switch" aria-checked="${on ? 'true' : 'false'}" aria-label="${esc(t(f.titleKey))}" data-waadmp-fn="${f.key}"><span class="waadmp-knob"></span></button>
+    </div>`;
+  };
+  const tplRow = (view, titleKey, preview, custom) => `<div class="waadmp-tpl">
+      <b>${esc(t(titleKey))}${custom ? ` <span class="waadmp-badge">${esc(t('wa.admTplEdited'))}</span>` : ''}</b>
+      <p class="waadmp-prev">${esc(preview)}</p>
+      <p><button type="button" class="btn-secondary" data-waadmp-edit="${view}">${esc(t('wa.admEdit'))}</button></p>
+    </div>`;
+  host.innerHTML = `
+    <p class="progress-hint waadmp-sub">${esc(t('wa.admSub'))}</p>
+    <div class="card waadmp-card"><h3>${esc(t('wa.admFnsTitle'))}</h3>
+      ${WAADMP_FNS.map(fnRow).join('')}
+      <p class="progress-hint waadmp-foot">${esc(t('wa.admFnsFoot'))}</p>
+    </div>
+    <div class="card waadmp-card"><h3>${esc(t('wa.admTplTitle'))}</h3>
+      ${tplRow('note', 'wa.admTplNoteT', tpl.note[lg].full, tpl.custom.note)}
+      ${tplRow('cool', 'wa.admTplCoolT', tpl.cool[lg], tpl.custom.cool)}
+      ${tplRow('notices', 'wa.admTplNoticesT', tpl.notices.signup + '\n' + tpl.notices.start, tpl.custom.notices)}
+      <p class="waadmp-metanote">${esc(t('wa.admMetaNote'))}</p>
+    </div>
+    <div class="card waadmp-card"><h3>${esc(t('wa.admSendTitle'))}</h3>
+      <p class="progress-hint">${esc(t('wa.admSendD'))}</p>
+      ${WAADMP.month ? `<p class="progress-hint"><b>${esc(WAADMP.month)}</b></p>` : ''}
+      <p><button type="button" class="btn-secondary" id="waadmp-send-open">${esc(t('wa.admSendOpen'))}</button></p>
+    </div>`;
+  host.querySelectorAll('[data-waadmp-fn]').forEach(b => b.addEventListener('click', () => { waAdmpToggleFn(b.getAttribute('data-waadmp-fn')).catch(() => {}); }));
+  host.querySelectorAll('[data-waadmp-edit]').forEach(b => b.addEventListener('click', () => { WAADMP.view = b.getAttribute('data-waadmp-edit'); waAdmpPaint(); const el = navPageEl('waadm'); if (el) el.scrollTop = 0; }));
+  const so = host.querySelector('#waadmp-send-open');
+  if (so) so.addEventListener('click', () => { try { waAdmOpen(); } catch {} });
+}
+async function waAdmpToggleFn(key) {
+  const next = !waAdmpFns()[key];
+  try {
+    await waAdmpSave('fn.' + key, next, d => { d.functions[key] = next; });
+    toast(t('wa.admSaved'));
+  } catch { toast(t('wa.admSaveErr')); }
+  waAdmpPaint();
+}
+function waAdmpEdHead(host, titleKey, helpKey) {
+  host.innerHTML = `<p><button type="button" class="btn-ghost btn-sm" data-waadmp-back>‹ ${esc(t('wa.admBackPanel'))}</button></p>
+    <div class="card waadmp-card"><h3>${esc(t(titleKey))}</h3>
+    <p class="progress-hint">${esc(t(helpKey))}</p><div data-waadmp-fields></div>
+    <p class="progress-hint">${esc(t('wa.admEmptyHint'))}</p>
+    <p><button type="button" class="btn-primary" data-waadmp-save>${esc(t('wa.admSave'))}</button>
+    <button type="button" class="btn-secondary" data-waadmp-reset>${esc(t('wa.admReset'))}</button></p></div>`;
+  host.querySelector('[data-waadmp-back]').addEventListener('click', () => { WAADMP.view = 'panel'; waAdmpPaint(); });
+}
+function waAdmpWireEd(host, kind, collect) {
+  host.querySelector('[data-waadmp-save]').addEventListener('click', async () => {
+    const vals = collect();
+    if (vals === null) return;
+    try {
+      await waAdmpSave('tpl.' + kind, 'edit', d => {
+        d.templates = d.templates || {};
+        if (kind === 'note') d.templates.note = vals;
+        else if (kind === 'cool') d.templates.cool = vals;
+        else d.templates.notices = vals;
+      });
+      toast(t('wa.admSaved'));
+      WAADMP.view = 'panel'; waAdmpPaint();
+    } catch { toast(t('wa.admSaveErr')); }
+  });
+  host.querySelector('[data-waadmp-reset]').addEventListener('click', async () => {
+    try {
+      await waAdmpSave('tpl.' + kind, 'reset', d => { d.templates = d.templates || {}; delete d.templates[kind === 'note' ? 'note' : kind]; });
+      toast(t('wa.admResetDone'));
+      WAADMP.view = 'panel'; waAdmpPaint();
+    } catch { toast(t('wa.admSaveErr')); }
+  });
+}
+function waAdmpPaintNoteEd(host) {
+  waAdmpEdHead(host, 'wa.admTplNoteT', 'wa.admNoteHelp');
+  const tpl = waAdmpTpl();
+  const box = host.querySelector('[data-waadmp-fields]');
+  box.innerHTML = ['es', 'en'].map(lg => `<h4 class="waadmp-lang">${esc(t(lg === 'es' ? 'wa.admLangEs' : 'wa.admLangEn'))}</h4>` +
+    WAADMP_NOTE_CASES.map(c => `<label class="waadmp-lab">${esc(t(c.labelKey))}<textarea class="waadm-text" rows="3" data-note-lg="${lg}" data-note-case="${c.key}">${esc(tpl.note[lg][c.key])}</textarea></label>`).join('')).join('');
+  waAdmpWireEd(host, 'note', () => {
+    const out = { es: {}, en: {} };
+    let bad = false;
+    box.querySelectorAll('textarea[data-note-lg]').forEach(ta => {
+      const v = ta.value.trim();
+      if (v && !v.includes('{nombre}')) bad = true;
+      if (v) out[ta.getAttribute('data-note-lg')][ta.getAttribute('data-note-case')] = v;
+    });
+    if (bad) { toast(t('wa.admNeedName')); return null; }
+    return out;
+  });
+}
+function waAdmpPaintCoolEd(host) {
+  waAdmpEdHead(host, 'wa.admTplCoolT', 'wa.admCoolHelp');
+  const tpl = waAdmpTpl();
+  const box = host.querySelector('[data-waadmp-fields]');
+  box.innerHTML = ['es', 'en'].map(lg => `<label class="waadmp-lab">${esc(t(lg === 'es' ? 'wa.admLangEs' : 'wa.admLangEn'))}<textarea class="waadm-text" rows="4" data-cool-lg="${lg}">${esc(tpl.cool[lg])}</textarea></label>`).join('');
+  waAdmpWireEd(host, 'cool', () => {
+    const out = {};
+    let bad = false;
+    box.querySelectorAll('textarea[data-cool-lg]').forEach(ta => {
+      const v = ta.value.trim();
+      if (v && (!v.includes('{nombre}') || !v.includes('{días}'))) bad = true;
+      if (v) out[ta.getAttribute('data-cool-lg')] = v;
+    });
+    if (bad) { toast(t('wa.admNeedDays')); return null; }
+    return out;
+  });
+}
+function waAdmpPaintNoticesEd(host) {
+  waAdmpEdHead(host, 'wa.admTplNoticesT', 'wa.admNoticesHelp');
+  const tpl = waAdmpTpl();
+  const box = host.querySelector('[data-waadmp-fields]');
+  box.innerHTML = `<label class="waadmp-lab">${esc(t('wa.admNoticeSignup'))}<textarea class="waadm-text" rows="4" data-notice-k="signup">${esc(tpl.notices.signup)}</textarea></label>
+    <label class="waadmp-lab">${esc(t('wa.admNoticeStart'))}<textarea class="waadm-text" rows="4" data-notice-k="start">${esc(tpl.notices.start)}</textarea></label>`;
+  waAdmpWireEd(host, 'notices', () => {
+    const out = {};
+    let bad = false;
+    box.querySelectorAll('textarea[data-notice-k]').forEach(ta => {
+      const v = ta.value.trim();
+      if (v && !v.includes('{nombre}')) bad = true;
+      if (v) out[ta.getAttribute('data-notice-k')] = v;
+    });
+    if (bad) { toast(t('wa.admNeedName')); return null; }
+    return out;
+  });
+}
+/* El cableado de la cabecera va PEREZOSO dentro de waAdmPageOpen:
+   este módulo vive antes de la definición de $ en el archivo y un
+   acceso al evaluarse rompería el arranque entero (lo cazó la
+   batería E2E de la 810: ReferenceError «Cannot access '$'»). */
+function waAdmpWireHead() {
+  if (WAADMP.wired) return;
+  WAADMP.wired = true;
+  const bb = $('btn-waadm-back'); if (bb) bb.addEventListener('click', () => waAdmPageClose());
+  const bx = $('btn-waadm-x'); if (bx) bx.addEventListener('click', () => waAdmPageClose());
+}
+
 /* La pierna «dentro de la app» de las campañas: las tarjetas
    «Mensaje de Ronbo» sin leer (nutrition_progress kind waAppMsg
    del propio usuario) se pintan al frente de Inicio, sobre la
@@ -37305,7 +37637,7 @@ function navGoHome() {
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
 
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #body3d-content.nav-page-on, #plauto-float.nav-page-on, #signup-card';
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #body3d-content.nav-page-on, #plauto-float.nav-page-on, #waadm-content.nav-page-on, #signup-card';
 
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
@@ -37338,7 +37670,7 @@ function coverFind() {
 }
 function coverIsSoft(cover) { // página o lámina: el dock sigue vivo
 
-  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'food-ai' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.id === 'mp-quick' || cover.id === 'mp-hist' || cover.id === 'mp-report' || cover.id === 'stu-ficha-float' || cover.id === 'stu-planhub-float' || cover.id === 'stu-tray-float' || cover.id === 'stu-prog-float' || cover.id === 'stu-qprog-float' || cover.id === 'stu-qdays-float' || cover.id === 'stu-qday-float' || cover.id === 'body3d-content' || cover.id === 'plauto-float' || cover.getAttribute('role') === 'dialog');
+  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'food-ai' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.id === 'mp-quick' || cover.id === 'mp-hist' || cover.id === 'mp-report' || cover.id === 'stu-ficha-float' || cover.id === 'stu-planhub-float' || cover.id === 'stu-tray-float' || cover.id === 'stu-prog-float' || cover.id === 'stu-qprog-float' || cover.id === 'stu-qdays-float' || cover.id === 'stu-qday-float' || cover.id === 'body3d-content' || cover.id === 'plauto-float' || cover.id === 'waadm-content' || cover.getAttribute('role') === 'dialog');
 
 }
 function coverSetInert(root, on) {
@@ -37568,18 +37900,18 @@ let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0, waadm: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -37648,6 +37980,7 @@ function navRender() {
 
   /* 802: la página de Mi cuerpo 3D gana su marca, simétrica. */
   document.body.classList.toggle('body3d-page', NAV_PAGE === 'body3d');
+  document.body.classList.toggle('waadm-page', NAV_PAGE === 'waadm');
   /* 801: la página del Programa automático gana su marca, simétrica. */
   document.body.classList.toggle('plauto-page', NAV_PAGE === 'plauto');
 

@@ -11509,3 +11509,29 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .wa-appmsg-card { border: 2px solid #0d9488; }
 .wa-appmsg-kicker { font-weight: 800; margin: 0 0 6px; }
 .wa-appmsg-text { margin: 0 0 10px; white-space: pre-wrap; }
+/* 810: la página del panel de administración de WhatsApp (#waadm-content) */
+.waadmp-sub { margin: 2px 0 12px; }
+.waadmp-card { margin: 0 0 16px; }
+.waadmp-card h3 { margin: 0 0 10px; }
+.waadmp-fn { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(13,148,136,.18); }
+.waadmp-fn:first-of-type { border-top: none; }
+.waadmp-ic { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 12px; background: rgba(13,148,136,.12); display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.waadmp-fntx { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.waadmp-fntx small { opacity: .75; }
+.waadmp-last { font-size: 11px; }
+.waadmp-state { flex: 0 0 auto; font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+.waadmp-state.on { color: #0d9488; }
+.waadmp-state.off { opacity: .55; }
+.waadmp-sw { flex: 0 0 auto; width: 56px; height: 36px; min-height: 44px; border: none; border-radius: 999px; background: rgba(120,130,140,.45); position: relative; cursor: pointer; padding: 0; }
+.waadmp-sw .waadmp-knob { position: absolute; top: 4px; left: 4px; width: 28px; height: 28px; border-radius: 50%; background: #fff; transition: left .15s ease; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.waadmp-sw.on { background: #0d9488; }
+.waadmp-sw.on .waadmp-knob { left: 24px; }
+.waadmp-foot { margin: 10px 0 0; }
+.waadmp-tpl { padding: 12px 0; border-top: 1px solid rgba(13,148,136,.18); }
+.waadmp-tpl:first-of-type { border-top: none; }
+.waadmp-prev { background: rgba(13,148,136,.07); border-radius: 12px; padding: 10px 12px; white-space: pre-line; margin: 8px 0; }
+.waadmp-badge { font-size: 11px; font-weight: 800; color: #0d9488; border: 1px solid rgba(13,148,136,.5); border-radius: 999px; padding: 1px 8px; vertical-align: middle; }
+.waadmp-metanote { background: rgba(246,183,60,.16); border: 1px solid rgba(246,183,60,.55); border-radius: 12px; padding: 10px 12px; margin: 12px 0 0; }
+.waadmp-lang { margin: 16px 0 4px; }
+.waadmp-lab { display: block; font-weight: 700; margin: 10px 0; }
+.waadmp-lab textarea { font-weight: 400; }
