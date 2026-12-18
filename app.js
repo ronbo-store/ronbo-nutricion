@@ -14416,7 +14416,9 @@ function stuPlanProgressModel(plan, logs) {
    «Progreso» de la ficha y nace con la parrilla de seis puertas
    (stuProgGridHTML) sobre el contenido de siempre. */
 function stuPlanProgressClose() {
-  const fl = $('stu-prog-float'); if (fl) fl.style.display = 'none';
+  /* 800: «Progreso en este plan» es la página 'stuprog' —
+     cerrarla es bajarla por el embudo, de vuelta a la ficha. */
+  stuPageHide('stu-prog-float');
 }
 async function stuPlanProgressOpen(uid) {
   const fl = $('stu-prog-float'); if (!fl) return;
@@ -14425,7 +14427,7 @@ async function stuPlanProgressOpen(uid) {
   const ttl = $('stu-prog-title'); if (ttl) ttl.textContent = t('students.progTitle');
   const bk = $('btn-stu-prog-back'); if (bk) bk.onclick = () => stuPlanProgressClose();
   const body = $('stu-prog-body'); if (!body) return;
-  const show = () => { fl.style.display = ''; try { body.scrollTop = 0; } catch {} };
+  const show = () => { stuPageShow('stu-prog-float'); try { body.scrollTop = 0; } catch {} };
   if (!plan) { body.innerHTML = stuProgGridHTML({ blocks: false }) + `<div class="stu-prog-empty">${esc(t('train.noPlan'))}</div>`; stuProgGridWire(body, uid); show(); return; }
   const head = `<p class="stu-prog-sub"><b>${esc(stuTrayStudentName(uid))}</b> · ${esc(plan.title || '')}</p>`;
   const s = String(plan.startsAt || '').slice(0, 10), e = String(plan.endsAt || '').slice(0, 10);
@@ -14520,7 +14522,9 @@ function stuProgGridWire(root, uid) {
   });
   const tb = root.querySelector('[data-reorg-train]');
   if (tb) tb.onclick = () => {
-    const fl = $('stu-prog-float'); if (fl) fl.style.display = 'none';
+    /* 800: la página 'stuprog' se baja por el embudo (de vuelta
+       a la ficha) y la hoja del detalle se abre sobre la ficha. */
+    stuPageHide('stu-prog-float');
     try { coverSync(); } catch {}
     stuSheetOpen('train');
   };
@@ -14685,7 +14689,8 @@ function stuPlanHubOpen(uid) {
      cierra esta página y la ficha, de vuelta a la lista; el
      «Volver» sigue cerrando solo esta página, como siempre. */
   const hx = $('stu-planhub-x'); if (hx) hx.onclick = () => { stuPlanHubClose(); studentsCloseDetail(); };
-  fl.style.display = '';
+  /* 800: la pantalla del plan es la página 'stuhub' del navegador. */
+  stuPageShow('stu-planhub-float');
   try { coverSync(); } catch {}
   /* 749 · HUB RÁPIDO: la pantalla no se queda esperando a que
      la cadena de la ficha le traiga los datos por su cuenta: si
@@ -14703,9 +14708,11 @@ function stuPlanHubOpen(uid) {
 }
 function stuPlanHubClose() {
   /* 751: sin bloques viajeros que devolver — la página solo
-     pinta su fila y sus tres puertas; cerrar es ocultarla. */
+     pinta su fila y sus tres puertas; cerrar es ocultarla.
+     800: ocultarla es bajar su página 'stuhub' por el embudo,
+     de vuelta a la página de la que se abrió (la ficha). */
   STU_HUB = null;
-  const fl = $('stu-planhub-float'); if (fl) fl.style.display = 'none';
+  stuPageHide('stu-planhub-float');
   try { coverSync(); } catch {}
 }
 /* Cuando los estados aterrizan (loadStudentPlans /
@@ -14714,7 +14721,7 @@ function stuPlanHubClose() {
 function stuPlanHubSync(uid) {
   if (!STU_HUB || STU_HUB.uid !== uid) return;
   const fl = $('stu-planhub-float');
-  if (fl && fl.style.display !== 'none') stuPlanHubPaint(uid);
+  if (fl && fl.classList.contains('nav-page-on')) stuPlanHubPaint(uid);
 }
 /* Espejo de stuSheetReset para el repintado del detalle: la
    pintura vieja de la página se descarta y la pantalla se
@@ -14723,7 +14730,7 @@ function stuPlanHubSync(uid) {
 function stuPlanHubReset() {
   if (!STU_HUB) return;
   const host = $('stu-planhub-blocks'); if (host) host.innerHTML = '';
-  const fl = $('stu-planhub-float'); if (fl) fl.style.display = 'none';
+  stuPageHide('stu-planhub-float');
 }
 /* «Ver su semana»: el paseo por la semana de AUTH-577
    (#stu-qdays-float → #stu-qday-float) entrando DIRECTO desde
@@ -14771,8 +14778,12 @@ async function stuPlanWalkOpen(uid) {
    además que el alumno esté en la lista de quien mira. ════════ */
 let STU_QP = null;   // { uid, name, data, dayIso } de las pantallas abiertas
 const stuQPfmt1 = v => String(Math.round(num(v) * 10) / 10);
-function stuQPShow(id) { const f = $(id); if (f) f.style.display = ''; try { coverSync(); } catch {} }
-function stuQPHide(id) { const f = $(id); if (f) f.style.display = 'none'; try { coverSync(); } catch {} }
+/* 800: la cadena del acceso rápido vive en las páginas 'stuqprog',
+   'stuqdays' y 'stuqday' del navegador — su embudo de siempre
+   (stuQPShow / stuQPHide) pasa por el embudo de la familia, con
+   su pila de regreso (resumen → semana → día y las vueltas). */
+function stuQPShow(id) { stuPageShow(id); try { coverSync(); } catch {} }
+function stuQPHide(id) { stuPageHide(id); try { coverSync(); } catch {} }
 function stuQProgCloseAll() { stuQPHide('stu-qday-float'); stuQPHide('stu-qdays-float'); stuQPHide('stu-qprog-float'); }
 /* Las lecturas del alumno, espejo de mpTrainerLoad (la vista del
    entrenador de «Mi progreso»): planes y registros de las cachés
@@ -15272,7 +15283,7 @@ function stuTrayPaintCount(uid) {
 function stuTraySync(uid, list) {
   if (!STU_TRAY || STU_TRAY.uid !== uid) return;
   const fl = $('stu-tray-float');
-  if (fl && fl.style.display !== 'none') {
+  if (fl && fl.classList.contains('nav-page-on')) {
     const pend = (list || []).filter(p => p && p.status === 'pending').length;
     const pill = fl.querySelector('[data-stu-tray-plan-count]');
     if (pill) pill.textContent = String(pend);
@@ -15341,7 +15352,10 @@ async function stuTrayOpen(uid) {
   const fl = $('stu-tray-float'); if (!fl) return;
   STU_TRAY = { uid };
   const ttl = $('stu-tray-title'); if (ttl) ttl.textContent = t('students.trayTitle');
-  const x = $('btn-stu-tray-close'); if (x) x.onclick = () => { fl.style.display = 'none'; stuTrayPaintCount(uid); };
+  const x = $('btn-stu-tray-close'); if (x) x.onclick = () => { stuPageHide('stu-tray-float'); stuTrayPaintCount(uid); };
+  /* 800: la bandeja es la página 'stutray' — gana su «‹ Volver»
+     de la casa, con la misma salida que su ✕. */
+  const tbk = $('btn-stu-tray-back'); if (tbk) { tbk.textContent = '‹ ' + t('pendact.back'); tbk.onclick = () => { stuPageHide('stu-tray-float'); stuTrayPaintCount(uid); }; }
   const body = $('stu-tray-body'); if (!body) return;
   const plans = (STU_PLANS.uid === uid && STU_PLANS.plans) ? STU_PLANS.plans : await fetchPlans(uid);
   const counts = await stuTrayCounts(uid);
@@ -15352,7 +15366,8 @@ async function stuTrayOpen(uid) {
     <div id="stu-tray-reqs"></div>
     <div class="stu-tray-group-t">🎯 ${esc(t('students.trayGoalsGroup'))} <span class="stu-tray-count">${counts.goals}</span></div>
     <div id="stu-tray-goals"></div>`;
-  fl.style.display = '';
+  /* 800: la bandeja se enseña como página 'stutray'. */
+  stuPageShow('stu-tray-float');
   loadClientProposals(uid, plans, $('stu-tray-plans'));
   stuTrayPaintReqs(uid);
   stuTrayPaintGoals(uid);
@@ -18158,6 +18173,57 @@ function studentsDetailHTML(u) {
    la clase .students-col-detail: los selectores del detalle de
    siempre (stuFoldSync, la cabecera AUTH-186) siguen
    resolviendo sin tocarlos. */
+/* ═══ 800 · LAS VENTANAS DEL ENTRENADOR SON PÁGINAS DEL NAVEGADOR
+   DE PÁGINAS (orden de Ronald, 2026-12-17 18:24 CST; familia 6 de
+   7 de las hermanas flotantes) ═══
+   Las siete piezas con vida propia de la familia #stu-* — la ficha
+   ('stuficha'), la pantalla «Plan de entrenamiento» ('stuhub'), la
+   bandeja «Revisar propuestas» ('stutray'), «Progreso en este
+   plan» ('stuprog') y la cadena del acceso rápido ('stuqprog' →
+   'stuqdays' → 'stuqday') — viven como páginas del navegador, como
+   Comida (793), el planificador (794), Actividad (796),
+   Aprobaciones (797), el nutricionista (798) y las hojas de
+   Progreso (799). Este embudo las gobierna con su PILA de regreso:
+   la ficha es la base y cada pieza que se abre desde otra página
+   de la familia vuelve a ella al cerrarse, como hoy vuelve a su
+   ventana; la primera pieza abierta desde fuera de la familia
+   captura la página de origen de la casa (o ninguna: la lista de
+   «Mis alumnos») y la última en cerrarse vuelve a ella. La hoja
+   #stu-sheet NO es página: es la hoja auxiliar inseparable de la
+   ficha (sus bloques son los de la propia ficha, que viajan y
+   regresan a su ancla), declarada en el asiento de este paquete. */
+const STU_PAGE_OF = { 'stu-ficha-float': 'stuficha', 'stu-planhub-float': 'stuhub', 'stu-tray-float': 'stutray', 'stu-prog-float': 'stuprog', 'stu-qprog-float': 'stuqprog', 'stu-qdays-float': 'stuqdays', 'stu-qday-float': 'stuqday' };
+const STU_ID_OF_PAGE = { stuficha: 'stu-ficha-float', stuhub: 'stu-planhub-float', stutray: 'stu-tray-float', stuprog: 'stu-prog-float', stuqprog: 'stu-qprog-float', stuqdays: 'stu-qdays-float', stuqday: 'stu-qday-float' };
+let STU_PAGE_STACK = [];
+function stuPageIsStuPage(page) { return !!page && Object.prototype.hasOwnProperty.call(STU_ID_OF_PAGE, page); }
+function stuPageShow(id) {
+  const page = STU_PAGE_OF[id]; if (!page) return;
+  if (NAV_PAGE === page) return;
+  if (STU_PAGE_STACK[STU_PAGE_STACK.length - 1] !== NAV_PAGE) STU_PAGE_STACK.push(NAV_PAGE || null);
+  navSaveScroll();
+  NAV_PAGE = page;
+  navRender();
+  navRestoreScroll(page);
+}
+function stuPageHide(id) {
+  const page = STU_PAGE_OF[id]; if (!page) return;
+  if (NAV_PAGE === page) {
+    navSaveScroll();
+    NAV_PAGE = STU_PAGE_STACK.length ? STU_PAGE_STACK.pop() : null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+    return;
+  }
+  const el = $(id); if (el) el.style.display = 'none';
+  const i = STU_PAGE_STACK.lastIndexOf(page); if (i >= 0) STU_PAGE_STACK.splice(i, 1);
+  try { coverSync(); } catch {}
+}
+function stuFamilyCloseAll() {
+  let guard = 0;
+  while (stuPageIsStuPage(NAV_PAGE) && guard++ < 10) stuPageHide(STU_ID_OF_PAGE[NAV_PAGE]);
+  STU_PAGE_STACK = STU_PAGE_STACK.filter(p => !stuPageIsStuPage(p));
+  for (const id of Object.keys(STU_PAGE_OF)) { if (NAV_PAGE !== STU_PAGE_OF[id]) { const el = $(id); if (el && !el.classList.contains('nav-page-on')) el.style.display = 'none'; } }
+}
 let STU_FICHA_SHOWN = null;
 function stuFichaSync(du) {
   const fl = $('stu-ficha-float'), body = $('stu-ficha-body');
@@ -18165,7 +18231,9 @@ function stuFichaSync(du) {
   if (!du) {
     STU_FICHA_SHOWN = null;
     body.innerHTML = '';
-    if (fl.style.display !== 'none') { fl.style.display = 'none'; try { coverSync(); } catch {} }
+    /* 800: la ficha es la página 'stuficha' — su visibilidad la
+       manda el navegador de páginas por el embudo de su familia. */
+    stuPageHide('stu-ficha-float');
     return;
   }
   if (typeof NAV_TAB !== 'undefined' && NAV_TAB !== 'students') { stuFichaHide(); return; }
@@ -18176,7 +18244,11 @@ function stuFichaSync(du) {
      con la misma salida que su «Volver a mis alumnos». */
   const fx = $('stu-ficha-x'); if (fx) fx.onclick = () => studentsCloseDetail();
   if (STU_FICHA_SHOWN !== du.id) { fl.scrollTop = 0; STU_FICHA_SHOWN = du.id; }
-  fl.style.display = '';
+  /* 800: la ficha se enseña como página 'stuficha' — salvo que
+     otra página de su familia esté vigente sobre ella (la hoja
+     conservada, la pantalla del plan…), que la conserva debajo
+     y la vuelve a enseñar al cerrarse por la pila del embudo. */
+  if (!stuPageIsStuPage(NAV_PAGE) || NAV_PAGE === 'stuficha') stuPageShow('stu-ficha-float');
   try { coverSync(); } catch {}
 }
 /* Oculta la pantalla SIN soltar el detalle: los saltos a la
@@ -18184,8 +18256,9 @@ function stuFichaSync(du) {
    studentsOpenRecord) conservan STUDENTS_DETAIL para que el
    regreso (STUDENTS_RESTORE) reabra esta pantalla tal cual. */
 function stuFichaHide() {
-  const fl = $('stu-ficha-float');
-  if (fl && fl.style.display !== 'none') { fl.style.display = 'none'; try { coverSync(); } catch {} }
+  /* 800: ocultar la ficha es bajar su página por el embudo, sin
+     soltar el detalle (el regreso la vuelve a enseñar tal cual). */
+  stuPageHide('stu-ficha-float');
 }
 function renderStudentsBody() {
   const el = $('students-list');
@@ -18362,7 +18435,7 @@ function renderStudentsBody() {
      repinta (su fila y sus tres puertas) sobre el detalle
      nuevo. */
   if (keepHubUid && STUDENTS_DETAIL === du.id) {
-    try { const fl = $('stu-planhub-float'); if (fl) fl.style.display = ''; stuPlanHubPaint(keepHubUid); } catch {}
+    try { stuPageShow('stu-planhub-float'); stuPlanHubPaint(keepHubUid); } catch {}
   }
 }
 /* Barra de la vista: buscador + conmutador Lista/Rejilla en una
@@ -36295,7 +36368,7 @@ function navGoHome() {
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
 
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #signup-card';
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #signup-card';
 
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
@@ -36328,7 +36401,7 @@ function coverFind() {
 }
 function coverIsSoft(cover) { // página o lámina: el dock sigue vivo
 
-  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.id === 'mp-quick' || cover.id === 'mp-hist' || cover.id === 'mp-report' || cover.getAttribute('role') === 'dialog');
+  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.id === 'mp-quick' || cover.id === 'mp-hist' || cover.id === 'mp-report' || cover.id === 'stu-ficha-float' || cover.id === 'stu-planhub-float' || cover.id === 'stu-tray-float' || cover.id === 'stu-prog-float' || cover.id === 'stu-qprog-float' || cover.id === 'stu-qdays-float' || cover.id === 'stu-qday-float' || cover.getAttribute('role') === 'dialog');
 
 }
 function coverSetInert(root, on) {
@@ -36558,18 +36631,18 @@ let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -36624,6 +36697,15 @@ function navRender() {
   document.body.classList.toggle('mphist-page', NAV_PAGE === 'mphist');
   document.body.classList.toggle('mpreport-page', NAV_PAGE === 'mpreport');
 
+  /* 800: las páginas de las ventanas del entrenador ganan su marca, simétricas. */
+  document.body.classList.toggle('stuficha-page', NAV_PAGE === 'stuficha');
+  document.body.classList.toggle('stuhub-page', NAV_PAGE === 'stuhub');
+  document.body.classList.toggle('stutray-page', NAV_PAGE === 'stutray');
+  document.body.classList.toggle('stuprog-page', NAV_PAGE === 'stuprog');
+  document.body.classList.toggle('stuqprog-page', NAV_PAGE === 'stuqprog');
+  document.body.classList.toggle('stuqdays-page', NAV_PAGE === 'stuqdays');
+  document.body.classList.toggle('stuqday-page', NAV_PAGE === 'stuqday');
+
   const hb = $('btn-nav-home'); if (hb) hb.classList.toggle('nav-on', !NAV_PAGE && NAV_TAB === 'track');
   try { coverSync(); } catch {} // A-N2: la contención de foco sigue a la página en el acto
 }
@@ -36672,6 +36754,9 @@ function navClosePagesForce() {
   /* 798: el cierre forzado de la casa también cierra la página
      del nutricionista (la gobierna el navegador). */
   try { nutriCloseFloat(); } catch {}
+  /* 800: el cierre forzado de la casa también cierra la familia
+     de las ventanas del entrenador (la gobierna el navegador). */
+  try { stuFamilyCloseAll(); } catch {}
   NAV_PAGE = null;
   try { foodCloseAll(); } catch {}
   try { mpCloseAll(); } catch {}

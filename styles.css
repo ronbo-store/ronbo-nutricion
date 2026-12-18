@@ -3074,7 +3074,7 @@ div.cgrid-cell { cursor: default; }
    El dock, sus discos y su comportamiento no se tocan. */
 .nav-veil { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 37; }
 
-#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
+#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
 
 body.nav-lock { overflow: hidden; }
 /* EL SCROLL SE QUEDA EN LA VENTANA (orden de Ronald, 2026-11-06):
@@ -10533,6 +10533,25 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
 #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on { z-index: 49; background: #fff; }
 #mp-quick .nav-page-head, #mp-hist .nav-page-head, #mp-report .nav-page-head { margin-bottom: 8px; }
 #mp-quick .nav-page-title, #mp-hist .nav-page-title, #mp-report .nav-page-title { margin-bottom: 0; }
+/* 800: las páginas de las ventanas del entrenador (#stu-ficha-float,
+   #stu-planhub-float, #stu-tray-float, #stu-prog-float,
+   #stu-qprog-float, #stu-qdays-float y #stu-qday-float) conservan
+   la capa que sus ventanas flotantes tenían (.pend-consult /
+   .act-float, z-index 49) y el fondo blanco de su tarjeta; cada
+   una conserva la geometría y el relleno con los que nació — la
+   ficha, la de su .r10-screen (sin relleno superior, cabecera
+   pegada arriba); el hub, la bandeja y la cadena del acceso
+   rápido, el relleno de su hoja (14px 16px y el pie de 120px),
+   para que sus cabeceras pegadas sigan calzando; y «Progreso en
+   este plan», su estructura de columna con cabecera fija y cuerpo
+   con su propio scroll (.stu-prog-screen). */
+#stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on { z-index: 49; background: #fff; }
+#stu-ficha-float.nav-page-on { padding: 0 16px calc(120px + env(safe-area-inset-bottom, 0px)); }
+#stu-tray-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on { padding: 14px 16px calc(120px + env(safe-area-inset-bottom, 0px)); }
+#stu-planhub-float.nav-page-on, #stu-prog-float.nav-page-on { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+#stu-ficha-float .nav-page-head { position: sticky; top: 0; z-index: 5; background: #fff; margin: 0 -16px 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 8px; border-bottom: 1px solid rgba(15,23,42,.08); }
+#stu-planhub-float .nav-page-head, #stu-tray-float .nav-page-head { margin-bottom: 8px; }
+#stu-planhub-float .nav-page-title, #stu-tray-float .nav-page-title { margin-bottom: 0; }
 
 #close-content .nav-page-head, #survey-content .nav-page-head { margin-bottom: 8px; }
 #close-content .nav-page-title, #survey-content .nav-page-title { margin-bottom: 0; }
