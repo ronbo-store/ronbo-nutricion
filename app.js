@@ -34661,6 +34661,14 @@ document.addEventListener('click', e => {
      hoja queda encima y al cerrarse la página sigue ahí, como
      con las hojas hermanas de la familia. */
   for (const id of ['plan-float', 'plan-backdrop']) { const el = $(id); if (el && el.contains(e.target)) return; }
+  /* 805: la pantalla de la 779 (#aporte-float) se abre DESDE el
+     detalle de Comida por la puerta de la nueva sección de
+     nutrientes: sus toques no son «fuera» — sin esta exclusión,
+     el toque de su «Volver» cerraba también la página de Comida
+     que la abrió y la vuelta aterrizaba en Inicio. Como con el
+     planificador de la 793: la superficie queda encima y al
+     cerrarse, la página de Comida sigue ahí. */
+  { const ap = $('aporte-float'); if (ap && ap.contains(e.target)) return; }
   const l = $('btn-round-food'); if (l && l.contains(e.target)) return;
   /* Superficies cuyos botones ABREN una hoja de Comida (puntos
      19–20): el aviso del borrador (#ai-draft-notice: «Revisarla») y
