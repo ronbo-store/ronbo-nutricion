@@ -36295,7 +36295,7 @@ function navGoHome() {
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
 
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #signup-card';
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #signup-card';
 
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
@@ -36328,7 +36328,7 @@ function coverFind() {
 }
 function coverIsSoft(cover) { // página o lámina: el dock sigue vivo
 
-  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.getAttribute('role') === 'dialog');
+  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.getAttribute('role') === 'dialog');
 
 }
 function coverSetInert(root, on) {
@@ -36558,18 +36558,18 @@ let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'acts', 'appr']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'acts', 'appr', 'nutri']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -36616,6 +36616,9 @@ function navRender() {
   /* 797: la página de Aprobaciones gana su marca, simétrica a las demás. */
   document.body.classList.toggle('appr-page', NAV_PAGE === 'appr');
 
+  /* 798: la página del nutricionista gana su marca, simétrica a las demás. */
+  document.body.classList.toggle('nutri-page', NAV_PAGE === 'nutri');
+
   const hb = $('btn-nav-home'); if (hb) hb.classList.toggle('nav-on', !NAV_PAGE && NAV_TAB === 'track');
   try { coverSync(); } catch {} // A-N2: la contención de foco sigue a la página en el acto
 }
@@ -36661,6 +36664,9 @@ function navClosePagesForce() {
   /* 797: el cierre forzado de la casa también cierra la página
      de Aprobaciones (la gobierna el navegador). */
   try { apprFloatClose(); } catch {}
+  /* 798: el cierre forzado de la casa también cierra la página
+     del nutricionista (la gobierna el navegador). */
+  try { nutriCloseFloat(); } catch {}
   NAV_PAGE = null;
   try { foodCloseAll(); } catch {}
   try { mpCloseAll(); } catch {}
@@ -96583,17 +96589,52 @@ async function nutriBootRefresh() {
 }
 
 /* ── Ventana flotante del módulo ──────────────────────────────── */
+/* 798: estado de la página del nutricionista en el navegador de
+   páginas — la página que había abierta (o null = Inicio) cuando
+   la página se abrió desde cerrado; al cerrarse se vuelve a
+   ella, como hacen Comida (793), el planificador (794),
+   Actividad (796) y Aprobaciones (797). Los cambios de vista
+   DENTRO de la familia no la recapturan. */
+let NUTRI_PAGE_ORIGIN = null;
 function nutriOpenFloat(view, arg) {
   const f = $('nutri-float'); if (!f) return;
   NUTRI.view = view; NUTRI.viewArg = arg || '';
-  f.style.display = '';
+  /* 798 · LA VENTANA DEL NUTRICIONISTA ES LA PÁGINA 'nutri' DEL
+     NAVEGADOR DE PÁGINAS (orden de Ronald, 2026-12-17 18:24 CST):
+     la visibilidad de #nutri-float la manda navRender. Al abrirse
+     desde cerrado se captura la página de origen (Inicio, la
+     página de Comida, la del planificador — planOpenEditor la
+     abre tras cerrar su familia, así que el origen es la página
+     que el planificador dejó vigente — u otra página abierta) y
+     nutriCloseFloat vuelve a ella. */
+  if (NAV_PAGE !== 'nutri') NUTRI_PAGE_ORIGIN = NAV_PAGE || null;
+  if (NAV_PAGE !== 'nutri') {
+    navSaveScroll();
+    NAV_PAGE = 'nutri';
+    navRender();
+    navRestoreScroll('nutri');
+  }
+  const nb = $('btn-nutri-back'); if (nb) nb.textContent = '‹ ' + t('pendact.back');
   try { coverSync(); } catch {}
   nutriRenderFloat();
 }
 function nutriCloseFloat() {
-  const f = $('nutri-float'); if (f) f.style.display = 'none';
-  try { coverSync(); } catch {}
+  /* 798: al cerrarse la página 'nutri', el navegador vuelve a su
+     página de origen; si no es la vigente (cierre forzado de la
+     casa o una puerta que ya la sustituyó), solo se apaga. */
+  if (NAV_PAGE === 'nutri') {
+    navSaveScroll();
+    NAV_PAGE = NUTRI_PAGE_ORIGIN || null;
+    NUTRI_PAGE_ORIGIN = null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  } else {
+    const f = $('nutri-float'); if (f) f.style.display = 'none';
+    try { coverSync(); } catch {}
+  }
 }
+{ const b = document.getElementById('btn-nutri-back');
+  if (b) b.onclick = () => nutriCloseFloat(); }
 async function nutriRenderFloat() {
   const body = $('nutri-float-body'); if (!body) return;
   const title = $('nutri-float-title');
@@ -97463,13 +97504,12 @@ async function nutriAdminPaint(body) {
 /* Cableado de la ventana: ✕, clic fuera y Escape (idioma de la
    familia Comida/Pendientes: cada familia lleva el suyo). */
 { const x = $('nutri-float-x'); if (x) x.addEventListener('click', nutriCloseFloat);
-  document.addEventListener('click', e => {
-    const f = $('nutri-float'); if (!f || f.style.display === 'none') return;
-    if (f.contains(e.target)) return;
-    if (e.target.closest && e.target.closest('#nutri-my-box, #nutri-pro-box, #plan-float')) return;
-    nutriCloseFloat();
-  });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const f = $('nutri-float'); if (f && f.style.display !== 'none') nutriCloseFloat(); } });
+  /* 798: la ventana es una página completa del navegador — el clic
+     fuera ya no la cierra (como en las demás páginas de la casa,
+     que solo cierran con su Volver, su ✕ o el cierre forzado);
+     Escape la sigue cerrando por nutriCloseFloat, volviendo a la
+     página de origen. */
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const f = $('nutri-float'); if (f && f.classList.contains('nav-page-on')) nutriCloseFloat(); } });
 }
 
 /* ================= RETOS (AUTH-2026-11-04-235) =================
@@ -100854,7 +100894,7 @@ async function mealPlanDecide(planId, kind, extra) {
     /* Si la decisión se tomó desde la vista completa del plan
        (nutriOpenFloat('plan'), adonde se mudó la sección entera),
        esa vista se repinta también con el resultado. */
-    try { if (NUTRI.view === 'plan') { const f = $('nutri-float'); if (f && f.style.display !== 'none') nutriRenderFloat(); } } catch {}
+    try { if (NUTRI.view === 'plan') { const f = $('nutri-float'); if (f && f.classList.contains('nav-page-on')) nutriRenderFloat(); } } catch {}
   } catch { toast(t('err.createFail'), true); }
 }
 /* ── Cuestionario de deseos: una pregunta por pantalla ────────── */
