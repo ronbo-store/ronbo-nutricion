@@ -4810,6 +4810,8 @@ export default {
   'b3d.shareDone': 'Image generated. If your phone does not download it, take a screenshot of the card above.',
   'b3d.shareCardTitle': 'MY 3D BODY · RONBO FIT',
   'b3d.openedToast': 'You are in your 3D body',
+  'b3d.glLoading': 'Loading your 3D body…',
+  'b3d.glFallback': 'Your phone could not show the real 3D body; here is the simple figure instead. Everything else — your measurements, your exercises and your mirror — works the same.',
   'sess.seeHowSubShort': 'Video · muscles',
   'sess.listen1': 'Listen to', 'sess.listen2': 'instructions', 'sess.listenFull': 'Listen to the instructions',
   'sess.auPlaying': 'Playing…', 'sess.auPaused': 'Paused',
