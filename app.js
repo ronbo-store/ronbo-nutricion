@@ -36488,7 +36488,7 @@ function navGoHome() {
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
 
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #body3d-content.nav-page-on, #signup-card';
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #body3d-content.nav-page-on, #plauto-float.nav-page-on, #signup-card';
 
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
@@ -36521,7 +36521,7 @@ function coverFind() {
 }
 function coverIsSoft(cover) { // página o lámina: el dock sigue vivo
 
-  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'food-ai' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.id === 'mp-quick' || cover.id === 'mp-hist' || cover.id === 'mp-report' || cover.id === 'stu-ficha-float' || cover.id === 'stu-planhub-float' || cover.id === 'stu-tray-float' || cover.id === 'stu-prog-float' || cover.id === 'stu-qprog-float' || cover.id === 'stu-qdays-float' || cover.id === 'stu-qday-float' || cover.id === 'body3d-content' || cover.getAttribute('role') === 'dialog');
+  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'food-ai' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.id === 'mp-quick' || cover.id === 'mp-hist' || cover.id === 'mp-report' || cover.id === 'stu-ficha-float' || cover.id === 'stu-planhub-float' || cover.id === 'stu-tray-float' || cover.id === 'stu-prog-float' || cover.id === 'stu-qprog-float' || cover.id === 'stu-qdays-float' || cover.id === 'stu-qday-float' || cover.id === 'body3d-content' || cover.id === 'plauto-float' || cover.getAttribute('role') === 'dialog');
 
 }
 function coverSetInert(root, on) {
@@ -36751,18 +36751,18 @@ let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -36831,6 +36831,8 @@ function navRender() {
 
   /* 802: la página de Mi cuerpo 3D gana su marca, simétrica. */
   document.body.classList.toggle('body3d-page', NAV_PAGE === 'body3d');
+  /* 801: la página del Programa automático gana su marca, simétrica. */
+  document.body.classList.toggle('plauto-page', NAV_PAGE === 'plauto');
 
   const hb = $('btn-nav-home'); if (hb) hb.classList.toggle('nav-on', !NAV_PAGE && NAV_TAB === 'track');
   try { coverSync(); } catch {} // A-N2: la contención de foco sigue a la página en el acto
@@ -36885,6 +36887,9 @@ function navClosePagesForce() {
   try { stuFamilyCloseAll(); } catch {}
   /* 802: el cierre forzado también detiene el giro de Mi cuerpo 3D. */
   try { body3dAutoStop(); } catch {}
+  /* 801: el cierre forzado de la casa también cierra la página
+     del Programa automático (la gobierna el navegador). */
+  try { pl594AutoClose(); } catch {}
   /* 795: el cierre forzado también cierra la página de la
      revisión del análisis (la gobierna el navegador). */
   try { aiPageClose(); } catch {}
@@ -82417,20 +82422,53 @@ function planDatesSync() {
      planPeriodText); su pliegue solo voltea el display del
      cuerpo, sin repintar: lo tecleado en las fechas se conserva.
    ──────────────────────────────────────────────────────────────── */
+/* ═══ 801 · EL PROGRAMA AUTOMÁTICO ES UNA PÁGINA DEL NAVEGADOR
+   DE PÁGINAS (orden de Ronald, 2026-12-17 18:24 CST; familia 7 de
+   7 de las hermanas flotantes, la última) ═══
+   La pantalla propia de AUTH-594 deja la capa flotante y vive como
+   la página 'plauto' del navegador, como Comida (793), el
+   planificador (794), Actividad (796), Aprobaciones (797), el
+   nutricionista (798), las hojas de Progreso (799) y las ventanas
+   del entrenador (800). Su embudo de siempre (pl594AutoOpen /
+   pl594AutoClose) captura al abrirse la página vigente bajo el
+   editor (o ninguna) y vuelve a ella al cerrarse (Volver, ✕,
+   Escape, planCloseEditor o el cierre forzado de la casa): el
+   modal del plan sigue abierto debajo en todo momento y la página
+   conserva su capa de siempre sobre él. Abrirla NO repinta el
+   panel ni toca el formulario; cerrarla deja el resumen y la
+   confirmación del panel como estaban, como siempre. La hoja de
+   acciones de retos (#chalact-float) NO es página: es el menú
+   auxiliar inseparable de la tarjeta que lo abre, declarada en el
+   asiento de este paquete. */
+let PLAUTO_ORIGIN = null;
 function pl594AutoOpen() {
   const fl = $('plauto-float'), bd = $('plauto-backdrop');
-  if (!fl || !bd) return;
-  bd.style.display = '';
-  fl.style.display = '';
+  if (!fl) return;
+  if (bd) bd.style.display = 'none';
+  if (NAV_PAGE === 'plauto') return;
+  PLAUTO_ORIGIN = NAV_PAGE || null;
+  navSaveScroll();
+  NAV_PAGE = 'plauto';
+  navRender();
+  navRestoreScroll('plauto');
   document.body.style.overflow = 'hidden';
 }
 function pl594AutoClose() {
   const fl = $('plauto-float'), bd = $('plauto-backdrop');
-  if (fl) fl.style.display = 'none';
   if (bd) bd.style.display = 'none';
-  /* El modal del plan sigue abierto debajo: el bloqueo de
-     desplazamiento del cuerpo se conserva (lo libera quien cierra
-     el modal). */
+  if (NAV_PAGE === 'plauto') {
+    navSaveScroll();
+    NAV_PAGE = PLAUTO_ORIGIN || null;
+    PLAUTO_ORIGIN = null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+    /* El modal del plan sigue abierto debajo: el bloqueo de
+       desplazamiento del cuerpo se conserva (lo libera quien
+       cierra el modal). */
+    return;
+  }
+  if (fl) fl.style.display = 'none';
+  try { coverSync(); } catch {}
 }
 function pl594DatesSumSync() {
   const sum = $('pl-dates-sum'), st = $('pl-start'), en = $('pl-end');
