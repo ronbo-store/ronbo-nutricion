@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261217-planpag">
+<link rel="stylesheet" href="styles.css?v=20261217-actpag">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2010,9 +2010,24 @@
        nace CERRADO; el pie (casilla grande + botón) queda siempre
        visible porque el cuerpo hace scroll por dentro. El
        contenido lo pinta openActShareSheet(); cierre: ✕ o Escape. -->
-  <div class="act-float act-sheet acts-sheet" id="acts-float" style="display:none" role="dialog" aria-modal="true">
-    <div class="pend-head acts-head">
-      <h2 id="acts-float-title"></h2>
+  <!-- 796 · LA HOJA DE ACTIVIDAD ES UNA PÁGINA DEL NAVEGADOR DE
+       PÁGINAS (orden de Ronald, 2026-12-17 18:24 CST: convertir
+       a páginas completas las pantallas flotantes hermanas;
+       familia 2 de 7): #acts-float conserva su id y TODO su
+       contenido (el resumen de los cuatro tipos, las notas, el
+       texto legal completo en su desplegable y el pie fijo con
+       la casilla y el botón) y vive como las páginas de Comida
+       y el planificador, con su «‹ Volver» y su Cerrar en la
+       cabecera de la casa; la abre y la cierra el navegador
+       (NAV_PAGE 'acts') por el embudo de su familia
+       (openActShareSheet / closeActShareSheet), que captura la
+       página de origen y vuelve a ella. Su estructura de
+       columna (cabecera fija, cuerpo con scroll propio y pie
+       fijo fuera del scroll, AUTH-373) se conserva como página. -->
+  <div id="acts-float" style="display:none">
+    <div class="nav-page-head acts-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-acts-back"></button>
+      <h2 class="nav-page-title" id="acts-float-title"></h2>
       <span id="acts-float-state"></span>
       <button type="button" class="pend-close nav-page-x" id="acts-float-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
@@ -4538,7 +4553,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261217-planpag"></script>
+<script type="module" src="app.js?v=20261217-actpag"></script>
 
 </body>
 </html>

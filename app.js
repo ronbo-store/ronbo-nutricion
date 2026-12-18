@@ -36262,7 +36262,7 @@ function navGoHome() {
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
 
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #signup-card';
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #signup-card';
 
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
@@ -36295,7 +36295,7 @@ function coverFind() {
 }
 function coverIsSoft(cover) { // página o lámina: el dock sigue vivo
 
-  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.getAttribute('role') === 'dialog');
+  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'acts-float' || cover.getAttribute('role') === 'dialog');
 
 }
 function coverSetInert(root, on) {
@@ -36525,18 +36525,18 @@ let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'acts' ? $('acts-float') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'acts']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -36577,6 +36577,9 @@ function navRender() {
   document.body.classList.toggle('plan-page', NAV_PAGE === 'plan');
   document.body.classList.toggle('plancook-page', NAV_PAGE === 'plancook');
 
+  /* 796: la página de Actividad gana su marca, simétrica a las demás. */
+  document.body.classList.toggle('acts-page', NAV_PAGE === 'acts');
+
   const hb = $('btn-nav-home'); if (hb) hb.classList.toggle('nav-on', !NAV_PAGE && NAV_TAB === 'track');
   try { coverSync(); } catch {} // A-N2: la contención de foco sigue a la página en el acto
 }
@@ -36616,6 +36619,9 @@ function navClosePagesForce() {
      sus hojas auxiliares cuelgan de la página madre). */
   try { planCloseSheet(); } catch {}
   try { planCookClose(); } catch {}
+  /* 796: el cierre forzado de la casa también cierra la página
+     de Actividad (la gobierna el navegador). */
+  try { closeActShareSheet(); } catch {}
   NAV_PAGE = null;
   try { foodCloseAll(); } catch {}
   try { mpCloseAll(); } catch {}
@@ -37912,6 +37918,11 @@ async function withdrawActShare(tipo) {
    (el cuerpo de la hoja hace scroll por dentro). La mecánica es
    la de siempre: grantActShare / withdrawActShare no cambian. */
 let ACTS_SHEET_TYPE = null;
+/* 796: estado de la página de Actividad en el navegador de
+   páginas — la página que había abierta (o null = Inicio) cuando
+   la página se abrió desde cerrado; al cerrarse se vuelve a
+   ella, como hacen Comida (793) y el planificador (794). */
+let ACTS_PAGE_ORIGIN = null;
 function setActsLegal(open) {
   const legal = $('acts-legal'); if (!legal) return;
   legal.style.display = open ? '' : 'none';
@@ -37961,13 +37972,40 @@ function openActShareSheet(tipo) {
   if (bar) bar.onclick = () => { const l = $('acts-legal'); setActsLegal(!!l && l.style.display === 'none'); };
   const go = $('acts-sheet-go');
   if (go) go.onclick = () => grantActShare(tipo);
-  sh.style.display = '';
+  /* 796 · LA HOJA DE ACTIVIDAD ES LA PÁGINA 'acts' DEL NAVEGADOR
+     DE PÁGINAS (orden de Ronald, 2026-12-17 18:24 CST): la
+     visibilidad de #acts-float la manda navRender. Al abrirse
+     desde cerrado se captura la página de origen (Inicio — el
+     panel de permisos vive en «Mi registro» — u otra página
+     abierta) y closeActShareSheet vuelve a ella. */
+  if (NAV_PAGE !== 'acts') ACTS_PAGE_ORIGIN = NAV_PAGE || null;
+  if (NAV_PAGE !== 'acts') {
+    navSaveScroll();
+    NAV_PAGE = 'acts';
+    navRender();
+    navRestoreScroll('acts');
+  }
+  const ab = $('btn-acts-back'); if (ab) ab.textContent = '‹ ' + t('pendact.back');
+  try { coverSync(); } catch {}
 }
 function closeActShareSheet() {
-  const sh = $('acts-float'); if (sh) sh.style.display = 'none';
+  /* 796: al cerrarse la página 'acts', el navegador vuelve a su
+     página de origen; si no es la vigente (cierre forzado de la
+     casa o una puerta que ya la sustituyó), solo se apaga. */
+  if (NAV_PAGE === 'acts') {
+    navSaveScroll();
+    NAV_PAGE = ACTS_PAGE_ORIGIN || null;
+    ACTS_PAGE_ORIGIN = null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  } else {
+    const sh = $('acts-float'); if (sh) sh.style.display = 'none';
+    try { coverSync(); } catch {}
+  }
   ACTS_SHEET_TYPE = null;
 }
 { const b = $('acts-float-x'); if (b) b.onclick = () => closeActShareSheet(); }
+{ const b = $('btn-acts-back'); if (b) b.onclick = () => closeActShareSheet(); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeActShareSheet(); });
 /* ---------- Tarjeta del entrenador (ficha del cliente) ---------- */
 async function btLoadTrainerCard(uid, udata) {
