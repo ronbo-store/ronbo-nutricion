@@ -59108,7 +59108,13 @@ function b3dWire(host) {
 }
 function b3dWireDrag(stage) {
   let down = null;
-  stage.addEventListener('pointerdown', e => { down = { x: e.clientX, moved: false }; });
+  stage.addEventListener('pointerdown', e => {
+    /* Un dedo nuevo manda: se cancela cualquier animación de giro
+       en curso (la de las píldoras) para que no luche con el
+       arrastre. */
+    if (B3D.animTimer) { clearInterval(B3D.animTimer); B3D.animTimer = null; }
+    down = { x: e.clientX, moved: false };
+  });
   stage.addEventListener('pointermove', e => {
     if (!down) return;
     const dx = e.clientX - down.x;
