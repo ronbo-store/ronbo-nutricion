@@ -24565,7 +24565,50 @@ function homeTrainPaint() {
   }
   if (done787) {
     const label = done787.dayLabel || trainDayLabelOf(plan787, done787.dayIndex) || '';
-    slot.innerHTML = `<div class="home-next-card home-train-card"><div class="home-next-main"><span class="home-next-t">${esc(t('main.training'))}</span>${label ? `<span class="home-train-line">${esc(label)}</span>` : ''}<span class="home-next-meta">${esc(t('home785.doneToday'))}</span><button type="button" class="home-next-btn home787-results" id="home-train-btn">${esc(t('home787.dayResults'))}</button>${plan787.title ? `<span class="home-train-pill">${esc(String(plan787.title).toUpperCase())}</span>` : ''}</div></div>`;
+    /* 807 · EL ESPEJO DEL CIERRE (AUTH-2026-12-18-803; propuesta
+       aprobada por Ronald el 2026-12-17 en espejo-inicio-2026-12-17):
+       en la tarjeta completada, a la derecha del botón «Resultados
+       del día», el espejo del héroe del Cierre (790): el anillo con
+       el % del día y, debajo, la pastilla de satisfacción con la
+       respuesta real de su encuesta. SOLO VISUAL: no es botón, no
+       abre nada, no recibe toques. El % es el del Cierre con sus
+       mismos términos: día 'done' → 100 (al cerrar, hechos ≥
+       totales); día parcial → hechos/totales reconstruidos del
+       registro con trainHistRows — la reconstrucción del historial
+       de la casa: los quitados al cerrar NO cuentan en el total,
+       como no contaban en la lista efectiva del cierre, y los
+       agregados y cambios cuentan como contaron. Día copiado
+       (dayIndex sin día en el plan): el total se reconstruye de lo
+       guardado (hechos + quitados). Sin encuesta respondida → solo
+       el anillo. Si el cálculo falla, la tarjeta nace como siempre,
+       sin espejo: Inicio nunca se rompe por el espejo. La escala de
+       color es la decidida por Ronald: 100 lima · 80–99 ámbar ·
+       50–79 amarillo→ámbar · 30–49 naranja · <30 rojito; la
+       pastilla acompaña el color de su tramo y el flasheo (solo el
+       resplandor) vive solo en el 100. */
+    let mir807 = '';
+    try {
+      let dn807 = 0, tot807 = 0;
+      const day807 = (plan787.days || [])[done787.dayIndex] || null;
+      if (day807) {
+        const rows807 = trainHistRows(day807, done787);
+        tot807 = rows807.filter(r => !(r.mark && r.mark.type === 'removed')).length;
+        dn807 = rows807.filter(r => r.de).length;
+      } else {
+        dn807 = Array.isArray(done787.exercisesDone) ? done787.exercisesDone.length : 0;
+        tot807 = dn807 + (Array.isArray(done787.exercisesRemoved) ? done787.exercisesRemoved.length : 0);
+      }
+      let pct807 = null;
+      if (done787.status === 'done') pct807 = 100;
+      else if (tot807 > 0) pct807 = Math.round(100 * dn807 / tot807);
+      if (pct807 != null) {
+        const band807 = pct807 >= 100 ? 'b100' : pct807 >= 80 ? 'b80' : pct807 >= 50 ? 'b50' : pct807 >= 30 ? 'b30' : 'b0';
+        const circ807 = 2 * Math.PI * 23;
+        const sat807 = (typeof done787.satisfaction === 'number' && done787.satisfaction >= 1 && done787.satisfaction <= 5) ? t('sess.face.' + done787.satisfaction) : '';
+        mir807 = `<div class="home807-mirror home807-${band807}"><div class="home807-ringwrap${band807 === 'b100' ? ' home807-flash' : ''}"><svg class="home807-ring" viewBox="0 0 52 52" aria-hidden="true"><circle class="home807-ring-bg" cx="26" cy="26" r="23"></circle><circle class="home807-ring-fg" cx="26" cy="26" r="23" stroke-dasharray="${circ807.toFixed(1)}" stroke-dashoffset="${(circ807 * (1 - pct807 / 100)).toFixed(1)}"></circle></svg><span class="home807-pct">${pct807}%</span></div>${sat807 ? `<div class="home807-sat">✓ ${esc(sat807)}</div>` : ''}</div>`;
+      }
+    } catch {}
+    slot.innerHTML = `<div class="home-next-card home-train-card"><div class="home-next-main"><span class="home-next-t">${esc(t('main.training'))}</span>${label ? `<span class="home-train-line">${esc(label)}</span>` : ''}<div class="home807-row"><div class="home807-left"><span class="home-next-meta">${esc(t('home785.doneToday'))}</span><button type="button" class="home-next-btn home787-results" id="home-train-btn">${esc(t('home787.dayResults'))}</button></div>${mir807}</div>${plan787.title ? `<span class="home-train-pill">${esc(String(plan787.title).toUpperCase())}</span>` : ''}</div></div>`;
     wire(() => { try { resultsOpen(); } catch {} });
     return;
   }

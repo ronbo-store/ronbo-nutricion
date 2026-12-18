@@ -3920,7 +3920,7 @@ export default {
   'entry.purp.habit': 'Crear el hábito y ser constante',
   'entry.purp.stress': 'Bajar el estrés y despejar la mente',
   'entry.purp.start': 'Solo quiero empezar',
-  'e684.welcomeCreate': 'Crea tu cuenta en unos 2 minutos.',
+  'e684.welcomeCreate': 'Crea tu cuenta en unos 3–4 minutos.',
   /* PAQUETE 721: el Paso 1 del registro (perfil y servicios),
      los títulos propios de la rama, el recordatorio con
      desactivación visible y la sugerencia de coach propia. */
@@ -4852,7 +4852,7 @@ export default {
   'sess.kicker': 'ENCUESTA RÁPIDA', 'sess.title': '¡Entrenamiento finalizado!',
   'sess.dur': 'Duración: {d}', 'sess.durMin': '{m} min', 'sess.durHM': '{h} h {m} min',
   'sess.q': '¿Qué tal tu entrenamiento?',
-  'sess.face.1': 'Muy mal', 'sess.face.2': 'Mal', 'sess.face.3': 'Normal', 'sess.face.4': 'Bien', 'sess.face.5': '¡Excelente!',
+  'sess.face.1': 'Por mejorar', 'sess.face.2': 'Por mejorar', 'sess.face.3': 'Normal', 'sess.face.4': 'Bien', 'sess.face.5': '¡Excelente!',
   'sess.send': 'Enviar', 'sess.skip': 'Ahora no',
   'train.durLabel': 'Duración de la sesión (minutos)',
   'train.durAutoNote': 'Rellenado con el cronómetro de tu sesión — corrígelo si no coincide.',
@@ -8274,7 +8274,7 @@ export default {
   'e724.workSub': 'Marca una o las dos.',
   'e724.workTitle': '¿Cómo trabajas?',
   'e724.yourPick': 'Tu elección:',
-  'e724.tip.bienvenida': 'Te tomará unos 3 minutos. Ten a mano tu peso. La cinta métrica y una foto NO son obligatorias, pero con ellas tus resultados salen completos.',
+  'e724.tip.bienvenida': 'Te tomará unos 5–6 minutos. Ten a mano tu peso. La cinta métrica y una foto NO son obligatorias, pero con ellas tus resultados salen completos.',
   'e724.tip.uso': 'Puedes elegir hasta 3 a la vez. «Gimnasio o negocio» llega muy pronto.',
   'e724.tip.incluir': 'Marca solo lo que de verdad quieres usar.',
   'e724.tip.busqT': 'Si tu entrenador está en Ronbo Fit, búscalo por su nombre. Sin entrenador, entrenas por tu cuenta.',
