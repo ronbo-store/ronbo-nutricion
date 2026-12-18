@@ -59108,11 +59108,14 @@ function b3dWire(host) {
 }
 function b3dWireDrag(stage) {
   let down = null;
-  stage.addEventListener('pointerdown', e => { down = { x: e.clientX, moved: false }; try { stage.setPointerCapture(e.pointerId); } catch {} });
+  stage.addEventListener('pointerdown', e => { down = { x: e.clientX, moved: false }; });
   stage.addEventListener('pointermove', e => {
     if (!down) return;
     const dx = e.clientX - down.x;
-    if (Math.abs(dx) > 4) down.moved = true;
+    /* La captura del puntero SOLO cuando el arrastre ya es real:
+       capturarlo al bajar el dedo redirige el «click» al escenario
+       y las zonas dejarían de recibir su toque. */
+    if (Math.abs(dx) > 4 && !down.moved) { down.moved = true; try { stage.setPointerCapture(e.pointerId); } catch {} }
     if (dx !== 0) { B3D.angle += dx * 0.55; down.x = e.clientX; b3dStageApply(); }
   });
   const end = () => { if (down && down.moved) { B3D.dragMoved = true; setTimeout(() => { B3D.dragMoved = false; }, 60); } down = null; };
