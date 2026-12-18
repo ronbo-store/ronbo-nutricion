@@ -4852,7 +4852,7 @@ export default {
   'sess.kicker': 'ENCUESTA RÁPIDA', 'sess.title': '¡Entrenamiento finalizado!',
   'sess.dur': 'Duración: {d}', 'sess.durMin': '{m} min', 'sess.durHM': '{h} h {m} min',
   'sess.q': '¿Qué tal tu entrenamiento?',
-  'sess.face.1': 'Muy mal', 'sess.face.2': 'Mal', 'sess.face.3': 'Normal', 'sess.face.4': 'Bien', 'sess.face.5': '¡Excelente!',
+  'sess.face.1': 'Por mejorar', 'sess.face.2': 'Por mejorar', 'sess.face.3': 'Normal', 'sess.face.4': 'Bien', 'sess.face.5': '¡Excelente!',
   'sess.send': 'Enviar', 'sess.skip': 'Ahora no',
   'train.durLabel': 'Duración de la sesión (minutos)',
   'train.durAutoNote': 'Rellenado con el cronómetro de tu sesión — corrígelo si no coincide.',
