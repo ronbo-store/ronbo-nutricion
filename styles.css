@@ -10638,6 +10638,20 @@ body.foodai-page .ai-progress { display: none !important; }
 .ai-segcard .ai-dayask { margin-top: 8px; border-top: 1px solid #e2e8f0; padding-top: 8px; }
 .ai-dayask-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .ai-dayask-time { flex: 0 0 auto; font-size: 12px; font-weight: 700; color: #64748b; background: #f1f5f9; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+/* 806 · con la pregunta presente, el borrador se compacta (el
+   mismo tipo de compactación de la 795: rellenos y márgenes,
+   nunca los toques, que quedan ≥44 px) para seguir cabiendo en
+   UNA pantalla con la fila nueva. Sin pregunta, nada cambia. */
+#ai-panel:has(#ai-dayask) .ai-dband { padding: 4px 12px; margin-bottom: 5px; }
+#ai-panel:has(#ai-dayask) .ai-cards { gap: 4px; }
+#ai-panel:has(#ai-dayask) .ai-card { padding: 5px 12px; }
+#ai-panel:has(#ai-dayask) .ai-cards-hint { margin: 2px 2px 3px; }
+#ai-panel:has(#ai-dayask) .ai-rband { padding: 4px 12px; margin-bottom: 5px; }
+#ai-panel:has(#ai-dayask) .ai-segcard { padding: 6px 12px; margin-bottom: 5px; }
+#ai-panel:has(#ai-dayask) .ai-segcard .ai-split { margin-top: 5px; }
+#ai-panel:has(#ai-dayask) .ai-dayask { margin-top: 5px; padding-top: 5px; }
+#ai-panel:has(#ai-dayask) .ai-vals { padding: 6px 12px; margin-bottom: 5px; }
+#ai-panel:has(#ai-dayask) .ai-dactions { gap: 5px; }
 .ai-vals { background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 8px 12px; box-shadow: 0 4px 14px rgba(15, 23, 42, .06); margin-bottom: 8px; }
 .ai-vals-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
 .ai-vals-head > span { font-weight: 800; color: #1f2a44; font-size: 15px; }
