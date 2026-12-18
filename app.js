@@ -36262,7 +36262,7 @@ function navGoHome() {
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
 
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #signup-card';
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #signup-card';
 
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
@@ -36295,7 +36295,7 @@ function coverFind() {
 }
 function coverIsSoft(cover) { // página o lámina: el dock sigue vivo
 
-  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.getAttribute('role') === 'dialog');
+  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.getAttribute('role') === 'dialog');
 
 }
 function coverSetInert(root, on) {
@@ -36525,18 +36525,18 @@ let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -36572,6 +36572,11 @@ function navRender() {
   /* 793: la página de Comida gana su marca, simétrica a las demás. */
   document.body.classList.toggle('food-page', NAV_PAGE === 'food');
 
+  /* 794: las páginas del planificador y de su pregunta de cocina
+     ganan su marca, simétricas a las demás. */
+  document.body.classList.toggle('plan-page', NAV_PAGE === 'plan');
+  document.body.classList.toggle('plancook-page', NAV_PAGE === 'plancook');
+
   const hb = $('btn-nav-home'); if (hb) hb.classList.toggle('nav-on', !NAV_PAGE && NAV_TAB === 'track');
   try { coverSync(); } catch {} // A-N2: la contención de foco sigue a la página en el acto
 }
@@ -36606,6 +36611,11 @@ function navOpenPage(page) {
 }
 function navClosePagesForce() {
   navSaveScroll();
+  /* 794: el cierre forzado de la casa también cierra la familia
+     del planificador (sus páginas las gobierna el navegador y
+     sus hojas auxiliares cuelgan de la página madre). */
+  try { planCloseSheet(); } catch {}
+  try { planCookClose(); } catch {}
   NAV_PAGE = null;
   try { foodCloseAll(); } catch {}
   try { mpCloseAll(); } catch {}
@@ -101815,6 +101825,12 @@ function mealMenuStudentSection() {
    cierra la hoja (y la ventana de Comida si estaba abierta) antes
    de abrir #nutri-float: una sola vía, sin hojas apiladas. El
    diario «Hoy» no se toca: menú y diario no se leen entre sí. ═══ */
+/* 794: estado de la familia del planificador en el navegador de
+   páginas — la página que había abierta (o null = Inicio) cuando
+   cada página de la familia se abrió desde cerrado; al cerrarse
+   se vuelve a ella, como hacen Comida (793) y el cierre (790). */
+let PLAN_PAGE_ORIGIN = null;
+let PLAN_COOK_ORIGIN = null;
 const PLANWK = { weekStart: null, showing: 'own', openDay: null, sc: null, editorWeek: null,
   /* AUTH-468: vista de la hoja (hoy|semana|mes|plan), el documento
      automático resuelto, el catálogo cacheado, la lista desplegada
@@ -102112,7 +102128,22 @@ function planSheetOpenNow() {
       if (lk.kind === 'lista') { PLANWK.listOpen = true; PLANWK.shopMode = true; }
     }
   }
-  bd.style.display = ''; f.style.display = '';
+  /* 794 · EL PLANIFICADOR ES LA PÁGINA 'plan' DEL NAVEGADOR DE
+     PÁGINAS (orden de Ronald, 2026-12-17 18:24 CST): la
+     visibilidad de #plan-float la manda navRender, no el velo.
+     Al abrirse desde cerrado se captura la página de origen
+     (Inicio, la página de Comida de la 793 u otra página
+     abierta) y planCloseSheet vuelve a ella. El velo queda
+     apagado: una página no necesita velo. */
+  if (NAV_PAGE !== 'plan') PLAN_PAGE_ORIGIN = NAV_PAGE === 'plancook' ? PLAN_COOK_ORIGIN : (NAV_PAGE || null);
+  if (bd) bd.style.display = 'none';
+  if (NAV_PAGE !== 'plan') {
+    navSaveScroll();
+    NAV_PAGE = 'plan';
+    navRender();
+    navRestoreScroll('plan');
+  }
+  const pb = $('btn-plan-back'); if (pb) pb.textContent = '‹ ' + t('pendact.back');
   try { coverSync(); } catch {}
   /* AUTH-471 + REFRESCO: la hoja pinta AL INSTANTE desde la
      memoria (NUTRI.myMenus, la misma fuente desde la que la
@@ -102146,10 +102177,27 @@ function planSheetOpenNow() {
     if (f.style.display !== 'none') planPaintSheet();
   })();
 }function planCloseSheet() {
-  const bd = $('plan-backdrop'), f = $('plan-float');
-  if (bd) bd.style.display = 'none';
-  if (f) f.style.display = 'none';
-  try { coverSync(); } catch {}
+  /* 794: cerrar la página cierra también sus hojas auxiliares
+     (plandish / planpick / planfix cuelgan de ella) y el
+     navegador vuelve a la página de origen capturada al abrir
+     (la página de Comida, Inicio u otra), como en la 793. Si la
+     página no es la vigente (cierre forzado de la casa o una
+     puerta que ya la sustituyó), se apaga su elemento sin tocar
+     el navegador. */
+  try { planDishClose(); } catch {}
+  try { planPickClose(); } catch {}
+  try { planFixClose(); } catch {}
+  const bd = $('plan-backdrop'); if (bd) bd.style.display = 'none';
+  if (NAV_PAGE === 'plan') {
+    navSaveScroll();
+    NAV_PAGE = PLAN_PAGE_ORIGIN || null;
+    PLAN_PAGE_ORIGIN = null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  } else {
+    const f = $('plan-float'); if (f) f.style.display = 'none';
+    try { coverSync(); } catch {}
+  }
 }
 /* LA única puerta al editor desde la hoja: la hoja se cierra (y la
    ventana de Comida, si era la superficie de origen) y el editor
@@ -103406,16 +103454,39 @@ function planCookOpen(fromChange) {
   PLANCOOK.fromChange = !!fromChange;
   const bd = $('plancook-backdrop'), f = $('plancook-float');
   if (!bd || !f) return;
-  bd.style.display = ''; f.style.display = '';
+  /* 794 · LA PREGUNTA DE COCINA ES LA PÁGINA 'plancook' DEL
+     NAVEGADOR DE PÁGINAS: la gobierna navRender, con la página
+     de origen capturada al abrir (Inicio o la página de Comida;
+     las puertas de cambio cierran antes la página del
+     planificador, así que el origen nunca es 'plan'). El velo
+     queda apagado. */
+  if (NAV_PAGE !== 'plancook') PLAN_COOK_ORIGIN = NAV_PAGE || null;
+  if (bd) bd.style.display = 'none';
+  if (NAV_PAGE !== 'plancook') {
+    navSaveScroll();
+    NAV_PAGE = 'plancook';
+    navRender();
+    navRestoreScroll('plancook');
+  }
+  const cb = $('btn-plancook-back'); if (cb) cb.textContent = '‹ ' + t('pendact.back');
   planCookPaint();
   try { coverSync(); } catch {}
 }
 function planCookClose() {
   p4FootClear('plancook');
-  const bd = $('plancook-backdrop'), f = $('plancook-float');
-  if (bd) bd.style.display = 'none';
-  if (f) f.style.display = 'none';
-  try { coverSync(); } catch {}
+  const bd = $('plancook-backdrop'); if (bd) bd.style.display = 'none';
+  /* 794: al cerrarse la página 'plancook', el navegador vuelve a
+     su página de origen; si no es la vigente, solo se apaga. */
+  if (NAV_PAGE === 'plancook') {
+    navSaveScroll();
+    NAV_PAGE = PLAN_COOK_ORIGIN || null;
+    PLAN_COOK_ORIGIN = null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  } else {
+    const f = $('plancook-float'); if (f) f.style.display = 'none';
+    try { coverSync(); } catch {}
+  }
 }
 function planCookPaint() {
   const body = $('plancook-body');
@@ -103471,6 +103542,7 @@ async function planCookSave() {
 }
 (function planCookWire() {
   const c = $('btn-plancook-close'); if (c) c.onclick = planCookClose;
+  const b = $('btn-plancook-back'); if (b) b.onclick = planCookClose;
   const bd = $('plancook-backdrop'); if (bd) bd.onclick = planCookClose;
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
@@ -103487,6 +103559,7 @@ document.addEventListener('click', e => {
 });
 (function planWireSheet() {
   const c = $('btn-plan-close'); if (c) c.onclick = planCloseSheet;
+  const b = $('btn-plan-back'); if (b) b.onclick = planCloseSheet;
   const bd = $('plan-backdrop'); if (bd) bd.onclick = planCloseSheet;
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;

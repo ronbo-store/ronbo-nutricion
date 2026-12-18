@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261217-audio">
+<link rel="stylesheet" href="styles.css?v=20261217-planpag">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2239,10 +2239,28 @@
        editor cierra la hoja (y la ventana de Comida si estaba
        abierta) antes de abrir #nutri-float: una sola vía. -->
   <div id="plan-backdrop" style="display:none"></div>
-  <div class="act-float act-sheet" id="plan-float" style="display:none" role="dialog" aria-label="My planner" data-i18n-aria="planwk.sheetTitle">
-    <div class="pend-head">
-      <h2>📅 <span data-i18n="planwk.sheetTitle">My planner</span></h2>
-      <button type="button" class="pend-close" id="btn-plan-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
+  <!-- 794 · EL PLANIFICADOR ES UNA PÁGINA DEL NAVEGADOR DE
+       PÁGINAS (orden de Ronald, 2026-12-17 18:24 CST: convertir
+       a páginas completas las pantallas flotantes hermanas;
+       familia 1 de 7): #plan-float conserva su id y TODO su
+       contenido (la semana construida, las pestañas, las flechas
+       y los días) y vive como las páginas de Progreso, Comida y
+       el Cierre, con su «‹ Volver» y su Cerrar en la cabecera de
+       la casa; la abre y la cierra el navegador (NAV_PAGE
+       'plan') por el embudo de su familia (planSheetOpenNow /
+       planCloseSheet), que captura la página de origen y vuelve
+       a ella. El velo #plan-backdrop queda en el DOM, sin uso:
+       una página no necesita velo. Sus hojas plandish /
+       planpick / planfix NO cambian: son auxiliares inseparables
+       de esta página (gestionar ESTE plato, elegir UNA receta
+       para ESTE hueco, la pregunta sí/no de planificación fija)
+       y siguen siendo hojas sobre ella, como las hojas de
+       registro sobre la página de Comida en la 793. -->
+  <div id="plan-float" style="display:none" aria-label="My planner" data-i18n-aria="planwk.sheetTitle">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-plan-back"></button>
+      <h2 class="nav-page-title">📅 <span data-i18n="planwk.sheetTitle">My planner</span></h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-plan-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
     <div id="plan-sheet-body"></div>
   </div>
@@ -2252,10 +2270,22 @@
        Hermana de #plan-float en la familia .act-float, con velo
        propio; la pinta planCookPaint (app.js). -->
   <div id="plancook-backdrop" style="display:none"></div>
-  <div class="act-float act-sheet" id="plancook-float" style="display:none" role="dialog" aria-modal="true" aria-label="How do you organize your cooking?" data-i18n-aria="planau.cookTitle">
-    <div class="pend-head">
-      <h2>🍳 <span data-i18n="planau.cookTitle">How do you organize your cooking?</span></h2>
-      <button type="button" class="pend-close" id="btn-plancook-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
+  <!-- 794 · LA PREGUNTA DE COCINA ES LA PÁGINA 'plancook' DEL
+       NAVEGADOR DE PÁGINAS: tiene vida propia — es la puerta de
+       estreno del planificador (se abre ANTES de que el
+       planificador exista) y la puerta de cambio desde su pie —
+       así que se convierte con la misma gramática que su página
+       madre: cabecera de la casa con «‹ Volver», título y ✕, y
+       el navegador (NAV_PAGE 'plancook') la gobierna por su
+       embudo (planCookOpen / planCookClose), que captura la
+       página de origen y vuelve a ella; su Guardar la cierra y
+       abre el planificador, ahora también como página. Su velo
+       queda en el DOM, sin uso. -->
+  <div id="plancook-float" style="display:none" aria-label="How do you organize your cooking?" data-i18n-aria="planau.cookTitle">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-plancook-back"></button>
+      <h2 class="nav-page-title">🍳 <span data-i18n="planau.cookTitle">How do you organize your cooking?</span></h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-plancook-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
     <div id="plancook-body"></div>
     <div class="p4-foot" id="plancook-foot" style="display:none"></div>
@@ -4508,7 +4538,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261217-audio"></script>
+<script type="module" src="app.js?v=20261217-planpag"></script>
 
 </body>
 </html>

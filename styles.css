@@ -3074,7 +3074,7 @@ div.cgrid-cell { cursor: default; }
    El dock, sus discos y su comportamiento no se tocan. */
 .nav-veil { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 37; }
 
-#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
+#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
 
 body.nav-lock { overflow: hidden; }
 /* EL SCROLL SE QUEDA EN LA VENTANA (orden de Ronald, 2026-11-06):
@@ -10493,6 +10493,13 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
 #food-float.nav-page-on { z-index: 49; }
 #food-float .nav-page-head { margin-bottom: 8px; }
 #food-float .nav-page-title { margin-bottom: 0; }
+/* 794: las páginas del planificador y de su pregunta de cocina
+   conservan la capa que sus hojas flotantes tenían (.act-float,
+   z-index 49) y la cabecera de página lleva el mismo aire que
+   las de Comida y el cierre. */
+#plan-float.nav-page-on, #plancook-float.nav-page-on { z-index: 49; }
+#plan-float .nav-page-head, #plancook-float .nav-page-head { margin-bottom: 8px; }
+#plan-float .nav-page-title, #plancook-float .nav-page-title { margin-bottom: 0; }
 
 #close-content .nav-page-head, #survey-content .nav-page-head { margin-bottom: 8px; }
 #close-content .nav-page-title, #survey-content .nav-page-title { margin-bottom: 0; }
