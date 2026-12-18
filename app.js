@@ -60857,7 +60857,7 @@ function b3dGLLoadScript() {
   if (B3D_GL_SCRIPT) return B3D_GL_SCRIPT;
   B3D_GL_SCRIPT = new Promise(res => {
     const s = document.createElement('script');
-    s.src = 'body3d-gl.js?v=20261217-cuerporeal';
+    s.src = 'body3d-gl.js?v=20261218-espejo3d';
     s.onload = () => res(!!window.B3DGL);
     s.onerror = () => res(false);
     document.head.appendChild(s);
