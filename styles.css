@@ -10651,7 +10651,8 @@ body.foodai-page .ai-progress { display: none !important; }
 #ai-panel:has(#ai-dayask) .ai-segcard .ai-split { margin-top: 5px; }
 #ai-panel:has(#ai-dayask) .ai-dayask { margin-top: 5px; padding-top: 5px; }
 #ai-panel:has(#ai-dayask) .ai-vals { padding: 6px 12px; margin-bottom: 5px; }
-#ai-panel:has(#ai-dayask) .ai-dactions { gap: 5px; }
+#ai-panel:has(#ai-dayask) .ai-dactions { gap: 4px; }
+#ai-panel:has(#ai-dayask) .ai-dband, #ai-panel:has(#ai-dayask) .ai-rband, #ai-panel:has(#ai-dayask) .ai-segcard, #ai-panel:has(#ai-dayask) .ai-vals { margin-bottom: 4px; }
 .ai-vals { background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 8px 12px; box-shadow: 0 4px 14px rgba(15, 23, 42, .06); margin-bottom: 8px; }
 .ai-vals-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
 .ai-vals-head > span { font-weight: 800; color: #1f2a44; font-size: 15px; }
