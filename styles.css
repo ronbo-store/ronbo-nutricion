@@ -3074,7 +3074,7 @@ div.cgrid-cell { cursor: default; }
    El dock, sus discos y su comportamiento no se tocan. */
 .nav-veil { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 37; }
 
-#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #body3d-content.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
+#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #body3d-content.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
 
 body.nav-lock { overflow: hidden; }
 /* EL SCROLL SE QUEDA EN LA VENTANA (orden de Ronald, 2026-11-06):
@@ -4809,7 +4809,7 @@ body.sess-on #pend-back-chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 2
 .ai-split { margin: 12px 0 4px; }
 .ai-split-q { font-weight: 600; margin: 8px 0 6px; }
 .ai-split-opts { display: flex; gap: 8px; flex-wrap: wrap; }
-.ai-split-btn { flex: 1 1 30%; min-height: 48px; padding: 10px 12px; border: 1.5px solid #0d9488; border-radius: 12px; background: #fff; color: #0d9488; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.ai-split-btn { flex: 1 1 0; min-height: 44px; padding: 7px 6px; border: 1.5px solid #0d9488; border-radius: 12px; background: #fff; color: #0d9488; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .ai-split-btn.on { background: #0d9488; color: #fff; }
 .ai-split-result { margin: 8px 0 2px; font-weight: 700; color: #0d9488; }
 
@@ -10552,6 +10552,85 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
 #stu-ficha-float .nav-page-head { position: sticky; top: 0; z-index: 5; background: #fff; margin: 0 -16px 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 8px; border-bottom: 1px solid rgba(15,23,42,.08); }
 #stu-planhub-float .nav-page-head, #stu-tray-float .nav-page-head { margin-bottom: 8px; }
 #stu-planhub-float .nav-page-title, #stu-tray-float .nav-page-title { margin-bottom: 0; }
+
+/* 795: la página de la revisión del análisis conserva la capa
+   que su hoja flotante tenía (.act-float, z-index 49) y la
+   cabecera de página lleva el mismo aire que las de Comida. La
+   línea de usos queda discreta, a la derecha, como la maqueta.
+   El anillo de progreso flotante NO se pinta sobre esta página:
+   el avance vive en los pasos del «Analizando…». */
+#food-ai.nav-page-on { z-index: 49; }
+#food-ai .nav-page-head { margin-bottom: 8px; }
+#food-ai .nav-page-title { margin-bottom: 0; }
+#food-ai .aiusage-meal-line { text-align: right; font-size: 12.5px; color: #64748b; margin: 0 2px 6px; }
+#food-ai .aiusage-meal-line::before { content: '✨ '; }
+body.foodai-page .ai-progress { display: none !important; }
+
+/* ═══ 795 · REGISTRAR COMIDA, PÁGINA DE VERDAD (maqueta
+   aprobada 2026-12-17): el «Analizando…» con la foto presente
+   y los pasos, y el borrador en cajitas con UNA acción
+   principal y orden visual. ═══ */
+.ai-photo-card { position: relative; border-radius: 18px; overflow: hidden; box-shadow: 0 8px 24px rgba(15, 23, 42, .14); margin-bottom: 14px; }
+.ai-photo-card img { display: block; width: 100%; max-height: 372px; object-fit: cover; }
+.ai-scan { position: absolute; left: 0; right: 0; top: -18%; height: 18%; background: linear-gradient(180deg, rgba(45, 212, 191, 0), rgba(45, 212, 191, .45), rgba(45, 212, 191, 0)); animation: aiScanMove 2.6s ease-in-out infinite; pointer-events: none; }
+@keyframes aiScanMove { 0% { top: -18%; } 55% { top: 100%; } 100% { top: 100%; } }
+.ai-steps-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 16px; box-shadow: 0 4px 14px rgba(15, 23, 42, .06); }
+.ai-steps-head { display: flex; gap: 12px; align-items: center; }
+.ai-steps-head .ai-face { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex: none; }
+.ai-steps-title { font-size: 19px; font-weight: 800; color: #1f2a44; margin: 0; }
+.ai-steps-sub { margin: 2px 0 0; color: #64748b; font-size: 14px; }
+.ai-stepper { display: flex; align-items: flex-start; margin-top: 18px; }
+.ai-step { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 82px; text-align: center; flex: none; }
+.ai-step-disc { width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; background: #f1f5f9; border: 2px solid #cbd5e1; color: #94a3b8; }
+.ai-step.done .ai-step-disc { background: #0d9488; border-color: #0d9488; color: #fff; }
+.ai-step.active .ai-step-disc { background: #fff; border-color: #0d9488; color: #0d9488; box-shadow: 0 0 0 6px rgba(13, 148, 136, .18); }
+.ai-step-lbl { font-size: 13.5px; font-weight: 700; color: #94a3b8; }
+.ai-step.done .ai-step-lbl { color: #0d9488; }
+.ai-step.active .ai-step-lbl { color: #0f766e; }
+.ai-step-line { flex: 1 1 auto; height: 3px; border-radius: 2px; background: #dbe7e4; margin-top: 22px; }
+.ai-step-line.on { background: #0d9488; }
+.ai-steps-wait { text-align: center; color: #64748b; font-size: 14.5px; margin: 16px 8px 0; line-height: 1.45; }
+.ai-dband { display: flex; align-items: center; gap: 9px; background: #ecfccb; border-radius: 14px; padding: 7px 12px; font-size: 15px; color: #3f6212; margin-bottom: 8px; }
+.ai-dband .ai-band-check { width: 26px; height: 26px; flex: none; border-radius: 50%; background: #84cc16; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; }
+.ai-cards { display: flex; flex-direction: column; gap: 7px; }
+.ai-card { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 7px 12px; box-shadow: 0 3px 10px rgba(15, 23, 42, .05); font: inherit; cursor: pointer; box-sizing: border-box; }
+.ai-card-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ai-card-name { font-size: 16px; font-weight: 800; color: #1f2a44; }
+.ai-card-sub { font-size: 13.5px; color: #64748b; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.ai-card-kcal { text-align: right; flex: none; display: flex; flex-direction: column; }
+.ai-card-kcal b { font-size: 20px; color: #1f2a44; }
+.ai-card-kcal small { color: #94a3b8; font-size: 12px; }
+.ai-card-pen { width: 33px; height: 33px; flex: none; border-radius: 50%; background: #e6f4f1; color: #0f766e; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.ai-cards-hint { color: #64748b; font-size: 13px; margin: 4px 2px 6px; }
+.ai-rband { display: flex; gap: 10px; align-items: center; background: #fef3c7; border-radius: 14px; padding: 7px 12px; color: #92400e; margin-bottom: 8px; }
+.ai-rband .ai-band-ico { font-size: 18px; flex: none; }
+.ai-rband .ai-band-lines { display: flex; flex-direction: column; gap: 2px; }
+.ai-rband .ai-band-lines b { font-size: 15px; }
+.ai-rband .ai-band-lines small { font-size: 12px; }
+.ai-segcard { background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 8px 12px; box-shadow: 0 4px 14px rgba(15, 23, 42, .06); margin-bottom: 8px; }
+.ai-seg-q { font-weight: 800; color: #1f2a44; font-size: 14px; margin: 0 0 5px; }
+.ai-seg { display: flex; flex-wrap: nowrap; gap: 6px; }
+.ai-seg-btn { flex: 1 1 0; min-height: 44px; padding: 7px 1px; border: 1.5px solid #cbd5e1; border-radius: 12px; background: #fff; color: #1f2a44; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.ai-seg-btn.on { background: #0d9488; border-color: #0d9488; color: #fff; }
+.ai-segcard .ai-split { margin-top: 8px; }
+.ai-segcard .ai-split-q { font-weight: 800; color: #1f2a44; font-size: 14px; margin: 0 0 5px; }
+.ai-vals { background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 8px 12px; box-shadow: 0 4px 14px rgba(15, 23, 42, .06); margin-bottom: 8px; }
+.ai-vals-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+.ai-vals-head > span { font-weight: 800; color: #1f2a44; font-size: 15px; }
+.ai-vals-edit { background: none; border: none; color: #0f766e; font: inherit; font-weight: 800; font-size: 14.5px; cursor: pointer; padding: 6px 4px; }
+.ai-vals-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.ai-val { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ai-val input { width: 100%; border: none; background: transparent; text-align: center; font: inherit; font-size: 17px; font-weight: 800; color: #1f2a44; padding: 1px 0; border-bottom: 1.5px dashed #cbd5e1; border-radius: 0; box-sizing: border-box; }
+.ai-val input:focus { outline: none; border-bottom-color: #0d9488; }
+.ai-val > span { font-size: 9.5px; font-weight: 700; letter-spacing: .02em; color: #94a3b8; text-transform: uppercase; white-space: nowrap; }
+.ai-dactions { display: flex; flex-direction: column; gap: 7px; }
+.ai-save-main { width: 100%; min-height: 48px; border: none; border-radius: 14px; background: linear-gradient(180deg, #14b8a6, #0d9488); color: #fff; font: inherit; font-size: 17.5px; font-weight: 800; cursor: pointer; box-shadow: 0 6px 16px rgba(13, 148, 136, .35); }
+.ai-save-main:disabled { opacity: .55; }
+.ai-drow { display: flex; gap: 10px; }
+.ai-dbox { flex: 1 1 0; min-height: 48px; background: #fff; border: 1.5px solid #dbe7e4; border-radius: 14px; color: #1f2a44; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 5px 3px; line-height: 1.15; }
+.ai-dbox-ico { font-size: 17px; color: #0f766e; }
+.ai-dbox:disabled { opacity: .55; }
+.ai-discard { align-self: center; background: none; border: none; color: #64748b; font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; padding: 6px 16px; min-height: 44px; }
 
 #close-content .nav-page-head, #survey-content .nav-page-head { margin-bottom: 8px; }
 #close-content .nav-page-title, #survey-content .nav-page-title { margin-bottom: 0; }
