@@ -11475,7 +11475,7 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .home807-row { display: flex; align-items: flex-start; gap: 10px; align-self: stretch; }
 .home807-left { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; flex: 1 1 auto; min-width: 0; }
 .home807-left .home-next-btn { margin-top: 0; }
-.home807-mirror { --esp: #b8f53d; --esp-tint: #f6fde4; --esp-tx: #0b6e4f; display: flex; flex-direction: column; align-items: center; gap: 5px; flex: none; }
+.home807-mirror { --esp: #b8f53d; --esp-tint: #f6fde4; --esp-tx: #0b6e4f; display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
 .home807-b80 { --esp: #f6b73c; --esp-tint: #fdf3e0; --esp-tx: #8a5a10; }
 .home807-b50 { --esp: #f2cf3d; --esp-tint: #fdf8e1; --esp-tx: #7d6410; }
 .home807-b30 { --esp: #f08a3d; --esp-tint: #fdeee0; --esp-tx: #8a4a12; }
