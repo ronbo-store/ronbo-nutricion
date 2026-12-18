@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261217-stupag">
+<link rel="stylesheet" href="styles.css?v=20261217-cuerpo3d">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -558,6 +558,7 @@
     <h3 class="block-title" data-i18n="mp.title">My progress</h3>
     <button type="button" class="btn-primary btn-sm mp-quick-btn" data-mp-act="quick" data-i18n="mp.quickBtn">＋ Quick log</button>
   </div>
+  <div id="mp-body3d-slot"></div>
   <div id="mp-cards" class="mp-cards"><div class="wempty" data-i18n="mp.loading">Loading…</div></div>
   <!-- «Tu peso» PLEGADO EN PROGRESO (AUTH-463; decisiones de
        Ronald 2026-11-14: D1 + S1 + lecturas S2/S3): la tarjeta
@@ -1741,6 +1742,22 @@
       <button type="button" class="pend-close nav-page-x" id="btn-results-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
       </div>
       <div id="results-page-body"></div>
+    </div>
+
+    <!-- 802 «MI CUERPO 3D» (AUTH-2026-12-17-798): página completa del
+         navegador de páginas, NO flotante; dos puertas (la tarjeta de
+         Mi progreso y el panel reservado de Resultados del día) y su
+         cuerpo lo pinta el módulo BODY3D de app.js: visor anatómico
+         SVG frente/espalda con giro 360°, detalle, registro de
+         medidas por la vía de evaluación de la casa, partes, espejo
+         y compartir. -->
+    <div id="body3d-content" style="display:none">
+      <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-body3d-back"></button>
+      <h2 class="nav-page-title" data-i18n="b3d.title">Mi cuerpo 3D</h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-body3d-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+      </div>
+      <div id="body3d-page-body"></div>
     </div>
 
   <!-- 793 · COMIDA ES UNA PÁGINA DEL NAVEGADOR DE PÁGINAS
@@ -4636,7 +4653,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261217-stupag"></script>
+<script type="module" src="app.js?v=20261217-cuerpo3d"></script>
 
 </body>
 </html>

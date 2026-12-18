@@ -36368,7 +36368,7 @@ function navGoHome() {
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
 
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #signup-card';
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #body3d-content.nav-page-on, #signup-card';
 
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
@@ -36401,7 +36401,7 @@ function coverFind() {
 }
 function coverIsSoft(cover) { // página o lámina: el dock sigue vivo
 
-  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.id === 'mp-quick' || cover.id === 'mp-hist' || cover.id === 'mp-report' || cover.id === 'stu-ficha-float' || cover.id === 'stu-planhub-float' || cover.id === 'stu-tray-float' || cover.id === 'stu-prog-float' || cover.id === 'stu-qprog-float' || cover.id === 'stu-qdays-float' || cover.id === 'stu-qday-float' || cover.getAttribute('role') === 'dialog');
+  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.id === 'mp-quick' || cover.id === 'mp-hist' || cover.id === 'mp-report' || cover.id === 'stu-ficha-float' || cover.id === 'stu-planhub-float' || cover.id === 'stu-tray-float' || cover.id === 'stu-prog-float' || cover.id === 'stu-qprog-float' || cover.id === 'stu-qdays-float' || cover.id === 'stu-qday-float' || cover.id === 'body3d-content' || cover.getAttribute('role') === 'dialog');
 
 }
 function coverSetInert(root, on) {
@@ -36631,18 +36631,18 @@ let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -36706,6 +36706,9 @@ function navRender() {
   document.body.classList.toggle('stuqdays-page', NAV_PAGE === 'stuqdays');
   document.body.classList.toggle('stuqday-page', NAV_PAGE === 'stuqday');
 
+  /* 802: la página de Mi cuerpo 3D gana su marca, simétrica. */
+  document.body.classList.toggle('body3d-page', NAV_PAGE === 'body3d');
+
   const hb = $('btn-nav-home'); if (hb) hb.classList.toggle('nav-on', !NAV_PAGE && NAV_TAB === 'track');
   try { coverSync(); } catch {} // A-N2: la contención de foco sigue a la página en el acto
 }
@@ -36757,6 +36760,8 @@ function navClosePagesForce() {
   /* 800: el cierre forzado de la casa también cierra la familia
      de las ventanas del entrenador (la gobierna el navegador). */
   try { stuFamilyCloseAll(); } catch {}
+  /* 802: el cierre forzado también detiene el giro de Mi cuerpo 3D. */
+  try { body3dAutoStop(); } catch {}
   NAV_PAGE = null;
   try { foodCloseAll(); } catch {}
   try { mpCloseAll(); } catch {}
@@ -58735,11 +58740,14 @@ function resultsSync() {
     const cls = inten >= 0.7 ? '' : inten >= 0.45 ? ' is-mid' : ' is-low';
     return `<span class="rd-lchip${cls}"><i>${n}</i>${esc(muscleName(mus))}</span>`;
   }).join('');
-  const body = `<div class="rd-card"><div class="rd-body-head"><span class="rd-body-t">${esc(t('results.bodyTitle'))}</span><span class="rd-chip">${esc(t('results.bodyChip'))}</span></div><div class="rd-body-sub">${esc(t('results.bodySub', { n: m.totSets }))}</div><div class="rd-zone"><span class="rd-corner c1"></span><span class="rd-corner c2"></span><span class="rd-corner c3"></span><span class="rd-corner c4"></span><div class="rd-musmap"><div class="musmap-fig">${resultsBodySVG('front', m.counts, maxSets)}<span class="musmap-cap">${esc(t('musmap.front'))}</span></div><div class="musmap-fig">${resultsBodySVG('back', m.counts, maxSets)}<span class="musmap-cap">${esc(t('musmap.back'))}</span></div></div></div>${legend ? `<div class="rd-legend">${legend}</div>` : ''}</div>`;
+  const body = `<div class="rd-card" data-rd-body3d="1" role="button" tabindex="0"><div class="rd-body-head"><span class="rd-body-t">${esc(t('results.bodyTitle'))}</span><span class="rd-chip">${esc(t('results.bodyChip'))}</span></div><div class="rd-body-sub">${esc(t('results.bodySub', { n: m.totSets }))}</div><div class="rd-zone"><span class="rd-corner c1"></span><span class="rd-corner c2"></span><span class="rd-corner c3"></span><span class="rd-corner c4"></span><div class="rd-musmap"><div class="musmap-fig">${resultsBodySVG('front', m.counts, maxSets)}<span class="musmap-cap">${esc(t('musmap.front'))}</span></div><div class="musmap-fig">${resultsBodySVG('back', m.counts, maxSets)}<span class="musmap-cap">${esc(t('musmap.back'))}</span></div></div></div>${legend ? `<div class="rd-legend">${legend}</div>` : ''}<div class="rd-body-open">${esc(t('results.bodyOpen'))}</div></div>`;
   /* — Momento del día (solo si un ejercicio sobresale) — */
   const mom = resultsMoment(log, m.exs, m.per);
   const momBand = mom ? `<div class="rd-mom"><span class="rd-mom-flame" aria-hidden="true">🔥</span><div><div class="rd-mom-k">${esc(t('results.momKicker'))}</div><div class="rd-mom-t">${esc(t('results.momText', { name: mom.name, hoy: mom.hoy, frase: mom.frase, antes: mom.antes }))}</div></div></div>` : '';
   fl.innerHTML = `<div class="rd-page">${band}${tiles}${goals}${body}${momBand}<div class="rd-foot">${esc(t('train.close.foot'))}</div></div>`;
+  /* 802: el panel del cuerpo es la puerta de Mi cuerpo 3D. */
+  const b3dCard = fl.querySelector('[data-rd-body3d]');
+  if (b3dCard) b3dCard.addEventListener('click', () => { try { body3dOpen('results'); } catch {} });
 }
 function resultsOpen() {
   RD_FROM = (typeof NAV_PAGE !== 'undefined') ? NAV_PAGE : null;
@@ -58760,6 +58768,753 @@ function resultsClose() { navPageShow(RD_FROM); }
   if (back) back.addEventListener('click', resultsClose);
   if (x) x.addEventListener('click', resultsClose);
 })();
+/* ═══════════ 802 «MI CUERPO 3D» (AUTH-2026-12-17-798) ═══════════
+   La página 'body3d' (#body3d-content) del navegador de páginas —
+   página completa, NO flotante, con su «‹ Volver» y su ✕ — y DOS
+   puertas: la tarjeta de entrada en «Mi progreso» (#mp-body3d-slot)
+   y el panel del cuerpo de Resultados del día (791), que se vuelve
+   puerta. La regla de Ronald: nada de información suelta fuera del
+   modelo — todo nace de tocar el cuerpo o de la barra pegada al
+   visor (Espejo · Hoy · Partes · Compartir).
+   EL MODELO: cuerpo anatómico en SVG (frente y espalda) azul
+   semitransparente sobre fondo marino, SIN genitales (lleva su
+   calzón), con giro 360° por arrastre y píldoras Frente / Espalda /
+   Giro auto. Las zonas son caminos DEL MISMO dibujo (el resaltado
+   vive en la misma malla): 13 músculos y 7 zonas de grasa. Colores
+   con significado: rojo = parte tocada, verde = trabajados hoy,
+   ámbar = grasa, naranja pulsante = dato por revisar.
+   REGISTRAR TOCANDO: el cuerpo es el formulario — la medida se
+   escribe en el documento de evaluación de HOY por la vía de
+   siempre (setDoc sobre nutrition_progress/{uid}_{hoy}_eval con las
+   medidas fusionadas, la de evalSaveMeasures), con CONTROL DE
+   CORDURA por parte: fuera de su rango plausible NO se guarda y la
+   zona queda marcada. La ALERTA del dato inconsistente: la medida
+   cuyo ÚLTIMO valor guardado cae fuera de rango enciende su zona
+   (hoy: el «Contorno de pecho 25 cm» de Ronald, del 2-nov-2026);
+   al guardar un valor válido la alerta se apaga sola y el valor
+   malo queda en el historial marcado «por revisar», fuera de la
+   gráfica.
+   HOY AUTOMÁTICO: el botón «Hoy» marca en verde los músculos del
+   entrenamiento cerrado de hoy, leídos del MISMO modelo de la 791
+   (resultsLogToday/resultsModel) — sin presets ni elección a mano;
+   sin día cerrado, lo declara y no pinta nada.
+   MODO ESPEJO: sus fotos de evaluación SOLO en miniatura; su
+   composición real (WEIGHTS) en chips y alimentando el modelo; las
+   PROPORCIONES salen de sus medidas de cinta contra las referencias
+   declaradas de la casa — LA CINTA MANDA: la zona con medida válida
+   usa su cinta y la corrección por ropa NO la toca; la ropa
+   (Ajustada sin descuento · Normal −4 % · Suelta −9 % cintura y
+   −7 % cadera/abdomen) descuenta solo las proporciones ESTIMADAS
+   sin cinta; los ajustes a mano, la ropa y la meta se guardan por
+   usuario en nutrition_progress/{uid}_body3d (kind 'body3d').
+   DECLARADO SIN INCLUIR (sin motor honesto detrás; no se simula):
+   la medición automática desde la silueta de una foto nueva, la
+   versión femenina del modelo (la maqueta aprobada trae el cuerpo
+   masculino) y el registro de circunferencia de la papada (el
+   sistema de evaluaciones no tiene esa medida: su panel lo dice).
+   Las zonas de grasa se siguen con su medida guía real. */
+const B3D_RANGES = { pecho: [60, 170], hombros: [35, 70], brazos: [20, 60], cintura: [50, 200], caderas: [60, 170], muslos: [35, 90], pantorrillas: [25, 60] };
+const B3D_PARTS = [
+  { id: 'chest', mus: 'chest', views: ['front'], measure: 'pecho' },
+  { id: 'shoulders', mus: 'shoulders', views: ['front', 'back'], measure: 'hombros' },
+  { id: 'biceps', mus: 'biceps', views: ['front'], measure: 'brazos' },
+  { id: 'triceps', mus: 'triceps', views: ['back'], guide: 'brazos' },
+  { id: 'forearms', mus: 'forearms', views: ['front', 'back'], guide: 'brazos' },
+  { id: 'traps', mus: 'traps', views: ['front', 'back'], guide: 'hombros' },
+  { id: 'lats', mus: 'lats', views: ['back'], guide: 'pecho' },
+  { id: 'abdominals', mus: 'abdominals', views: ['front'], guide: 'cintura' },
+  /* La lista cerrada de músculos de la Biblioteca no trae oblicuos:
+     sus fichas enlazadas son las de abdominals, su grupo. */
+  { id: 'obliques', mus: 'abdominals', views: ['front'], guide: 'cintura' },
+  { id: 'glutes', mus: 'glutes', views: ['back'], guide: 'caderas' },
+  { id: 'quadriceps', mus: 'quadriceps', views: ['front'], measure: 'muslos' },
+  { id: 'hamstrings', mus: 'hamstrings', views: ['back'], guide: 'muslos' },
+  { id: 'calves', mus: 'calves', views: ['back'], measure: 'pantorrillas' }
+];
+const B3D_FATS = [
+  { id: 'fatAbdomen', views: ['front'], guide: 'cintura' },
+  { id: 'fatFlancos', views: ['front'], guide: 'cintura' },
+  { id: 'fatEspalda', views: ['back'], guide: 'cintura' },
+  { id: 'fatPecho', views: ['front'], guide: 'pecho' },
+  { id: 'fatCadera', views: ['front', 'back'], guide: 'caderas' },
+  { id: 'fatBrazo', views: ['back'], guide: 'brazos' },
+  { id: 'fatPapada', views: ['front'], guide: null }
+];
+const B3D_ALL = B3D_PARTS.map(p => Object.assign({ fat: false }, p)).concat(B3D_FATS.map(p => Object.assign({ fat: true }, p)));
+function b3dPart(id) { return B3D_ALL.find(p => p.id === id) || null; }
+function b3dPartMeasure(p) { return p ? (p.measure || p.guide || null) : null; }
+/* El dibujo: la silueta base y, encima, las zonas del mismo trazo. */
+const B3D_BASE = '<g fill="rgba(96,165,250,.15)" stroke="rgba(147,197,253,.5)" stroke-width="1.2">'
+  + '<ellipse cx="100" cy="26" rx="16" ry="20"/><rect x="93" y="42" width="14" height="15" rx="3"/>'
+  + '<path d="M62 64 Q100 54 138 64 L134 148 Q133 196 130 214 L128 244 Q100 252 72 244 L70 214 Q67 196 66 148 Z"/>'
+  + '<rect x="44" y="84" width="17" height="66" rx="8"/><rect x="45" y="154" width="15" height="58" rx="7"/><ellipse cx="52" cy="220" rx="7" ry="10"/>'
+  + '<rect x="139" y="84" width="17" height="66" rx="8"/><rect x="140" y="154" width="15" height="58" rx="7"/><ellipse cx="148" cy="220" rx="7" ry="10"/>'
+  + '<rect x="76" y="250" width="22" height="84" rx="10"/><rect x="78" y="340" width="18" height="66" rx="8"/><path d="M76 408 L98 408 L98 418 L74 418 Z"/>'
+  + '<rect x="102" y="250" width="22" height="84" rx="10"/><rect x="104" y="340" width="18" height="66" rx="8"/><path d="M102 408 L124 408 L126 418 L102 418 Z"/></g>'
+  + '<path d="M72 206 L128 206 L126 248 Q100 256 74 248 Z" fill="rgba(3,22,38,.72)" stroke="rgba(147,197,253,.5)" stroke-width="1.2"/>';
+const B3D_ZONES = {
+  front: {
+    fatPapada: '<path d="M84 40 Q100 55 116 40 Q108 51 100 51 Q92 51 84 40 Z"/>',
+    traps: '<path d="M93 50 L64 64 L90 73 Z"/><path d="M107 50 L136 64 L110 73 Z"/>',
+    shoulders: '<ellipse cx="53" cy="77" rx="14" ry="15"/><ellipse cx="147" cy="77" rx="14" ry="15"/>',
+    chest: '<path d="M100 66 L78 68 Q74 88 77 108 Q88 116 100 116 Z"/><path d="M100 66 L122 68 Q126 88 123 108 Q112 116 100 116 Z"/>',
+    fatPecho: '<path d="M77 105 Q100 119 123 105 L123 117 Q100 129 77 117 Z"/>',
+    biceps: '<rect x="45" y="92" width="15" height="52" rx="7"/><rect x="140" y="92" width="15" height="52" rx="7"/>',
+    forearms: '<rect x="46" y="156" width="13" height="52" rx="6"/><rect x="141" y="156" width="13" height="52" rx="6"/>',
+    abdominals: '<rect x="85" y="122" width="30" height="82" rx="7"/>',
+    obliques: '<path d="M77 128 Q85 126 85 142 L84 198 Q78 200 76 172 Z"/><path d="M123 128 Q115 126 115 142 L116 198 Q122 200 124 172 Z"/>',
+    fatFlancos: '<path d="M63 142 Q75 140 76 162 Q76 198 66 206 Q58 174 63 142 Z"/><path d="M137 142 Q125 140 124 162 Q124 198 134 206 Q142 174 137 142 Z"/>',
+    fatAbdomen: '<path d="M76 184 Q100 176 124 184 L124 210 Q100 220 76 210 Z"/>',
+    fatCadera: '<path d="M70 214 Q84 208 88 216 L86 242 Q72 246 68 232 Z"/><path d="M130 214 Q116 208 112 216 L114 242 Q128 246 132 232 Z"/>',
+    quadriceps: '<path d="M75 254 L98 254 L96 330 Q85 338 77 328 Z"/><path d="M102 254 L125 254 L123 328 Q115 338 104 330 Z"/>'
+  },
+  back: {
+    traps: '<path d="M100 54 L134 82 L100 130 L66 82 Z"/>',
+    shoulders: '<ellipse cx="53" cy="77" rx="14" ry="15"/><ellipse cx="147" cy="77" rx="14" ry="15"/>',
+    triceps: '<rect x="45" y="92" width="15" height="52" rx="7"/><rect x="140" y="92" width="15" height="52" rx="7"/>',
+    fatBrazo: '<path d="M45 126 Q52 120 60 126 L60 146 Q52 152 45 146 Z"/><path d="M140 126 Q148 120 155 126 L155 146 Q148 152 140 146 Z"/>',
+    forearms: '<rect x="46" y="156" width="13" height="52" rx="6"/><rect x="141" y="156" width="13" height="52" rx="6"/>',
+    lats: '<path d="M68 96 Q62 140 70 176 L92 166 Q84 128 85 104 Z"/><path d="M132 96 Q138 140 130 176 L108 166 Q116 128 115 104 Z"/>',
+    fatEspalda: '<path d="M76 168 L124 168 L122 196 Q100 204 78 196 Z"/>',
+    glutes: '<ellipse cx="85" cy="228" rx="14" ry="12"/><ellipse cx="115" cy="228" rx="14" ry="12"/>',
+    fatCadera: '<path d="M64 210 Q76 204 82 212 L80 240 Q66 244 62 228 Z"/><path d="M136 210 Q124 204 118 212 L120 240 Q134 244 138 228 Z"/>',
+    hamstrings: '<path d="M75 258 L98 258 L96 330 Q85 338 77 328 Z"/><path d="M102 258 L125 258 L123 328 Q115 338 104 330 Z"/>',
+    calves: '<path d="M78 340 Q87 334 96 340 L94 402 Q87 410 80 402 Z"/><path d="M104 340 Q113 334 122 340 L120 402 Q113 410 106 402 Z"/>'
+  }
+};
+/* Zona → proporción del espejo que la alimenta. */
+const B3D_ZONE_PROP = { shoulders: 'hombros', chest: 'pecho', fatPecho: 'pecho', traps: 'pecho', lats: 'pecho', abdominals: 'abdomen', fatAbdomen: 'abdomen', obliques: 'cintura', fatFlancos: 'cintura', fatCadera: 'cadera', glutes: 'cadera', biceps: 'brazos', triceps: 'brazos', forearms: 'brazos', fatBrazo: 'brazos', quadriceps: 'piernas', hamstrings: 'piernas', calves: 'piernas' };
+const B3D_PROP_REF = { hombros: 45.2, pecho: 96.3, cintura: 78.4, abdomen: 81.1, cadera: 92.9, brazos: 39.8, piernas: 48.6 };
+const B3D_PROP_MEASURE = { hombros: 'hombros', pecho: 'pecho', cintura: 'cintura', abdomen: 'cintura', cadera: 'caderas', brazos: 'brazos', piernas: 'muslos' };
+const B3D_PROP_ZONES = ['hombros', 'pecho', 'cintura', 'abdomen', 'cadera', 'brazos', 'piernas'];
+const B3D_MEASURE_ZONES = { pecho: ['pecho'], hombros: ['hombros'], brazos: ['brazos'], cintura: ['cintura', 'abdomen'], caderas: ['cadera'], muslos: ['piernas'], pantorrillas: [] };
+let B3D = { from: null, view: 'home', stack: [], sel: null, regMid: null, regPart: null, angle: 0, shownView: 'front', auto: false, autoTimer: null, animTimer: null, todayOn: false, todayMsg: false, marked: null, dragMoved: false };
+let B3D_STATE = { ropa: 'normal', overrides: {} };
+let B3D_STATE_LOADED = false;
+function b3dFmtN(v) { const s = String(Math.round(v * 10) / 10); return (typeof LANG !== 'undefined' && LANG === 'es') ? s.replace('.', ',') : s; }
+function b3dSeries(mid) {
+  const out = [];
+  Object.keys(typeof EVALS !== 'undefined' ? EVALS : {}).sort().forEach(d => {
+    const m = (EVALS[d] && EVALS[d].measures) || {};
+    const v = m[mid];
+    if (typeof v === 'number' && isFinite(v) && v > 0) out.push({ date: d, value: v });
+  });
+  return out;
+}
+function b3dInRange(mid, v) { const r = B3D_RANGES[mid]; return !!r && v >= r[0] && v <= r[1]; }
+function b3dLatest(mid) { const s = b3dSeries(mid); return s.length ? s[s.length - 1] : null; }
+function b3dLatestValid(mid) { const s = b3dSeries(mid).filter(r => b3dInRange(mid, r.value)); return s.length ? s[s.length - 1] : null; }
+function b3dAlerts() { return Object.keys(B3D_RANGES).filter(mid => { const l = b3dLatest(mid); return !!l && !b3dInRange(mid, l.value); }); }
+function b3dAlertZones() {
+  const zs = new Set();
+  b3dAlerts().forEach(mid => {
+    B3D_ALL.forEach(p => { if (p.measure === mid || (p.fat && p.guide === mid)) zs.add(p.id); });
+  });
+  if (B3D.marked) B3D_ALL.forEach(p => { if (b3dPartMeasure(p) === B3D.marked) zs.add(p.id); });
+  return zs;
+}
+function b3dTodayParts() {
+  try {
+    const log = (typeof resultsLogToday === 'function') ? resultsLogToday() : null;
+    if (!log) return null;
+    const m = resultsModel(log);
+    const set = new Set();
+    Object.keys(m.counts || {}).forEach(code => {
+      B3D_PARTS.forEach(p => { if (p.mus === code) set.add(p.id); });
+    });
+    return set;
+  } catch { return null; }
+}
+function b3dZoneFill(p, opts) {
+  if (opts.sel === p.id) return 'rgba(239,68,68,.62)';
+  if (opts.alerts && opts.alerts.has(p.id)) return 'rgba(249,115,22,.55)';
+  if (opts.today && opts.today.has(p.id)) return 'rgba(34,197,94,.55)';
+  return p.fat ? 'rgba(245,158,11,.30)' : 'rgba(56,189,248,.30)';
+}
+function b3dSVG(view, opts) {
+  opts = opts || {};
+  const zones = B3D_ZONES[view] || {};
+  let z = '';
+  for (const p of B3D_ALL) {
+    if (!zones[p.id]) continue;
+    const fill = b3dZoneFill(p, opts);
+    const stroke = opts.sel === p.id ? 'rgba(254,202,202,.9)' : p.fat ? 'rgba(252,211,77,.85)' : 'rgba(125,211,252,.8)';
+    const cls = 'b3d-zone' + (p.fat ? ' is-fat' : '') + (opts.alerts && opts.alerts.has(p.id) ? ' is-alert' : '') + (opts.today && opts.today.has(p.id) ? ' is-today' : '') + (opts.sel === p.id ? ' is-sel' : '');
+    let style = '';
+    if (opts.scales && B3D_ZONE_PROP[p.id] && opts.scales[B3D_ZONE_PROP[p.id]]) {
+      style = ` style="transform:scaleX(${opts.scales[B3D_ZONE_PROP[p.id]]});transform-box:fill-box;transform-origin:center"`;
+    }
+    z += `<g class="${cls}" data-part="${esc(p.id)}" fill="${fill}" stroke="${stroke}" stroke-width="1.2"${style}>${zones[p.id]}</g>`;
+  }
+  return `<svg class="b3d-svg" viewBox="0 0 200 440" role="img" aria-label="${esc(t('b3d.title'))}">${B3D_BASE}${z}</svg>`;
+}
+function b3dViewOpts() {
+  return { today: B3D.todayOn ? b3dTodayParts() : null, alerts: b3dAlertZones(), sel: null };
+}
+/* ── Apertura, cierre y navegación interna ── */
+function body3dOpen(from) {
+  B3D.from = from || ((typeof NAV_PAGE !== 'undefined') ? NAV_PAGE : null);
+  B3D.view = 'home'; B3D.stack = []; B3D.sel = null; B3D.todayOn = false; B3D.todayMsg = false;
+  B3D.angle = 0; B3D.shownView = 'front'; B3D.auto = false;
+  const backEl = $('btn-body3d-back');
+  if (backEl) backEl.innerHTML = '‹ ' + esc(t('nav.back'));
+  try { b3dStateLoad(); } catch {}
+  b3dSync();
+  navPageShow('body3d');
+  if (typeof libEnsure === 'function') { try { libEnsure().then(() => { if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'body3d' && B3D.view === 'detail') b3dSync(); }); } catch {} }
+  toast(t('b3d.openedToast'));
+}
+function body3dClose() { body3dAutoStop(); navPageShow(B3D.from); }
+function body3dBack() {
+  if (B3D.stack.length) { const v = B3D.stack.pop(); B3D.view = v.view; B3D.sel = v.sel; b3dSync(); return; }
+  body3dClose();
+}
+function b3dGo(view, sel) {
+  B3D.stack.push({ view: B3D.view, sel: B3D.sel });
+  B3D.view = view;
+  if (sel !== undefined) B3D.sel = sel;
+  b3dSync();
+}
+function body3dAutoStop() {
+  B3D.auto = false;
+  if (B3D.autoTimer) { clearInterval(B3D.autoTimer); B3D.autoTimer = null; }
+  if (B3D.animTimer) { clearInterval(B3D.animTimer); B3D.animTimer = null; }
+  const b = document.querySelector('[data-b3d-auto]');
+  if (b) b.classList.remove('on');
+}
+(function wireBody3dPage() {
+  const back = $('btn-body3d-back'), x = $('btn-body3d-x');
+  if (back) back.addEventListener('click', body3dBack);
+  if (x) x.addEventListener('click', body3dClose);
+})();
+/* ── La tarjeta de entrada en Mi progreso ── */
+function body3dEntrySync() {
+  const slot = $('mp-body3d-slot');
+  if (!slot) return;
+  const alerts = b3dAlerts();
+  slot.innerHTML = `<button type="button" class="b3d-entry" id="b3d-entry-btn">
+    <span class="b3d-entry-ic" aria-hidden="true">🧍</span>
+    <span class="b3d-entry-tx"><span class="b3d-entry-t">${esc(t('b3d.title'))}</span>
+    <span class="b3d-entry-s">${esc(t('b3d.entryText'))}</span>
+    <span class="b3d-entry-chips"><span class="b3d-chip">${esc(t('b3d.entryMirror'))}</span>${alerts.length ? `<span class="b3d-chip is-alert">⚠ ${esc(alerts.length === 1 ? t('b3d.alertOne') : t('b3d.alertN', { n: alerts.length }))}</span>` : ''}</span></span>
+    <span class="b3d-entry-open">${esc(t('b3d.entryOpen'))} ›</span></button>`;
+  const b = $('b3d-entry-btn');
+  if (b) b.addEventListener('click', () => { try { body3dOpen('progress'); } catch {} });
+}
+/* ── El pintor de la página ── */
+function b3dSync() {
+  const host = $('body3d-page-body');
+  if (!host) return;
+  if (B3D.view !== 'home') body3dAutoStopSoft();
+  if (B3D.view === 'home') host.innerHTML = b3dHomeHTML();
+  else if (B3D.view === 'detail') host.innerHTML = b3dDetailHTML();
+  else if (B3D.view === 'register') host.innerHTML = b3dRegisterHTML();
+  else if (B3D.view === 'parts') host.innerHTML = b3dPartsHTML();
+  else if (B3D.view === 'mirror') host.innerHTML = b3dMirrorHTML();
+  else if (B3D.view === 'share') host.innerHTML = b3dShareHTML();
+  b3dWire(host);
+}
+function body3dAutoStopSoft() { if (B3D.autoTimer) { clearInterval(B3D.autoTimer); B3D.autoTimer = null; B3D.auto = false; } }
+function b3dHomeHTML() {
+  const alerts = b3dAlerts();
+  const today = B3D.todayOn ? b3dTodayParts() : null;
+  const badge = alerts.length ? `<button type="button" class="b3d-alertbadge" data-b3d-alertgo>⚠ ${esc(alerts.length === 1 ? t('b3d.alertOne') : t('b3d.alertN', { n: alerts.length }))}</button>` : '';
+  const bar = [
+    ['mirror', '🪞', 'b3d.barMirror', 'b3d.barMirrorSub'],
+    ['today', '📅', 'b3d.barToday', 'b3d.barTodaySub'],
+    ['parts', '🧩', 'b3d.barParts', 'b3d.barPartsSub'],
+    ['share', '📤', 'b3d.barShare', 'b3d.barShareSub']
+  ].map(b => `<button type="button" class="b3d-bar-btn${b[0] === 'today' && B3D.todayOn ? ' on' : ''}" data-b3d-bar="${b[0]}"><span class="b3d-bar-ic" aria-hidden="true">${b[1]}</span><span class="b3d-bar-t">${esc(t(b[2]))}</span><span class="b3d-bar-s">${esc(t(b[3]))}</span></button>`).join('');
+  return `<div class="b3d-page">
+    <div class="b3d-viewer" id="b3d-viewer">
+      <div class="b3d-stage" id="b3d-stage">${b3dSVG('front', b3dViewOpts())}</div>
+      ${badge}
+      <div class="b3d-pills">
+        <button type="button" class="b3d-pill" data-b3d-gotoangle="0">${esc(t('b3d.viewFront'))}</button>
+        <button type="button" class="b3d-pill" data-b3d-gotoangle="180">${esc(t('b3d.viewBack'))}</button>
+        <button type="button" class="b3d-pill${B3D.auto ? ' on' : ''}" data-b3d-auto>${esc(t('b3d.viewAuto'))}</button>
+      </div>
+    </div>
+    <p class="b3d-help">${esc(t(B3D.todayOn && today ? 'b3d.helpToday' : 'b3d.help'))}</p>
+    ${B3D.todayMsg ? `<p class="b3d-note">${esc(t('b3d.todayNone'))}</p>` : ''}
+    <div class="b3d-bar">${bar}</div>
+    <div class="b3d-foot">${esc(t('train.close.foot'))}</div>
+  </div>`;
+}
+function b3dWire(host) {
+  host.querySelectorAll('[data-part]').forEach(g => {
+    g.addEventListener('click', () => {
+      if (B3D.dragMoved) { B3D.dragMoved = false; return; }
+      const id = g.getAttribute('data-part');
+      if (id && B3D.view === 'home') b3dGo('detail', id);
+    });
+  });
+  const stage = $('b3d-stage');
+  if (stage && B3D.view === 'home') { B3D.shownView = 'front'; b3dWireDrag(stage); if (((B3D.angle % 360) + 360) % 360 !== 0) b3dStageApply(); }
+  host.querySelectorAll('[data-b3d-gotoangle]').forEach(b => b.addEventListener('click', () => b3dAngleTo(Number(b.getAttribute('data-b3d-gotoangle')) || 0)));
+  const autoB = host.querySelector('[data-b3d-auto]');
+  if (autoB) autoB.addEventListener('click', () => { if (B3D.auto) body3dAutoStop(); else b3dAutoStart(); });
+  const alertB = host.querySelector('[data-b3d-alertgo]');
+  if (alertB) alertB.addEventListener('click', () => {
+    const mid = b3dAlerts()[0];
+    const p = B3D_ALL.find(x => x.measure === mid) || B3D_ALL.find(x => x.guide === mid);
+    if (p) b3dGo('detail', p.id);
+  });
+  host.querySelectorAll('[data-b3d-bar]').forEach(b => b.addEventListener('click', () => {
+    const k = b.getAttribute('data-b3d-bar');
+    if (k === 'today') {
+      B3D.todayOn = !B3D.todayOn;
+      if (B3D.todayOn) {
+        const tp = b3dTodayParts();
+        if (!tp) { B3D.todayMsg = true; }
+        else { B3D.todayMsg = false; toast(t('b3d.todayToast')); }
+      } else B3D.todayMsg = false;
+      b3dSync();
+    }
+    else if (k === 'parts') b3dGo('parts');
+    else if (k === 'mirror') { try { b3dStateLoad(); } catch {} b3dGo('mirror'); }
+    else if (k === 'share') b3dGo('share');
+  }));
+  host.querySelectorAll('[data-b3d-part]').forEach(b => b.addEventListener('click', () => b3dGo('detail', b.getAttribute('data-b3d-part'))));
+  host.querySelectorAll('[data-b3d-ex]').forEach(b => b.addEventListener('click', () => { const id = b.getAttribute('data-b3d-ex'); if (id) { try { libCardOpen(id); } catch {} } }));
+  const regBtn = host.querySelector('[data-b3d-reg]');
+  if (regBtn) regBtn.addEventListener('click', () => { B3D.regMid = regBtn.getAttribute('data-b3d-reg'); B3D.regPart = B3D.sel; b3dGo('register'); });
+  const saveBtn = host.querySelector('[data-b3d-save]');
+  if (saveBtn) saveBtn.addEventListener('click', b3dRegisterSave);
+  const fixBtn = host.querySelector('[data-b3d-fix]');
+  if (fixBtn) fixBtn.addEventListener('click', b3dAlertFix);
+  const cancelBtn = host.querySelector('[data-b3d-cancel]');
+  if (cancelBtn) cancelBtn.addEventListener('click', body3dBack);
+  host.querySelectorAll('[data-b3d-ropa]').forEach(b => b.addEventListener('click', () => {
+    B3D_STATE.ropa = b.getAttribute('data-b3d-ropa') || 'normal';
+    b3dStateSave();
+    toast(t('b3d.ropaToast'));
+    b3dSync();
+  }));
+  host.querySelectorAll('[data-b3d-slider]').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const lab = host.querySelector(`[data-b3d-slider-val="${inp.getAttribute('data-b3d-slider')}"]`);
+      if (lab) lab.textContent = inp.value + ' %';
+    });
+    inp.addEventListener('change', () => {
+      const z = inp.getAttribute('data-b3d-slider');
+      B3D_STATE.overrides[z] = { pct: Number(inp.value), at: todayISO() };
+      b3dStateSave();
+      b3dMirrorRefresh(host);
+    });
+  });
+  const shareBtn = host.querySelector('[data-b3d-share]');
+  if (shareBtn) shareBtn.addEventListener('click', b3dSharePNG);
+}
+function b3dWireDrag(stage) {
+  let down = null;
+  stage.addEventListener('pointerdown', e => { down = { x: e.clientX, moved: false }; try { stage.setPointerCapture(e.pointerId); } catch {} });
+  stage.addEventListener('pointermove', e => {
+    if (!down) return;
+    const dx = e.clientX - down.x;
+    if (Math.abs(dx) > 4) down.moved = true;
+    if (dx !== 0) { B3D.angle += dx * 0.55; down.x = e.clientX; b3dStageApply(); }
+  });
+  const end = () => { if (down && down.moved) { B3D.dragMoved = true; setTimeout(() => { B3D.dragMoved = false; }, 60); } down = null; };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+}
+function b3dStageApply() {
+  const st = $('b3d-stage');
+  if (!st) return;
+  const a = ((B3D.angle % 360) + 360) % 360;
+  const front = (a < 90 || a >= 270);
+  const view = front ? 'front' : 'back';
+  const tilt = front ? (a >= 270 ? a - 360 : a) : a - 180;
+  st.style.transform = `perspective(760px) rotateY(${Math.round(tilt * 0.55)}deg)`;
+  if (view !== B3D.shownView) {
+    B3D.shownView = view;
+    st.innerHTML = b3dSVG(view, b3dViewOpts());
+    st.querySelectorAll('[data-part]').forEach(g => g.addEventListener('click', () => {
+      if (B3D.dragMoved) { B3D.dragMoved = false; return; }
+      const id = g.getAttribute('data-part');
+      if (id) b3dGo('detail', id);
+    }));
+  }
+}
+function b3dAngleTo(target) {
+  body3dAutoStopSoft();
+  if (B3D.animTimer) clearInterval(B3D.animTimer);
+  B3D.animTimer = setInterval(() => {
+    let cur = ((B3D.angle % 360) + 360) % 360;
+    let diff = ((target - cur + 540) % 360) - 180;
+    if (Math.abs(diff) < 4) { B3D.angle = target; b3dStageApply(); clearInterval(B3D.animTimer); B3D.animTimer = null; return; }
+    B3D.angle += diff * 0.22;
+    b3dStageApply();
+  }, 30);
+}
+function b3dAutoStart() {
+  B3D.auto = true;
+  const b = document.querySelector('[data-b3d-auto]');
+  if (b) b.classList.add('on');
+  if (B3D.autoTimer) clearInterval(B3D.autoTimer);
+  B3D.autoTimer = setInterval(() => { B3D.angle += 1.6; b3dStageApply(); }, 40);
+}
+/* ── El detalle de una parte ── */
+function b3dMeasureBlockHTML(p) {
+  const mid = b3dPartMeasure(p);
+  if (!mid) return `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.noMeasure'))}</div><p class="b3d-desc">${esc(t('b3d.noMeasureNoGuide'))}</p></div>`;
+  const lv = b3dLatestValid(mid);
+  if (p.measure) {
+    if (!lv) return `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.measureYours'))}</div><div class="b3d-measure-big">—</div><p class="b3d-desc">${esc(t('b3d.historyNone'))}</p></div>`;
+    const series = b3dSeries(mid).filter(r => b3dInRange(mid, r.value));
+    let change = '';
+    if (series.length >= 2) {
+      const prev = series[series.length - 2];
+      const d = Math.round((lv.value - prev.value) * 10) / 10;
+      const key = d > 0 ? 'b3d.changeUp' : d < 0 ? 'b3d.changeDown' : 'b3d.changeSame';
+      change = `<div class="b3d-change">${esc(t(key, { d: b3dFmtN(Math.abs(d)) + ' cm', f: dateName(prev.date) }))}</div>`;
+    }
+    return `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.measureYours'))}</div><div class="b3d-measure-big">${esc(b3dFmtN(lv.value))} <small>cm</small></div><div class="b3d-measure-date">${esc(dateName(lv.date))}</div>${change}</div>`;
+  }
+  const guideName = t('b3d.guideName.' + mid);
+  const line = lv ? `<div class="b3d-guide">${esc(t('b3d.guideLine', { g: guideName, v: b3dFmtN(lv.value) + ' cm', f: dateName(lv.date) }))}</div>` : '';
+  return `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.noMeasure'))}</div><p class="b3d-desc">${esc(t('b3d.noMeasureText'))}</p>${line}</div>`;
+}
+function b3dAlertBoxHTML(p) {
+  const mid = b3dPartMeasure(p);
+  if (!mid) return '';
+  const l = b3dLatest(mid);
+  if (!l || b3dInRange(mid, l.value)) return '';
+  const r = B3D_RANGES[mid];
+  return `<div class="b3d-alertbox"><div class="b3d-alertbox-t">⚠ ${esc(t('b3d.alertBoxTitle'))}</div>
+    <p class="b3d-desc">${esc(t('b3d.alertBoxText', { v: b3dFmtN(l.value) + ' cm', a: r[0], b: r[1] }))}</p>
+    <div class="b3d-regrow"><input type="number" inputmode="decimal" step="0.1" id="b3d-fix-input" placeholder="${esc(t('b3d.phMeasure'))}" aria-label="${esc(t('b3d.newMeasure'))}">
+    <button type="button" class="btn-primary" data-b3d-fix="${esc(mid)}">${esc(t('b3d.alertFixBtn'))}</button></div>
+    <p class="b3d-err" id="b3d-fix-err" style="display:none"></p></div>`;
+}
+function b3dHistoryHTML(mid) {
+  const series = b3dSeries(mid);
+  if (!series.length) return `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.history'))}</div><p class="b3d-desc">${esc(t('b3d.historyNone'))}</p></div>`;
+  const rows = series.slice().reverse().map(r => {
+    const bad = !b3dInRange(mid, r.value);
+    return `<div class="b3d-hist-row${bad ? ' is-bad' : ''}"><span>${esc(dateName(r.date))}</span><span class="b3d-hist-v">${esc(b3dFmtN(r.value))} cm${bad ? ` <span class="b3d-reviewtag">${esc(t('b3d.reviewTag'))}</span>` : ''}</span></div>`;
+  }).join('');
+  const valid = series.filter(r => b3dInRange(mid, r.value));
+  let chart = '';
+  if (valid.length >= 2) {
+    const vals = valid.map(r => r.value);
+    const min = Math.min(...vals), max = Math.max(...vals), pad = Math.max(1, (max - min) * 0.25);
+    const lo = min - pad, hi = max + pad;
+    const pts = valid.map((r, i) => {
+      const x = 16 + (valid.length === 1 ? 0 : i * (288 / (valid.length - 1)));
+      const y = 74 - ((r.value - lo) / (hi - lo)) * 58;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    const dots = valid.map((r, i) => {
+      const x = 16 + i * (288 / (valid.length - 1));
+      const y = 74 - ((r.value - lo) / (hi - lo)) * 58;
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4"/>`;
+    }).join('');
+    chart = `<div class="b3d-chart-t">${esc(t('b3d.chartTitle'))}</div><svg class="b3d-chart" viewBox="0 0 320 90" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="#00aca1" stroke-width="2.4" stroke-linejoin="round"/>${dots}</svg>`;
+  } else {
+    chart = `<p class="b3d-desc">${esc(t('b3d.chartNone'))}</p>`;
+  }
+  return `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.history'))}</div>${rows}${chart}</div>`;
+}
+function b3dExercisesHTML(p) {
+  if (p.fat) return '';
+  let list = [];
+  try {
+    const all = (typeof LIB_BY_ID !== 'undefined' && LIB_BY_ID) ? Object.values(LIB_BY_ID) : [];
+    list = all.filter(ex => ex && muscleListOf(ex, 'musculos_principales').includes(p.mus)).slice(0, 8);
+  } catch {}
+  if (!list.length) return `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.exTitle'))}</div><p class="b3d-desc">${esc(t('b3d.exNone'))}</p></div>`;
+  const rows = list.map(ex => `<button type="button" class="b3d-exrow" data-b3d-ex="${esc(ex.id)}">${ex.foto_url ? `<img class="b3d-eximg" src="${esc(ex.foto_url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="b3d-exname">${esc(libNameOf(ex))}</span><span class="b3d-exgo" aria-hidden="true">›</span></button>`).join('');
+  return `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.exTitle'))}</div>${rows}</div>`;
+}
+function b3dDetailHTML() {
+  const p = b3dPart(B3D.sel);
+  if (!p) return `<div class="b3d-page"><p class="b3d-desc">${esc(t('b3d.partsIntro'))}</p></div>`;
+  const mid = b3dPartMeasure(p);
+  const kicker = p.fat ? t('b3d.kickerFat') : t('b3d.kickerMuscle');
+  let h = `<div class="b3d-page"><div class="b3d-kicker${p.fat ? ' is-fat' : ''}">${esc(kicker)}</div><h3 class="b3d-name">${esc(t('b3d.p.' + p.id))}</h3>`;
+  if (!p.fat) h += `<p class="b3d-desc b3d-lead">${esc(t('b3d.d.' + p.id))}</p>`;
+  h += b3dAlertBoxHTML(p);
+  h += b3dMeasureBlockHTML(p);
+  if (p.fat) {
+    h += `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.whatTitle'))}</div><p class="b3d-desc">${esc(t('b3d.w.' + p.id))}</p></div>`;
+    h += `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.howTitle'))}</div><p class="b3d-desc">${esc(t('b3d.h.' + p.id))}</p></div>`;
+  }
+  if (mid) h += b3dHistoryHTML(mid);
+  h += b3dExercisesHTML(p);
+  if (mid) {
+    const label = p.measure ? t('b3d.regBtn', { p: t('b3d.p.' + p.id) }) : t('b3d.regGuideBtn', { g: t('b3d.guideName.' + mid) });
+    h += `<button type="button" class="btn-primary b3d-regbtn" data-b3d-reg="${esc(mid)}">${esc(label)}</button>`;
+  }
+  h += `<div class="b3d-foot">${esc(t('train.close.foot'))}</div></div>`;
+  return h;
+}
+/* ── Registrar tocando ── */
+function b3dRegisterHTML() {
+  const mid = B3D.regMid;
+  const p = b3dPart(B3D.regPart);
+  const lv = mid ? b3dLatestValid(mid) : null;
+  return `<div class="b3d-page">
+    <div class="b3d-kicker">${esc(t('b3d.regKicker'))}</div>
+    <h3 class="b3d-name">${esc(p ? t('b3d.p.' + p.id) : t('b3d.guideName.' + mid))}</h3>
+    <p class="b3d-desc b3d-lead">${esc(t('b3d.regIntro'))}</p>
+    <div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.current'))}</div>
+      <div class="b3d-measure-big">${lv ? esc(b3dFmtN(lv.value)) + ' <small>cm</small>' : '—'}</div>
+      ${lv ? `<div class="b3d-measure-date">${esc(dateName(lv.date))}</div>` : ''}
+      <label class="b3d-field"><span>${esc(t('b3d.newMeasure'))}</span>
+      <input type="number" inputmode="decimal" step="0.1" id="b3d-reg-input" placeholder="${esc(t('b3d.phMeasure'))}"></label>
+      <p class="b3d-err" id="b3d-reg-err" style="display:none"></p>
+      <p class="b3d-desc">${esc(t('b3d.sanityNote'))}</p>
+      <div class="b3d-regactions"><button type="button" class="btn-primary" data-b3d-save="${esc(mid)}">${esc(t('b3d.save'))}</button>
+      <button type="button" class="btn-ghost" data-b3d-cancel>${esc(t('b3d.cancel'))}</button></div>
+    </div>
+    <div class="b3d-foot">${esc(t('train.close.foot'))}</div></div>`;
+}
+async function b3dWriteMeasure(mid, value) {
+  const today = todayISO();
+  const uid = auth.currentUser.uid;
+  const merged = Object.assign({}, ((typeof EVALS !== 'undefined' && EVALS[today] || {}).measures) || {}, { [mid]: value });
+  await setDoc(evalDocRef(today), { kind: 'evaluation', uid, ownerUid: uid, date: today, measures: merged, updatedAt: serverTimestamp() }, { merge: true });
+  if (typeof EVALS !== 'undefined') EVALS[today] = Object.assign({}, EVALS[today] || {}, { measures: merged });
+  let changed = false;
+  (B3D_MEASURE_ZONES[mid] || []).forEach(z => { if (B3D_STATE.overrides[z]) { delete B3D_STATE.overrides[z]; changed = true; } });
+  if (changed) b3dStateSave();
+  if (B3D.marked === mid) B3D.marked = null;
+  try { body3dEntrySync(); } catch {}
+}
+async function b3dRegisterSave() {
+  const mid = B3D.regMid;
+  const inp = $('b3d-reg-input');
+  const err = $('b3d-reg-err');
+  const raw = inp ? String(inp.value).trim() : '';
+  const showErr = msg => { if (err) { err.textContent = msg; err.style.display = ''; } };
+  if (!mid) return;
+  if (raw === '') { showErr(t('b3d.errEmpty')); return; }
+  const v = num(raw);
+  if (!(v > 0)) { showErr(t('b3d.errEmpty')); return; }
+  if (!b3dInRange(mid, v)) {
+    B3D.marked = mid;
+    showErr(t('b3d.errRange', { p: t('b3d.guideName.' + mid), a: B3D_RANGES[mid][0], b: B3D_RANGES[mid][1] }));
+    return;
+  }
+  const wasAlert = b3dAlerts().includes(mid);
+  try {
+    await b3dWriteMeasure(mid, v);
+    toast(t('b3d.savedOk', { p: t('b3d.guideName.' + mid), v: b3dFmtN(v) + ' cm' }));
+    if (wasAlert) toast(t('b3d.alertFixedToast'));
+    body3dBack();
+  } catch { toast(t('msg.uploadFail'), true); }
+}
+async function b3dAlertFix() {
+  const btn = document.querySelector('[data-b3d-fix]');
+  if (!btn) return;
+  const mid = btn.getAttribute('data-b3d-fix');
+  const inp = $('b3d-fix-input');
+  const err = $('b3d-fix-err');
+  const raw = inp ? String(inp.value).trim() : '';
+  const v = num(raw);
+  if (!mid || !(v > 0) || !b3dInRange(mid, v)) {
+    if (err) { err.textContent = t('b3d.errRange', { p: t('b3d.guideName.' + mid), a: B3D_RANGES[mid][0], b: B3D_RANGES[mid][1] }); err.style.display = ''; }
+    return;
+  }
+  try {
+    await b3dWriteMeasure(mid, v);
+    toast(t('b3d.alertFixedToast'));
+    b3dSync();
+  } catch { toast(t('msg.uploadFail'), true); }
+}
+/* ── Partes: la lista ── */
+function b3dPartRowHTML(p) {
+  const mid = b3dPartMeasure(p);
+  const lv = mid ? b3dLatestValid(mid) : null;
+  const alerts = b3dAlertZones();
+  return `<button type="button" class="b3d-partrow${alerts.has(p.id) ? ' is-alert' : ''}" data-b3d-part="${esc(p.id)}"><span class="b3d-partrow-n">${esc(t('b3d.p.' + p.id))}</span><span class="b3d-partrow-v">${lv ? esc(b3dFmtN(lv.value)) + ' cm' : esc(t('b3d.noMeasure'))}</span><span class="b3d-exgo" aria-hidden="true">›</span></button>`;
+}
+function b3dPartsHTML() {
+  const muscles = B3D_PARTS.map(p => b3dPartRowHTML(b3dPart(p.id))).join('');
+  const fats = B3D_FATS.map(p => b3dPartRowHTML(b3dPart(p.id))).join('');
+  return `<div class="b3d-page"><p class="b3d-desc b3d-lead">${esc(t('b3d.partsIntro'))}</p>
+    <div class="b3d-card">${muscles}</div>
+    <div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.partsFatHead'))}</div>${fats}</div>
+    <div class="b3d-foot">${esc(t('train.close.foot'))}</div></div>`;
+}
+/* ── Modo espejo ── */
+async function b3dStateLoad() {
+  if (B3D_STATE_LOADED || !auth.currentUser) return;
+  try {
+    const s = await getDoc(doc(db, 'nutrition_progress', auth.currentUser.uid + '_body3d'));
+    if (s.exists()) { const v = s.data() || {}; if (v.ropa) B3D_STATE.ropa = v.ropa; if (v.overrides && typeof v.overrides === 'object') B3D_STATE.overrides = v.overrides; }
+  } catch {}
+  B3D_STATE_LOADED = true;
+  if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'body3d' && B3D.view === 'mirror') b3dSync();
+}
+async function b3dStateSave() {
+  if (!auth.currentUser) return;
+  try { await setDoc(doc(db, 'nutrition_progress', auth.currentUser.uid + '_body3d'), { kind: 'body3d', ownerUid: auth.currentUser.uid, ropa: B3D_STATE.ropa, overrides: B3D_STATE.overrides, updatedAt: serverTimestamp() }, { merge: true }); } catch {}
+}
+function b3dPropOf(z) {
+  const mid = B3D_PROP_MEASURE[z];
+  const lv = b3dLatestValid(mid);
+  const tape = lv ? { pct: Math.round(100 * lv.value / B3D_PROP_REF[z]), date: lv.date } : null;
+  const ov = B3D_STATE.overrides[z];
+  if (ov && typeof ov.pct === 'number' && (!tape || String(ov.at || '') >= tape.date)) return { pct: ov.pct, src: 'manual' };
+  if (tape) return { pct: tape.pct, src: 'tape' };
+  let f = 1;
+  if (B3D_STATE.ropa === 'normal' && ['pecho', 'cintura', 'cadera', 'brazos', 'piernas'].includes(z)) f = 0.96;
+  if (B3D_STATE.ropa === 'suelta') { if (z === 'cintura') f = 0.91; else if (z === 'cadera' || z === 'abdomen') f = 0.93; }
+  return { pct: Math.round(100 * f), src: 'est' };
+}
+function b3dProps() { const o = {}; B3D_PROP_ZONES.forEach(z => { o[z] = b3dPropOf(z); }); return o; }
+function b3dLatestWeight() {
+  const ws = (typeof WEIGHTS !== 'undefined' && Array.isArray(WEIGHTS)) ? WEIGHTS : [];
+  return ws.length ? ws[ws.length - 1] : null;
+}
+function b3dMirrorModelHTML(props) {
+  const scales = {};
+  B3D_PROP_ZONES.forEach(z => { scales[z] = props[z].pct / 100; });
+  return `<div class="b3d-viewer b3d-mirror-viewer"><div class="b3d-stage">${b3dSVG('front', { scales })}</div></div>`;
+}
+function b3dAbHTML(props) {
+  const meta = { cintura: 110, abdomen: 107, cadera: 107 };
+  const closeness = [];
+  Object.keys(meta).forEach(z => {
+    const cur = props[z].pct, goal = meta[z];
+    closeness.push(cur <= goal ? 1 : goal / cur);
+  });
+  if (props.brazos.pct < 100) closeness.push(props.brazos.pct / 100);
+  const n = closeness.length ? Math.round(100 * closeness.reduce((a, b) => a + b, 0) / closeness.length) : 0;
+  const cur = props.cintura.pct, goal = meta.cintura;
+  const pos = v => Math.max(0, Math.min(100, (v - 70) / 70 * 100));
+  return `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.abTitle'))}</div>
+    <div class="b3d-abbar"><span class="b3d-abtrack"></span><span class="b3d-abmeta" style="left:${pos(goal)}%"></span><span class="b3d-abhoy" style="left:${pos(cur)}%"></span></div>
+    <div class="b3d-ablabels"><span>${esc(t('b3d.abHoy'))} · ${cur} %</span><span class="b3d-abpct">${esc(t('b3d.abPct', { n }))}</span><span>${esc(t('b3d.abMeta'))} · ${goal} %</span></div>
+    <p class="b3d-desc">${esc(t('b3d.metaLine', { a: props.cintura.pct, b: 110, c: props.abdomen.pct, d: 107, e: props.cadera.pct, f: 107 }))}</p></div>`;
+}
+function b3dSeeHTML(props) {
+  let far = null, farD = -1;
+  B3D_PROP_ZONES.forEach(z => { const d = Math.abs(props[z].pct - 100); if (d > farD) { farD = d; far = z; } });
+  const lines = B3D_PROP_ZONES.map(z => {
+    const pct = props[z].pct;
+    const dir = pct > 100 ? t('b3d.obsUp') : pct < 100 ? t('b3d.obsDown') : t('b3d.obsEven');
+    return `<p class="b3d-desc">${esc(t('b3d.obsZone', { z: t('b3d.prop.' + z), n: pct, dir }))}</p>`;
+  }).join('');
+  const sugKey = far && t('b3d.sug.' + far) !== 'b3d.sug.' + far ? 'b3d.sug.' + far : 'b3d.sug.generic';
+  return `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.seeTitle'))}</div>
+    <p class="b3d-desc">${esc(t('b3d.seeIntro'))}</p>
+    ${far ? `<p class="b3d-desc"><strong>${esc(t('b3d.obsFar', { z: t('b3d.prop.' + far), n: props[far].pct }))}</strong></p>` : ''}
+    ${lines}<p class="b3d-desc b3d-sug">${esc(t(sugKey))}</p></div>`;
+}
+function b3dMirrorHTML() {
+  const props = b3dProps();
+  /* Fotos: el set más reciente con alguna foto, SOLO miniaturas. */
+  let photos = '';
+  const dates = (typeof progressDates === 'function') ? progressDates() : Object.keys(typeof PROG !== 'undefined' ? PROG : {}).sort();
+  let pset = null, pdate = null;
+  for (let i = dates.length - 1; i >= 0; i--) { const s = (typeof PROG !== 'undefined' ? PROG : {})[dates[i]]; if (s && (s.front || s.side || s.back)) { pset = s; pdate = dates[i]; break; } }
+  if (pset) {
+    const thumbs = ['front', 'side', 'back'].map(sl => pset[sl] ? `<figure class="b3d-thumb"><img src="${esc(pset[sl].photo)}" alt="${esc(t('b3d.slot' + sl[0].toUpperCase() + sl.slice(1)))}" loading="lazy"><figcaption>${esc(t('b3d.slot' + sl[0].toUpperCase() + sl.slice(1)))}</figcaption></figure>` : '').join('');
+    photos = `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.mirrorPhotosTitle'))} · ${esc(dateName(pdate))}</div><p class="b3d-desc">${esc(t('b3d.mirrorPhotosText'))}</p><div class="b3d-photos">${thumbs}</div></div>`;
+  } else {
+    photos = `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.mirrorPhotosTitle'))}</div><p class="b3d-desc">${esc(t('b3d.mirrorNoPhotos'))}</p></div>`;
+  }
+  const w = b3dLatestWeight();
+  const unit = (typeof UNIT_PREFS !== 'undefined' && UNIT_PREFS && UNIT_PREFS.mass === 'lb') ? 'lb' : 'kg';
+  const mass = v => (typeof massFromCanonicalIn === 'function') ? Math.round(massFromCanonicalIn(v, unit) * 10) / 10 : v;
+  const chip = (lab, val) => `<span class="b3d-compchip"><span class="b3d-compchip-l">${esc(lab)}</span><span class="b3d-compchip-v">${esc(val)}</span></span>`;
+  const comp = `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.compTitle'))}</div><p class="b3d-desc">${esc(t('b3d.compText'))}</p>
+    <div class="b3d-compchips">
+    ${chip(t('b3d.cWeight'), w ? b3dFmtN(mass(w.weight)) + ' ' + unit : '—')}
+    ${chip(t('b3d.cFat'), w && w.fat ? b3dFmtN(w.fat) + ' %' : '—')}
+    ${chip(t('b3d.cMuscle'), w && w.muscle ? b3dFmtN(mass(w.muscle)) + ' ' + unit : '—')}
+    ${chip(t('b3d.cVisceral'), w && w.visceral ? String(w.visceral) : '—')}
+    ${chip(t('b3d.cWater'), w && w.water ? b3dFmtN(w.water) + ' %' : '—')}
+    </div></div>`;
+  const ropaBtns = ['ajustada', 'normal', 'suelta'].map(r => `<button type="button" class="b3d-seg-b${B3D_STATE.ropa === r ? ' on' : ''}" data-b3d-ropa="${r}">${esc(t('b3d.ropa.' + r))}</button>`).join('');
+  const ropa = `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.ropaTitle'))}</div><div class="b3d-seg">${ropaBtns}</div><p class="b3d-desc">${esc(t('b3d.ropaNote.' + B3D_STATE.ropa))}</p></div>`;
+  const sliders = B3D_PROP_ZONES.map(z => {
+    const pr = props[z];
+    return `<div class="b3d-slider-row"><label for="b3d-sl-${z}">${esc(t('b3d.prop.' + z))}${pr.src === 'tape' ? ` <span class="b3d-chip">${esc(t('b3d.propTape'))}</span>` : ''}</label>
+      <input type="range" min="70" max="140" step="1" id="b3d-sl-${z}" data-b3d-slider="${z}" value="${pr.pct}">
+      <span class="b3d-slider-v" data-b3d-slider-val="${z}">${pr.pct} %</span></div>`;
+  }).join('');
+  return `<div class="b3d-page">
+    <div id="b3d-mirror-model">${b3dMirrorModelHTML(props)}</div>
+    ${photos}${comp}${ropa}
+    <div id="b3d-mirror-ab">${b3dAbHTML(props)}</div>
+    <div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.fixTitle'))}</div><p class="b3d-desc">${esc(t('b3d.fixNote'))}</p>${sliders}</div>
+    <div id="b3d-mirror-see">${b3dSeeHTML(props)}</div>
+    <div class="b3d-foot">${esc(t('train.close.foot'))}</div></div>`;
+}
+function b3dMirrorRefresh(host) {
+  const props = b3dProps();
+  const m = $('b3d-mirror-model'); if (m) m.innerHTML = b3dMirrorModelHTML(props);
+  const ab = $('b3d-mirror-ab'); if (ab) ab.innerHTML = b3dAbHTML(props);
+  const see = $('b3d-mirror-see'); if (see) see.innerHTML = b3dSeeHTML(props);
+}
+/* ── Compartir: la imagen PNG 1080×1350 ── */
+function b3dShareHTML() {
+  const today = b3dTodayParts();
+  const w = b3dLatestWeight();
+  const cintura = b3dLatestValid('cintura');
+  const lines = [];
+  if (w) lines.push(`${t('b3d.cWeight')}: ${b3dFmtN(w.weight)} kg`);
+  if (w && w.fat) lines.push(`${t('b3d.cFat')}: ${b3dFmtN(w.fat)} %`);
+  if (cintura) lines.push(`${t('b3d.guideName.cintura')}: ${b3dFmtN(cintura.value)} cm`);
+  return `<div class="b3d-page">
+    <div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.shareTitle'))}</div>
+    <p class="b3d-desc">${esc(t('b3d.shareText'))}</p>
+    <div class="b3d-sharecard"><div class="b3d-sharecard-t">${esc(t('b3d.shareCardTitle'))}</div>
+    <div class="b3d-sharecard-svg">${b3dSVG('front', { today })}</div>
+    <div class="b3d-sharecard-lines">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div></div>
+    <button type="button" class="btn-primary b3d-regbtn" data-b3d-share>${esc(t('b3d.shareBtn'))}</button>
+    <p class="b3d-desc" id="b3d-share-done" style="display:none">${esc(t('b3d.shareDone'))}</p></div>
+    <div class="b3d-foot">${esc(t('train.close.foot'))}</div></div>`;
+}
+function b3dSharePNG() {
+  const today = b3dTodayParts();
+  const svgStr = b3dSVG('front', { today }).replace('class="b3d-svg"', 'xmlns="http://www.w3.org/2000/svg" width="400" height="880"');
+  const c = document.createElement('canvas');
+  c.width = 1080; c.height = 1350;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 1350);
+  grad.addColorStop(0, '#0a2f47'); grad.addColorStop(1, '#051c2e');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 1080, 1350);
+  ctx.fillStyle = '#e0f2fe'; ctx.textAlign = 'center';
+  ctx.font = '700 44px system-ui, sans-serif';
+  ctx.fillText(t('b3d.shareCardTitle'), 540, 84);
+  ctx.font = '400 30px system-ui, sans-serif';
+  ctx.fillStyle = '#7dd3fc';
+  ctx.fillText(dateName(todayISO()), 540, 132);
+  const finish = () => {
+    const w = b3dLatestWeight();
+    const cintura = b3dLatestValid('cintura');
+    const pecho = b3dLatestValid('pecho');
+    ctx.fillStyle = '#e0f2fe'; ctx.font = '400 34px system-ui, sans-serif';
+    const lines = [];
+    if (w) lines.push(`${t('b3d.cWeight')}: ${b3dFmtN(w.weight)} kg · ${t('b3d.cFat')}: ${w.fat ? b3dFmtN(w.fat) + ' %' : '—'} · ${t('b3d.cVisceral')}: ${w.visceral || '—'}`);
+    if (cintura) lines.push(`${t('b3d.guideName.cintura')}: ${b3dFmtN(cintura.value)} cm`);
+    if (pecho) lines.push(`${t('b3d.guideName.pecho')}: ${b3dFmtN(pecho.value)} cm`);
+    lines.forEach((l, i) => ctx.fillText(l, 540, 1150 + i * 52));
+    ctx.font = '700 30px system-ui, sans-serif'; ctx.fillStyle = '#7dd3fc';
+    ctx.fillText('RONBO.FIT', 540, 1310);
+    c.toBlob(async blob => {
+      if (!blob) return;
+      const done = $('b3d-share-done'); if (done) done.style.display = '';
+      const file = new File([blob], 'mi-cuerpo-3d.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch {} }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'mi-cuerpo-3d.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, 'image/png');
+  };
+  const img = new Image();
+  const url = URL.createObjectURL(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }));
+  img.onload = () => { try { ctx.drawImage(img, 340, 170, 400, 880); } catch {} URL.revokeObjectURL(url); finish(); };
+  img.onerror = () => { URL.revokeObjectURL(url); finish(); };
+  img.src = url;
+}
 function trainShareOpen(model) {
   SHARE.type = 'workout'; SHARE.workout = model;
   shareIconEnsure();
@@ -106065,6 +106820,8 @@ function mpRenderHome() {
       <span class="mp-tile-name">${esc(c.title)}</span>
       <span class="mp-tile-data">${c.lines.length ? c.lines.join('') : `<span class="mp-line mp-none">${esc(t('mp.none'))}</span>`}</span>
     </button>`).join('');
+  /* 802: la tarjeta de entrada de Mi cuerpo 3D sobre la rejilla. */
+  try { body3dEntrySync(); } catch {}
   const cm = $('mp-comments');
   if (cm) {
     const list = (MP.comments || []).slice(0, 3);
