@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261217-actpag">
+<link rel="stylesheet" href="styles.css?v=20261217-apprpag">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1593,9 +1593,21 @@
        claves). La lista completa de usuarios sigue en Accesos,
        intacta. El contenido lo pinta loadAdmin (app.js) con la
        misma fila y el mismo cableado de Accesos. -->
-  <div class="pend-float pend-consult" id="appr-float" style="display:none" role="dialog">
-    <div class="pend-head">
-      <h2><span data-i18n="appr.floatTitle">🆕 Pending approvals</span> <span class="pend-count" id="appr-float-count" style="display:none"></span></h2>
+  <!-- 797 · LA VENTANA DE APROBACIONES ES UNA PÁGINA DEL NAVEGADOR
+       DE PÁGINAS (orden de Ronald, 2026-12-17 18:24 CST: convertir
+       a páginas completas las pantallas flotantes hermanas;
+       familia 3 de 7): #appr-float conserva su id y TODO su
+       contenido (SOLO las tarjetas pendientes, pintadas por
+       loadAdmin con la misma pendRow y el mismo cableado de
+       Accesos) y vive como las páginas de Comida, el planificador
+       y Actividad, con su «‹ Volver» y su Cerrar en la cabecera de
+       la casa; la abre y la cierra el navegador (NAV_PAGE 'appr')
+       por el embudo de su familia (apprFloatOpen / apprFloatClose),
+       que captura la página de origen y vuelve a ella. -->
+  <div id="appr-float" style="display:none">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-appr-back"></button>
+      <h2 class="nav-page-title"><span data-i18n="appr.floatTitle">🆕 Pending approvals</span> <span class="pend-count" id="appr-float-count" style="display:none"></span></h2>
       <button type="button" class="pend-close nav-page-x" id="appr-float-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
     <div id="appr-float-list"><div class="wempty" data-i18n="access.loading">Loading…</div></div>
@@ -4553,7 +4565,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261217-actpag"></script>
+<script type="module" src="app.js?v=20261217-apprpag"></script>
 
 </body>
 </html>

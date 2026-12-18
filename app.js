@@ -8805,24 +8805,57 @@ async function loadAdmin() {
    entrenador, rechazar, eliminar usuario, revocar claves) — aprobar
    aquí ES aprobar en Accesos, y la fila sale de la ventana en el
    mismo repintado de siempre. */
+/* 797: estado de la página de Aprobaciones en el navegador de
+   páginas — la página que había abierta (o null = Inicio) cuando
+   la página se abrió desde cerrado; al cerrarse se vuelve a
+   ella, como hacen Comida (793), el planificador (794) y
+   Actividad (796). */
+let APPR_PAGE_ORIGIN = null;
 function apprFloatOpen() {
   if (!IS_OWNER || ROLE !== 'administrador') return;
-  const f = $('appr-float'); if (!f) return;
-  f.style.display = '';
+  /* 797 · LA VENTANA DE APROBACIONES ES LA PÁGINA 'appr' DEL
+     NAVEGADOR DE PÁGINAS (orden de Ronald, 2026-12-17 18:24 CST):
+     la visibilidad de #appr-float la manda navRender. Al abrirse
+     desde cerrado se captura la página de origen (Inicio — la
+     ventana nace del «Ir a…» de Pendientes — u otra página
+     abierta) y apprFloatClose vuelve a ella. */
+  if (NAV_PAGE !== 'appr') APPR_PAGE_ORIGIN = NAV_PAGE || null;
+  if (NAV_PAGE !== 'appr') {
+    navSaveScroll();
+    NAV_PAGE = 'appr';
+    navRender();
+    navRestoreScroll('appr');
+  }
+  const ab = $('btn-appr-back'); if (ab) ab.textContent = '‹ ' + t('pendact.back');
   /* La pastilla «← Volver a Pendientes» (z 44) no se pinta bajo
-     esta ventana (z 47): backSync lo tiene en cuenta. La deuda de
-     regreso sigue armada; al cerrar la ventana, la pastilla vuelve,
+     esta página (z 49): backSync lo tiene en cuenta. La deuda de
+     regreso sigue armada; al cerrar la página, la pastilla vuelve,
      como con la ✕ de las páginas (AUTH-152). */
   try { backSync(); } catch {}
-  /* Frescura: la ventana nunca enseña una lista vieja — se pinta
+  try { coverSync(); } catch {}
+  /* Frescura: la página nunca enseña una lista vieja — se pinta
      con la misma carga de siempre (la lectura de users que
      loadAdmin ya hace al entrar en la app y al abrir Accesos). */
   loadAdmin();
 }
 function apprFloatClose() {
-  const f = $('appr-float'); if (f) f.style.display = 'none';
+  /* 797: al cerrarse la página 'appr', el navegador vuelve a su
+     página de origen; si no es la vigente (cierre forzado de la
+     casa o una puerta que ya la sustituyó), solo se apaga. */
+  if (NAV_PAGE === 'appr') {
+    navSaveScroll();
+    NAV_PAGE = APPR_PAGE_ORIGIN || null;
+    APPR_PAGE_ORIGIN = null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  } else {
+    const f = $('appr-float'); if (f) f.style.display = 'none';
+    try { coverSync(); } catch {}
+  }
   try { backSync(); } catch {}
 }
+{ const b = document.getElementById('btn-appr-back');
+  if (b) b.onclick = () => apprFloatClose(); }
 { const x = document.getElementById('appr-float-x');
   if (x) x.onclick = () => apprFloatClose(); }
 { const x = document.getElementById('appt-float-x');
@@ -36262,7 +36295,7 @@ function navGoHome() {
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
 
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #signup-card';
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #signup-card';
 
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
@@ -36295,7 +36328,7 @@ function coverFind() {
 }
 function coverIsSoft(cover) { // página o lámina: el dock sigue vivo
 
-  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'acts-float' || cover.getAttribute('role') === 'dialog');
+  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.getAttribute('role') === 'dialog');
 
 }
 function coverSetInert(root, on) {
@@ -36525,18 +36558,18 @@ let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'acts' ? $('acts-float') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'acts']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'acts', 'appr']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -36580,6 +36613,9 @@ function navRender() {
   /* 796: la página de Actividad gana su marca, simétrica a las demás. */
   document.body.classList.toggle('acts-page', NAV_PAGE === 'acts');
 
+  /* 797: la página de Aprobaciones gana su marca, simétrica a las demás. */
+  document.body.classList.toggle('appr-page', NAV_PAGE === 'appr');
+
   const hb = $('btn-nav-home'); if (hb) hb.classList.toggle('nav-on', !NAV_PAGE && NAV_TAB === 'track');
   try { coverSync(); } catch {} // A-N2: la contención de foco sigue a la página en el acto
 }
@@ -36622,6 +36658,9 @@ function navClosePagesForce() {
   /* 796: el cierre forzado de la casa también cierra la página
      de Actividad (la gobierna el navegador). */
   try { closeActShareSheet(); } catch {}
+  /* 797: el cierre forzado de la casa también cierra la página
+     de Aprobaciones (la gobierna el navegador). */
+  try { apprFloatClose(); } catch {}
   NAV_PAGE = null;
   try { foodCloseAll(); } catch {}
   try { mpCloseAll(); } catch {}
@@ -36790,7 +36829,10 @@ function backSync() {
        la ventana vive; al cerrarla, la deuda de regreso sigue
        armada y la pastilla vuelve, como con la ✕ de las páginas. */
     const af = $('appr-float');
-    const show = o === 'pend' && !PEND_UI.floatOpen && !(af && af.style.display !== 'none');
+    /* 797: la ventana de aprobaciones es la página 'appr': la
+       pastilla no se pinta mientras la página vive (su clase
+       nav-page-on manda, no el display). */
+    const show = o === 'pend' && !PEND_UI.floatOpen && !(af && af.classList.contains('nav-page-on'));
     chip.style.display = show ? '' : 'none';
     if (show) chip.textContent = '← ' + t('nav.backToPend');
   }
