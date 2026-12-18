@@ -11444,3 +11444,15 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .nut805-door-t { font-weight: 800; color: #0a2543; font-size: 16.5px; }
 .nut805-door-s { color: #64748b; font-size: 13.5px; font-weight: 500; }
 .nut805-loading { color: #64748b; font-size: 14px; margin: 18px 0; }
+/* 803: el visor WebGL del modelo realista — el lienzo ocupa el
+   escenario, la carga se anuncia encima y la tarjeta de compartir
+   muestra la foto del modelo. */
+.b3d-stage { position: relative; }
+.b3d-stage-gl { width: min(80vw, 320px); }
+.b3d-gl { width: 100%; height: min(118vw, 500px); border-radius: 14px; overflow: hidden; }
+.b3d-gl canvas { display: block; }
+.b3d-glload { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #bae6fd; font-size: 14px; font-weight: 600; text-align: center; padding: 0 18px; pointer-events: none; }
+.b3d-mirror-viewer .b3d-gl { height: min(108vw, 440px); }
+.b3d-sharecard-gl { width: min(46vw, 170px); margin: 8px auto 4px; position: relative; }
+.b3d-sharecard-gl img { width: 100%; height: auto; display: block; }
+.b3d-glload-card { position: static; padding: 26px 0; }

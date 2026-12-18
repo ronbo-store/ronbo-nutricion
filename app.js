@@ -59185,6 +59185,25 @@ function resultsClose() { navPageShow(RD_FROM); }
    vive en la misma malla): 13 músculos y 7 zonas de grasa. Colores
    con significado: rojo = parte tocada, verde = trabajados hoy,
    ámbar = grasa, naranja pulsante = dato por revisar.
+   ── 803 «EL MODELO REALISTA DE LA MAQUETA» (AUTH-2026-12-17-799):
+   Ronald rechazó la figura de bloques de la 802 («esto no es
+   realista»): el visor pasa a ser EL MODELO HUMANO ANATÓMICO 3D REAL
+   de la maqueta aprobada «Cuerpo 3D interactivo» — las mallas GLB de
+   Z-Anatomy / open-anatomy (piel continua con rostro, manos y
+   proporciones reales + 200 mallas de músculos nombradas), servidas
+   desde assets/body3d/ con compresión meshopt sin pérdida de
+   geometría y dibujadas por el motor WebGL body3d-gl.js (three
+   0.170), que se carga solo al abrir esta página. El resaltado vive
+   EN LA MISMA MALLA: rojo la tocada, verde los trabajados hoy,
+   naranja pulsante la alerta, y las 7 zonas de grasa en ámbar como
+   parches recortados de la propia geometría de la piel. Tocar el
+   modelo (raycast) abre el panel de siempre; el espejo deforma los
+   vértices de la malla real; el PNG de compartir sale del lienzo
+   WebGL. TODO el resto de la 802 queda intacto. DEGRADACIÓN
+   HONESTA: si el dispositivo no puede con WebGL o la malla no
+   carga, el visor vuelve a la figura SVG de la 802 con su aviso en
+   pantalla (clave b3d.glFallback) — nunca se presenta la figura
+   como si fuera el modelo real.
    REGISTRAR TOCANDO: el cuerpo es el formulario — la medida se
    escribe en el documento de evaluación de HOY por la vía de
    siempre (setDoc sobre nutrition_progress/{uid}_{hoy}_eval con las
@@ -59358,6 +59377,7 @@ function body3dOpen(from) {
   B3D.from = from || ((typeof NAV_PAGE !== 'undefined') ? NAV_PAGE : null);
   B3D.view = 'home'; B3D.stack = []; B3D.sel = null; B3D.todayOn = false; B3D.todayMsg = false;
   B3D.angle = 0; B3D.shownView = 'front'; B3D.auto = false;
+  b3dGLReset();
   const backEl = $('btn-body3d-back');
   if (backEl) backEl.innerHTML = '‹ ' + esc(t('nav.back'));
   try { b3dStateLoad(); } catch {}
@@ -59366,7 +59386,7 @@ function body3dOpen(from) {
   if (typeof libEnsure === 'function') { try { libEnsure().then(() => { if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'body3d' && B3D.view === 'detail') b3dSync(); }); } catch {} }
   toast(t('b3d.openedToast'));
 }
-function body3dClose() { body3dAutoStop(); navPageShow(B3D.from); }
+function body3dClose() { body3dAutoStop(); b3dGLDispose(); navPageShow(B3D.from); }
 function body3dBack() {
   if (B3D.stack.length) { const v = B3D.stack.pop(); B3D.view = v.view; B3D.sel = v.sel; b3dSync(); return; }
   body3dClose();
@@ -59379,6 +59399,7 @@ function b3dGo(view, sel) {
 }
 function body3dAutoStop() {
   B3D.auto = false;
+  if (B3D_GL) { try { B3D_GL.setAuto(false); } catch {} }
   if (B3D.autoTimer) { clearInterval(B3D.autoTimer); B3D.autoTimer = null; }
   if (B3D.animTimer) { clearInterval(B3D.animTimer); B3D.animTimer = null; }
   const b = document.querySelector('[data-b3d-auto]');
@@ -59416,7 +59437,11 @@ function b3dSync() {
   else if (B3D.view === 'share') host.innerHTML = b3dShareHTML();
   b3dWire(host);
 }
-function body3dAutoStopSoft() { if (B3D.autoTimer) { clearInterval(B3D.autoTimer); B3D.autoTimer = null; B3D.auto = false; } }
+function body3dAutoStopSoft() { if (B3D.autoTimer) { clearInterval(B3D.autoTimer); B3D.autoTimer = null; B3D.auto = false; } if (B3D_GL && B3D.auto) { B3D_GL.setAuto(false); B3D.auto = false; } }
+function b3dViewerHTML() {
+  if (B3D_GL_FAILED) return `<div class="b3d-stage" id="b3d-stage">${b3dSVG('front', b3dViewOpts())}</div>`;
+  return `<div class="b3d-stage b3d-stage-gl" id="b3d-stage"><div class="b3d-gl" id="b3d-gl"></div><div class="b3d-glload" id="b3d-glload"><span>${esc(t('b3d.glLoading'))}</span></div></div>`;
+}
 function b3dHomeHTML() {
   const alerts = b3dAlerts();
   const today = B3D.todayOn ? b3dTodayParts() : null;
@@ -59429,7 +59454,7 @@ function b3dHomeHTML() {
   ].map(b => `<button type="button" class="b3d-bar-btn${b[0] === 'today' && B3D.todayOn ? ' on' : ''}" data-b3d-bar="${b[0]}"><span class="b3d-bar-ic" aria-hidden="true">${b[1]}</span><span class="b3d-bar-t">${esc(t(b[2]))}</span><span class="b3d-bar-s">${esc(t(b[3]))}</span></button>`).join('');
   return `<div class="b3d-page">
     <div class="b3d-viewer" id="b3d-viewer">
-      <div class="b3d-stage" id="b3d-stage">${b3dSVG('front', b3dViewOpts())}</div>
+      ${b3dViewerHTML()}
       ${badge}
       <div class="b3d-pills">
         <button type="button" class="b3d-pill" data-b3d-gotoangle="0">${esc(t('b3d.viewFront'))}</button>
@@ -59437,6 +59462,7 @@ function b3dHomeHTML() {
         <button type="button" class="b3d-pill${B3D.auto ? ' on' : ''}" data-b3d-auto>${esc(t('b3d.viewAuto'))}</button>
       </div>
     </div>
+    ${B3D_GL_FAILED ? `<p class="b3d-note">${esc(t('b3d.glFallback'))}</p>` : ''}
     <p class="b3d-help">${esc(t(B3D.todayOn && today ? 'b3d.helpToday' : 'b3d.help'))}</p>
     ${B3D.todayMsg ? `<p class="b3d-note">${esc(t('b3d.todayNone'))}</p>` : ''}
     <div class="b3d-bar">${bar}</div>
@@ -59452,7 +59478,12 @@ function b3dWire(host) {
     });
   });
   const stage = $('b3d-stage');
-  if (stage && B3D.view === 'home') { B3D.shownView = 'front'; b3dWireDrag(stage); if (((B3D.angle % 360) + 360) % 360 !== 0) b3dStageApply(); }
+  if (stage && B3D.view === 'home') {
+    if (!B3D_GL_FAILED) b3dGLMount('home');
+    else { B3D.shownView = 'front'; b3dWireDrag(stage); if (((B3D.angle % 360) + 360) % 360 !== 0) b3dStageApply(); }
+  }
+  if (B3D.view === 'mirror' && !B3D_GL_FAILED) b3dGLMount('mirror');
+  if (B3D.view === 'share' && !B3D_GL_FAILED) b3dGLSharePreview(0);
   host.querySelectorAll('[data-b3d-gotoangle]').forEach(b => b.addEventListener('click', () => b3dAngleTo(Number(b.getAttribute('data-b3d-gotoangle')) || 0)));
   const autoB = host.querySelector('[data-b3d-auto]');
   if (autoB) autoB.addEventListener('click', () => { if (B3D.auto) body3dAutoStop(); else b3dAutoStart(); });
@@ -59549,6 +59580,7 @@ function b3dStageApply() {
   }
 }
 function b3dAngleTo(target) {
+  if (!B3D_GL_FAILED && B3D_GL && B3D_GL_HOST === 'home') { B3D_GL.angleTo(target); return; }
   body3dAutoStopSoft();
   if (B3D.animTimer) clearInterval(B3D.animTimer);
   B3D.animTimer = setInterval(() => {
@@ -59563,6 +59595,7 @@ function b3dAutoStart() {
   B3D.auto = true;
   const b = document.querySelector('[data-b3d-auto]');
   if (b) b.classList.add('on');
+  if (!B3D_GL_FAILED && B3D_GL && B3D_GL_HOST === 'home') { B3D_GL.setAuto(true); return; }
   if (B3D.autoTimer) clearInterval(B3D.autoTimer);
   B3D.autoTimer = setInterval(() => { B3D.angle += 1.6; b3dStageApply(); }, 40);
 }
@@ -59782,6 +59815,7 @@ function b3dLatestWeight() {
   return ws.length ? ws[ws.length - 1] : null;
 }
 function b3dMirrorModelHTML(props) {
+  if (!B3D_GL_FAILED) return `<div class="b3d-viewer b3d-mirror-viewer"><div class="b3d-stage b3d-stage-gl"><div class="b3d-gl" id="b3d-gl-mirror"></div><div class="b3d-glload" id="b3d-glload-mirror"><span>${esc(t('b3d.glLoading'))}</span></div></div></div>`;
   const scales = {};
   B3D_PROP_ZONES.forEach(z => { scales[z] = props[z].pct / 100; });
   return `<div class="b3d-viewer b3d-mirror-viewer"><div class="b3d-stage">${b3dSVG('front', { scales })}</div></div>`;
@@ -59859,7 +59893,8 @@ function b3dMirrorHTML() {
 }
 function b3dMirrorRefresh(host) {
   const props = b3dProps();
-  const m = $('b3d-mirror-model'); if (m) m.innerHTML = b3dMirrorModelHTML(props);
+  if (!B3D_GL_FAILED && B3D_GL && B3D_GL_HOST === 'mirror') B3D_GL.setProps(b3dGLProps(props));
+  else { const m = $('b3d-mirror-model'); if (m) m.innerHTML = b3dMirrorModelHTML(props); }
   const ab = $('b3d-mirror-ab'); if (ab) ab.innerHTML = b3dAbHTML(props);
   const see = $('b3d-mirror-see'); if (see) see.innerHTML = b3dSeeHTML(props);
 }
@@ -59876,13 +59911,14 @@ function b3dShareHTML() {
     <div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.shareTitle'))}</div>
     <p class="b3d-desc">${esc(t('b3d.shareText'))}</p>
     <div class="b3d-sharecard"><div class="b3d-sharecard-t">${esc(t('b3d.shareCardTitle'))}</div>
-    <div class="b3d-sharecard-svg">${b3dSVG('front', { today })}</div>
+    ${B3D_GL_FAILED ? `<div class="b3d-sharecard-svg">${b3dSVG('front', { today })}</div>` : `<div class="b3d-sharecard-gl"><img id="b3d-share-img" alt="" style="display:none"><div class="b3d-glload b3d-glload-card" id="b3d-share-load"><span>${esc(t('b3d.glLoading'))}</span></div></div>`}
     <div class="b3d-sharecard-lines">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div></div>
     <button type="button" class="btn-primary b3d-regbtn" data-b3d-share>${esc(t('b3d.shareBtn'))}</button>
     <p class="b3d-desc" id="b3d-share-done" style="display:none">${esc(t('b3d.shareDone'))}</p></div>
     <div class="b3d-foot">${esc(t('train.close.foot'))}</div></div>`;
 }
 function b3dSharePNG() {
+  if (!B3D_GL_FAILED && B3D_GL) { b3dSharePNGGL(); return; }
   const today = b3dTodayParts();
   const svgStr = b3dSVG('front', { today }).replace('class="b3d-svg"', 'xmlns="http://www.w3.org/2000/svg" width="400" height="880"');
   const c = document.createElement('canvas');
@@ -59926,6 +59962,158 @@ function b3dSharePNG() {
   img.onerror = () => { URL.revokeObjectURL(url); finish(); };
   img.src = url;
 }
+
+/* ── 803: el puente al motor WebGL del modelo realista ──
+   El motor vive en body3d-gl.js (three 0.170 + las mallas GLB de
+   Z-Anatomy) y se carga SOLO al abrir esta página. Los ids de la app
+   se traducen a los de la malla aquí. Si el motor no puede arrancar
+   (sin WebGL o sin malla), B3D_GL_FAILED vuelve a pintar la figura
+   SVG de la 802 con su aviso — la degradación honesta declarada. */
+const B3D_GL_MUS = { chest: 'pectoral', shoulders: 'deltoides', biceps: 'biceps', triceps: 'triceps', forearms: 'antebrazo', traps: 'trapecio', lats: 'dorsal', abdominals: 'abdominales', obliques: 'oblicuos', glutes: 'gluteos', quadriceps: 'cuadriceps', hamstrings: 'isquiotibiales', calves: 'gemelos' };
+const B3D_GL_FAT = { fatAbdomen: 'grasa-abdomen-bajo', fatFlancos: 'grasa-flancos', fatEspalda: 'grasa-espalda-baja', fatPecho: 'grasa-pecho', fatCadera: 'grasa-cadera', fatBrazo: 'grasa-brazo-trasero', fatPapada: 'grasa-papada' };
+const B3D_GL_NEUTRAL = { hombros: 1, torso: 1, cintura: 1, abdomen: 1, cadera: 1, brazos: 1, piernas: 1 };
+let B3D_GL = null, B3D_GL_HOST = null, B3D_GL_FAILED = false, B3D_GL_SCRIPT = null;
+function b3dGLLoadScript() {
+  if (window.B3DGL) return Promise.resolve(true);
+  if (B3D_GL_SCRIPT) return B3D_GL_SCRIPT;
+  B3D_GL_SCRIPT = new Promise(res => {
+    const s = document.createElement('script');
+    s.src = 'body3d-gl.js?v=20261217-cuerporeal';
+    s.onload = () => res(!!window.B3DGL);
+    s.onerror = () => res(false);
+    document.head.appendChild(s);
+  });
+  return B3D_GL_SCRIPT;
+}
+function b3dGLState() {
+  const today = B3D.todayOn ? b3dTodayParts() : null;
+  return { sel: '', today: today ? Array.from(today) : [], alerts: Array.from(b3dAlertZones()) };
+}
+function b3dGLProps(props) {
+  const f = z => (props[z] ? props[z].pct : 100) / 100;
+  return { hombros: f('hombros'), torso: f('pecho'), cintura: f('cintura'), abdomen: f('abdomen'), cadera: f('cadera'), brazos: f('brazos'), piernas: f('piernas') };
+}
+function b3dGLHideLoad(hostKind) {
+  const l = $(hostKind === 'mirror' ? 'b3d-glload-mirror' : 'b3d-glload');
+  if (l) l.style.display = 'none';
+}
+function b3dGLDispose() {
+  if (window.__B3DGL__ && window.__B3DGL__ === B3D_GL) window.__B3DGL__ = null;
+  if (B3D_GL) { try { B3D_GL.dispose(); } catch {} B3D_GL = null; }
+  B3D_GL_HOST = null;
+}
+function b3dGLReset() { b3dGLDispose(); B3D_GL_FAILED = false; }
+function b3dGLFail() {
+  if (B3D_GL_FAILED) return;
+  B3D_GL_FAILED = true;
+  b3dGLDispose();
+  if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'body3d') b3dSync();
+}
+async function b3dGLMount(hostKind) {
+  const hostEl = $(hostKind === 'mirror' ? 'b3d-gl-mirror' : 'b3d-gl');
+  if (!hostEl || B3D_GL_FAILED) return;
+  const okScript = await b3dGLLoadScript();
+  if (!okScript) { b3dGLFail(); return; }
+  if (!B3D_GL || B3D_GL_HOST !== hostKind) {
+    if (B3D_GL) { try { B3D_GL.dispose(); } catch {} B3D_GL = null; }
+    B3D_GL = window.B3DGL.create({
+      skinUrl: 'assets/body3d/body-skin.glb',
+      musclesUrl: 'assets/body3d/body-muscles.glb',
+      muscleMap: B3D_GL_MUS,
+      fatMap: B3D_GL_FAT,
+      onPick: id => { if (B3D_GL_HOST === 'home' && B3D.view === 'home' && id) b3dGo('detail', id); },
+      onAngle: deg => { B3D.angle = deg; },
+      onReady: () => { b3dGLHideLoad(B3D_GL_HOST); if (B3D_GL_HOST === 'home') b3dGLSyncHome(); else if (B3D_GL_HOST === 'mirror') b3dGLSyncMirror(); },
+      onError: () => b3dGLFail()
+    });
+    B3D_GL_HOST = hostKind;
+    window.__B3DGL__ = B3D_GL;
+  }
+  B3D_GL.mount(hostEl);
+  if (hostKind === 'home') b3dGLSyncHome(); else b3dGLSyncMirror();
+  if (B3D_GL.isReady()) b3dGLHideLoad(hostKind);
+}
+function b3dGLSyncHome() {
+  if (!B3D_GL) return;
+  B3D_GL.setProps(B3D_GL_NEUTRAL);
+  B3D_GL.setState(b3dGLState());
+  B3D_GL.setAuto(!!B3D.auto);
+}
+function b3dGLSyncMirror() {
+  if (!B3D_GL) return;
+  B3D_GL.setState({ sel: '', today: [], alerts: [] });
+  B3D_GL.setProps(b3dGLProps(b3dProps()));
+  B3D_GL.setAuto(false);
+}
+function b3dGLSnapshotURL() {
+  if (!B3D_GL || !B3D_GL.isReady()) return '';
+  const today = b3dTodayParts();
+  return B3D_GL.snapshot({ state: { sel: '', today: today ? Array.from(today) : [], alerts: [] }, props: B3D_GL_NEUTRAL });
+}
+function b3dGLSharePreview(tries) {
+  const img = $('b3d-share-img');
+  if (!img || B3D.view !== 'share') return;
+  if (!B3D_GL || !B3D_GL.isReady()) { if ((tries || 0) < 40) setTimeout(() => b3dGLSharePreview((tries || 0) + 1), 300); return; }
+  const url = b3dGLSnapshotURL();
+  if (url) {
+    img.src = url; img.style.display = '';
+    const l = $('b3d-share-load'); if (l) l.style.display = 'none';
+  }
+}
+function b3dSharePNGGL() {
+  /* La misma tarjeta de la 802, con la foto del modelo real en el
+     lugar del dibujo: fondo, título, fecha, líneas y entrega
+     (compartir/descargar) idénticos a b3dSharePNG. */
+  const url = b3dGLSnapshotURL();
+  if (!url) return;
+  const c = document.createElement('canvas');
+  c.width = 1080; c.height = 1350;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 1350);
+  grad.addColorStop(0, '#0a2f47'); grad.addColorStop(1, '#051c2e');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 1080, 1350);
+  ctx.fillStyle = '#e0f2fe'; ctx.textAlign = 'center';
+  ctx.font = '700 44px system-ui, sans-serif';
+  ctx.fillText(t('b3d.shareCardTitle'), 540, 84);
+  ctx.font = '400 30px system-ui, sans-serif';
+  ctx.fillStyle = '#7dd3fc';
+  ctx.fillText(dateName(todayISO()), 540, 132);
+  const finish = () => {
+    const w = b3dLatestWeight();
+    const cintura = b3dLatestValid('cintura');
+    const pecho = b3dLatestValid('pecho');
+    ctx.fillStyle = '#e0f2fe'; ctx.font = '400 34px system-ui, sans-serif';
+    const lines = [];
+    if (w) lines.push(`${t('b3d.cWeight')}: ${b3dFmtN(w.weight)} kg · ${t('b3d.cFat')}: ${w.fat ? b3dFmtN(w.fat) + ' %' : '—'} · ${t('b3d.cVisceral')}: ${w.visceral || '—'}`);
+    if (cintura) lines.push(`${t('b3d.guideName.cintura')}: ${b3dFmtN(cintura.value)} cm`);
+    if (pecho) lines.push(`${t('b3d.guideName.pecho')}: ${b3dFmtN(pecho.value)} cm`);
+    lines.forEach((l, i) => ctx.fillText(l, 540, 1150 + i * 52));
+    ctx.font = '700 30px system-ui, sans-serif'; ctx.fillStyle = '#7dd3fc';
+    ctx.fillText('RONBO.FIT', 540, 1310);
+    c.toBlob(async blob => {
+      if (!blob) return;
+      const done = $('b3d-share-done'); if (done) done.style.display = '';
+      const file = new File([blob], 'mi-cuerpo-3d.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch {} }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'mi-cuerpo-3d.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, 'image/png');
+  };
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const sc = Math.min(400 / img.width, 880 / img.height);
+      const dw = img.width * sc, dh = img.height * sc;
+      ctx.drawImage(img, 340 + (400 - dw) / 2, 170 + (880 - dh) / 2, dw, dh);
+    } catch {}
+    finish();
+  };
+  img.onerror = () => finish();
+  img.src = url;
+}
+
 function trainShareOpen(model) {
   SHARE.type = 'workout'; SHARE.workout = model;
   shareIconEnsure();
