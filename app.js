@@ -37126,7 +37126,7 @@ navRender();
    resto de los casos (cerrar Comida con el disco, la solicitud
    gris, la revisión de IA) hace lo de siempre: sale de la página
    que hubiera y vuelve a «Mi registro». */
-{ const fl = $('btn-round-food'); if (fl) fl.addEventListener('click', () => { if (NAV_PAGE === 'food') return; navDockLeave(() => dockHome($('tab-track'))); }); }
+{ const fl = $('btn-round-food'); if (fl) fl.addEventListener('click', () => { if (NAV_PAGE === 'food' || NAV_PAGE === 'foodai') return; navDockLeave(() => dockHome($('tab-track'))); }); }
 /* El rediseño flotante de actividad (2026-10-24) retira el cableado
    de la tira: el botón ACTIVIDAD del dock y la llamita se cablean en
    el propio módulo de actividad (junto a ACT_UI). */
