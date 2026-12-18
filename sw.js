@@ -55,7 +55,7 @@
  * app.js). La caché de imágenes NO se borra entre versiones: guarda
  * contenido ya visto, con su tope.
  */
-const SW_VERSION = '20261217-nutripag';
+const SW_VERSION = '20261217-progpag';
 
 const CACHE_NAME = 'ronbofit-shell-' + SW_VERSION;
 const IMG_CACHE_NAME = 'ronbofit-img-v1';
@@ -63,12 +63,12 @@ const IMG_CACHE_MAX = 300;
 const SHELL_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261217-nutripag',
-  './app.js?v=20261217-nutripag',
-  './i18n-en.js?v=20261217-nutripag',
-  './i18n-es.js?v=20261217-nutripag',
-  './view-comms.js?v=20261217-nutripag',
-  './view-library.js?v=20261217-nutripag',
+  './styles.css?v=20261217-progpag',
+  './app.js?v=20261217-progpag',
+  './i18n-en.js?v=20261217-progpag',
+  './i18n-es.js?v=20261217-progpag',
+  './view-comms.js?v=20261217-progpag',
+  './view-library.js?v=20261217-progpag',
 
   './manifest.json',
   './icons/icon-192.png',
