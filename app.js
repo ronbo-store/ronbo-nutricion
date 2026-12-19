@@ -33586,17 +33586,26 @@ async function foodProFill() {
     const clients = await nutriMyClients();
     const el = $('foodpro-n-clients'); if (el) el.textContent = fmt(clients.length);
   } catch {}
-  try {
+  /* Las dos lecturas de las solicitudes van en intentos
+     SEPARADOS, como en nutriViewConsole: si el barrido de
+     relaciones no está permitido para este rol, el conteo de
+     seguimientos ya sumado NO se pierde (la primera corrida de
+     la batería 822 lo vio: la baldosa se quedaba en «—»). */
+  {
     const me = auth.currentUser && auth.currentUser.uid;
     if (me) {
       let n = 0;
-      const s1 = await getDocs(query(collection(db, 'nutrition_followups'), where('nutritionistUid', '==', me)));
-      s1.forEach(d => { if ((d.data() || {}).status === 'pendiente_nutricionista') n++; });
-      const s2 = await getDocs(collection(db, 'nutritionist_relations'));
-      s2.forEach(d => { const x = d.data() || {}; if (x.pendingChange && x.pendingChange.toUid === me && x.pendingChange.stage === 'espera_nutricionista') n++; });
+      try {
+        const s1 = await getDocs(query(collection(db, 'nutrition_followups'), where('nutritionistUid', '==', me)));
+        s1.forEach(d => { if ((d.data() || {}).status === 'pendiente_nutricionista') n++; });
+      } catch {}
+      try {
+        const s2 = await getDocs(collection(db, 'nutritionist_relations'));
+        s2.forEach(d => { const x = d.data() || {}; if (x.pendingChange && x.pendingChange.toUid === me && x.pendingChange.stage === 'espera_nutricionista') n++; });
+      } catch {}
       const el2 = $('foodpro-n-req'); if (el2) el2.textContent = fmt(n);
     }
-  } catch {}
+  }
   /* La banda del catálogo necesita la lista de recetas: si aún
      no se ha cargado, se pide por el camino de siempre
      (recipesPaint termina repintando la banda y el inicio de la
