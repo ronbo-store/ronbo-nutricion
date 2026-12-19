@@ -33313,7 +33313,10 @@ function foodShowOnly(which) {
      IA es HERMANA de la familia — mismo velo, mismo cierre, misma
      gramática; funnels de entrada en aiStartPhotos/aiStartText/
      aiStartAudio/aiStageShow y en el disco/aviso (aiWaiting). */
-  const map = { float: 'food-float', text: 'food-text', help: 'food-help', voice: 'food-voice', scan: 'food-scan', recipes: 'food-recipes', req: 'food-req' };
+  /* 819: el recetario ya NO es una hoja de esta familia — es la
+     página 'foodlib' del navegador (libPageOpen/libPageClose);
+     su cierre forzado lo hace foodCloseAll. */
+  const map = { float: 'food-float', text: 'food-text', help: 'food-help', voice: 'food-voice', scan: 'food-scan', req: 'food-req' };
   for (const [k, id] of Object.entries(map)) { if (id === 'food-float') continue; const el = $(id); if (el) el.style.display = (k === which) ? '' : 'none'; }
   /* 793 · COMIDA ES LA PÁGINA 'food' DEL NAVEGADOR DE PÁGINAS
      (orden de Ronald, 2026-12-17: «Esta pantalla flotante ya no
@@ -33367,7 +33370,7 @@ function foodShowOnly(which) {
      construida de verdad (renderPlanCard). */
   if (which === 'float') { try { renderPlanCard(); } catch {} try { foodViewSync(); } catch {} }
 }
-function foodCloseAll() { foodShowOnly(null); }
+function foodCloseAll() { try { libPageClose(); } catch {} foodShowOnly(null); }
 /* AUTH-568 (auditoría de pliegues, Comida): la explicación larga
    de cada hoja de registro (texto, voz, escáner y recetario) nace
    plegada tras su línea «Cómo funciona» — el patrón «ver más» de
@@ -33408,7 +33411,7 @@ function foodOpenAi() {
   foodShowOnly('ai');
 }
 function foodOpenScan() { foodShowOnly('scan'); scanStart(); }
-function foodOpenRecipes() { foodShowOnly('recipes'); recipesPaint(); }
+function foodOpenRecipes() { libPageOpen(); recipesPaint(); }
 
 /* Sub-vistas de la ventana de Comida (AUTH-2026-10-31-115,
    apartado único): Resumen (los anillos) y Consumido (el diario),
@@ -34347,8 +34350,427 @@ function scanPrefill(d) {
    — la cola de aprobación de siempre la publica. Los valores se
    calculan en vivo al escribir, con la misma función pura. */
 let recipeDraft = null; // {id} de la receta que prellenó el formulario — solo memoria; muere con el episodio (aiClearDraft)
-const RECIPES_UI = { list: null, wishes: undefined, pattern: 'all', q: '', servings: {}, book: 'all', showN: 30 };
+const RECIPES_UI = { list: null, wishes: undefined, pattern: 'all', q: '', servings: {}, book: 'all', showN: 30, timeBand: null, diff: null, cuisine: null, goal: null, noclass: false };
 const RECIPE_PATTERNS = ['all', 'vegano', 'vegetariano', 'sin_gluten', 'keto', 'proteina', 'mine'];
+
+/* ════════════════════════════════════════════════════════════
+   819 · LA BIBLIOTECA DE RECETAS ES UNA PÁGINA (propuesta
+   aprobada por Ronald, 2026-12-19 «Sí, ejecútala completa»;
+   maquetas 01, 02, 03, 05, 06 y 07 de
+   propuesta-biblioteca-2026-12-19). El recetario deja de ser la
+   hoja flotante de AUTH-364: #food-recipes es la página
+   'foodlib' del navegador de páginas, con la cabecera de la
+   casa («‹ Volver atrás» y Cerrar) y la vuelta a la página de
+   origen, como Comida (793), la revisión (795) o Aprobaciones
+   (797). Dentro viven cuatro vistas — INICIO por facetas,
+   RESULTADOS, EXPLORAR y la FICHA —, una sola visible a la vez;
+   «Volver atrás» recorre las vistas y al final cierra la
+   página; Cerrar la cierra desde cualquier vista. Las facetas
+   leen lo que la lista ya carga: categoría (el libro), tiempo,
+   dieta (guardada + keto/proteína calculadas), objetivo
+   (goalTags) y contenido (la búsqueda de siempre); ORIGEN
+   (cuisine) y FACILIDAD (difficulty) leen los campos del
+   documento que copia la pasada del paquete 818 — sin el campo,
+   la receta cuenta como «sin clasificar» en esa faceta y
+   ninguna cifra se inventa. Sin escrituras nuevas: solo las
+   lecturas de siempre (la lista y la ficha bajo demanda).
+   La banda profesional por rol la añadirá el paquete 820 en
+   #lib-pro-band, sin rehacer esta página. ═══ */
+let LIB_PAGE_ORIGIN = null;
+let LIB_VIEW = 'home';
+let LIB_STACK = [];
+let LIB_EXPLORE = null;
+let LIB_EXPLORE_N = 30;
+
+function libPageOpen() {
+  if (NAV_PAGE !== 'foodlib') LIB_PAGE_ORIGIN = NAV_PAGE || null;
+  LIB_STACK = [];
+  /* Al abrir de nuevo, la Biblioteca nace en su inicio (la
+     maqueta 01 es la puerta; dentro de la sesión abierta se
+     conserva la vista, p. ej. al saltar a una ficha). */
+  if (NAV_PAGE !== 'foodlib') LIB_VIEW = 'home';
+  else if (LIB_VIEW === 'ficha') LIB_VIEW = 'home';
+  if (NAV_PAGE !== 'foodlib') {
+    navSaveScroll();
+    NAV_PAGE = 'foodlib';
+    navRender();
+    navRestoreScroll('foodlib');
+  }
+  const bb = $('btn-foodlib-back'); if (bb) bb.textContent = '‹ ' + t('pendact.back');
+  try { backSync(); } catch {}
+  libShow(LIB_VIEW);
+}
+function libPageClose() {
+  try { recipesFilterClose(); } catch {}
+  try { p4FootClear('food-recipes'); } catch {}
+  if (NAV_PAGE === 'foodlib') {
+    navSaveScroll();
+    NAV_PAGE = LIB_PAGE_ORIGIN || null;
+    LIB_PAGE_ORIGIN = null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  } else {
+    LIB_PAGE_ORIGIN = null;
+    const f = $('food-recipes'); if (f) f.style.display = 'none';
+    try { coverSync(); } catch {}
+  }
+  try { backSync(); } catch {}
+}
+function libShow(view) {
+  LIB_VIEW = view;
+  const v = { home: $('lib-view-home'), main: $('lib-view-main'), explore: $('lib-view-explore'), ficha: $('rcpf-float') };
+  for (const k of Object.keys(v)) { if (v[k]) v[k].style.display = (k === view) ? '' : 'none'; }
+  const title = $('foodlib-title');
+  if (title) title.textContent = view === 'ficha' ? t('recipes.fichaTitle')
+    : view === 'explore' ? ((LIB_EXPLORE && LIB_EXPLORE.title) || t('lib819.title'))
+    : view === 'main' ? t('lib819.results') : t('lib819.title');
+  const pg = $('food-recipes'); if (pg) { try { pg.scrollTop = 0; } catch {} }
+}
+function libGo(view) {
+  if (LIB_VIEW === view) return;
+  if (LIB_STACK[LIB_STACK.length - 1] !== LIB_VIEW) LIB_STACK.push(LIB_VIEW);
+  libShow(view);
+}
+function libBack() {
+  if (LIB_VIEW === 'explore' && LIB_EXPLORE && LIB_EXPLORE.prev) {
+    LIB_EXPLORE = LIB_EXPLORE.prev;
+    libShow('explore');
+    libExplorePaint();
+    return;
+  }
+  const prev = LIB_STACK.pop();
+  if (prev) libShow(prev); else libPageClose();
+}
+/* ── Las facetas sobre el documento ── */
+function libFieldTxt(v) {
+  if (v == null) return '';
+  if (typeof v === 'string') return v;
+  const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
+  return v[L] || v.es || v.en || '';
+}
+function libDiffTxt(r) { return libFieldTxt(r && r.difficulty) || (r && r.ficha ? libFieldTxt(r.ficha.difficulty) : ''); }
+function libDiffKey(r) {
+  const s = acNorm(libDiffTxt(r) || '');
+  if (!s) return null;
+  if (s.includes('facil') || s.includes('easy')) return 'facil';
+  if (s.includes('media') || s.includes('medium') || s.includes('intermedia')) return 'media';
+  if (s.includes('avanz') || s.includes('advanced') || s.includes('hard')) return 'avanzada';
+  return null;
+}
+function libCuisineOf(r) {
+  const s = libFieldTxt(r && r.cuisine) || (r && r.ficha ? libFieldTxt(r.ficha.cuisine) : '');
+  return String(s || '').trim();
+}
+function libTimeBandOf(r) {
+  const m = Number(r && r.timeMin);
+  if (!m || isNaN(m)) return null;
+  return m <= 15 ? 'le15' : m <= 30 ? 'b1630' : 'gt30';
+}
+function libGoalTagsOf(r) {
+  if (r && Array.isArray(r.goalTags) && r.goalTags.length) return r.goalTags;
+  return recipeGoalTags(recipeValues(r).kcal);
+}
+function libUnclassified(r) { return !libCuisineOf(r) && !libDiffKey(r); }
+function libOffered() { return (RECIPES_UI.list || []).filter(r => !recipeBlockedFor(r, RECIPES_UI.wishes)); }
+function libExtraFilter(list) {
+  return (list || []).filter(r => {
+    if (RECIPES_UI.timeBand) {
+      if (RECIPES_UI.timeBand === 'le30') { const m = Number(r.timeMin); if (!(m > 0 && m <= 30)) return false; }
+      else if (libTimeBandOf(r) !== RECIPES_UI.timeBand) return false;
+    }
+    if (RECIPES_UI.diff && libDiffKey(r) !== RECIPES_UI.diff) return false;
+    if (RECIPES_UI.cuisine && libCuisineOf(r) !== RECIPES_UI.cuisine) return false;
+    if (RECIPES_UI.goal && !libGoalTagsOf(r).includes(RECIPES_UI.goal)) return false;
+    if (RECIPES_UI.noclass && !libUnclassified(r)) return false;
+    return true;
+  });
+}
+function libDiffLabel(k) { return t(k === 'facil' ? 'lib819.diffFacil' : k === 'media' ? 'lib819.diffMedia' : 'lib819.diffAvanzada'); }
+function libTimeLabel(b) { return t(b === 'le15' ? 'lib819.tLe15' : b === 'le30' ? 'lib819.tLe30' : b === 'b1630' ? 'lib819.tB1630' : 'lib819.tGt30'); }
+/* ── La tarjeta compacta de la Biblioteca (maquetas 01, 02, 05
+   y 06): foto, título, etiquetas (fuente, facilidad, cocina,
+   tiempo, rendimiento) y los valores por porción; tocarla abre
+   su ficha. La comparten el inicio, los resultados y explorar. ── */
+function libCardHTML(r) {
+  const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
+  const v = recipeValues(r);
+  const title = (r.title && (r.title[L] || r.title.es || r.title.en)) || '';
+  const tags = [];
+  if (r.valuesOrigin === 'libro') tags.push(`<span class="rcp-tag rcp-origin">${esc(t('recipes.originBookTag'))}</span>`);
+  const dTxt = libDiffTxt(r); if (dTxt) tags.push(`<span class="rcp-tag">${esc(dTxt)}</span>`);
+  const cui = libCuisineOf(r); if (cui) tags.push(`<span class="rcp-tag">${esc(cui)}</span>`);
+  if (r.timeMin) tags.push(`<span class="rcp-tag">⏱ ${esc(String(r.timeMin))} ${esc(t('recipes.min'))}</span>`);
+  if (r.servings && Number(r.servings) > 1) tags.push(`<span class="rcp-tag">${esc(t('recipes.yieldsChip', { n: String(r.servings) }))}</span>`);
+  if (r.status !== 'publicada') tags.push(`<span class="rcp-tag">${esc(t('recipes.pending'))}</span>`);
+  return `<article class="rcp-card lib-card" data-lib-open="${esc(r.id)}" role="button" tabindex="0" aria-label="${esc(title)}">
+    ${r.photoUrl ? `<img class="rcp-photo" src="${esc(r.photoUrl)}" alt="" loading="lazy">` : `<div class="rcp-photo rcp-photo-ph" aria-hidden="true">🍽️</div>`}
+    <h3 class="rcp-title">${esc(title)}</h3>
+    ${tags.length ? `<p class="rcp-tags">${tags.join('')}</p>` : ''}
+    <p class="rcp-vals">${esc(t('recipes.perServing'))}: <b>${esc(String(v.kcal))} kcal</b> · P ${esc(rcpMacroTxt(v, 'prot'))} g · C ${esc(rcpMacroTxt(v, 'carb'))} g · ${esc(t('recipes.sugar'))} ${esc(rcpMacroTxt(v, 'azuc'))} g · ${esc(t('recipes.fat'))} ${esc(rcpMacroTxt(v, 'gras'))} g${v.fiber ? `<br>${esc(t('recipes.fiber'))}: ${v.fiber.full ? esc(String(v.fiber.val)) + ' g' : '≥ ' + esc(String(v.fiber.val)) + ' g — ' + esc(t('recipes.fiberPartialShort'))}` : ''}</p>
+  </article>`;
+}
+/* ── Los filtros aplicados, como chips quitables (maqueta 02) ── */
+function libActiveFilters() {
+  const out = [];
+  if (RECIPES_UI.q) out.push({ dim: 'q', label: t('lib819.chipSearch', { q: RECIPES_UI.q }) });
+  if (RECIPES_UI.book !== 'all') {
+    const o = recipesBookOptions(libOffered()).find(x => x.key === RECIPES_UI.book);
+    out.push({ dim: 'book', label: t('lib819.chipCategory', { name: o ? o.label : RECIPES_UI.book }) });
+  }
+  if (RECIPES_UI.pattern !== 'all') out.push({ dim: 'pattern', label: t('recipes.' + RECIPES_UI.pattern) });
+  if (RECIPES_UI.cuisine) out.push({ dim: 'cuisine', label: t('lib819.chipCuisine', { name: RECIPES_UI.cuisine }) });
+  if (RECIPES_UI.diff) out.push({ dim: 'diff', label: libDiffLabel(RECIPES_UI.diff) });
+  if (RECIPES_UI.timeBand) out.push({ dim: 'time', label: libTimeLabel(RECIPES_UI.timeBand) });
+  if (RECIPES_UI.goal) out.push({ dim: 'goal', label: t(RECIPES_UI.goal === 'bajar' ? 'lib819.goalBajar' : 'lib819.goalGanar') });
+  if (RECIPES_UI.noclass) out.push({ dim: 'noclass', label: t('lib819.unclassified') });
+  return out;
+}
+function libAppliedPaint() {
+  const box = $('lib-applied'); if (!box) return;
+  const act = libActiveFilters();
+  if (!act.length) { box.innerHTML = ''; box.style.display = 'none'; return; }
+  box.style.display = '';
+  box.innerHTML = act.map(c => `<button type="button" class="lib-chip applied" data-lib-clear="${c.dim}">${esc(c.label)} <span class="lib-x" aria-hidden="true">✕</span></button>`).join('')
+    + `<button type="button" class="lib-chip lib-clearall" data-lib-clearall="1">${esc(t('lib819.clearAll'))}</button>`;
+}
+function libClearDim(dim) {
+  if (dim === 'q') { RECIPES_UI.q = ''; const a = $('recipes-q'); if (a) a.value = ''; const b = $('lib-q'); if (b) b.value = ''; }
+  if (dim === 'book') RECIPES_UI.book = 'all';
+  if (dim === 'pattern') RECIPES_UI.pattern = 'all';
+  if (dim === 'cuisine') RECIPES_UI.cuisine = null;
+  if (dim === 'diff') RECIPES_UI.diff = null;
+  if (dim === 'time') RECIPES_UI.timeBand = null;
+  if (dim === 'goal') RECIPES_UI.goal = null;
+  if (dim === 'noclass') RECIPES_UI.noclass = false;
+  RECIPES_UI.showN = 30;
+  recipesRenderList();
+}
+function libClearAllFilters(silent) {
+  RECIPES_UI.q = ''; RECIPES_UI.book = 'all'; RECIPES_UI.pattern = 'all';
+  RECIPES_UI.cuisine = null; RECIPES_UI.diff = null; RECIPES_UI.timeBand = null;
+  RECIPES_UI.goal = null; RECIPES_UI.noclass = false; RECIPES_UI.showN = 30;
+  const a = $('recipes-q'); if (a) a.value = '';
+  const b = $('lib-q'); if (b) b.value = '';
+  if (!silent) recipesRenderList();
+}
+/* ── El INICIO por facetas (maqueta 01): cada acceso lleva su
+   conteo real, calculado de la lista ofrecida (tras el filtro
+   duro de alergias), como las facetas de siempre. ── */
+function libHomePaint() {
+  const fac = $('lib-facets'); if (!fac) return;
+  const offered = libOffered();
+  const sub = $('lib-home-sub');
+  if (sub) sub.textContent = t('lib819.sub', { n: fmt(offered.length) });
+  const cats = recipesBookOptions(offered);
+  const cuiCount = new Map();
+  const diffCount = { facil: 0, media: 0, avanzada: 0 };
+  const timeCount = { le15: 0, b1630: 0, gt30: 0 };
+  let uncl = 0;
+  for (const r of offered) {
+    const c = libCuisineOf(r); if (c) cuiCount.set(c, (cuiCount.get(c) || 0) + 1);
+    const dk = libDiffKey(r); if (dk) diffCount[dk]++;
+    if (libUnclassified(r)) uncl++;
+    const tb = libTimeBandOf(r); if (tb) timeCount[tb]++;
+  }
+  const cuisines = [...cuiCount.entries()].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  const dietCount = p => offered.filter(r => recipeTags(r).has(p)).length;
+  const goalCount = g => offered.filter(r => libGoalTagsOf(r).includes(g)).length;
+  const le30 = timeCount.le15 + timeCount.b1630;
+  const chipN = (attrs, label, n) => `<button type="button" class="lib-chip" ${attrs}>${esc(label)} <small>${esc(fmt(n))}</small></button>`;
+  fac.innerHTML = `
+    <div class="lib-sec"><h2>${esc(t('lib819.byCategory'))}</h2><button type="button" class="lib-see" data-lib-cats="1">${esc(t('lib819.seeCats', { n: cats.length }))}</button></div>
+    <div class="lib-grid2">${cats.slice(0, 6).map(c => `<button type="button" class="lib-tile" data-lib-cat="${esc(c.key)}"><b>${esc(c.label)}</b><span>${esc(t('lib819.recipesN', { n: fmt(c.n) }))}</span></button>`).join('')}</div>
+    <div class="lib-sec"><h2>${esc(t('lib819.byEaseTime'))}</h2><button type="button" class="lib-see" data-lib-ease="1">${esc(t('lib819.seeEase'))}</button></div>
+    <div class="lib-chips">
+      ${chipN('data-lib-diff="facil"', t('lib819.diffFacil'), diffCount.facil)}
+      ${chipN('data-lib-diff="media"', t('lib819.diffMedia'), diffCount.media)}
+      ${chipN('data-lib-time="le15"', t('lib819.tLe15'), timeCount.le15)}
+      ${chipN('data-lib-time="le30"', t('lib819.tLe30'), le30)}
+    </div>
+    <div class="lib-sec"><h2>${esc(t('lib819.byOrigin'))}</h2><button type="button" class="lib-see" data-lib-cuisines="1">${esc(t('lib819.seeOrigins', { n: cuisines.length }))}</button></div>
+    <div class="lib-chips">${cuisines.slice(0, 6).map(c => chipN(`data-lib-cuisine="${esc(c.name)}"`, c.name, c.n)).join('')}</div>
+    <div class="lib-sec"><h2>${esc(t('lib819.byContent'))}</h2></div>
+    <div class="lib-search lib-search-in"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7" stroke="#0a7a5c" stroke-width="2.4"/><line x1="16" y1="16" x2="21.5" y2="21.5" stroke="#0a7a5c" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="lib-q-ing" autocomplete="off" placeholder="${esc(t('lib819.contentPh'))}"></div>
+    <p class="lib-note">${esc(t('lib819.contentNote'))}</p>
+    <div class="lib-sec"><h2>${esc(t('lib819.byDiet'))}</h2></div>
+    <div class="lib-chips">
+      ${chipN('data-lib-diet="keto"', t('recipes.keto'), dietCount('keto'))}
+      ${chipN('data-lib-diet="proteina"', t('recipes.proteina'), dietCount('proteina'))}
+      ${chipN('data-lib-diet="vegetariano"', t('recipes.vegetariano'), dietCount('vegetariano'))}
+      ${chipN('data-lib-diet="sin_gluten"', t('recipes.sin_gluten'), dietCount('sin_gluten'))}
+      ${chipN('data-lib-diet="sin_lactosa"', t('recipes.sin_lactosa'), dietCount('sin_lactosa'))}
+      ${chipN('data-lib-diet="vegano"', t('recipes.vegano'), dietCount('vegano'))}
+    </div>
+    <div class="lib-sec"><h2>${esc(t('lib819.byGoal'))}</h2></div>
+    <div class="lib-chips">
+      ${chipN('data-lib-goal="bajar"', t('lib819.goalBajar'), goalCount('bajar'))}
+      ${chipN('data-lib-goal="ganar"', t('lib819.goalGanar'), goalCount('ganar'))}
+    </div>`;
+  const cards = $('lib-home-cards');
+  if (cards) cards.innerHTML = offered.slice(0, 2).map(r => libCardHTML(r)).join('');
+  const mine = $('btn-lib-mine');
+  if (mine) mine.textContent = t('recipes.mine') + ' · ' + fmt(recipeFilter(offered, 'mine', '', 'all').length);
+  const qi = $('lib-q-ing');
+  if (qi) qi.addEventListener('input', () => {
+    RECIPES_UI.q = qi.value; RECIPES_UI.showN = 30;
+    const rq = $('recipes-q'); if (rq) rq.value = qi.value;
+    const hq = $('lib-q'); if (hq) hq.value = qi.value;
+    if (LIB_VIEW !== 'main') libGo('main');
+    recipesRenderList();
+  });
+}
+/* ── EXPLORAR (maquetas 05, 06 y 07): la página de una faceta,
+   con sus subfiltros y las mismas tarjetas compactas. ── */
+function libExploreOpen(kind, key, opts) {
+  const offered = libOffered();
+  const prev = (LIB_VIEW === 'explore' && LIB_EXPLORE && !(opts && opts.replace)) ? LIB_EXPLORE
+    : (opts && opts.replace && LIB_EXPLORE) ? LIB_EXPLORE.prev : null;
+  let title = t('lib819.title');
+  if (kind === 'category') {
+    const o = recipesBookOptions(offered).find(x => x.key === key);
+    title = t('lib819.categoryTitle', { name: o ? o.label : key });
+  } else if (kind === 'cuisine') title = t('lib819.originTitle', { name: key });
+  else if (kind === 'cats') title = t('lib819.byCategory');
+  else if (kind === 'cuisines') title = t('lib819.byOrigin');
+  else if (kind === 'ease') title = t('lib819.byEaseTime');
+  LIB_EXPLORE = { kind, key: key || null, title, sub: { pattern: 'all', timeBand: null, diff: null }, prev };
+  LIB_EXPLORE_N = 30;
+  if (LIB_VIEW !== 'explore') libGo('explore'); else libShow('explore');
+  libExplorePaint();
+}
+function libExploreList() {
+  const E = LIB_EXPLORE; if (!E) return [];
+  let base = libOffered();
+  if (E.kind === 'category') base = base.filter(r => r.book && r.book.id === E.key);
+  else if (E.kind === 'cuisine') base = base.filter(r => libCuisineOf(r) === E.key);
+  else return base;
+  const S = E.sub;
+  return base.filter(r => {
+    if (S.pattern !== 'all' && !recipeTags(r).has(S.pattern)) return false;
+    if (S.timeBand === 'le30') { const m = Number(r.timeMin); if (!(m > 0 && m <= 30)) return false; }
+    if (S.diff && libDiffKey(r) !== S.diff) return false;
+    return true;
+  });
+}
+function libExploreCards(list) {
+  const page = list.slice(0, LIB_EXPLORE_N);
+  return page.map(r => libCardHTML(r)).join('')
+    + (list.length > page.length ? `<div class="rcp-more"><button type="button" class="btn-secondary" data-lib-explore-more="1">${esc(t('recipes.moreBtn', { n: list.length - page.length }))}</button></div>` : '');
+}
+function libExplorePaint() {
+  const E = LIB_EXPLORE; if (!E) return;
+  const subEl = $('lib-explore-sub'); const body = $('lib-explore-body'); if (!body) return;
+  const offered = libOffered();
+  if (E.kind === 'cats') {
+    if (subEl) subEl.textContent = t('lib819.catsSub');
+    body.innerHTML = recipesBookOptions(offered).map(c => `<button type="button" class="lib-row" data-lib-cat="${esc(c.key)}"><b>${esc(c.label)}</b><span>${esc(t('lib819.recipesN', { n: fmt(c.n) }))}</span></button>`).join('');
+    return;
+  }
+  if (E.kind === 'cuisines') {
+    if (subEl) subEl.textContent = t('lib819.originsSub');
+    const cuiCount = new Map();
+    for (const r of offered) { const c = libCuisineOf(r); if (c) cuiCount.set(c, (cuiCount.get(c) || 0) + 1); }
+    const cuisines = [...cuiCount.entries()].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+    body.innerHTML = cuisines.map(c => `<button type="button" class="lib-row" data-lib-cuisine="${esc(c.name)}"><b>${esc(c.name)}</b><span>${esc(t('lib819.recipesN', { n: fmt(c.n) }))}</span></button>`).join('');
+    return;
+  }
+  if (E.kind === 'ease') {
+    if (subEl) subEl.textContent = t('lib819.easeSub');
+    const diffCount = { facil: 0, media: 0, avanzada: 0 };
+    const timeCount = { le15: 0, b1630: 0, gt30: 0 };
+    let uncl = 0;
+    for (const r of offered) {
+      const dk = libDiffKey(r); if (dk) diffCount[dk]++;
+      if (libUnclassified(r)) uncl++;
+      const tb = libTimeBandOf(r); if (tb) timeCount[tb]++;
+    }
+    const easyFast = offered.filter(r => libDiffKey(r) === 'facil' && libTimeBandOf(r) === 'le15');
+    const row = (attrs, label, n) => `<button type="button" class="lib-row" ${attrs}><b>${esc(label)}</b><span>${esc(t('lib819.recipesN', { n: fmt(n) }))}</span></button>`;
+    body.innerHTML = `
+      <h3 class="lib-h3">${esc(t('lib819.byEase'))}</h3>
+      ${row('data-lib-diff="facil"', t('lib819.diffFacil'), diffCount.facil)}
+      ${row('data-lib-diff="media"', t('lib819.diffMedia'), diffCount.media)}
+      ${row('data-lib-diff="avanzada"', t('lib819.diffAvanzada'), diffCount.avanzada)}
+      ${row('data-lib-noclass="1"', t('lib819.unclassified'), uncl)}
+      <h3 class="lib-h3">${esc(t('lib819.byTime'))}</h3>
+      ${row('data-lib-time="le15"', t('lib819.tLe15'), timeCount.le15)}
+      ${row('data-lib-time="b1630"', t('lib819.tB1630'), timeCount.b1630)}
+      ${row('data-lib-time="gt30"', t('lib819.tGt30'), timeCount.gt30)}
+      <h3 class="lib-h3">${esc(t('lib819.easyFast'))}</h3>
+      <p class="lib-count"><span>${esc(fmt(easyFast.length))}</span> ${esc(t('lib819.easyFastCount'))}</p>
+      ${libExploreCards(easyFast)}`;
+    return;
+  }
+  /* category | cuisine */
+  if (subEl) subEl.textContent = E.kind === 'category'
+    ? t('lib819.categorySub', { n: recipesBookOptions(offered).length })
+    : t('lib819.originSub');
+  const list = libExploreList();
+  let head = '';
+  if (E.kind === 'cuisine') {
+    const cuiCount = new Map();
+    for (const r of offered) { const c = libCuisineOf(r); if (c) cuiCount.set(c, (cuiCount.get(c) || 0) + 1); }
+    const top = [...cuiCount.entries()].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, 5);
+    head = `<div class="lib-chips" style="margin-top:12px">${top.map(c => `<button type="button" class="lib-chip${c.name === E.key ? ' on' : ''}" data-lib-cuisine="${esc(c.name)}">${esc(c.name)} <small>${esc(fmt(c.n))}</small></button>`).join('')}</div>`;
+  } else {
+    const S = E.sub;
+    const anySub = S.pattern !== 'all' || S.timeBand || S.diff;
+    head = `<div class="lib-chips" style="margin-top:12px">
+      <button type="button" class="lib-chip${!anySub ? ' on' : ''}" data-lib-subchip="reset:x">${esc(t('recipes.all'))}</button>
+      <button type="button" class="lib-chip${S.pattern === 'keto' ? ' on' : ''}" data-lib-subchip="pattern:keto">${esc(t('recipes.keto'))}</button>
+      <button type="button" class="lib-chip${S.pattern === 'proteina' ? ' on' : ''}" data-lib-subchip="pattern:proteina">${esc(t('recipes.proteina'))}</button>
+      <button type="button" class="lib-chip${S.timeBand === 'le30' ? ' on' : ''}" data-lib-subchip="time:le30">${esc(t('lib819.tLe30'))}</button>
+      <button type="button" class="lib-chip${S.diff === 'facil' ? ' on' : ''}" data-lib-subchip="diff:facil">${esc(t('lib819.diffFacil'))}</button>
+    </div>`;
+  }
+  body.innerHTML = `${head}<p class="lib-count"><span>${esc(fmt(list.length))}</span> ${esc(t('recipes.count', { n: '§' }).split('§')[1].trim())}</p>${libExploreCards(list)}`;
+}
+function libExploreSub(dim, val) {
+  const S = LIB_EXPLORE && LIB_EXPLORE.sub; if (!S) return;
+  if (dim === 'reset') { S.pattern = 'all'; S.timeBand = null; S.diff = null; }
+  else if (dim === 'pattern') S.pattern = (S.pattern === val) ? 'all' : val;
+  else if (dim === 'time') S.timeBand = (S.timeBand === val) ? null : val;
+  else if (dim === 'diff') S.diff = (S.diff === val) ? null : val;
+  LIB_EXPLORE_N = 30;
+  libExplorePaint();
+}
+/* ── Los cables de la página: cabecera, buscador del inicio,
+   «Mis recetas» y el cable delegado de facetas y tarjetas ── */
+{ const b = $('btn-foodlib-back'); if (b) b.onclick = () => libBack(); }
+{ const x = $('btn-foodlib-x'); if (x) x.onclick = () => libPageClose(); }
+{ const q = $('lib-q'); if (q) q.addEventListener('input', () => {
+    RECIPES_UI.q = q.value; RECIPES_UI.showN = 30;
+    const rq = $('recipes-q'); if (rq) rq.value = q.value;
+    if (LIB_VIEW !== 'main') libGo('main');
+    recipesRenderList();
+  }); }
+{ const m = $('btn-lib-mine'); if (m) m.onclick = () => {
+    libClearAllFilters(true);
+    RECIPES_UI.pattern = 'mine'; RECIPES_UI.showN = 30;
+    libGo('main');
+    recipesRenderList();
+  }; }
+{ const pg = $('food-recipes');
+  if (pg) pg.addEventListener('click', e => {
+    const el = e.target && e.target.closest ? e.target.closest('[data-lib-open],[data-lib-cat],[data-lib-cuisine],[data-lib-cats],[data-lib-cuisines],[data-lib-ease],[data-lib-diff],[data-lib-time],[data-lib-diet],[data-lib-goal],[data-lib-noclass],[data-lib-subchip],[data-lib-explore-more],[data-lib-clear],[data-lib-clearall]') : null;
+    if (!el || !pg.contains(el)) return;
+    const d = el.dataset;
+    if (d.libOpen) { rcpfOpen(d.libOpen); return; }
+    if (d.libClear) { libClearDim(d.libClear); return; }
+    if (d.libClearall) { libClearAllFilters(); return; }
+    if (d.libCats) { libExploreOpen('cats'); return; }
+    if (d.libCuisines) { libExploreOpen('cuisines'); return; }
+    if (d.libEase) { libExploreOpen('ease'); return; }
+    if (d.libCat) { libExploreOpen('category', d.libCat); return; }
+    if (d.libCuisine) { libExploreOpen('cuisine', d.libCuisine, { replace: LIB_VIEW === 'explore' && LIB_EXPLORE && LIB_EXPLORE.kind === 'cuisine' }); return; }
+    if (d.libSubchip) { const [dim, val] = String(d.libSubchip).split(':'); libExploreSub(dim, val); return; }
+    if (d.libExploreMore) { LIB_EXPLORE_N += 30; libExplorePaint(); return; }
+    if (d.libDiff) { libClearAllFilters(true); RECIPES_UI.diff = d.libDiff; RECIPES_UI.showN = 30; libGo('main'); recipesRenderList(); return; }
+    if (d.libNoclass) { libClearAllFilters(true); RECIPES_UI.noclass = true; RECIPES_UI.showN = 30; libGo('main'); recipesRenderList(); return; }
+    if (d.libTime) { libClearAllFilters(true); RECIPES_UI.timeBand = d.libTime; RECIPES_UI.showN = 30; libGo('main'); recipesRenderList(); return; }
+    if (d.libDiet) { libClearAllFilters(true); RECIPES_UI.pattern = d.libDiet; RECIPES_UI.showN = 30; libGo('main'); recipesRenderList(); return; }
+    if (d.libGoal) { libClearAllFilters(true); RECIPES_UI.goal = d.libGoal; RECIPES_UI.showN = 30; libGo('main'); recipesRenderList(); return; }
+  }); }
 const RECIPE_MEAT_FAMS = ['pollo', 'carne', 'cerdo', 'pescado', 'mariscos'];
 const RECIPE_ANIMAL_FAMS = RECIPE_MEAT_FAMS.concat(['huevos', 'lacteos']);
 const RECIPE_ANIMAL_REFS = ['miel', 'mayonesa']; // miel: producto animal · mayonesa: lleva huevo
@@ -34608,6 +35030,9 @@ async function recipesPaint() {
     }
   }
   recipesRenderList();
+  /* 819: con la lista lista, el inicio por facetas se pinta con
+     sus conteos reales. */
+  try { libHomePaint(); } catch {}
 }
 /* ═══ P5 «SELECTOR Y RECETAS PARCIALES» (auditoría de repintado
    2026-11-23, B2 + B5 + D3) — el pintado parcial en su sitio,
@@ -34700,6 +35125,9 @@ function p5RcpKey(el) {
   const cl = el.classList;
   if (!cl) return null;
   if (cl.contains('rcp-card')) {
+    /* 819: la tarjeta compacta de la Biblioteca se clavea por la
+       receta que abre (data-lib-open en la propia tarjeta). */
+    if (el.dataset && el.dataset.libOpen) return 'rcp:' + el.dataset.libOpen;
     const b = el.querySelector('[data-rcp-plus],[data-rcp-minus],[data-rcp-use]');
     return b ? 'rcp:' + (b.dataset.rcpPlus || b.dataset.rcpMinus || b.dataset.rcpUse) : null;
   }
@@ -34724,69 +35152,35 @@ function recipesRenderList() {
   const hiddenN = all.length - offered.length;
   recipesBookSync(offered);
   try { recipesFilterLineSync(offered); } catch {}
-  const shown = recipeFilter(offered, RECIPES_UI.pattern, RECIPES_UI.q, RECIPES_UI.book);
+  const shown = libExtraFilter(recipeFilter(offered, RECIPES_UI.pattern, RECIPES_UI.q, RECIPES_UI.book));
   /* AUTH-467: la lista se pinta por tramos (showN) — con 1.147
      recetas, pintarlas todas de una vez ahoga el teléfono; el
      contador de la nota sigue diciendo el total filtrado. */
   const page = shown.slice(0, RECIPES_UI.showN);
   const noteEl = $('recipes-note');
   if (noteEl) {
-    noteEl.textContent = (shown.length === 1 ? t('recipes.countOne') : t('recipes.count', { n: shown.length })) +
+    /* 819 (maqueta 02): con filtros aplicados, el contador lo
+       dice («N recetas con tus filtros»); sin filtros, el
+       contador de siempre. */
+    const withF = libActiveFilters().length > 0;
+    noteEl.textContent = (withF
+      ? (shown.length === 1 ? t('lib819.withFiltersOne') : t('lib819.withFilters', { n: shown.length }))
+      : (shown.length === 1 ? t('recipes.countOne') : t('recipes.count', { n: shown.length }))) +
       (hiddenN > 0 ? ' · ' + t('recipes.hiddenAllergy', { n: hiddenN }) : '');
   }
+  try { libAppliedPaint(); } catch {}
   if (!shown.length) { p5Reconcile(listEl, `<p class="progress-hint">${esc(t('recipes.none'))}</p>`, p5RcpKey); return; }
-  const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
-  /* P5: la lista se reconcilia tarjeta a tarjeta (p5Reconcile)
-     en vez de sustituirse entera: las tarjetas que no cambiaron
-     conservan su nodo — el «ver más» solo añade el tramo nuevo
-     y un cambio de filtro conserva las tarjetas que siguen. */
-  const listHTML = page.map(r => {
-    const v = recipeValues(r);
-    const mine = recipeMine(r);
-    const tags = [...recipeTags(r)].filter(x => RECIPE_PATTERNS.includes(x));
-    const title = (r.title && (r.title[L] || r.title.es || r.title.en)) || '';
-    const ings = Array.isArray(r.ings) ? r.ings : null;
-    const ingHtml = ings
-      ? ings.map(g => `<li>${esc(L === 'en' ? (g.nameEn || g.name || '') : (g.name || ''))} — ${esc(g.unit && g.unit !== 'g' && g.qty != null ? String(g.qty) + ' ' + recipesUnitLabel(g.unit, g.qty) : String(g.grams) + ' g')}</li>`).join('')
-      : ((((r.ingredients || {})[L]) || []).map(it => `<li>${esc(it.name || '')}${it.qty ? ' — ' + esc(String(it.qty)) + ' ' + esc(it.unit && it.unit !== 'g' ? recipesUnitLabel(it.unit, it.qty) : (it.unit || '')) : ''}</li>`).join(''));
-    const steps = ((r.steps || {})[L]) || [];
-    const serv = RECIPES_UI.servings[r.id] || 1;
-    return `<article class="rcp-card">
-      ${r.photoUrl ? `<img class="rcp-photo" src="${esc(r.photoUrl)}" alt="" loading="lazy">` : `<div class="rcp-photo rcp-photo-ph" aria-hidden="true">🍽️</div>`}
-      <h3 class="rcp-title">${esc(title)}${r.status !== 'publicada' ? ` <span class="rcp-pending">${esc(t('recipes.pending'))}</span>` : ''}</h3>
-      <p class="rcp-tags">${tags.map(x => `<span class="rcp-tag">${esc(t('recipes.' + x))}</span>`).join('')}${r.timeMin ? `<span class="rcp-tag">⏱ ${esc(String(r.timeMin))} ${esc(t('recipes.min'))}</span>` : ''}${(r.servings && Number(r.servings) > 1) ? `<span class="rcp-tag">${esc(t('recipes.yieldsChip', { n: String(r.servings) }))}</span>` : ''}${r.valuesOrigin === 'libro' ? `<span class="rcp-tag rcp-origin">${esc(t('recipes.originBookTag'))}</span>` : ''}</p>
-      <p class="rcp-vals">${esc(t('recipes.perServing'))}: <b>${esc(String(v.kcal))} kcal</b> · P ${esc(rcpMacroTxt(v, 'prot'))} g · C ${esc(rcpMacroTxt(v, 'carb'))} g · ${esc(t('recipes.sugar'))} ${esc(rcpMacroTxt(v, 'azuc'))} g · ${esc(t('recipes.fat'))} ${esc(rcpMacroTxt(v, 'gras'))} g${v.fiber ? `<br>${esc(t('recipes.fiber'))}: ${v.fiber.full ? esc(String(v.fiber.val)) + ' g' : '≥ ' + esc(String(v.fiber.val)) + ' g — ' + esc(t('recipes.fiberPartialShort'))}` : ''}</p>
-      <p class="rcp-sec">${esc(t('recipes.ingredients'))}</p>
-      <ul class="rcp-ings">${ingHtml}</ul>
-      ${steps.length ? `<p class="rcp-sec">${esc(t('recipes.steps'))}</p><ol class="rcp-steps">${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
-      ${recipeHasFicha(r) ? `<button type="button" class="btn-secondary rcp-ficha-btn" data-rcp-ficha="${esc(r.id)}">${esc(t('recipes.viewFicha'))}</button>` : ''}
-      <div class="rcp-actions">
-        <div class="rcp-stepper" role="group" aria-label="${esc(t('nutri.recipe.servings'))}">
-          <button type="button" class="rcp-step" data-rcp-minus="${esc(r.id)}" aria-label="−">−</button>
-          <span class="rcp-serv">${serv} ${esc(t(serv === 1 ? 'recipes.portionOne' : 'recipes.portionMany'))}</span>
-          <button type="button" class="rcp-step" data-rcp-plus="${esc(r.id)}" aria-label="+">+</button>
-        </div>
-        ${mine ? `<button type="button" class="btn-secondary" data-rcp-edit="${esc(r.id)}">${esc(t('recipes.editBtn'))}</button>` : ''}
-        <button type="button" class="btn-main btn-sm" data-rcp-use="${esc(r.id)}">${esc(t('recipes.logBtn'))}</button>
-      </div>
-    </article>`;
-  }).join('') + (shown.length > page.length ? `<div class="rcp-more"><button type="button" class="btn-secondary" data-rcp-more="1">${esc(t('recipes.moreBtn', { n: shown.length - page.length }))}</button></div>` : '');
+  /* 819: la lista de resultados pinta la tarjeta COMPACTA de
+     la Biblioteca (libCardHTML: foto, título, etiquetas y
+     valores); tocarla abre su ficha como vista de la página
+     (el cable delegado de la página atiende data-lib-open).
+     El stepper, el Registrar y el Editar de la tarjeta ancha
+     de antes viven ahora en la ficha (maqueta 03). La
+     reconciliación P5 se conserva: la tarjeta se clavea por
+     su receta (p5RcpKey). */
+  const listHTML = page.map(r => libCardHTML(r)).join('') + (shown.length > page.length ? `<div class="rcp-more"><button type="button" class="btn-secondary" data-rcp-more="1">${esc(t('recipes.moreBtn', { n: shown.length - page.length }))}</button></div>` : '');
   p5Reconcile(listEl, listHTML, p5RcpKey);
-  listEl.querySelectorAll('[data-rcp-ficha]').forEach(b => b.onclick = () => rcpfOpen(b.dataset.rcpFicha));
-  /* 696: la puerta de edición abre el MISMO formulario de la
-     casa precargado con la receta (recipesFormShow con receta);
-     el predicado se reverifica al tocar y al abrir. */
-  listEl.querySelectorAll('[data-rcp-edit]').forEach(b => b.onclick = () => {
-    const r = (RECIPES_UI.list || []).find(x => x.id === b.dataset.rcpEdit);
-    if (r && recipeMine(r)) recipesFormShow(r);
-  });
   listEl.querySelectorAll('[data-rcp-more]').forEach(b => b.onclick = () => { RECIPES_UI.showN += 30; recipesRenderList(); });
-  listEl.querySelectorAll('[data-rcp-use]').forEach(b => b.onclick = () => {
-    const r = (RECIPES_UI.list || []).find(x => x.id === b.dataset.rcpUse);
-    if (r) recipeUseDraft(r);
-  });
-  listEl.querySelectorAll('[data-rcp-minus]').forEach(b => b.onclick = () => recipesServingsStep(b, -1));
-  listEl.querySelectorAll('[data-rcp-plus]').forEach(b => b.onclick = () => recipesServingsStep(b, 1));
 }
 /* P5 · EL STEPPER DE RACIONES PINTA SOLO SU TARJETA (B5): las
    raciones elegidas no cambian ningún otro valor de la tarjeta
@@ -34875,6 +35269,10 @@ function recipesFormRowsFrom(r) {
 }
 async function recipesFormShow(editRecipe) {
   const box = $('recipes-form'); if (!box) return;
+  /* 819: el formulario vive en la vista de resultados de la
+     página de la Biblioteca; al abrirlo (desde el inicio o
+     desde la ficha, al editar) se cambia a esa vista. */
+  if (typeof LIB_VIEW !== 'undefined' && NAV_PAGE === 'foodlib' && LIB_VIEW !== 'main') libShow('main');
   await recipesAnchors();
   /* 696: con una receta PROPIA, el formulario nace en MODO
      EDICIÓN — precargado, y guardar actualiza el mismo
@@ -35209,6 +35607,13 @@ function recipesFilterLineSync(offered) {
     if (o) parts.push(o.label);
   }
   if (RECIPES_UI.pattern !== 'all') parts.push(t('recipes.' + RECIPES_UI.pattern));
+  /* 819: la línea también declara las facetas nuevas aplicadas
+     desde el inicio o explorar, para que el dato nunca mienta. */
+  if (RECIPES_UI.cuisine) parts.push(RECIPES_UI.cuisine);
+  if (RECIPES_UI.diff) parts.push(libDiffLabel(RECIPES_UI.diff));
+  if (RECIPES_UI.timeBand) parts.push(libTimeLabel(RECIPES_UI.timeBand));
+  if (RECIPES_UI.goal) parts.push(t(RECIPES_UI.goal === 'bajar' ? 'lib819.goalBajar' : 'lib819.goalGanar'));
+  if (RECIPES_UI.noclass) parts.push(t('lib819.unclassified'));
   d.textContent = parts.length ? parts.join(' · ') : t('food568.filterNone');
 }
 function recipesFilterOpen() {
@@ -35505,8 +35910,16 @@ function rcpReviewSave() {
 
 async function rcpfOpen(id) {
   const r = (RECIPES_UI.list || []).find(x => x.id === id); if (!r) return;
-  const bd = $('rcpf-backdrop'), f = $('rcpf-float'); if (!bd || !f) return;
-  bd.style.display = ''; f.style.display = '';
+  /* 819: la ficha es una VISTA de la página de la Biblioteca:
+     si la página no está abierta (la puerta de la sugerencia),
+     se abre capturando su origen, y la ficha queda como su
+     vista; «Volver atrás» de la página devuelve a la vista de
+     la que se vino. */
+  if (NAV_PAGE !== 'foodlib') libPageOpen();
+  if (LIB_VIEW !== 'ficha') {
+    if (LIB_STACK[LIB_STACK.length - 1] !== LIB_VIEW) LIB_STACK.push(LIB_VIEW);
+    libShow('ficha');
+  }
   try { coverSync(); } catch {}
   /* AUTH-469: con la ficha íntegra ya en memoria (caché vieja o
      traída en esta sesión) se pinta al instante, como siempre;
@@ -35521,7 +35934,11 @@ async function rcpfOpen(id) {
   try {
     const s = await getDoc(doc(db, 'recipes', id, 'ficha', 'full'));
     if (tk !== RCPF_TOKEN) return;
-    if (!s.exists()) throw new Error('sin ficha');
+    /* 819: sin ficha guardada, la página de la ficha enseña lo
+       que trae el documento (título, foto, valores, ingredientes
+       y pasos del documento) en vez de un error: 146 recetas
+       viven así y su ficha de página es honesta con eso. */
+    if (!s.exists()) { r.ficha = {}; rcpfPaint(r); return; }
     const d = s.data() || {};
     r.ficha = d.ficha || {};
     if (Array.isArray(d.ingredientsDetail)) r.ingredientsDetail = d.ingredientsDetail;
@@ -35533,9 +35950,10 @@ async function rcpfOpen(id) {
 }
 function rcpfClose() {
   RCPF_TOKEN++;
-  const bd = $('rcpf-backdrop'), f = $('rcpf-float');
-  if (bd) bd.style.display = 'none';
-  if (f) f.style.display = 'none';
+  /* 819: cerrar la ficha = volver a la vista anterior dentro
+     de la página de la Biblioteca (antes apagaba la hoja
+     flotante y su velo). */
+  if (typeof LIB_VIEW !== 'undefined' && LIB_VIEW === 'ficha') libBack();
   try { coverSync(); } catch {}
 }
 let RCPF_CUR = null;
@@ -35608,20 +36026,74 @@ function rcpfPaint(r) {
   let sugCtx = null;
   try { const s781 = foodSuggestionFor(foodCurDate()); if (s781 && s781.recipeId === r.id && s781.moment) sugCtx = s781.moment; } catch {}
   if (!sugCtx) { try { const fm781 = foodMenuFor(foodCurDate()); const mm781 = fm781 && fm781.day && (fm781.day.meals || []).find(x => x && x.recipeId === r.id); if (mm781) sugCtx = mm781.name; } catch {} }
+  /* 819 (maqueta 03): la ficha como página enseña sus etiquetas
+     (facilidad y cocina salen del documento — la pasada 818 — o
+     de la ficha cargada), la línea completa de valores y los
+     datos de la ficha (sodio, preparación, cocción); la
+     descripción y la preparación van VISIBLES, y las acciones
+     viven en la propia ficha: su stepper, «Registrar esta
+     porción» y «Revisar cantidades» — y Editar si es propia.
+     El «Cambiar» de la hoja flotante lo cubre el «Volver atrás»
+     de la página. */
+  const tagsF = [];
+  const dTxtF = libDiffTxt(r); if (dTxtF) tagsF.push(`<span class="rcp-tag">${esc(dTxtF)}</span>`);
+  const cuiF = libCuisineOf(r); if (cuiF) tagsF.push(`<span class="rcp-tag">${esc(cuiF)}</span>`);
+  if (r.timeMin) tagsF.push(`<span class="rcp-tag">⏱ ${esc(String(r.timeMin))} ${esc(t('recipes.min'))}</span>`);
+  if (r.servings && Number(r.servings) > 1) tagsF.push(`<span class="rcp-tag">${esc(t('recipes.yieldsChip', { n: String(r.servings) }))}</span>`);
+  if (r.valuesOrigin === 'libro') tagsF.push(`<span class="rcp-tag rcp-origin">${esc(t('recipes.originBookTag'))}</span>`);
+  if (r.status !== 'publicada') tagsF.push(`<span class="rcp-tag">${esc(t('recipes.pending'))}</span>`);
+  const metaF = [];
+  if (f.sodiumMg != null) metaF.push(`${esc(t('recipes.sodium'))}: ${esc(String(f.sodiumMg))} mg`);
+  if (f.prepMin != null) metaF.push(`${esc(t('recipes.prep'))} ${esc(String(f.prepMin))} ${esc(t('recipes.min'))}`);
+  if (f.cookMin != null) metaF.push(`${esc(t('recipes.cook'))} ${esc(String(f.cookMin))} ${esc(t('recipes.min'))}`);
+  const servF = RECIPES_UI.servings[r.id] || 1;
+  const mineF = recipeMine(r);
   body.innerHTML = `
     <h3 class="rcp-title">${esc(title)}</h3>
     ${r.photoUrl ? `<img class="rcp-photo" src="${esc(r.photoUrl)}" alt="">` : `<div class="rcp-photo rcp-photo-ph" aria-hidden="true">🍽️</div>`}
-    <div class="rcpf-sum"><span class="rcpf-sum-ico" aria-hidden="true">🍴</span><span class="rcpf-sum-main">${sugCtx ? `<span class="rcpf-sum-mom">${esc(t('x781.suggestedLine', { m: mealName(sugCtx) }))}</span>` : ''}<span class="rcpf-sum-vals">${fmt(Math.round(Number(v.kcal) || 0))} kcal · ${esc(t('food763.protOf', { p: fmt(Math.round(Number(v.prot) || 0)) }))}</span></span></div>
+    ${tagsF.length ? `<p class="rcp-tags">${tagsF.join('')}</p>` : ''}
+    ${sugCtx ? `<p class="rcpf-mom">${esc(t('x781.suggestedLine', { m: mealName(sugCtx) }))}</p>` : ''}
     ${rcpJustifyHTML(r)}
-    ${pick(f.description) ? foldSec('desc', 'food568.desc', `<p class="rcpf-txt">${esc(pick(f.description))}</p>`) : ''}
+    <p class="rcp-vals">${esc(t('recipes.perServing'))}: <b>${esc(String(v.kcal))} kcal</b> · P ${esc(rcpMacroTxt(v, 'prot'))} g · C ${esc(rcpMacroTxt(v, 'carb'))} g · ${esc(t('recipes.sugar'))} ${esc(rcpMacroTxt(v, 'azuc'))} g · ${esc(t('recipes.fat'))} ${esc(rcpMacroTxt(v, 'gras'))} g${v.fiber ? `<br>${esc(t('recipes.fiber'))}: ${v.fiber.full ? esc(String(v.fiber.val)) + ' g' : '≥ ' + esc(String(v.fiber.val)) + ' g — ' + esc(t('recipes.fiberPartialShort'))}` : ''}</p>
+    ${metaF.length ? `<p class="rcpf-meta">${metaF.join(' · ')}</p>` : ''}
+    ${pick(f.description) ? `<p class="rcp-sec">${esc(t('food568.desc'))}</p><p class="rcpf-txt">${esc(pick(f.description))}</p>` : ''}
     ${ingHtml}
-    ${stepsFold}
-    <div class="rcpf-actions"><button type="button" class="btn-secondary" data-rcpf-change="1">${esc(t('rcp763.change'))}</button><button type="button" class="btn-main" data-rcpf-review="1">${esc(t('rcp763.reviewGo'))}</button></div>
+    ${stepsOl ? `<p class="rcp-sec">${esc(t('recipes.steps'))}</p>${stepsOl}` : ''}
+    <div class="rcpf-actions lib-ficha-actions">
+      <div class="rcp-stepper" role="group" aria-label="${esc(t('nutri.recipe.servings'))}">
+        <button type="button" class="rcp-step" data-libf-minus="1" aria-label="−">−</button>
+        <span class="rcp-serv" id="libf-serv">${servF} ${esc(t(servF === 1 ? 'recipes.portionOne' : 'recipes.portionMany'))}</span>
+        <button type="button" class="rcp-step" data-libf-plus="1" aria-label="+">+</button>
+      </div>
+      <button type="button" class="btn-main" data-libf-use="1">${esc(t('recipes.logBtn'))}</button>
+      <button type="button" class="btn-secondary" data-rcpf-review="1">${esc(t('rcp763.reviewGo'))}</button>
+      ${mineF ? `<button type="button" class="btn-secondary" data-libf-edit="1">${esc(t('recipes.editBtn'))}</button>` : ''}
+    </div>
     ${secList('utensils', 'recipes.utensils', Array.isArray(f.utensils) ? f.utensils : [])}
     ${secList('tips', 'recipes.tips', pickArr(f.tips))}
     ${secList('substitutions', 'recipes.substitutions', pickArr(f.substitutions))}
     ${secTxt('storage', 'recipes.storage', pick(f.storage))}
     ${secTxt('serving', 'recipes.serving', pick(f.servingSuggestions))}`;
+  /* 819: los cables de las acciones de la ficha — el stepper
+     pinta solo su cifra (las porciones viajan al registrar,
+     como en la tarjeta de siempre), Registrar vuelca al
+     formulario por la vía de siempre (recipeUseDraft) y
+     Editar abre el formulario de la casa en la vista de
+     resultados. «Revisar cantidades» lo sigue atendiendo el
+     cable delegado de rcpfWire (data-rcpf-review). */
+  const updServF = () => {
+    const sEl = body.querySelector('#libf-serv');
+    const n = RECIPES_UI.servings[r.id] || 1;
+    if (sEl) sEl.textContent = n + ' ' + t(n === 1 ? 'recipes.portionOne' : 'recipes.portionMany');
+  };
+  const mnF = body.querySelector('[data-libf-minus]');
+  if (mnF) mnF.onclick = () => { RECIPES_UI.servings[r.id] = Math.max(1, (RECIPES_UI.servings[r.id] || 1) - 1); updServF(); };
+  const plF = body.querySelector('[data-libf-plus]');
+  if (plF) plF.onclick = () => { RECIPES_UI.servings[r.id] = Math.min(20, (RECIPES_UI.servings[r.id] || 1) + 1); updServF(); };
+  const useF = body.querySelector('[data-libf-use]');
+  if (useF) useF.onclick = () => recipeUseDraft(r);
+  const edF = body.querySelector('[data-libf-edit]');
+  if (edF) edF.onclick = () => { if (recipeMine(r)) recipesFormShow(r); };
 }
 (function rcpfWire() {
   const c = $('btn-rcpf-close'); if (c) c.onclick = rcpfClose;
@@ -37689,7 +38161,7 @@ function navGoHome() {
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
 
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #body3d-content.nav-page-on, #plauto-float.nav-page-on, #waadm-content.nav-page-on, #signup-card';
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #body3d-content.nav-page-on, #plauto-float.nav-page-on, #waadm-content.nav-page-on, #food-recipes.nav-page-on, #signup-card';
 
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
@@ -37948,22 +38420,22 @@ try { scrollLockSync(); } catch {}
    aiDiscardGuarded y los caminos vivos del modal ya funcionan
    como fueron diseñados. */
 let NAV_UNSAVED_ACTION = null;
-let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 'food' | 'plan' | 'plancook' | 'foodai' | null
+let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 'food' | 'plan' | 'plancook' | 'foodai' | 'foodlib' | null
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0, waadm: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0, waadm: 0, foodlib: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -38033,6 +38505,8 @@ function navRender() {
   /* 802: la página de Mi cuerpo 3D gana su marca, simétrica. */
   document.body.classList.toggle('body3d-page', NAV_PAGE === 'body3d');
   document.body.classList.toggle('waadm-page', NAV_PAGE === 'waadm');
+  /* 819: la página de la Biblioteca de recetas gana su marca, simétrica. */
+  document.body.classList.toggle('foodlib-page', NAV_PAGE === 'foodlib');
   /* 801: la página del Programa automático gana su marca, simétrica. */
   document.body.classList.toggle('plauto-page', NAV_PAGE === 'plauto');
 

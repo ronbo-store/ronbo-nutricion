@@ -3074,7 +3074,7 @@ div.cgrid-cell { cursor: default; }
    El dock, sus discos y su comportamiento no se tocan. */
 .nav-veil { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 37; }
 
-#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #plauto-float.nav-page-on, #body3d-content.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
+#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #plauto-float.nav-page-on, #body3d-content.nav-page-on, #food-recipes.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
 
 body.nav-lock { overflow: hidden; }
 /* EL SCROLL SE QUEDA EN LA VENTANA (orden de Ronald, 2026-11-06):
@@ -10574,6 +10574,9 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
 #food-ai.nav-page-on { z-index: 49; }
 #food-ai .nav-page-head { margin-bottom: 8px; }
 #food-ai .nav-page-title { margin-bottom: 0; }
+#food-recipes.nav-page-on { z-index: 49; background: #f1f5f9; }
+#food-recipes .nav-page-head { margin-bottom: 8px; }
+#food-recipes .nav-page-title { margin-bottom: 0; }
 #food-ai .aiusage-meal-line { text-align: right; font-size: 12.5px; color: #64748b; margin: 0 2px 6px; }
 #food-ai .aiusage-meal-line::before { content: '✨ '; }
 body.foodai-page .ai-progress { display: none !important; }
@@ -11620,3 +11623,48 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .waadmp-lang { margin: 16px 0 4px; }
 .waadmp-lab { display: block; font-weight: 700; margin: 10px 0; }
 .waadmp-lab textarea { font-weight: 400; }
+
+/* ════════════════════════════════════════════════════════════
+   819 · LA BIBLIOTECA DE RECETAS COMO PÁGINA — el inicio por
+   facetas, los chips aplicados, explorar y la ficha-vista, en
+   la línea de las maquetas aprobadas (tarjetas blancas, verde
+   de la casa #0aa17e/#0d9488, chips con borde, toques ≥44 px).
+   ════════════════════════════════════════════════════════════ */
+.lib-sub { color: #5f7280; font-size: 14px; line-height: 1.45; margin: 2px 2px 0; }
+.lib-search { margin-top: 14px; background: #fff; border: 2px solid #0aa17e; border-radius: 14px; min-height: 54px; display: flex; align-items: center; gap: 10px; padding: 0 16px; box-sizing: border-box; }
+.lib-search svg { flex: none; }
+#food-recipes .lib-search input[type="search"] { flex: 1; min-width: 0; width: auto; border: 0; background: transparent; font-size: 16px; min-height: 50px; margin: 0; padding: 0; }
+.lib-search-in { margin-top: 0; }
+.lib-sec { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 22px 2px 10px; }
+.lib-sec h2 { font-size: 18.5px; font-weight: 800; color: #10222c; margin: 0; }
+.lib-see { color: #0a7a5c; font-weight: 800; font-size: 14px; background: none; border: 0; font-family: inherit; cursor: pointer; padding: 6px 2px; white-space: nowrap; }
+.lib-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lib-tile { background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 16px; padding: 14px; min-height: 64px; text-align: left; font: inherit; cursor: pointer; width: 100%; box-sizing: border-box; }
+.lib-tile b { display: block; font-size: 16px; color: #10222c; }
+.lib-tile span { color: #0a7a5c; font-weight: 800; font-size: 13.5px; }
+.lib-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lib-chip { border: 2px solid #0d9488; border-radius: 999px; padding: 9px 14px; font-size: 14.5px; font-weight: 700; background: #fff; color: #14232d; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; font-family: inherit; cursor: pointer; }
+.lib-chip small { color: #0a7a5c; font-weight: 800; }
+.lib-chip.on { background: #0d9488; color: #fff; }
+.lib-chip.on small { color: #cdeee4; }
+.lib-chip.applied { background: #0d9488; color: #fff; border-color: #0d9488; }
+.lib-chip .lib-x { font-weight: 800; }
+.lib-chip.lib-clearall { border-color: #94a3b8; color: #42565f; background: #fff; }
+.lib-applied { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.lib-note { font-size: 13px; color: #5f7280; line-height: 1.5; margin-top: 10px; }
+.lib-card { background: #fff; cursor: pointer; }
+.lib-rowbtns { display: flex; gap: 10px; margin-top: 14px; }
+.lib-rowbtns .lib-half { flex: 1; min-height: 52px; }
+.lib-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 14px; padding: 15px 14px; margin-bottom: 10px; font: inherit; font-weight: 800; font-size: 15.5px; color: #10222c; cursor: pointer; text-align: left; box-sizing: border-box; }
+.lib-row span { color: #0a7a5c; white-space: nowrap; font-size: 14px; }
+.lib-count { font-size: 15px; font-weight: 800; color: #10222c; margin: 14px 2px 10px; }
+.lib-count span { color: #0a7a5c; }
+.lib-h3 { font-size: 16px; font-weight: 800; color: #10222c; margin: 18px 2px 8px; }
+/* La ficha como vista de la página: su tarjeta blanca sobre el
+   fondo de la página, con las acciones en columna (maqueta 03). */
+#rcpf-float { background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 16px; padding: 14px; }
+.rcpf-mom { font-weight: 800; color: #0a7a5c; margin: 8px 0 2px; }
+.rcpf-meta { font-size: 13.5px; color: #42565f; margin: 2px 0 6px; }
+.lib-ficha-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.lib-ficha-actions .rcp-stepper { justify-content: center; }
+.lib-ficha-actions .btn-main, .lib-ficha-actions .btn-secondary { width: 100%; min-height: 52px; }

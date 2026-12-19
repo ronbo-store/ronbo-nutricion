@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261219-punto">
+<link rel="stylesheet" href="styles.css?v=20261219-biblioteca">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2265,12 +2265,41 @@
        declarado del alumno no se le ofrece. Desde cada tarjeta,
        «Registrar esta porción» vuelca los valores al formulario
        de comida con su procedencia declarada. -->
-  <div class="act-float act-sheet" id="food-recipes" style="display:none" role="dialog" aria-label="Recipe book" data-i18n-aria="recipes.title">
-    <div class="pend-head">
-      <h2 data-i18n="recipes.title">Recipe book</h2>
-      <button type="button" class="pend-close" id="btn-food-recipes-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
+  <!-- 819 · LA BIBLIOTECA DE RECETAS ES UNA PÁGINA (propuesta
+       aprobada por Ronald, 2026-12-19 «Sí, ejecútala completa»;
+       maquetas 01, 02, 03, 05, 06 y 07): el recetario deja de ser
+       la hoja flotante de AUTH-364 y pasa a ser la página
+       'foodlib' del navegador de páginas de la casa, con su
+       «‹ Volver atrás» y su Cerrar en la cabecera de las páginas
+       y la vuelta a la página de origen, como Comida (793), la
+       revisión (795) o Aprobaciones (797). Dentro viven cuatro
+       vistas, una sola visible: el INICIO por facetas
+       (#lib-view-home), los RESULTADOS con sus chips aplicados
+       (#lib-view-main — el buscador, la línea «Filtrar» de
+       AUTH-568 con su hoja, la lista y el formulario de siempre),
+       EXPLORAR por categoría/origen/facilidad (#lib-view-explore)
+       y la FICHA como vista (#rcpf-float, mudada aquí dentro).
+       La banda profesional por rol la añadirá el paquete 820 en
+       #lib-pro-band, sin rehacer la página. -->
+  <div id="food-recipes" style="display:none" aria-label="Recipe library" data-i18n-aria="lib819.title">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-foodlib-back"></button>
+      <h2 class="nav-page-title" id="foodlib-title"></h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-foodlib-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
-    <div class="hint-fold"><button type="button" class="hint-fold-btn" data-hint-fold aria-expanded="false"><span aria-hidden="true">💡</span> <span data-i18n="food568.howItWorks">How it works</span><span class="hint-fold-chev" aria-hidden="true">▾</span></button><div class="hint-fold-body" style="display:none"><p class="photo-hint" data-i18n="recipes.hint">Real recipes whose values are calculated from the house USDA food table — never typed in by hand. The number shown is the real size of the catalog.</p></div></div>
+    <div id="lib-view-home">
+      <p class="lib-sub" id="lib-home-sub"></p>
+      <div class="lib-search"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7" stroke="#0a7a5c" stroke-width="2.4"/><line x1="16" y1="16" x2="21.5" y2="21.5" stroke="#0a7a5c" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="lib-q" autocomplete="off" data-i18n-ph="recipes.searchPh" placeholder="Search by name or ingredient"></div>
+      <div id="lib-facets"></div>
+      <div class="lib-sec"><h2 data-i18n="lib819.someRecipes">Some recipes</h2></div>
+      <div id="lib-home-cards"></div>
+      <div class="lib-rowbtns">
+        <button type="button" class="btn-secondary lib-half" id="btn-lib-mine"></button>
+        <button type="button" class="btn-secondary lib-half" id="btn-recipe-new" style="display:none"></button>
+      </div>
+      <div id="lib-pro-band"></div>
+    </div>
+    <div id="lib-view-main" style="display:none">
     <input type="search" id="recipes-q" autocomplete="off" data-i18n-ph="recipes.searchPh" placeholder="Search by name or ingredient">
     <!-- AUTH-467: el filtro por libro/categoría — el botón-pastilla
          de la casa (el de los filtros de la Biblioteca, AUTH-443);
@@ -2284,11 +2313,23 @@
     <button type="button" class="libf-btn" id="recipes-book-btn" aria-haspopup="dialog"></button>
     <div class="rcp-chips" id="recipes-chips"></div>
     </div>
+    <div class="lib-applied" id="lib-applied"></div>
     <p class="progress-hint" id="recipes-note"></p>
     <div id="recipes-list"></div>
-    <div class="ai-actions"><button type="button" class="btn-secondary" id="btn-recipe-new" style="display:none"></button></div>
     <div id="recipes-form" style="display:none"></div>
     <div class="p4-foot" id="food-recipes-foot" style="display:none"></div>
+    </div>
+    <div id="lib-view-explore" style="display:none">
+      <p class="lib-sub" id="lib-explore-sub"></p>
+      <div id="lib-explore-body"></div>
+    </div>
+    <!-- 819: la ficha rica vive como VISTA de esta página (antes
+         era la hoja flotante #rcpf-float sobre el recetario);
+         su cuerpo lo pintan rcpfPaint y rcpReviewPaint, como
+         siempre, y su «Volver atrás» es el de la página. -->
+    <div id="rcpf-float" style="display:none" aria-label="Recipe card" data-i18n-aria="recipes.fichaTitle">
+      <div id="rcpf-body"></div>
+    </div>
   </div>
   <!-- AUTH-568: la hoja de filtros del recetario. Vive ANTES de
        #libf-float en el DOM para que la hoja compartida de facetas
@@ -2605,20 +2646,9 @@
     </div>
     <div id="mishor-body"></div>
   </div>
-  <!-- AUTH-467 · Hoja de la ficha de la receta: la vista que pinta
-       la ficha rica (descripción, ingredientes con gramos, pasos,
-       consejos, conservación, sustituciones) desde ficha{} cuando
-       la receta la trae. Hermana de #mishor-float en la familia
-       .act-float, con su velo propio; la pinta rcpfPaint y es de
-       solo lectura (las acciones viven en la tarjeta). -->
-  <div id="rcpf-backdrop" style="display:none"></div>
-  <div class="act-float act-sheet" id="rcpf-float" style="display:none" role="dialog" aria-modal="true" aria-label="Recipe card" data-i18n-aria="recipes.fichaTitle">
-    <div class="pend-head">
-      <h2><span data-i18n="recipes.fichaTitle">Recipe card</span></h2>
-      <button type="button" class="pend-close" id="btn-rcpf-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
-    </div>
-    <div id="rcpf-body"></div>
-  </div>
+  <!-- 819: la hoja de la ficha de AUTH-467 ya no vive aquí — la
+       ficha es una VISTA dentro de la página de la Biblioteca
+       (#rcpf-float dentro de #food-recipes, más arriba). -->
   <div id="sched-backdrop" style="display:none"></div>
   <div class="act-float act-sheet" id="sched-float" style="display:none" role="dialog" aria-label="My daily schedule" data-i18n-aria="sched.sheetTitle">
     <div class="pend-head">
@@ -4736,7 +4766,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261219-punto"></script>
+<script type="module" src="app.js?v=20261219-biblioteca"></script>
 
 </body>
 </html>
