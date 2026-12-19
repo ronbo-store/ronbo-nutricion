@@ -11806,3 +11806,11 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .ing825-note { font-size: 13.5px; color: #42565f; line-height: 1.55; }
 .ing825-foot { font-size: 12px; color: #5f7280; line-height: 1.5; margin: 12px 2px 0; }
 .ing825-code { font-weight: 800; color: #0b7c72; }
+
+/* ═══ 826 · LA BANDEJA «TE ELIGIERON» (Paquete C) ═══
+   La bandeja de decisión del entrenador dentro de la vista
+   profesional de Entrenamiento: tarjeta blanca de la casa con
+   sus filas .user-row de siempre (las mismas de la bandeja
+   N-07 de Mis clientes), entre el resumen y la superficie. */
+.vs826-tray { background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 14px; padding: 12px 14px; margin-top: 12px; }
+.vs826-tray .history-title { margin-top: 0; }
