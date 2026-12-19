@@ -13503,6 +13503,383 @@ async function vsChosenReject(uid, btn) {
   } catch { toast(t('appr.error'), true); if (btn) btn.disabled = false; }
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   823 · CIFRAS — «RESULTADOS DE TUS ALUMNOS» (paquete CIFRAS de
+   la propuesta «Más para el profesional», aprobada por Ronald
+   el 2026-12-19 con sus ajustes): el panel que junta, dentro de
+   cada vista profesional, las cifras que hoy viven repartidas
+   en la ficha de cada alumno. En Entrenamiento › Profesional,
+   el coach físico ve por alumno: sesiones de la semana y
+   progreso en el plan (stuCumplModel, la regla de la ficha),
+   constancia del mes (el mismo escaneo de stuCumplModel sobre
+   el mes en curso) y peso (el último y su cambio en 4 semanas,
+   de la serie que la pasada de loadStudents ya leyó). En
+   Alimentación › Profesional, el coach de alimentación ve:
+   días registrados de la semana, proteína y kcal contra la
+   meta de SU plan de comidas (los totales A1/A2 de
+   nutrition_meals, sin ajuste de nivel de día — el coach no
+   lee nutrition_progress ni training_plans del alumno, hallazgo
+   declarado del diseño) y el mismo peso, de nutrition_weight.
+   Derivación al abrir, patrón TALERTS (caché en memoria de
+   30 s, sin colección nueva): delta de reglas CERO — cada
+   profesional lee solo lo que ya lee hoy de SUS alumnos. Sin
+   dato, la cifra se pinta «—»: no se inventa.
+   LA CAPA DE ORGANIZACIÓN (ajustes de Ronald): buscador por
+   nombre, chips con conteo (Todos · Por revelar · Inactivos ·
+   Al día — aquí: Por revisar), filas compactas con la ficha a
+   un toque y «Ver más» de 6 en 6; la lista NACE ordenada
+   ALFABÉTICAMENTE (decisión expresa de Ronald del 2026-12-19:
+   el orden por atención vive en los chips y en el orden
+   «Atención primero», no en el de nacimiento). ═══════════ */
+const CIFRAS_TTL_MS = 30000;   /* el TTL del patrón TALERTS */
+let CIFRAS_CACHE = {};         /* 'train|<uid>' / 'food|<uid>' -> { at, d } */
+let CIFRAS_SEQ = { train: 0, food: 0 };
+let CIFRAS_MODEL = { train: null, food: null };
+let CIFRAS_UI = {
+  train: { q: '', chip: 'all', sort: 'az', shown: 6 },
+  food: { q: '', chip: 'all', sort: 'az', shown: 6 }
+};
+
+/* El peso en cifras: el último de la serie y su cambio en
+   4 semanas contra el pesaje vigente hace 28 días (el último
+   de esa fecha o anterior; si la serie no llega tan atrás, el
+   primero, solo si dista ≥7 días del último). Sin serie: null. */
+function cifrasWeight(wdates) {
+  const a = (Array.isArray(wdates) ? wdates : [])
+    .filter(w => w && /^\d{4}-\d{2}-\d{2}$/.test(w.date || '') && num(w.weight) > 0)
+    .slice().sort((x, y) => x.date < y.date ? -1 : 1);
+  if (!a.length) return null;
+  const last = a[a.length - 1];
+  const target = addDaysISO(todayISO(), -28);
+  let ref = null;
+  for (const w of a) if (w.date <= target) ref = w;
+  if (!ref && a.length > 1 && a[0].date <= addDaysISO(last.date, -7)) ref = a[0];
+  return { last: last.weight, lastDate: last.date, delta: ref ? Math.round((last.weight - ref.weight) * 10) / 10 : null };
+}
+function cifrasWeightCell(peso) {
+  if (!peso) return { v: '—', label: t('cifras823.wNone'), bad: false };
+  const lastTxt = fmtMass(peso.last);
+  if (peso.delta == null) return { v: lastTxt, label: t('cifras823.wLast'), bad: false };
+  const d = peso.delta;
+  const dTxt = (d > 0 ? '+' : d < 0 ? '−' : '') + fmtMass(Math.abs(d));
+  return { v: dTxt, label: t('cifras823.wDelta', { w: lastTxt }), bad: false };
+}
+/* La constancia del mes con la MISMA regla de escaneo de
+   stuCumplModel (día resuelto con careDayFor sin la
+   configuración del alumno, día libre fuera, rotación fuera,
+   hecho = training_log en done/partial), sobre el mes en
+   curso hasta hoy. Sin días planeados: null. */
+function cifrasMonthScan(logs, plans) {
+  const plan = (Array.isArray(plans) ? plans : []).find(p => p && p.active === true) || null;
+  if (!plan || !Array.isArray(plan.days) || !plan.days.length) return null;
+  const today = todayISO();
+  const doneDates = new Set();
+  (Array.isArray(logs) ? logs : []).forEach(l => {
+    if (!l || !l.date) return;
+    const s = trainLogStatus(l);
+    if (s === 'done' || s === 'partial') doneDates.add(l.date);
+  });
+  let planned = 0, done = 0;
+  for (let iso = today.slice(0, 8) + '01'; iso <= today; iso = addDaysISO(iso, 1)) {
+    const r = careDayFor(plan, null, iso);
+    if (!r || r.mode === 'rotation' || r.idx == null) continue;
+    if (((plan.days || [])[r.idx] || {}).freeDay === true) continue;
+    planned++;
+    if (doneDates.has(iso)) done++;
+  }
+  return planned > 0 ? { done, planned, pct: Math.round(100 * done / planned) } : null;
+}
+
+/* ---------- sombrero físico: la derivación por alumno ---------- */
+async function cifrasTrainFetch(u) {
+  const key = 'train|' + u.id;
+  const c = CIFRAS_CACHE[key];
+  if (c && (Date.now() - c.at) < CIFRAS_TTL_MS) return c.d;
+  let d = null;
+  try {
+    const [plans, logs] = await Promise.all([fetchPlans(u.id), fetchLogs(u.id)]);
+    const cm = stuCumplModel(logs, plans);
+    let lastDone = '';
+    (Array.isArray(logs) ? logs : []).forEach(l => {
+      if (!l || !l.date) return;
+      const s = trainLogStatus(l);
+      if ((s === 'done' || s === 'partial') && l.date > lastDone) lastDone = l.date;
+    });
+    const wdates = ((typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && STUDENTS_LAST.weightDatesByUid) || {})[u.id] || [];
+    d = {
+      week: (cm && cm.week) ? { done: cm.week.done, planned: cm.week.planned } : null,
+      progress: (cm && cm.progress) ? cm.progress : null,
+      constM: cifrasMonthScan(logs, plans),
+      peso: cifrasWeight(wdates),
+      lastDone
+    };
+  } catch { d = null; }
+  CIFRAS_CACHE[key] = { at: Date.now(), d };
+  return d;
+}
+function cifrasTrainBucket(u, d) {
+  const L = (typeof STUDENTS_LAST !== 'undefined') ? STUDENTS_LAST : null;
+  if (L && L.pendErrByUid && L.pendErrByUid[u.id]) return 'ok';  /* error de lectura: la lista ya lo marca; aquí no se afirma estado */
+  /* «Por revisar» con la definición de la 821: los tipos de la
+     unión (fotos de comida, peticiones de comida y de plan,
+     uniones a retos); el resto de pendientes (peso, checklist…)
+     no es trabajo de revisión. */
+  const items = (L && L.pendByUid && L.pendByUid[u.id] && L.pendByUid[u.id].items) ? L.pendByUid[u.id].items : [];
+  if (items.some(it => ['food', 'mealreq', 'trainreq', 'chaljoin'].includes(it.kind))) return 'review';
+  if (!d || !d.lastDone || d.lastDone < addDaysISO(todayISO(), -6)) return 'inactive';
+  return 'ok';
+}
+function cifrasTrainRow(u, d) {
+  const weekCell = (d && d.week)
+    ? { v: t('cifras823.ofTotal', { done: d.week.done, planned: d.week.planned }), label: t('cifras823.cellWeek'), bad: d.week.planned > 0 && d.week.done === 0 }
+    : { v: '—', label: t('cifras823.cellWeek'), bad: false };
+  const constCell = (d && d.constM)
+    ? { v: d.constM.pct + '%', label: t('cifras823.cellConst'), bad: d.constM.pct < 60 }
+    : { v: '—', label: t('cifras823.cellConst'), bad: false };
+  const progCell = (d && d.progress)
+    ? { v: d.progress.pct + '%', label: t('cifras823.cellProgress'), bad: false }
+    : { v: '—', label: t('cifras823.cellProgress'), bad: false };
+  return {
+    uid: u.id, name: u.name || u.displayName || u.email || '',
+    bucket: cifrasTrainBucket(u, d),
+    main: (d && d.constM) ? d.constM.pct : null,
+    cells: [weekCell, constCell, cifrasWeightCell(d ? d.peso : null), progCell]
+  };
+}
+/* El panel del entrenador sigue a la pasada de loadStudents
+   (su gancho en renderStudentsBody): solo pinta alojado en la
+   vista profesional, como el resumen de la 821. */
+async function cifrasTrainSync() {
+  const box = $('train-pro-cifras'); if (!box) return;
+  if (!vsTrainCanPro() || VS_STATE.train !== 'pro' || !VS_STU_IN_TRAIN) {
+    if (box.innerHTML) box.innerHTML = '';
+    CIFRAS_MODEL.train = null;
+    return;
+  }
+  const L = (typeof STUDENTS_LAST !== 'undefined') ? STUDENTS_LAST : null;
+  if (!L || !Array.isArray(L.clients)) return;
+  const seq = ++CIFRAS_SEQ.train;
+  if (!CIFRAS_MODEL.train) box.innerHTML = `<div class="cf823"><p class="cf823-load">${esc(t('cifras823.loading'))}</p></div>`;
+  const pairs = await Promise.all(L.clients.map(async u => {
+    let d = null;
+    try { d = await cifrasTrainFetch(u); } catch {}
+    return { u, d };
+  }));
+  if (seq !== CIFRAS_SEQ.train) return;
+  const rows = pairs.map(p => cifrasTrainRow(p.u, p.d));
+  let sDone = 0, sPlanned = 0, constSum = 0, constN = 0;
+  pairs.forEach(p => {
+    if (p.d && p.d.week) { sDone += p.d.week.done; sPlanned += p.d.week.planned; }
+    if (p.d && p.d.constM) { constSum += p.d.constM.pct; constN++; }
+  });
+  CIFRAS_MODEL.train = {
+    students: rows,
+    summary: [
+      { v: String(rows.length), label: t('vs821.sumAssigned') },
+      { v: sPlanned > 0 ? t('cifras823.ofTotal', { done: sDone, planned: sPlanned }) : '—', label: t('cifras823.sumWeek') },
+      { v: constN ? Math.round(constSum / constN) + '%' : '—', label: t('cifras823.sumConst') }
+    ]
+  };
+  cifrasShellPaint('train', box);
+}
+
+/* ---------- sombrero de alimentación: la derivación ---------- */
+async function cifrasFoodFetch(sid) {
+  const key = 'food|' + sid;
+  const c = CIFRAS_CACHE[key];
+  if (c && (Date.now() - c.at) < CIFRAS_TTL_MS) return c.d;
+  let d = null;
+  try {
+    const today = todayISO();
+    const mon = mondayISO(today);
+    const from = addDaysISO(today, -30);
+    const totals = {};
+    let lastMeal = '';
+    const ms = await getDocs(query(collection(db, 'nutrition_meals'), where('ownerUid', '==', sid), where('date', '>=', from)));
+    ms.forEach(docu => {
+      const v = docu.data();
+      if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v.date || '') || v.date > today) return;
+      const tt = totals[v.date] = totals[v.date] || { kcal: 0, prot: 0 };
+      tt.kcal += num(v.kcal); tt.prot += num(v.prot);
+      if (v.date > lastMeal) lastMeal = v.date;
+    });
+    let daysReg = 0;
+    for (let iso = mon; iso <= today; iso = addDaysISO(iso, 1)) if (totals[iso]) daysReg++;
+    let elapsed = 0;
+    for (let iso = mon; iso <= today; iso = addDaysISO(iso, 1)) elapsed++;
+    let goals = null;
+    try {
+      const ps = await getDocs(query(collection(db, 'nutrition_plans'), where('studentUid', '==', sid)));
+      ps.forEach(docu => { const x = docu.data(); if (x && x.status === 'activo' && x.goals) goals = x.goals; });
+    } catch {}
+    let pctProt = null, pctKcal = null;
+    if (goals && daysReg > 0) {
+      let sp = 0, sk = 0, n = 0;
+      for (let iso = mon; iso <= today; iso = addDaysISO(iso, 1)) {
+        const tt = totals[iso]; if (!tt) continue;
+        n++;
+        if (num(goals.prot) > 0) sp += tt.prot / num(goals.prot) * 100;
+        if (num(goals.kcal) > 0) sk += tt.kcal / num(goals.kcal) * 100;
+      }
+      if (n > 0) {
+        if (num(goals.prot) > 0) pctProt = Math.round(sp / n);
+        if (num(goals.kcal) > 0) pctKcal = Math.round(sk / n);
+      }
+    }
+    let wdates = [];
+    try {
+      const ws = await getDocs(query(collection(db, 'nutrition_weight'), where('ownerUid', '==', sid)));
+      ws.forEach(docu => { const v = docu.data(); if (v && v.date && num(v.weight) > 0) wdates.push({ date: v.date, weight: num(v.weight) }); });
+    } catch {}
+    d = { daysReg, elapsed, pctProt, pctKcal, peso: cifrasWeight(wdates), lastMeal };
+  } catch { d = null; }
+  CIFRAS_CACHE[key] = { at: Date.now(), d };
+  return d;
+}
+function cifrasFoodBucket(sid, d, reviewSet) {
+  if (reviewSet && reviewSet.has(sid)) return 'review';
+  const lim = addDaysISO(todayISO(), -3);
+  if (!d || !d.lastMeal || d.lastMeal <= lim) return 'inactive';
+  return 'ok';
+}
+function cifrasFoodRow(sid, name, d, reviewSet) {
+  const daysCell = d
+    ? { v: t('cifras823.ofTotal', { done: d.daysReg, planned: d.elapsed }), label: t('cifras823.cellDays'), bad: d.daysReg === 0 }
+    : { v: '—', label: t('cifras823.cellDays'), bad: false };
+  const protCell = (d && d.pctProt != null)
+    ? { v: d.pctProt + '%', label: t('cifras823.cellProt'), bad: d.pctProt < 70 }
+    : { v: '—', label: t('cifras823.cellProt'), bad: false };
+  const kcalCell = (d && d.pctKcal != null)
+    ? { v: d.pctKcal + '%', label: t('cifras823.cellKcal'), bad: d.pctKcal < 70 }
+    : { v: '—', label: t('cifras823.cellKcal'), bad: false };
+  return {
+    uid: sid, name: name || '',
+    bucket: cifrasFoodBucket(sid, d, reviewSet),
+    main: d ? (d.elapsed > 0 ? d.daysReg / d.elapsed : null) : null,
+    cells: [daysCell, protCell, kcalCell, cifrasWeightCell(d ? d.peso : null)]
+  };
+}
+/* El panel del coach se monta al pintar su vista profesional
+   (la 822 lo llama desde foodProFill al trasplantar; sin la
+   vista o sin su puerta, no pinta nada). */
+async function cifrasFoodMount() {
+  const box = $('food-pro-cifras'); if (!box) return;
+  if (typeof foodProCan !== 'function' || !foodProCan()) { box.innerHTML = ''; CIFRAS_MODEL.food = null; return; }
+  const seq = ++CIFRAS_SEQ.food;
+  if (!CIFRAS_MODEL.food) box.innerHTML = `<div class="cf823"><p class="cf823-load">${esc(t('cifras823.loading'))}</p></div>`;
+  let clients = [];
+  try { clients = await nutriMyClients(); } catch {}
+  const me = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : '';
+  const reviewSet = new Set();
+  if (me) {
+    try {
+      const fs = await getDocs(query(collection(db, 'nutrition_followups'), where('nutritionistUid', '==', me)));
+      fs.forEach(docu => { const x = docu.data(); if (x && x.status === 'pendiente_nutricionista' && x.studentUid) reviewSet.add(x.studentUid); });
+    } catch {}
+    clients.forEach(r => {
+      if (r && r.pendingChange && r.pendingChange.toUid === me && r.pendingChange.stage === 'espera_nutricionista') reviewSet.add(r.studentUid || r.uid);
+    });
+  }
+  const rows = await Promise.all(clients.map(async r => {
+    const sid = r.studentUid || r.uid;
+    let name = '';
+    try { name = await nutriNameOf(sid); } catch {}
+    let d = null;
+    try { d = await cifrasFoodFetch(sid); } catch {}
+    return cifrasFoodRow(sid, name, d, reviewSet);
+  }));
+  if (seq !== CIFRAS_SEQ.food) return;
+  /* La media de días y de proteína sale de las derivaciones
+     crudas (la caché recién poblada), no de las celdas. */
+  let dSum = 0, dN = 0, pSum = 0, pN = 0, elMax = 0;
+  await Promise.all(clients.map(async r => {
+    const sid = r.studentUid || r.uid;
+    const c = CIFRAS_CACHE['food|' + sid];
+    const d = c ? c.d : null;
+    if (!d) return;
+    dSum += d.daysReg; dN++; elMax = Math.max(elMax, d.elapsed);
+    if (d.pctProt != null) { pSum += d.pctProt; pN++; }
+  }));
+  if (seq !== CIFRAS_SEQ.food) return;
+  CIFRAS_MODEL.food = {
+    students: rows,
+    summary: [
+      { v: dN ? t('cifras823.ofTotal', { done: Math.round(dSum / dN), planned: elMax }) : '—', label: t('cifras823.sumDays') },
+      { v: pN ? Math.round(pSum / pN) + '%' : '—', label: t('cifras823.sumProt') },
+      { v: String(rows.length), label: t('cifras823.sumClients') }
+    ]
+  };
+  cifrasShellPaint('food', box);
+}
+
+/* ---------- la pintura compartida (las dos vistas) ---------- */
+function cifrasFiltered(hat) {
+  const M = CIFRAS_MODEL[hat];
+  const ui = CIFRAS_UI[hat];
+  if (!M) return { rows: [], counts: { all: 0, review: 0, inactive: 0, ok: 0 } };
+  const counts = { all: M.students.length, review: 0, inactive: 0, ok: 0 };
+  M.students.forEach(r => { counts[r.bucket] = (counts[r.bucket] || 0) + 1; });
+  const q = (ui.q || '').trim().toLowerCase();
+  let rows = M.students.filter(r =>
+    (ui.chip === 'all' || r.bucket === ui.chip) &&
+    (!q || (r.name || '').toLowerCase().includes(q)));
+  const byName = (a, b) => (a.name || '').localeCompare(b.name || '');
+  if (ui.sort === 'att') {
+    const ord = { review: 0, inactive: 1, ok: 2 };
+    rows.sort((a, b) => (ord[a.bucket] - ord[b.bucket]) || byName(a, b));
+  } else if (ui.sort === 'best') {
+    rows.sort((a, b) => ((b.main == null ? -1 : b.main) - (a.main == null ? -1 : a.main)) || byName(a, b));
+  } else {
+    rows.sort(byName);
+  }
+  return { rows, counts };
+}
+function cifrasShellPaint(hat, box) {
+  const M = CIFRAS_MODEL[hat]; if (!M || !box) return;
+  const ui = CIFRAS_UI[hat];
+  const hadFocus = document.activeElement && document.activeElement.id === 'cifras-q-' + hat;
+  box.innerHTML = `
+  <div class="cf823">
+    <h3 class="cf823-title">${esc(t('cifras823.title'))}</h3>
+    <p class="cf823-sub">${esc(t('cifras823.sub'))}</p>
+    <div class="vs821-sum cf823-sum">${M.summary.map(s => `<div class="vs821-stat"><b>${esc(s.v)}</b><span>${esc(s.label)}</span></div>`).join('')}</div>
+    <input type="search" class="cf823-search" id="cifras-q-${hat}" placeholder="${esc(t('cifras823.searchPh'))}" value="${esc(ui.q)}" autocomplete="off">
+    <div class="cf823-chiprow" id="cifras-zone-${hat}"></div>
+  </div>`;
+  const inp = box.querySelector('#cifras-q-' + hat);
+  if (inp) inp.oninput = () => { CIFRAS_UI[hat].q = inp.value; CIFRAS_UI[hat].shown = 6; cifrasListPaint(hat, box); };
+  cifrasListPaint(hat, box);
+  if (hadFocus && inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch {} }
+}
+function cifrasListPaint(hat, box) {
+  box = box || $(hat === 'train' ? 'train-pro-cifras' : 'food-pro-cifras');
+  if (!box) return;
+  const zone = box.querySelector('#cifras-zone-' + hat); if (!zone) return;
+  const ui = CIFRAS_UI[hat];
+  const { rows, counts } = cifrasFiltered(hat);
+  const chip = (k, key) => `<button type="button" class="cf823-chip${ui.chip === k ? ' on' : ''}" data-cf-chip="${k}">${esc(t(key))} · ${counts[k] || 0}</button>`;
+  const sort = (k, key) => `<button type="button" class="cf823-chip cf823-sort${ui.sort === k ? ' on' : ''}" data-cf-sort="${k}">${esc(t(key))}</button>`;
+  const shown = rows.slice(0, ui.shown);
+  zone.innerHTML = `
+    <div class="cf823-chips">${chip('all', 'cifras823.chipAll')}${chip('review', 'cifras823.chipReview')}${chip('inactive', 'cifras823.chipInactive')}${chip('ok', 'cifras823.chipOk')}</div>
+    <div class="cf823-chips">${sort('az', 'cifras823.sortAz')}${sort('att', 'cifras823.sortAtt')}${sort('best', 'cifras823.sortBest')}</div>
+    ${shown.length ? shown.map(r => `
+    <div class="cf823-card" data-cf-open="${esc(r.uid)}" role="button" tabindex="0">
+      <div class="cf823-card-h"><span class="cf823-name">${esc(r.name)}</span><span class="cf823-go">${esc(t('cifras823.goFicha'))} ›</span></div>
+      <div class="cf823-cells">${r.cells.map(c => `<div class="cf823-cell"><b${c.bad ? ' class="cf823-bad"' : ''}>${esc(c.v)}</b><span>${esc(c.label)}</span></div>`).join('')}</div>
+    </div>`).join('') : `<p class="cf823-empty">${esc(t(rows.length ? 'cifras823.noMatch' : 'cifras823.empty'))}</p>`}
+    ${rows.length > ui.shown ? `<button type="button" class="cf823-more" data-cf-more="1">${esc(t('cifras823.more', { shown: ui.shown, total: rows.length }))}</button>` : ''}`;
+  zone.querySelectorAll('[data-cf-chip]').forEach(b => b.onclick = () => { CIFRAS_UI[hat].chip = b.dataset.cfChip; CIFRAS_UI[hat].shown = 6; cifrasListPaint(hat, box); });
+  zone.querySelectorAll('[data-cf-sort]').forEach(b => b.onclick = () => { CIFRAS_UI[hat].sort = b.dataset.cfSort; cifrasListPaint(hat, box); });
+  zone.querySelectorAll('[data-cf-open]').forEach(el => el.onclick = () => {
+    const uid = el.dataset.cfOpen;
+    if (hat === 'train') { try { studentsRowTap(uid); } catch {} }
+    else { try { nutriOpenFloat('client', uid); } catch {} }
+  });
+  const more = zone.querySelector('[data-cf-more]');
+  if (more) more.onclick = () => { CIFRAS_UI[hat].shown += 6; cifrasListPaint(hat, box); };
+}
+
 /* ---------- filas, rejilla, filtros y detalle ---------- */
 function studentsSummary(u) {
   const L = STUDENTS_LAST;
@@ -20050,6 +20427,9 @@ function renderStudentsBody() {
   try { av824TrainPaint(); } catch {}
   /* 826: la bandeja «Te eligieron» sigue a la misma pasada. */
   try { vsTrainChosenPaint(); } catch {}
+  /* 823: el panel de Cifras sigue a la misma pasada (se
+     deriva de STUDENTS_LAST ya fresco; se pinta solo). */
+  try { cifrasTrainSync(); } catch {}
 }
 /* Barra de la vista: buscador + conmutador Lista/Rejilla en una
    fila y las tres pastillas debajo (A-A2), con el estado PROPIO
@@ -20898,7 +21278,7 @@ async function loadStudents() {
   const stuNamePend = new Set();
   students.forEach(u => { const cv = coachByUid[u.id]; if (cv) stuNamePend.add(cv); });
   await Promise.all([...stuNamePend].map(uid => assignNameSync(uid) ? null : assignResolveName(uid)));
-  STUDENTS_LAST = { clients: students, chkByUid, alertsByUid, planByUid, weekByUid, lastByUid, lastWByUid, pendingFood, pendByUid, pendErrByUid, reqByUid: latestReqByUid, coachByUid, wchkByUid, chatByUid };
+  STUDENTS_LAST = { clients: students, chkByUid, alertsByUid, planByUid, weekByUid, lastByUid, lastWByUid, pendingFood, pendByUid, pendErrByUid, reqByUid: latestReqByUid, coachByUid, wchkByUid, chatByUid, weightDatesByUid };
   renderStudentsViewbar();
   renderStudentsBody();
   /* AUTH-649 (G4): la bandeja «Te eligieron» se pinta desde ESTA
@@ -34377,6 +34757,7 @@ function foodProPaint() {
     <button type="button" class="btn-main foodpro-open" id="foodpro-open-console">${esc(t('food822.openConsult'))} ›</button>
     <div id="food-pro-band"></div>
     <div id="food-pro-income"></div>
+    <div id="food-pro-cifras"></div>
     <div class="lib-sec"><h2>${esc(t('food822.libToolTitle'))}</h2></div>
     <div class="foodpro-libcard">
       <b>${esc(t('lib819.title'))}</b>
@@ -34434,6 +34815,9 @@ async function foodProFill() {
   /* 825: el área de Ingresos de esta vista se pinta al final
      de la misma pasada, con las relaciones del coach. */
   try { await ingFoodPaint(); } catch {}
+  /* 823: el panel de Cifras del coach se monta al final
+     de la misma pasada, con sus relaciones ya leídas. */
+  try { await cifrasFoodMount(); } catch {}
 }
 /* El atajo de la Biblioteca («Gestión del catálogo»): deja al
    profesional en la vista profesional de Alimentación. */

@@ -11814,3 +11814,30 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
    N-07 de Mis clientes), entre el resumen y la superficie. */
 .vs826-tray { background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 14px; padding: 12px 14px; margin-top: 12px; }
 .vs826-tray .history-title { margin-top: 0; }
+/* ═══ 823 · CIFRAS — RESULTADOS DE TUS ALUMNOS ═══
+   El panel agregado de cada vista profesional y su capa de
+   organización (buscador, chips con conteo, órdenes, «Ver
+   más» por tramos), en la línea de la casa: tarjetas blancas
+   de radio 14, verde #0d9488, celdas de fondo suave como las
+   maquetas aprobadas. La lista nace A–Z (decisión de
+   Ronald); el orden por atención es un chip más. */
+.cf823 { margin-top: 16px; }
+.cf823-title { font-size: 19px; font-weight: 800; color: #10222c; margin: 0 0 4px; }
+.cf823-sub { font-size: 13.5px; color: #5b6b73; line-height: 1.45; margin: 0; }
+.cf823-load { font-size: 14px; color: #5b6b73; padding: 10px 2px; }
+.cf823-sum { margin-top: 12px; }
+.cf823-search { width: 100%; box-sizing: border-box; font: inherit; font-size: 15.5px; padding: 12px 14px; min-height: 48px; border: 1px solid rgba(13, 148, 136, .35); border-radius: 14px; background: #fff; color: #10222c; margin-top: 12px; }
+.cf823-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.cf823-chip { border: 1px solid rgba(13, 148, 136, .40); background: #fff; color: #0b5f4d; font: inherit; font-size: 13.5px; font-weight: 700; border-radius: 999px; padding: 9px 13px; min-height: 44px; cursor: pointer; }
+.cf823-chip.on { background: linear-gradient(135deg, #0d9488, #0b7c72); color: #fff; border-color: transparent; }
+.cf823-card { background: #fff; border: 1px solid rgba(13, 148, 136, .25); border-radius: 14px; padding: 12px 14px; margin-top: 10px; cursor: pointer; }
+.cf823-card-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.cf823-name { font-size: 16.5px; font-weight: 800; color: #10222c; }
+.cf823-go { font-size: 12.5px; font-weight: 700; color: #0b7c72; white-space: nowrap; }
+.cf823-cells { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.cf823-cell { background: #eef4f2; border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 1px; }
+.cf823-cell b { font-size: 17px; font-weight: 800; color: #0b5f4d; }
+.cf823-cell b.cf823-bad { color: #b3261e; }
+.cf823-cell span { font-size: 12px; font-weight: 600; color: #42565f; line-height: 1.3; }
+.cf823-more { width: 100%; font: inherit; font-size: 15px; font-weight: 800; color: #0b7c72; background: #fff; border: 1.5px solid #0d9488; border-radius: 14px; padding: 13px; min-height: 48px; margin-top: 12px; cursor: pointer; }
+.cf823-empty { font-size: 14px; color: #5b6b73; padding: 12px 2px 2px; }
