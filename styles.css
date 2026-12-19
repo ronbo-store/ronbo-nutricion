@@ -10321,9 +10321,6 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
    lados, la misma familia visual del segmentado de arriba) y la
    vista profesional de Alimentación: la consulta del coach y la
    banda del catálogo de la 820 en su nueva casa. */
-.vsel { display: flex; background: #e3ebef; border-radius: 12px; padding: 4px; gap: 4px; margin: 2px 0 14px; }
-.vsel-btn { flex: 1 1 0; border: 0; background: none; border-radius: 9px; padding: 10px 0; min-height: 44px; font-size: 15.5px; font-weight: 700; color: #0a1f44; cursor: pointer; font-family: inherit; }
-.vsel-btn.active { background: #0aa17e; color: #fff; box-shadow: 0 2px 6px rgba(10,161,126,.35); }
 .foodpro-sec { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .foodpro-seclink { background: none; border: 0; color: #0a7a5c; font-weight: 800; font-size: 14.5px; cursor: pointer; font-family: inherit; padding: 6px 0; white-space: nowrap; }
 .foodpro-tiles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 12px 0 4px; }

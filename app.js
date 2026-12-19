@@ -33908,7 +33908,6 @@ let FOOD_SUB = 'resumen';
    compras NO se duplican: son la hoja #plan-float de siempre.
    ════════════════════════════════════════════════════════════ */
 let FOOD763_VIEW = 'main';        // 'main' | 'detalle' | 'registro'
-let FOOD_VSEL = 'mine';           // 822: la vista elegida en Alimentación — 'mine' (la común) | 'pro' (la profesional)
 let FOOD763_SEG = 'dia';          // 'dia' | 'semana' | 'galeria'
 let FOOD763_WEEK = null;          // lunes ISO de la semana en Semana/Galería
 let FOOD763_REG_MEAL = null;      // momento elegido en la vista Registro
@@ -33924,8 +33923,8 @@ function foodShowView(v) {
   /* 822: con la vista profesional elegida, las tres vistas de la
      común quedan ocultas pase lo que pase (un repintado de fondo
      no puede resucitarlas sobre la profesional); el selector es
-     quien manda (foodVselSet). */
-  if (FOOD_VSEL === 'pro') {
+     quien manda (vsFoodSet). */
+  if (VS_STATE.food === 'pro') {
     const m0 = $('food-main'), d0 = $('food-detail'), r0 = $('food-register');
     if (m0) m0.style.display = 'none';
     if (d0) d0.style.display = 'none';
@@ -33949,12 +33948,11 @@ function foodViewSync() {
   /* 822: la vista COMÚN es la que nace al abrir la sección —
      la elección profesional es del momento, no un ajuste
      guardado; el selector se repinta con su regla de rol. */
-  FOOD_VSEL = 'mine';
-  const fp0 = $('food-pro'); if (fp0) fp0.style.display = 'none';
+  if (VS_STATE.food !== 'common') vsFoodSet('common');
   FOOD763_VIEW = 'main';
   foodShowView('main');
   foodSetSeg(FOOD763_SEG || 'dia');
-  try { foodVselSync(); } catch {}
+  try { vsFoodPaintSwitch(); } catch {}
 }
 
 /* ═══ 822 · EL SELECTOR DE VISTAS Y LA VISTA PROFESIONAL DE
@@ -33975,36 +33973,37 @@ function foodViewSync() {
    pinta aquí la banda entera y en la Biblioteca solo una
    fila-atajo que lleva a esta vista). Ninguna lectura ni
    escritura nueva: delta de reglas CERO.
-   NOTA DE MECANISMO (para el trasplante con el paquete A): el
-   paquete A construye el mismo selector en Entrenamiento en
-   paralelo; este paquete usa el mismo diseño y la misma
-   gramática de nombres — contenedor #<sección>-vsel, botones
-   #<sección>-vsel-mine / #<sección>-vsel-pro, clases .vsel /
-   .vsel-btn(.active) y estado por sección (FOOD_VSEL) con su
-   par de funciones <sección>VselSync/<sección>VselSet. Si el A
-   aterriza con nombres distintos, la coincidencia se declara
-   en el ESTADO-822 para reconciliarla en el trasplante. ═══ */
+   NOTA DE MECANISMO (trasplante sobre la 821, 2026-12-19): el
+   paquete A aterrizó primero con el mecanismo compartido
+   vs* (VS_STATE + vsSwitchHTML + .vs821-switch) y este paquete
+   lo REUSA tal cual en Alimentación — su propio VS_STATE.food,
+   su puerta de rol (foodProCan) y su par vsFoodPaintSwitch /
+   vsFoodSet, espejo del par de Entrenamiento. La primera
+   construcción de la 822 traía mecanismo propio; quedó
+   retirado en el trasplante para que la casa tenga UN solo
+   selector de dos vistas. ═══ */
 function foodProCan() {
   return typeof libProIsPro === 'function' && libProIsPro();
 }
-function foodVselSync() {
-  const bar = $('food-vsel'); if (!bar) return;
-  const can = foodProCan();
-  bar.style.display = can ? '' : 'none';
-  if (!can && FOOD_VSEL === 'pro') {
-    FOOD_VSEL = 'mine';
-    const pro = $('food-pro'); if (pro) pro.style.display = 'none';
-    try { foodShowView(FOOD763_VIEW || 'main'); } catch {}
+function vsFoodPaintSwitch() {
+  const box = $('food-view-switch'); if (!box) return;
+  if (!foodProCan()) {
+    box.innerHTML = ''; box.style.display = 'none';
+    if (VS_STATE.food === 'pro') {
+      VS_STATE.food = 'common';
+      const pro = $('food-pro'); if (pro) pro.style.display = 'none';
+      try { foodShowView(FOOD763_VIEW || 'main'); } catch {}
+    }
+    return;
   }
-  const bm = $('food-vsel-mine'), bp = $('food-vsel-pro');
-  if (bm) { bm.classList.toggle('active', FOOD_VSEL === 'mine'); bm.setAttribute('aria-selected', FOOD_VSEL === 'mine' ? 'true' : 'false'); }
-  if (bp) { bp.classList.toggle('active', FOOD_VSEL === 'pro'); bp.setAttribute('aria-selected', FOOD_VSEL === 'pro' ? 'true' : 'false'); }
+  box.style.display = '';
+  box.innerHTML = vsSwitchHTML('food', 'vs821.foodMine', VS_STATE.food);
+  box.querySelectorAll('[data-vs]').forEach(b => b.onclick = () => vsFoodSet(b.dataset.vs.split(':')[1]));
 }
-function foodVselSet(v) {
-  if (v === 'pro' && !foodProCan()) v = 'mine';
-  FOOD_VSEL = v;
+function vsFoodSet(view) {
+  VS_STATE.food = (view === 'pro' && foodProCan()) ? 'pro' : 'common';
   const pro = $('food-pro');
-  if (v === 'pro') {
+  if (VS_STATE.food === 'pro') {
     const m = $('food-main'), d = $('food-detail'), r = $('food-register');
     if (m) m.style.display = 'none';
     if (d) d.style.display = 'none';
@@ -34016,7 +34015,7 @@ function foodVselSet(v) {
     if (pro) pro.style.display = 'none';
     try { foodShowView(FOOD763_VIEW || 'main'); } catch {}
   }
-  foodVselSync();
+  vsFoodPaintSwitch();
 }
 /* 822 · Abrir la consulta DESDE la vista profesional: la
    consulta es la página 'nutri' de siempre (798) y su vuelta va
@@ -34107,10 +34106,8 @@ async function foodProFill() {
 function foodProGoto() {
   try { libPageClose(); } catch {}
   try { foodOpenFloat(); } catch {}
-  foodVselSet('pro');
+  vsFoodSet('pro');
 }
-{ const bm = $('food-vsel-mine'); if (bm) bm.onclick = () => foodVselSet('mine'); }
-{ const bp = $('food-vsel-pro'); if (bp) bp.onclick = () => foodVselSet('pro'); }
 /* Los botones de la banda cuando vive en esta vista (Nueva
    receta, Por mejorar, Editar y las tarjetas del catálogo):
    abren la Biblioteca en su vista correspondiente — la banda
@@ -100614,7 +100611,7 @@ async function nutriBoot() {
   try { roleDiscsHeaderSync(); } catch {}
   /* 822: con el perfil del coach ya leído, el selector de
      vistas de Alimentación se repinta con su regla de rol. */
-  try { foodVselSync(); } catch {}
+  try { vsFoodPaintSwitch(); } catch {}
   if (NUTRI.myProfile) {
     try { const s = await getDoc(doc(db, 'nutritionist_memberships', me)); NUTRI.myMembership = s.exists() ? s.data() : null; } catch {}
   }

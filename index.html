@@ -1858,18 +1858,15 @@
     <!-- 822 · EL SELECTOR DE VISTAS DE ALIMENTACIÓN (propuesta de
          vistas profesionales, aprobada por Ronald el 2026-12-19):
          la pastilla «Mis comidas | Profesional» arriba de la
-         sección, la misma familia visual del segmentado
-         Día/Semana/Galería. Solo la enseña foodVselSync al coach
-         de alimentación aprobado y a administración/propietario;
-         para cualquier otra cuenta queda oculta y la sección es
-         la de siempre, sin ninguna puerta que explicar. La vista
-         común es la que nace al abrir (foodViewSync). -->
-    <div id="food-vsel" style="display:none">
-      <div class="vsel" role="tablist" aria-label="Views" data-i18n-aria="food822.views">
-        <button type="button" class="vsel-btn active" id="food-vsel-mine" role="tab" aria-selected="true" data-i18n="food822.mine">My meals</button>
-        <button type="button" class="vsel-btn" id="food-vsel-pro" role="tab" aria-selected="false" data-i18n="food822.pro">Professional</button>
-      </div>
-    </div>
+         sección — el mecanismo compartido de la 821 (vsSwitchHTML
+         en #food-view-switch, como #train-view-switch en
+         Entrenamiento). Solo lo pinta vsFoodPaintSwitch para el
+         coach de alimentación aprobado y administración/
+         propietario; para cualquier otra cuenta el anfitrión
+         queda vacío y la sección es la de siempre, sin ninguna
+         puerta que explicar. La vista común es la que nace al
+         abrir (foodViewSync). -->
+    <div id="food-view-switch" style="display:none"></div>
     <!-- VARIANTE A (AUTH-125): los 4 botones en rejilla 2×2 de tarjetas
          iguales con objetivos táctiles generosos (clase .meal-chips);
          los ids y el cableado de cada chip no cambian. -->
@@ -2035,7 +2032,7 @@
          Biblioteca a esta vista. La pinta foodProPaint y solo la
          ve el rol profesional (foodProCan); es hermana de
          #food-main/#food-detail/#food-register y el selector la
-         enseña ocultando a las demás (foodVselSet). -->
+         enseña ocultando a las demás (vsFoodSet). -->
     <div id="food-pro" style="display:none"></div>
   </div>
 
