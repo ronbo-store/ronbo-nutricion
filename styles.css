@@ -11524,9 +11524,15 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .rd-livefig-host { display: block; width: 100%; height: 224px; }
 .rd-livefig-host canvas { pointer-events: none; }
 .rd-sign-layer { position: absolute; inset: 0; pointer-events: none; }
-.rd-sign-dot { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 1.5px solid rgba(125, 211, 252, .8); background: rgba(47, 224, 122, .9); box-shadow: 0 0 0 3px rgba(47, 224, 122, .25), 0 2px 8px rgba(4, 28, 45, .35); pointer-events: auto; cursor: pointer; padding: 0; }
-.rd-sign-dot::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: #eafff3; }
-.rd-sign-dot.is-sel { background: #ff5347; border-color: rgba(255, 214, 210, .9); box-shadow: 0 0 0 3px rgba(255, 83, 71, .25), 0 2px 8px rgba(4, 28, 45, .35); }
+/* 817: el punto de la señalética, DISCRETO (Ronald, sobre la 816 viva:
+   «ese punto rojo no es para nada discreto, casi tapa a todo el
+   modelo»): disco de 10 px, halo fino de 2 px y núcleo de 4 px, en el
+   estilo sutil y casi transparente de la casa; el área de toque se
+   conserva invisible (::before, ~28 px) para no perder el toque. */
+.rd-sign-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 1px solid rgba(125, 211, 252, .55); background: rgba(47, 224, 122, .55); box-shadow: 0 0 0 2px rgba(47, 224, 122, .18); pointer-events: auto; cursor: pointer; padding: 0; }
+.rd-sign-dot::before { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
+.rd-sign-dot::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: rgba(234, 255, 243, .85); }
+.rd-sign-dot.is-sel { background: rgba(255, 83, 71, .8); border-color: rgba(255, 214, 210, .65); box-shadow: 0 0 0 2px rgba(255, 83, 71, .18); }
 .rd-sign-call { position: absolute; transform: translate(-50%, calc(-100% - 18px)); min-width: 118px; max-width: 168px; background: rgba(4, 28, 45, .66); border: 1px solid rgba(125, 211, 252, .35); border-radius: 14px; padding: 8px 11px 9px; color: #e0f2fe; pointer-events: auto; box-shadow: 0 8px 22px rgba(4, 28, 45, .35); }
 .rd-sign-call::after { content: ''; position: absolute; left: 50%; bottom: -15px; width: 1.5px; height: 15px; background: rgba(125, 211, 252, .6); }
 .rd-sign-call.is-below { transform: translate(-50%, 18px); }
