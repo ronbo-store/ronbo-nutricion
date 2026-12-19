@@ -11697,3 +11697,22 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .lib820-vals { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 .lib820-vals label { margin-top: 10px; }
 .lib820-goals { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* ═══ 821 · SELECTOR DE DOS VISTAS (Paquete A) ═══
+   La pastilla de dos lados arriba de la sección, su banda
+   profesional y su resumen de tres cifras, en la línea de la
+   casa (verde #0d9488, tarjetas blancas de radio 14). El
+   mecanismo es compartido: el Paquete B reusa .vs821-switch
+   en Alimentación. Mientras la vista profesional está activa
+   (clase vs-pro-on en la página), los bloques de la vista
+   común quedan ocultos sin tocar su estado propio. */
+.vs821-switch { display: flex; background: #e9eff2; border-radius: 999px; padding: 4px; gap: 4px; margin: 10px 0 4px; }
+.vs821-switch button { flex: 1; border: 0; background: transparent; font: inherit; font-size: 15.5px; font-weight: 700; color: #5b6b73; padding: 11px 10px; border-radius: 999px; cursor: pointer; min-height: 44px; }
+.vs821-switch button.on { background: linear-gradient(135deg, #0d9488, #0b7c72); color: #fff; box-shadow: 0 2px 8px rgba(13, 148, 136, .35); }
+.vs821-banner { background: #e7f8f2; border: 1px solid #a7f3d0; color: #0b5f4d; font-weight: 700; font-size: 14.5px; line-height: 1.45; border-radius: 14px; padding: 12px 14px; margin-top: 10px; }
+.vs821-sum { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 12px; }
+.vs821-stat { background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 14px; padding: 12px 8px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.vs821-stat b { font-size: 21px; font-weight: 800; color: #10222c; }
+.vs821-stat span { font-size: 12.5px; font-weight: 700; color: #42565f; line-height: 1.3; }
+#train-content.vs-pro-on #fdcam-ad-box, #train-content.vs-pro-on #my-training, #train-content.vs-pro-on #train-custom-plans, #train-content.vs-pro-on #treq-box, #train-content.vs-pro-on #train-custom-panel, #train-content.vs-pro-on #fdcam-box { display: none !important; }
+#train-pro-host #students-section { margin-top: 14px; }

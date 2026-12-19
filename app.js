@@ -12738,6 +12738,122 @@ function stuGoAdminMeals() {
   try { adm597Open('trainers-meals'); } catch {}
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   821 · SELECTOR DE DOS VISTAS (Paquete A de la propuesta de
+   vistas profesionales, aprobada por Ronald el 2026-12-19):
+   cada sección con dos vistas — la común, que nace siempre al
+   abrir, y la del profesional, habilitada solo para el
+   profesional correspondiente. El mecanismo (estado VS_STATE,
+   la pastilla y su pintor) es COMPARTIDO y reutilizable: este
+   paquete lo cablea en Entrenamiento y el Paquete B lo reusa en
+   Alimentación con su propia puerta de rol.
+   ─ En Entrenamiento la puerta es la de «Mis alumnos» (ROLE
+     'entrenador' o 'administrador', la misma de loadStudents):
+     quien no es ese profesional no ve selector ni puerta
+     alguna; su sección es la de siempre.
+   ─ La vista profesional NO duplica la superficie de alumnos:
+     el nodo #students-section VIAJA de su pestaña a
+     #train-pro-host mientras la vista profesional está activa
+     y vuelve a su ancla al salir (a la vista común, al nacer la
+     página o al abrir la pestaña «Mis alumnos», que queda como
+     acceso equivalente a la MISMA superficie). Sus pintores y
+     sus lecturas/escrituras son los de siempre, por id: delta
+     de reglas CERO.
+   ─ El resumen de la vista (asignados · pendientes · por
+     revisar) se calcula de STUDENTS_LAST, la pasada de
+     siempre: «por revisar» cuenta los ítems de la unión
+     AUTH-110 que esperan revisión o decisión del entrenador
+     (fotos de comida, solicitud de comidas en su paso,
+     peticiones y retos por decidir). ═══════════════════════ */
+let VS_STATE = { train: 'common', food: 'common' };
+let VS_STU_ANCHOR = null;    /* el sitio de #students-section en su pestaña */
+let VS_STU_IN_TRAIN = false; /* la superficie de alumnos vive ahora en Entrenamiento */
+
+function vsTrainCanPro() { return ROLE === 'entrenador' || ROLE === 'administrador'; }
+
+function vsSwitchHTML(section, mineKey, state) {
+  return `<div class="vs821-switch" role="group" aria-label="${esc(t('vs821.switchLabel'))}">`
+    + `<button type="button" data-vs="${section}:common" class="${state === 'common' ? 'on' : ''}">${esc(t(mineKey))}</button>`
+    + `<button type="button" data-vs="${section}:pro" class="${state === 'pro' ? 'on' : ''}">${esc(t('vs821.pro'))}</button></div>`;
+}
+
+function vsTrainPaintSwitch() {
+  const box = $('train-view-switch'); if (!box) return;
+  if (!vsTrainCanPro()) { box.innerHTML = ''; box.style.display = 'none'; return; }
+  box.style.display = '';
+  box.innerHTML = vsSwitchHTML('train', 'vs821.trainMine', VS_STATE.train);
+  box.querySelectorAll('[data-vs]').forEach(b => b.onclick = () => vsTrainSet(b.dataset.vs.split(':')[1]));
+}
+
+function vsTrainBannerPaint() {
+  const el = $('train-pro-banner'); if (!el) return;
+  el.textContent = t('vs821.banner', { who: t(ROLE === 'entrenador' ? 'vs821.whoTrainer' : 'vs821.whoAdmin') });
+}
+
+/* El resumen se repinta al final de cada pasada de la lista
+   (gancho en renderStudentsBody): solo pinta cuando la
+   superficie está alojada en la vista profesional. */
+function vsTrainSumPaint() {
+  const el = $('train-pro-sum'); if (!el) return;
+  if (!VS_STU_IN_TRAIN || VS_STATE.train !== 'pro') { el.innerHTML = ''; return; }
+  const L = (typeof STUDENTS_LAST !== 'undefined') ? STUDENTS_LAST : null;
+  if (!L) { el.innerHTML = ''; return; }
+  let pend = 0, review = 0;
+  for (const u of L.clients) {
+    const items = ((L.pendByUid || {})[u.id] || {}).items || [];
+    pend += items.length;
+    for (const x of items) if (x.kind === 'food' || x.kind === 'mealreq' || x.kind === 'trainreq' || x.kind === 'chaljoin') review++;
+  }
+  const stat = (n, key) => `<div class="vs821-stat"><b>${n}</b><span>${esc(t(key))}</span></div>`;
+  el.innerHTML = stat(L.clients.length, 'vs821.sumAssigned') + stat(pend, 'vs821.sumPending') + stat(review, 'vs821.sumReview');
+}
+
+function vsStuToTrain() {
+  const sec = $('students-section'), host = $('train-pro-host');
+  if (!sec || !host || VS_STU_IN_TRAIN) return;
+  if (!VS_STU_ANCHOR) { VS_STU_ANCHOR = document.createElement('div'); VS_STU_ANCHOR.id = 'students-home-anchor'; VS_STU_ANCHOR.style.display = 'none'; }
+  if (sec.parentNode) sec.parentNode.insertBefore(VS_STU_ANCHOR, sec);
+  host.appendChild(sec);
+  VS_STU_IN_TRAIN = true;
+}
+
+function vsStuHome() {
+  if (!VS_STU_IN_TRAIN) return;
+  const sec = $('students-section');
+  if (sec && VS_STU_ANCHOR && VS_STU_ANCHOR.parentNode) VS_STU_ANCHOR.parentNode.insertBefore(sec, VS_STU_ANCHOR);
+  VS_STU_IN_TRAIN = false;
+  /* Su estado de reposo en la pestaña: loadStudents la enseña
+     al abrirla, como siempre. */
+  if (sec) sec.style.display = 'none';
+}
+
+function vsTrainSet(view) {
+  VS_STATE.train = view === 'pro' ? 'pro' : 'common';
+  const page = $('train-content'), pv = $('train-pro-view');
+  if (VS_STATE.train === 'pro') {
+    vsStuToTrain();
+    if (pv) pv.style.display = '';
+    if (page) page.classList.add('vs-pro-on');
+    vsTrainBannerPaint();
+    /* La superficie nace cargada, como al abrir su pestaña:
+       loadStudents trae la pasada fresca y repinta la lista,
+       la barra y el resumen en su nueva casa. */
+    try { loadStudents(); } catch {}
+  } else {
+    if (page) page.classList.remove('vs-pro-on');
+    if (pv) pv.style.display = 'none';
+    vsStuHome();
+  }
+  vsTrainPaintSwitch();
+}
+
+/* Al abrir la página de Entrenamiento (embudo navOpenPage):
+   nace SIEMPRE en la vista común y pinta su selector. */
+function vsTrainOnOpen() {
+  if (VS_STATE.train !== 'common' || VS_STU_IN_TRAIN) vsTrainSet('common');
+  vsTrainPaintSwitch();
+}
+
 /* ---------- filas, rejilla, filtros y detalle ---------- */
 function studentsSummary(u) {
   const L = STUDENTS_LAST;
@@ -19070,7 +19186,11 @@ function stuFichaSync(du) {
     stuPageHide('stu-ficha-float');
     return;
   }
-  if (typeof NAV_TAB !== 'undefined' && NAV_TAB !== 'students') { stuFichaHide(); return; }
+  /* 821: la ficha también se abre cuando la superficie de
+     alumnos está alojada en la vista profesional de
+     Entrenamiento (VS_STU_IN_TRAIN): es la misma superficie y
+     la misma ficha, con otra casa. */
+  if (typeof NAV_TAB !== 'undefined' && NAV_TAB !== 'students' && !VS_STU_IN_TRAIN) { stuFichaHide(); return; }
   body.innerHTML = studentsDetailHTML(du);
   const nm = $('stu-ficha-name'); if (nm) nm.textContent = stuName(du);
   const bk = $('stu-ficha-back'); if (bk) bk.onclick = () => studentsCloseDetail();
@@ -19271,6 +19391,10 @@ function renderStudentsBody() {
   if (keepHubUid && STUDENTS_DETAIL === du.id) {
     try { stuPageShow('stu-planhub-float'); stuPlanHubPaint(keepHubUid); } catch {}
   }
+  /* 821: el resumen de la vista profesional de Entrenamiento
+     sigue a cada pasada de la lista (solo pinta si la
+     superficie está alojada allí). */
+  try { vsTrainSumPaint(); } catch {}
 }
 /* Barra de la vista: buscador + conmutador Lista/Rejilla en una
    fila y las tres pastillas debajo (A-A2), con el estado PROPIO
@@ -38926,6 +39050,9 @@ function navOpenPage(page) {
   /* AUTH-497: si la sesión avanzó desde el último pintado, la
      lista se recarga ANTES de enseñarse (sessTrainRepaintIfAdvanced). */
   if (page === 'train') { try { sessTrainRepaintIfAdvanced(); } catch {} }
+  /* 821: Entrenamiento nace siempre en su vista común y pinta
+     su selector de dos vistas según el rol. */
+  if (page === 'train') { try { vsTrainOnOpen(); } catch {} }
   navRender();
   navRestoreScroll(page);
 }
@@ -86871,6 +86998,11 @@ function switchTab(name) {
   if (name === 'people') { try { peopleHubSync(); } catch {} }
   try { peopleBackSync(name); } catch {}
   if (ROLE !== 'usuario' && name === 'clients') loadClients();
+  /* 821: si la superficie de alumnos estaba alojada en la
+     vista profesional de Entrenamiento, vuelve a su pestaña
+     antes de que esta la cargue: una sola superficie, dos
+     casas, y la pestaña queda como acceso equivalente. */
+  if (name === 'students') { try { vsStuHome(); } catch {} }
   if ((ROLE === 'administrador' || ROLE === 'entrenador') && name === 'students') loadStudents();
   if ((ROLE === 'administrador' || ROLE === 'entrenador' || isAutonomousUser()) && name === 'library') renderLibrary();
   /* 654: la puerta del mapa se pinta para TODOS los roles al
