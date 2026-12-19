@@ -27659,21 +27659,66 @@ async function compressFoodPhoto(file, maxDim = 640) {
    sin Storage, sin reglas nuevas y sin Worker. Si la miniatura
    no puede hacerse, devuelve '' y la comida se guarda como
    siempre, sin foto: guardar la comida nunca depende de ella. */
+/* AUTH-2026-12-18-812 · LA MINIATURA SE COMPRUEBA ANTES DE GUARDARSE
+   (orden de Ronald, 2026-12-18 20:56 CST: «Sí, corrígelo», sobre el
+   diagnóstico verificado contra sus registros reales): la miniatura
+   de AUTH-418 salía a veces COMPLETAMENTE NEGRA — la misma imagen
+   negra, byte a byte, guardada en comidas distintas: el lienzo
+   quedaba sin pintar (al dibujar la foto recién cargada, el navegador
+   puede no pintar nada) y la caída a JPEG convertía ese vacío en
+   negro sólido —; y en otras comidas la miniatura ni siquiera
+   llegaba al registro. Desde este paquete la creación COMPRUEBA el
+   lienzo antes de codificar: lee sus píxeles y, si salen negros o
+   vacíos (todo píxel negro o transparente), REINTENTA la creación
+   por la vía alterna (createImageBitmap); si el reintento también
+   sale negro/vacío o falla, devuelve '' y la comida se guarda SIN
+   miniatura — se ve el ícono genérico — en vez del cuadro negro.
+   Cuando la miniatura es buena, el resultado es el de siempre:
+   lado mayor 480, WebP 0.75 con caída a JPEG 0.80, campo photoURL.
+   Los datos ya guardados no se tocan. */
+function aiThumbCanvasBlank(ctx, w, h) {
+  try {
+    const d = ctx.getImageData(0, 0, w, h).data;
+    for (let i = 0; i < d.length; i += 4 * 997) {
+      if (d[i + 3] > 0 && (d[i] > 4 || d[i + 1] > 4 || d[i + 2] > 4)) return false;
+    }
+    return true;
+  } catch { return false; }
+}
 async function aiPhotoThumb480(dataUrl) {
   if (!dataUrl || typeof dataUrl !== 'string' || dataUrl.indexOf('data:image/') !== 0) return '';
-  const img = new Image();
-  await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = dataUrl; });
-  const w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
-  if (!w0 || !h0) return '';
-  const scale = Math.min(1, 480 / Math.max(w0, h0));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(w0 * scale));
-  canvas.height = Math.max(1, Math.round(h0 * scale));
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return '';
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const webp = canvas.toDataURL('image/webp', 0.75);
-  return (typeof webp === 'string' && webp.indexOf('data:image/webp') === 0) ? webp : canvas.toDataURL('image/jpeg', 0.8);
+  const paint = (src, sw, sh) => {
+    if (!sw || !sh) return null;
+    const scale = Math.min(1, 480 / Math.max(sw, sh));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(sw * scale));
+    canvas.height = Math.max(1, Math.round(sh * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    try { ctx.drawImage(src, 0, 0, canvas.width, canvas.height); } catch { return null; }
+    return aiThumbCanvasBlank(ctx, canvas.width, canvas.height) ? null : canvas;
+  };
+  const encode = canvas => {
+    const webp = canvas.toDataURL('image/webp', 0.75);
+    return (typeof webp === 'string' && webp.indexOf('data:image/webp') === 0) ? webp : canvas.toDataURL('image/jpeg', 0.8);
+  };
+  /* Vía de siempre: el elemento Image (con decode() cuando existe,
+     que espera a que la foto esté pintable antes de dibujarla). */
+  try {
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = dataUrl; });
+    if (img.decode) { try { await img.decode(); } catch {} }
+    const c = paint(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+    if (c) return encode(c);
+  } catch {}
+  /* Reintento (AUTH-812): la vía alterna, createImageBitmap. */
+  try {
+    const blob = await (await fetch(dataUrl)).blob();
+    const bmp = await createImageBitmap(blob);
+    const c = paint(bmp, bmp.width, bmp.height);
+    if (c) return encode(c);
+  } catch {}
+  return '';
 }
 /* Retirada del bloque «Ayuda con comidas» de la vista de comida
    (Ronald, 2026-10-22): el encabezado y #mealhelp-content salieron
