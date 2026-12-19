@@ -12839,6 +12839,10 @@ function vsTrainSet(view) {
        loadStudents trae la pasada fresca y repinta la lista,
        la barra y el resumen en su nueva casa. */
     try { loadStudents(); } catch {}
+    /* 825: el área de Ingresos se pinta con la pasada que haya
+       y se repinta al llegar la fresca (gancho en
+       renderStudentsBody). */
+    try { ingTrainPaint(); } catch {}
   } else {
     if (page) page.classList.remove('vs-pro-on');
     if (pv) pv.style.display = 'none';
@@ -13182,6 +13186,223 @@ try {
     };
   }
 } catch {}
+
+/* ═══════════════════════════════════════════════════════════════
+   825 · INGRESOS DEL PROFESIONAL — VISIBLE DESDE YA, EN MODO
+   PRUEBA (ajustes de la propuesta «Más para el profesional»,
+   aprobados por Ronald el 2026-12-19; su decisión expresa:
+   «Visible desde ya, en modo prueba», contra la recomendación
+   de esperar a los cobros). El área vive DENTRO de cada vista
+   profesional — en Entrenamiento bajo el resumen de la 821
+   (#train-pro-income) y en Alimentación en la vista de la 822
+   (#food-pro-income) — con LA MISMA FORMA en las dos: la parte
+   del mes en grande, EN RESERVA (14 días, con la fecha de
+   liberación de cada cobro), LIBERADO, PRÓXIMO PAGO mensual y
+   el detalle alumno por alumno con «Ver más» por tramos.
+   ─ EL MODELO (el decidido, verificado en el dossier de
+     cobros): plan con profesional $29,99/mes con reparto
+     70/30 — la parte del profesional es $20,99 y la de Ronbo
+     Fit $9 — igual para el entrenador del pool y para el
+     Coach de Alimentación; reserva de 14 días por cobro y
+     pago mensual el día 1. El plan de comidas de $4,99/mes
+     es de la casa: NO entra en los ingresos del coach.
+   ─ EL SOCIO (decisión de Ronald del 2026-12-19): lo que
+     pagan sus alumnos ($4,99/mes) va 100% A RONBO — el socio
+     NO tiene parte; su pago es usar la app gratis con su
+     código. Su área enseña a sus alumnos y esa regla con
+     claridad, sin prometerle ingresos. Un alumno es «de
+     socio» por su propio documento (purposeSocioCode, el
+     código con el que nació su cuenta); el grupo del socio
+     cuenta solo los que llevan SU código.
+   ─ LA DERIVACIÓN es determinista y sale SOLO de lecturas
+     que el profesional ya tiene (delta de reglas CERO): en
+     Entrenamiento, STUDENTS_LAST (la pasada de loadStudents)
+     y el propio socio_profiles (socioLoadMine, la lectura de
+     la 731); en Alimentación, nutriMyClients (las relaciones
+     activas de su consola) y nutriNameOf. El «cobro del
+     ciclo» de cada alumno es el aniversario mensual de su
+     alta (users.createdAt; en Alimentación, el startedAt de
+     su relación): el más reciente que no sea futuro. Su
+     estado: EN RESERVA hasta que el cobro cumple 14 días
+     (con su fecha de liberación) y LIBERADO desde ese día.
+   ─ HONESTIDAD DE MODO PRUEBA: hoy NADIE paga — la app está
+     en prueba y no existe registro de cobros (eso será el
+     paquete de cobros, con su medición de reglas propia).
+     El área nace con el aviso visible «Modo prueba — aún no
+     hay cobros reales» y NINGUNA cifra se presenta como
+     dinero real ni cobrado: son lo que cada alumno
+     GENERARÍA con el modelo vigente. El alumno no ve área
+     alguna: su «Mi plan» no se toca. ═══════════════════════ */
+const ING825 = {
+  POOL_CENTS: 2999, SHARE_CENTS: 2099, SOCIO_CENTS: 499,
+  RESERVE_MS: 14 * 24 * 60 * 60 * 1000, PAGE: 4,
+  showAllTrain: false, showAllFood: false, socioKicked: false
+};
+function ingMoney(cents) { return '$' + (Number(cents || 0) / 100).toFixed(2); }
+function ingDate(ms) {
+  return ms ? new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '—';
+}
+/* El cobro del ciclo: el aniversario mensual del alta, el más
+   reciente que no sea futuro (el día se ajusta al último día
+   del mes cuando el mes es más corto; la hora se fija al
+   mediodía para que el día no baile con la zona). */
+function ingCycleCharge(anchorMs, nowMs) {
+  if (anchorMs == null) return null;
+  const a = new Date(anchorMs), n = new Date(nowMs);
+  const mk = (y, m) => {
+    const last = new Date(y, m + 1, 0).getDate();
+    return new Date(y, m, Math.min(a.getDate(), last), 12).getTime();
+  };
+  let c = mk(n.getFullYear(), n.getMonth());
+  if (c > nowMs) c = mk(n.getFullYear(), n.getMonth() - 1);
+  return c;
+}
+function ingDeriveRow(name, anchorMs, nowMs) {
+  const charge = ingCycleCharge(anchorMs, nowMs);
+  const release = charge != null ? charge + ING825.RESERVE_MS : null;
+  return {
+    name: name || '—', chargeMs: charge, releaseMs: release,
+    state: (release != null && nowMs >= release) ? 'liberado' : 'reserva'
+  };
+}
+function ingNextPayMs(nowMs) {
+  const n = new Date(nowMs);
+  return new Date(n.getFullYear(), n.getMonth() + 1, 1, 12).getTime();
+}
+/* Las filas visibles según el tramo («Ver más» de 4 en 4,
+   como dibujan las maquetas 05 y 06). */
+function ingRowsHTML(rows, section, showAll, planKey) {
+  const vis = showAll ? rows : rows.slice(0, ING825.PAGE);
+  let h = vis.map(r => `
+    <div class="ing825-row"><div class="ing825-who"><b>${esc(r.name)}</b><p>${esc(t(planKey))} · ${esc(t('ing825.chargeOf', { d: ingDate(r.chargeMs) }))}</p></div>
+    <div class="ing825-amt"><b>${ingMoney(ING825.SHARE_CENTS)}</b>${r.state === 'reserva'
+      ? `<span class="ing825-chip hold">${esc(t('ing825.releasesOn', { d: ingDate(r.releaseMs) }))}</span>`
+      : `<span class="ing825-chip free">${esc(t('ing825.stReleased'))}</span>`}</div></div>`).join('');
+  if (!showAll && rows.length > ING825.PAGE)
+    h += `<button type="button" class="btn-secondary ing825-more" data-ing-more="${section}">${esc(t('ing825.showMore', { a: vis.length, b: rows.length }))}</button>`;
+  return h;
+}
+function ingSocioRowsHTML(rows) {
+  return rows.map(r => `
+    <div class="ing825-row"><div class="ing825-who"><b>${esc(r.name)}</b><p>${esc(t('ing825.planSocio'))} · ${esc(t('ing825.chargeOf', { d: ingDate(r.chargeMs) }))}</p></div>
+    <div class="ing825-amt"><b>${ingMoney(ING825.SOCIO_CENTS)}</b><span class="ing825-chip ronbo">${esc(t('ing825.forRonbo'))}</span></div></div>`).join('');
+}
+/* El área entera, una sola forma para las dos secciones.
+   o = { section:'train'|'food', pool:[filas derivadas],
+         socio:[filas derivadas de socio], socioInfo:{code,
+         groupN} | null, mealsNote:boolean } */
+function ingAreaHTML(o) {
+  const now = Date.now();
+  const pool = o.pool || [], socio = o.socio || [];
+  let month = 0, reserve = 0, released = 0;
+  for (const r of pool) {
+    month += ING825.SHARE_CENTS;
+    if (r.state === 'reserva') reserve += ING825.SHARE_CENTS; else released += ING825.SHARE_CENTS;
+  }
+  const socioGen = socio.length * ING825.SOCIO_CENTS;
+  const socioHero = !pool.length && socio.length && !!o.socioInfo;
+  let h = `<div class="ing825-head"><h2>${esc(t('ing825.title'))}</h2><span class="ing825-tag">${esc(t('ing825.testTag'))}</span></div>`;
+  h += `<div class="ing825-warn"><b>${esc(t('ing825.testTitle'))}.</b> ${esc(t('ing825.testBody'))}</div>`;
+  if (socioHero) {
+    h += `<div class="ing825-grid">
+      <div class="ing825-kpi hero"><b>${ingMoney(socioGen)}</b><span>${esc(t('ing825.heroSocio'))}</span></div>
+      <div class="ing825-kpi"><b>${ingMoney(0)}</b><span>${esc(t('ing825.kpiYourPart'))}</span></div>
+      <div class="ing825-kpi"><b>${esc(t('ing825.freeWord'))}</b><span>${esc(t('ing825.kpiYourPlan'))}</span></div>
+      <div class="ing825-kpi"><b>${o.socioInfo.groupN} / 10</b><span>${esc(t('ing825.socioTitle'))}</span></div>
+    </div>`;
+  } else {
+    h += `<div class="ing825-grid">
+      <div class="ing825-kpi hero"><b>${ingMoney(month)}</b><span>${esc(t('ing825.heroMonth'))} · ${esc(t('ing825.heroSub', { n: pool.length }))}</span></div>
+      <div class="ing825-kpi"><b>${ingMoney(reserve)}</b><span>${esc(t('ing825.kpiReserve'))}</span></div>
+      <div class="ing825-kpi"><b>${ingMoney(released)}</b><span>${esc(t('ing825.kpiReleased'))}</span></div>
+      <div class="ing825-kpi"><b>${ingDate(ingNextPayMs(now))}</b><span>${esc(t('ing825.kpiNextPay'))}</span></div>
+    </div>
+    <p class="ing825-model">${esc(t('ing825.modelLine'))}</p>`;
+  }
+  if (!pool.length && !socio.length) {
+    h += `<p class="ing825-note" style="margin-top:12px">${esc(t('ing825.empty'))}</p>`;
+  }
+  if (pool.length) {
+    h += `<h3 class="ing825-sub">${esc(t('ing825.perStudent'))}</h3><div class="ing825-card">`
+      + ingRowsHTML(pool, o.section, o.section === 'train' ? ING825.showAllTrain : ING825.showAllFood,
+          o.section === 'food' ? 'ing825.planPoolC' : 'ing825.planPoolT')
+      + `</div>`;
+  }
+  if (socio.length || o.socioInfo) {
+    h += `<h3 class="ing825-sub">${esc(t('ing825.socioTitle'))}</h3><div class="ing825-card" style="padding:12px 14px">`
+      + `<p class="ing825-note" style="margin:0">${esc(t('ing825.socioRule'))}</p>`
+      + (o.socioInfo ? `<p class="ing825-note" style="margin:8px 0 0">${esc(t('ing825.socioGroup', { n: o.socioInfo.groupN }))} · <span class="ing825-code">${esc(t('ing825.socioCodeLine', { code: o.socioInfo.code }))}</span></p>` : '')
+      + (socio.length ? `<div style="margin-top:4px">${ingSocioRowsHTML(socio)}</div>` : '')
+      + `</div>`;
+  }
+  if (o.mealsNote) h += `<div class="ing825-card" style="padding:12px 14px;margin-top:12px"><p class="ing825-note" style="margin:0">${esc(t('ing825.mealsNote'))}</p></div>`;
+  h += `<p class="ing825-foot">${esc(t('ing825.footNote'))}</p>`;
+  return h;
+}
+function ingWireMore(el, section) {
+  const b = el.querySelector('[data-ing-more]');
+  if (!b) return;
+  b.onclick = () => {
+    if (section === 'train') { ING825.showAllTrain = true; try { ingTrainPaint(); } catch {} }
+    else { ING825.showAllFood = true; try { ingFoodPaint(); } catch {} }
+  };
+}
+/* ── Entrenamiento: la derivación sale de STUDENTS_LAST (la
+   pasada de loadStudents) y del propio socio_profiles. ── */
+function ingTrainData() {
+  const L = (typeof STUDENTS_LAST !== 'undefined') ? STUDENTS_LAST : null;
+  if (!L || !L.clients) return null;
+  const now = Date.now();
+  const myCode = (SOCIO_PROF && SOCIO_PROF.socioCode)
+    ? String(SOCIO_PROF.socioCode).trim().toUpperCase() : '';
+  const pool = [], socio = [];
+  let groupN = 0;
+  for (const u of L.clients) {
+    const code = String(u.purposeSocioCode || '').trim().toUpperCase();
+    const row = ingDeriveRow((typeof stuName === 'function' ? stuName(u) : (u.name || '')), dosMs(u.createdAt), now);
+    if (code) { socio.push(row); if (myCode && code === myCode) groupN++; }
+    else pool.push(row);
+  }
+  return { pool, socio, socioInfo: myCode ? { code: String(SOCIO_PROF.socioCode), groupN } : null };
+}
+function ingTrainPaint() {
+  const el = $('train-pro-income'); if (!el) return;
+  if (!VS_STU_IN_TRAIN || VS_STATE.train !== 'pro') { el.innerHTML = ''; return; }
+  const d = ingTrainData();
+  if (!d) { el.innerHTML = ''; return; }
+  el.innerHTML = ingAreaHTML({ section: 'train', pool: d.pool, socio: d.socio, socioInfo: d.socioInfo, mealsNote: false });
+  ingWireMore(el, 'train');
+  /* El bloque de socio necesita el perfil propio: si aún no
+     se ha cargado, se pide UNA vez por el camino de la 731 y
+     el área se repinta al llegar (la misma disciplina que su
+     caja). Ojo: SOCIO_PROF es un let del propio guion — su
+     typeof vale 'undefined' mientras vale undefined, así que
+     la guarda es la comparación directa, no el typeof. */
+  if (SOCIO_PROF === undefined && !ING825.socioKicked && typeof socioLoadMine === 'function') {
+    ING825.socioKicked = true;
+    socioLoadMine().then(() => { try { ingTrainPaint(); } catch {} }).catch(() => {});
+  }
+}
+/* ── Alimentación: la derivación sale de las relaciones
+   activas del coach (nutriMyClients, la lectura de su
+   consola) con el ancla en el startedAt de la relación. El
+   anfitrión (#food-pro-income) y la llamada viven en la
+   vista profesional de la 822. ── */
+async function ingFoodPaint() {
+  const el = $('food-pro-income'); if (!el) return;
+  let clients = [];
+  try { clients = await nutriMyClients(); } catch {}
+  const now = Date.now();
+  const pool = [];
+  for (const c of clients) {
+    const uid = c.studentUid || c.uid;
+    let name = '';
+    try { name = await nutriNameOf(uid); } catch {}
+    pool.push(ingDeriveRow(name, dosMs(c.startedAt) || dosMs(c.createdAt), now));
+  }
+  el.innerHTML = ingAreaHTML({ section: 'food', pool, socio: [], socioInfo: null, mealsNote: true });
+  ingWireMore(el, 'food');
+}
 
 /* ---------- filas, rejilla, filtros y detalle ---------- */
 function studentsSummary(u) {
@@ -19724,6 +19945,9 @@ function renderStudentsBody() {
      sigue a cada pasada de la lista (solo pinta si la
      superficie está alojada allí). */
   try { vsTrainSumPaint(); } catch {}
+  /* 825: el área de Ingresos sigue a la misma pasada (solo
+     pinta si la vista profesional está activa). */
+  try { ingTrainPaint(); } catch {}
   try { av824TrainPaint(); } catch {}
 }
 /* Barra de la vista: buscador + conmutador Lista/Rejilla en una
@@ -34046,6 +34270,7 @@ function foodProPaint() {
     <p class="lib-note">${esc(t('food822.consultHint'))}</p>
     <button type="button" class="btn-main foodpro-open" id="foodpro-open-console">${esc(t('food822.openConsult'))} ›</button>
     <div id="food-pro-band"></div>
+    <div id="food-pro-income"></div>
     <div class="lib-sec"><h2>${esc(t('food822.libToolTitle'))}</h2></div>
     <div class="foodpro-libcard">
       <b>${esc(t('lib819.title'))}</b>
@@ -34100,6 +34325,9 @@ async function foodProFill() {
       const el3 = $('foodpro-lib-n'); if (el3 && RECIPES_UI.list) el3.textContent = t('food822.libToolHint', { n: fmt(RECIPES_UI.list.length) });
     }
   } catch {}
+  /* 825: el área de Ingresos de esta vista se pinta al final
+     de la misma pasada, con las relaciones del coach. */
+  try { await ingFoodPaint(); } catch {}
 }
 /* El atajo de la Biblioteca («Gestión del catálogo»): deja al
    profesional en la vista profesional de Alimentación. */
