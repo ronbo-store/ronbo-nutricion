@@ -33496,7 +33496,10 @@ function foodDayStripPaint(date) {
   });
 }
 
-/* La tarjeta de sugerencia del panel Día (maqueta 03). */
+/* La tarjeta de sugerencia del panel Día (maqueta 03).
+   812: la tarjeta abre con el botón «Review recipes» a todo el
+   ancho interior, que lleva al recetario (foodOpenRecipes); la
+   sugerencia sigue debajo, con las letras más pequeñas. */
 function foodSuggestPaint() {
   const box = $('food-suggest'); if (!box) return;
   const iso = foodCurDate();
@@ -33505,13 +33508,17 @@ function foodSuggestPaint() {
   box.style.display = '';
   const chip = iso === todayISO() ? t('food763.suggestToday') : t('food763.suggestDay');
   box.innerHTML = `<div class="food-suggest-card">
+    <button type="button" class="food-suggest-review" id="food-suggest-review">${esc(t('food763.reviewRecipes'))} ›</button>
+    <div class="food-suggest-row">
     ${sug.photo ? `<img class="food-suggest-img" src="${esc(sug.photo)}" alt="">` : `<div class="food-suggest-img food-suggest-ph" aria-hidden="true">🍽️</div>`}
     <div class="food-suggest-main">
       <span class="food-suggest-chip">${esc(chip)}</span>
       <span class="food-suggest-name">${esc(sug.title || mealName(sug.moment))}</span>
       <span class="food-suggest-meta">${esc(mealName(sug.moment))} · ${sug.kcal} kcal · ${esc(t('food763.protOf', { p: fmt(sug.prot) }))}</span>
       ${sug.recipeId ? `<button type="button" class="food-suggest-btn" id="food-suggest-recipe">${esc(t('food763.viewRecipe'))} ›</button>` : ''}
-    </div></div>`;
+    </div></div></div>`;
+  const rb = $('food-suggest-review');
+  if (rb) rb.onclick = () => { try { foodOpenRecipes(); } catch {} };
   const b = $('food-suggest-recipe');
   if (b) b.onclick = async () => {
     /* rcpfOpen busca la receta en RECIPES_UI.list, que solo
