@@ -12854,6 +12854,320 @@ function vsTrainOnOpen() {
   vsTrainPaintSwitch();
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   824 · AVISOS — LA BANDEJA DEL PROFESIONAL (propuesta «Más
+   para el profesional» aprobada por Ronald el 2026-12-19 con
+   sus ajustes: maqueta 06 y ajustes/maqueta 04).
+   Una bandeja DENTRO de cada vista profesional (Entrenamiento
+   la 821 · Alimentación la 822) con una línea por evento
+   vigente, DERIVADA AL ABRIR desde las fuentes de siempre:
+   sin colección nueva, sin escrituras y SIN «visto»
+   persistente (fuera, declarado: costaría reglas) — si el
+   evento se resuelve en su sitio, el aviso deja de nacer.
+   ─ EL REPARTO (declarado): el entrenador conserva TODO lo que
+     ve hoy (sus alertas de entrenamiento Y de comida, como en
+     sus Pendientes); el coach de alimentación gana las alertas
+     DE COMIDA de SUS alumnos (relaciones activas), que hoy solo
+     recibía el entrenador.
+   ─ EL COACH deriva sus alertas con el MISMO motor
+     (trainerAlertsCompute) leyendo SOLO nutrition_meals — la
+     lectura que las reglas vivas ya le admiten
+     (isMyNutritionist) — con cfg y plan en null: por eso recibe
+     A1/A2/A3/A3L y la racha, y NO la A5 (exige pendconfig/
+     pendstate, cuyo get NO incluye al coach en las reglas
+     vivas: esa pieza se detiene y se reporta, delta de reglas
+     CERO) ni la A4/A6 (son del plan de entrenamiento).
+   ─ LA CAPA DE ORGANIZACIÓN (ajustes): buscador por nombre,
+     chips con conteo por tipo, orden plano por espera (lo que
+     más espera, primero), «Ver más» de 8 en 8 y la cola «Por
+     revisar» AGRUPADA POR TIPO DE TAREA (decisión expresa de
+     Ronald del 2026-12-19). ═══════════════════════════════ */
+const AV824_PAGE = 8;
+let AV824_TRAIN = { chip: 'todos', q: '', shown: AV824_PAGE, view: [] };
+let AV824_COACH = { chip: 'todos', q: '', shown: AV824_PAGE, view: [], events: null, builtAt: 0, building: false };
+const AV824_COACH_CACHE = {};   // uid -> { at, alerts, racha } (patrón TALERTS, 30 s)
+
+function av824Ts(v) { try { const ms = tsMs(v); return ms || 0; } catch { return 0; } }
+function av824DayMs(iso) { const ms = iso ? new Date(iso + 'T12:00:00').getTime() : 0; return isNaN(ms) ? 0 : ms; }
+function av824Wait(ev) {
+  if (!ev.at) return '';
+  const d = Math.max(0, Math.floor((Date.now() - ev.at) / 864e5));
+  return d <= 0 ? t('av824.waitToday') : t('av824.waitDays', { n: d });
+}
+function av824SortEv(a, b) {
+  const x = a.at > 0 ? a.at : Infinity, y = b.at > 0 ? b.at : Infinity;
+  if (x !== y) return x - y;
+  return String(a.name || '').localeCompare(String(b.name || ''));
+}
+function av824Filter(events, st, cats, opts) {
+  const q = (st.q || '').trim().toLowerCase();
+  const matchQ = ev => !q || ((ev.name || '') + ' ' + (ev.title || '') + ' ' + (ev.detail || '')).toLowerCase().includes(q);
+  const counts = { todos: 0 };
+  for (const c of cats) counts[c] = 0;
+  for (const ev of events) {
+    if (!matchQ(ev)) continue;
+    counts.todos++;
+    if (counts[ev.cat] != null) counts[ev.cat]++;
+    if (opts && opts.reviewPlus && ev.cat === 'peticion' && counts.revisar != null) counts.revisar++;
+  }
+  const list = events.filter(ev => matchQ(ev) && (st.chip === 'todos' || ev.cat === st.chip
+    || (opts && opts.reviewPlus && st.chip === 'revisar' && ev.cat === 'peticion')));
+  return { counts, list: list.slice().sort(av824SortEv) };
+}
+function av824RowHTML(ev, idx) {
+  const sub = [ev.detail || '', av824Wait(ev)].filter(Boolean).join(' · ');
+  return `<button type="button" class="av824-row" data-av824-open="${idx}"><span class="av824-tag ${esc(ev.cat)}">${esc(t('av824.tag.' + ev.cat))}</span><span class="av824-tx"><b>${esc(ev.name ? ev.name + ' · ' : '')}${esc(ev.title || '')}</b>${sub ? `<p>${esc(sub)}</p>` : ''}</span><span class="av824-go" aria-hidden="true">›</span></button>`;
+}
+function av824Paint(host, scope, st, events, cats, opts) {
+  if (!host) return;
+  const hadFocus = !!(document.activeElement && host.contains(document.activeElement)
+    && document.activeElement.matches && document.activeElement.matches('[data-av824-q]'));
+  if (!events) {
+    host.innerHTML = `<div class="av824"><div class="av824-head"><h3>${esc(t('av824.title'))}</h3></div><p class="av824-empty">${esc(t('av824.loading'))}</p></div>`;
+    return;
+  }
+  const { counts, list } = av824Filter(events, st, cats, opts);
+  let display = list;
+  const grouped = scope === 'train' && st.chip === 'revisar';
+  if (grouped) {
+    const order = ['trainreq', 'food', 'mealreq', 'chaljoin', 'wchk'];
+    display = order.flatMap(g => list.filter(ev => ev.group === g)).concat(list.filter(ev => !order.includes(ev.group)));
+  }
+  st.view = display;
+  const slice = display.slice(0, st.shown);
+  let body = '';
+  if (!display.length) body = `<p class="av824-empty">${esc(t(st.q ? 'av824.emptySearch' : 'av824.empty'))}</p>`;
+  else if (grouped) {
+    let lastG = null;
+    slice.forEach((ev, i) => {
+      if (ev.group !== lastG) { lastG = ev.group; body += `<div class="av824-group">${esc(t('av824.group.' + (lastG || 'food')))}</div>`; }
+      body += av824RowHTML(ev, i);
+    });
+  } else body = slice.map((ev, i) => av824RowHTML(ev, i)).join('');
+  const chipsHTML = ['todos', ...cats].map(c => `<button type="button" class="av824-chip${st.chip === c ? ' on' : ''}" data-av824-chip="${c}">${esc(t('av824.chip.' + c))} · ${counts[c] || 0}</button>`).join('');
+  host.innerHTML = `<div class="av824"><div class="av824-head"><h3>${esc(t('av824.title'))}</h3><span class="av824-count">${counts.todos}</span></div>`
+    + `<p class="av824-sub">${esc(t('av824.sub'))}</p>`
+    + `<input type="search" class="av824-search" data-av824-q placeholder="${esc(t('av824.searchPh'))}" value="${esc(st.q || '')}">`
+    + `<div class="av824-chips">${chipsHTML}</div>${body}`
+    + (display.length > st.shown
+      ? `<button type="button" class="av824-more" data-av824-more>${esc(t('av824.more'))}</button><span class="av824-more-n">${esc(t('av824.moreOf', { shown: Math.min(st.shown, display.length), total: display.length }))}</span>`
+      : (display.length > AV824_PAGE ? `<span class="av824-more-n">${esc(t('av824.moreOf', { shown: display.length, total: display.length }))}</span>` : ''))
+    + `</div>`;
+  host.querySelectorAll('[data-av824-chip]').forEach(b => b.onclick = () => { st.chip = b.dataset.av824Chip; st.shown = AV824_PAGE; av824Repaint(scope); });
+  const q = host.querySelector('[data-av824-q]');
+  if (q) q.oninput = () => { st.q = q.value; st.shown = AV824_PAGE; av824Repaint(scope); };
+  const more = host.querySelector('[data-av824-more]');
+  if (more) more.onclick = () => { st.shown += AV824_PAGE; av824Repaint(scope); };
+  host.querySelectorAll('[data-av824-open]').forEach(b => b.onclick = () => { const ev = st.view[+b.dataset.av824Open]; if (ev) av824Open(scope, ev); });
+  if (hadFocus) { const nq = host.querySelector('[data-av824-q]'); if (nq) { nq.focus(); try { nq.setSelectionRange(nq.value.length, nq.value.length); } catch {} } }
+}
+function av824Repaint(scope) {
+  if (scope === 'train') av824TrainPaint(); else av824CoachPaint();
+}
+/* El destino de cada aviso: el sitio de siempre de ese evento,
+   a un toque — el mismo camino que usa la superficie dueña. */
+function av824Open(scope, ev) {
+  if (!ev) return;
+  const d = ev.dest || {};
+  if (scope === 'train') {
+    if (d.type === 'record') { studentsOpenRecord(ev.uid, d.kind, d.reqKey || ''); return; }
+    if (d.type === 'chat') { CHAT_OPEN_FOR = ev.uid; studentsGoFicha(ev.uid); return; }
+    if (d.type === 'checkin') {
+      studentsGoFicha(ev.uid);
+      let n = 0;
+      const iv = setInterval(() => {
+        n++;
+        const host = $('client-chk');
+        if (host && host.firstElementChild) { clearInterval(iv); try { fichaSheetOpen('checkin'); } catch {} }
+        if (n >= 40) clearInterval(iv);
+      }, 150);
+      return;
+    }
+    /* alerta (y la racha): la vía de AUTH-045, la de las líneas
+       de alerta de Pendientes. */
+    (async () => { try { pendSetFloat(false); } catch {} switchTab('clients'); try { await loadClients(); } catch {} openClient(ev.uid); })();
+    return;
+  }
+  if (d.type === 'console') {
+    try { nutriOpenFloat('console'); } catch {}
+    let n = 0;
+    const iv = setInterval(() => {
+      n++;
+      const b = $('nc-tab-req');
+      if (b) { clearInterval(iv); try { b.click(); } catch {} }
+      if (n >= 40) clearInterval(iv);
+    }, 150);
+    return;
+  }
+  try { nutriOpenFloat('client', ev.uid); } catch {}
+}
+/* ── La bandeja del ENTRENADOR: nace de STUDENTS_LAST, la
+   pasada de siempre de «Mis alumnos» (alertas TALERTS, la
+   unión AUTH-110, el check-in y el chat ya viajan en ella:
+   cero lecturas nuevas). Los ítems de la unión que NO esperan
+   al entrenador (peso, evaluación, datos del checklist, tipo
+   corporal) no son avisos de esta bandeja: siguen en su
+   superficie, como hoy. Con error de pasada en un alumno
+   (pendErrByUid) su unión no se afirma: se omite, como manda
+   la doctrina A-A5. ── */
+function av824TrainEvents() {
+  const L = (typeof STUDENTS_LAST !== 'undefined') ? STUDENTS_LAST : null;
+  if (!L || !L.clients) return null;
+  const evs = [];
+  for (const u of L.clients) {
+    const name = stuName(u);
+    if (!(L.pendErrByUid && L.pendErrByUid[u.id])) {
+      for (const it of (((L.pendByUid || {})[u.id] || {}).items || [])) {
+        const cat = it.kind === 'trainreq' ? 'peticion'
+          : (it.kind === 'food' || it.kind === 'mealreq' || it.kind === 'chaljoin') ? 'revisar' : null;
+        if (!cat) continue;
+        evs.push({ cat, group: it.kind, uid: u.id, name, title: studentsItemTitle(it), detail: studentsItemSub(it), at: av824DayMs(it.date), dest: { type: 'record', kind: it.kind, reqKey: it.reqKey || '' } });
+      }
+    }
+    for (const a of ((L.alertsByUid || {})[u.id] || []))
+      evs.push({ cat: 'alerta', uid: u.id, name, title: talertText(a), detail: t('av824.alertKind', { kind: a.kind }) + ' · ' + talertDateTag(a.date), at: av824DayMs(a.date), dest: { type: 'alert' } });
+    const racha = (typeof TALERTS_CACHE !== 'undefined' && TALERTS_CACHE[u.id] && TALERTS_CACHE[u.id].racha) || 0;
+    if (racha >= 3)
+      evs.push({ cat: 'alerta', uid: u.id, name, title: t('av824.streak', { n: racha }), detail: t('av824.streakSub'), at: Date.now() - racha * 864e5, dest: { type: 'alert' } });
+    const wk = (L.wchkByUid || {})[u.id];
+    if (wk && wk.exists && !wk.reviewed)
+      evs.push({ cat: 'revisar', group: 'wchk', uid: u.id, name, title: t('av824.checkin'), detail: t('av824.checkinSub'), at: av824DayMs(weekDates(todayISO())[0]), dest: { type: 'checkin' } });
+    const th = (L.chatByUid || {})[u.id];
+    if (th && th.unreadTrainer > 0)
+      evs.push({ cat: 'chat', uid: u.id, name, title: t(th.unreadTrainer === 1 ? 'av824.chatText1' : 'av824.chatText', { n: th.unreadTrainer }), detail: th.lastText || '', at: av824Ts(th.lastAt), dest: { type: 'chat' } });
+  }
+  return evs;
+}
+function av824TrainPaint() {
+  const host = $('train-pro-avisos'); if (!host) return;
+  if (VS_STATE.train !== 'pro' || !VS_STU_IN_TRAIN) { host.innerHTML = ''; return; }
+  av824Paint(host, 'train', AV824_TRAIN, av824TrainEvents(), ['alerta', 'revisar', 'peticion', 'chat'], { reviewPlus: true });
+}
+/* ── La bandeja del COACH DE ALIMENTACIÓN ── */
+async function av824CoachAlertsFor(uid, udata) {
+  const c = AV824_COACH_CACHE[uid];
+  if (c && (Date.now() - c.at) < 30000) return c;
+  const totals = {}, mealsByDate = {};
+  try {
+    const ms = await getDocs(query(collection(db, 'nutrition_meals'), where('ownerUid', '==', uid), where('date', '>=', histCutoffISO())));
+    ms.forEach(d => { const v = d.data();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date || '')) return;
+      const tt = totals[v.date] = totals[v.date] || { kcal: 0, prot: 0, carb: 0, azuc: 0, gras: 0 };
+      tt.kcal += num(v.kcal); tt.prot += num(v.prot); tt.carb += num(v.carb); tt.azuc += num(v.sugar); tt.gras += num(v.fat);
+      (mealsByDate[v.date] = mealsByDate[v.date] || []).push(v.meal);
+    });
+  } catch {}
+  /* cfg y plan en null A PROPÓSITO (ver la cabecera del bloque):
+     sin pendconfig no nace la A5 y sin plan no nacen A4/A6 —
+     el filtro de abajo deja solo las de comida, A1/A2/A3/A3L. */
+  const ctx = { goals: (udata && udata.goals) || {}, prov: (udata && udata.goalsProvenance) || null,
+    overrides: (udata && udata.goalsDayOverrides) || null, plan: null, plans: null, cfg: null };
+  let alerts = [];
+  try { alerts = trainerAlertsCompute(ctx, { totals, mealsByDate, marks: {}, logDates: new Set() }).filter(a => ['A1', 'A2', 'A3', 'A3L'].includes(a.kind)); } catch {}
+  let racha = 0;
+  try {
+    if (Object.keys(totals).length) {
+      let dR = addDaysISO(pendRegDay(new Date(), '04:00'), -1);
+      while (racha < 60 && !mealsByDate[dR]) { racha++; dR = addDaysISO(dR, -1); }
+    }
+  } catch {}
+  const out = { at: Date.now(), alerts, racha };
+  AV824_COACH_CACHE[uid] = out;
+  return out;
+}
+async function av824CoachBuild() {
+  const me = auth.currentUser && auth.currentUser.uid;
+  if (!me) return [];
+  const evs = [];
+  let clients = [];
+  try { clients = await nutriMyClients(); } catch {}
+  for (const rel of clients) {
+    const sid = rel.studentUid || rel.uid;
+    if (!sid) continue;
+    let udata = null;
+    try { const s = await getDoc(doc(db, 'users', sid)); if (s.exists()) udata = s.data(); } catch {}
+    const name = (udata && (udata.name || udata.email)) || await nutriNameOf(sid);
+    try {
+      const r = await av824CoachAlertsFor(sid, udata || {});
+      for (const a of r.alerts)
+        evs.push({ cat: 'alerta', uid: sid, name, title: talertText(a), detail: t('av824.alertKind', { kind: a.kind }) + ' · ' + talertDateTag(a.date), at: av824DayMs(a.date), dest: { type: 'client' } });
+      if (r.racha >= 3)
+        evs.push({ cat: 'alerta', uid: sid, name, title: t('av824.streak', { n: r.racha }), detail: t('av824.streakSub'), at: Date.now() - r.racha * 864e5, dest: { type: 'client' } });
+    } catch {}
+    /* «Tu propuesta fue decidida»: el estado vive en el plan
+       del alumno (nutrition_plans, la lectura de su ficha);
+       la ventana honesta sin «visto» persistente es la de las
+       decisiones de los últimos 7 días. */
+    try {
+      const snap = await getDocs(query(collection(db, 'nutrition_plans'), where('studentUid', '==', sid)));
+      const since = Date.now() - 7 * 864e5;
+      snap.forEach(d => { const p = { id: d.id, ...d.data() };
+        if (p.nutritionistUid !== me) return;
+        const acc = av824Ts(p.acceptedAt), dec = av824Ts(p.declinedAt), chg = p.changeRequest ? av824Ts(p.changeRequest.at) : 0;
+        if (p.status === 'activo' && acc > since)
+          evs.push({ cat: 'decidida', uid: sid, name, title: t('av824.decAccepted'), detail: '', at: acc, dest: { type: 'client' } });
+        else if (p.status === 'archivado' && dec > since)
+          evs.push({ cat: 'decidida', uid: sid, name, title: t('av824.decDeclined'), detail: p.declineReason ? t('av824.decReason', { text: p.declineReason }) : '', at: dec, dest: { type: 'client' } });
+        else if (p.status === 'borrador' && chg > since)
+          evs.push({ cat: 'decidida', uid: sid, name, title: t('av824.decChange'), detail: [t('plan.change.' + (p.changeRequest.reason || 'other')), p.changeRequest.text || ''].filter(Boolean).join(' — '), at: chg, dest: { type: 'client' } });
+      });
+    } catch {}
+  }
+  /* Las solicitudes: las MISMAS dos lecturas de la consola
+     (nutriViewConsole), en intentos separados como allí. */
+  try {
+    const snap = await getDocs(query(collection(db, 'nutrition_followups'), where('nutritionistUid', '==', me)));
+    const fols = [];
+    snap.forEach(d => { const x = { id: d.id, ...d.data() }; if (x.status === 'pendiente_nutricionista') fols.push(x); });
+    for (const f of fols)
+      evs.push({ cat: 'solicitud', uid: f.studentUid, name: await nutriNameOf(f.studentUid), title: t('av824.reqFollow'), detail: nutriCadLabel(f.cadence), at: av824Ts(f.createdAt) || av824Ts(f.requestedAt), dest: { type: 'console' } });
+  } catch {}
+  try {
+    const snap = await getDocs(collection(db, 'nutritionist_relations'));
+    const chs = [];
+    snap.forEach(d => { const x = { uid: d.id, ...d.data() }; if (x.pendingChange && x.pendingChange.toUid === me && x.pendingChange.stage === 'espera_nutricionista') chs.push(x); });
+    for (const c of chs)
+      evs.push({ cat: 'solicitud', uid: c.studentUid || c.uid, name: await nutriNameOf(c.studentUid || c.uid), title: t('av824.reqChange'), detail: '', at: av824Ts(c.pendingChange.requestedAt), dest: { type: 'console' } });
+  } catch {}
+  return evs;
+}
+function av824CoachPaint() {
+  const fp = $('food-pro'); if (!fp) return;
+  if (typeof foodProCan !== 'function' || !foodProCan()) return;
+  let host = $('food-pro-avisos');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'food-pro-avisos';
+    const band = $('food-pro-band');
+    if (band && band.parentNode === fp) fp.insertBefore(host, band); else fp.appendChild(host);
+  }
+  const st = AV824_COACH;
+  if (st.events && (Date.now() - st.builtAt) < 30000) { av824Paint(host, 'food', st, st.events, ['alerta', 'solicitud', 'decidida'], {}); return; }
+  av824Paint(host, 'food', st, null, ['alerta', 'solicitud', 'decidida'], {});
+  if (st.building) return;
+  st.building = true;
+  av824CoachBuild().then(evs => {
+    st.events = evs; st.builtAt = Date.now(); st.building = false;
+    if ($('food-pro-avisos')) av824CoachPaint();
+  }).catch(() => { st.building = false; });
+}
+/* La puerta de la 822: al entrar en su vista profesional, la
+   bandeja del coach se pinta (foodProPaint ya pintó #food-pro;
+   esta envoltura solo añade el pintado de la bandeja tras el
+   cambio de vista, sin tocar el mecanismo de la 822). En la
+   base sin la 822 la función no existe y la envoltura no nace:
+   se cablea entera en el trasplante sobre su punta. */
+try {
+  if (typeof foodVselSet === 'function') {
+    const av824FoodVselSet = foodVselSet;
+    foodVselSet = function (v) {
+      const r = av824FoodVselSet.apply(this, arguments);
+      if (v === 'pro') { try { av824CoachPaint(); } catch {} }
+      return r;
+    };
+  }
+} catch {}
+
 /* ---------- filas, rejilla, filtros y detalle ---------- */
 function studentsSummary(u) {
   const L = STUDENTS_LAST;
@@ -19395,6 +19709,7 @@ function renderStudentsBody() {
      sigue a cada pasada de la lista (solo pinta si la
      superficie está alojada allí). */
   try { vsTrainSumPaint(); } catch {}
+  try { av824TrainPaint(); } catch {}
 }
 /* Barra de la vista: buscador + conmutador Lista/Rejilla en una
    fila y las tres pastillas debajo (A-A2), con el estado PROPIO
@@ -23541,7 +23856,7 @@ function paintClientRings(date) {
    alertas que dependen de eso NO nacen: nada de alertas sobre
    datos inexistentes. */
 const TALERT_TTL_MS = 30000;
-let TALERTS_CACHE = {};   // uid -> { at, alerts, hasPlan, week } (solo memoria; la derivación manda)
+let TALERTS_CACHE = {};   // uid -> { at, alerts, hasPlan, week, racha } (solo memoria; la derivación manda)
 let TALERTS_SEQ = 0;
 let TALERT_FICHA_SEQ = 0;
 /* Agrupado por alumno (pedido de Ronald, 2026-10-27 17:29 CDT):
@@ -23795,14 +24110,30 @@ async function trainerAlertsFetch(uid, udata, pre) {
      si la derivación no puede ser honesta, week queda null. */
   let week = null;
   try { week = stuWeekStripModel(ctx.plans); } catch {}
-  return { alerts: trainerAlertsCompute(ctx, { totals, mealsByDate, marks, logDates }), hasPlan: !!ctx.plan, week };
+  /* 824 · LA RACHA DE COMIDA (aviso nuevo de la bandeja): días
+     consecutivos SIN ninguna comida registrada terminando en el
+     día cerrado (el mismo corte de las alertas). Sale de ESTA
+     misma lectura (mealsByDate ya está en memoria: cero
+     consultas nuevas) y viaja con el resultado. Guarda «ya
+     empezó»: sin ningún registro en la ventana no hay racha
+     que contar — no se puede incumplir un registro que aún no
+     ha empezado, como en A1–A3. Tope de conteo: 60. */
+  let racha = 0;
+  try {
+    if (Object.keys(totals).length) {
+      const regDayR = pendRegDay(new Date(), (ctx.cfg && ctx.cfg.cutoff) || '04:00');
+      let dR = addDaysISO(regDayR, -1);
+      while (racha < 60 && !mealsByDate[dR]) { racha++; dR = addDaysISO(dR, -1); }
+    }
+  } catch {}
+  return { alerts: trainerAlertsCompute(ctx, { totals, mealsByDate, marks, logDates }), hasPlan: !!ctx.plan, week, racha };
 }
 async function trainerAlertsFor(uid, udata, pre) {
   const c = TALERTS_CACHE[uid];
   if (c && (Date.now() - c.at) < TALERT_TTL_MS) return c.alerts;
-  let alerts = []; let hasPlan = false; let week = null;
-  try { const r = await trainerAlertsFetch(uid, udata, pre); alerts = r.alerts; hasPlan = r.hasPlan; week = r.week || null; } catch {}
-  TALERTS_CACHE[uid] = { at: Date.now(), alerts, hasPlan, week };
+  let alerts = []; let hasPlan = false; let week = null; let racha = 0;
+  try { const r = await trainerAlertsFetch(uid, udata, pre); alerts = r.alerts; hasPlan = r.hasPlan; week = r.week || null; racha = r.racha || 0; } catch {}
+  TALERTS_CACHE[uid] = { at: Date.now(), alerts, hasPlan, week, racha };
   return alerts;
 }
 function talertText(a) {
