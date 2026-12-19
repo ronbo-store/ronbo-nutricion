@@ -36229,13 +36229,14 @@ function libFixStates() {
     byTitle.get(k).push(r);
   }
   const dup = new Set();
-  for (const arr of byTitle.values()) if (arr.length > 1) for (const r of arr) dup.add(r.id);
+  let dupGroups = 0;
+  for (const arr of byTitle.values()) if (arr.length > 1) { dupGroups++; for (const r of arr) dup.add(r.id); }
   return [
     { key: 'nophoto', label: t('lib820.stNoPhoto'), list: cat.filter(r => !r.photoUrl) },
     { key: 'onlykcal', label: t('lib820.stOnlyKcal'), list: cat.filter(r => recipeValues(r).macrosPartial) },
     { key: 'noficha', label: t('lib820.stNoFicha'), list: cat.filter(r => !recipeHasFicha(r)) },
     { key: 'nosteps', label: t('lib820.stNoSteps'), list: cat.filter(r => !(((r.steps || {}).es || []).length)) },
-    { key: 'dup', label: t('lib820.stDup'), list: cat.filter(r => dup.has(r.id)) },
+    { key: 'dup', label: t('lib820.stDup'), list: cat.filter(r => dup.has(r.id)), count: dupGroups },
     {
       key: 'badtag', label: t('lib820.stTag'), list: cat.filter(r => libFixBadTags(r).length),
       detail: r => {
@@ -36261,7 +36262,7 @@ function libProBandPaint() {
   band.style.display = '';
   const role = libProIsAdmin() ? t('lib820.roleAdmin') : t('lib820.roleCoach');
   const states = libFixStates();
-  const cnt = k => { const s = states.find(x => x.key === k); return s ? s.list.length : 0; };
+  const cnt = k => { const s = states.find(x => x.key === k); return s ? (s.count != null ? s.count : s.list.length) : 0; };
   const stat = (k, label) => `<button type="button" class="lib820-stat" data-lib820-fix="1"><span>${esc(label)}</span><b>${esc(fmt(cnt(k)))}</b></button>`;
   const pendRow = libProIsAdmin()
     ? `<button type="button" class="lib820-stat" data-lib820-fix="1"><span>${esc(t('lib820.proposals'))}</span><b id="lib820-pend-n">${(LIB_PRO_PEND == null || LIB_PRO_PEND < 0) ? '…' : esc(fmt(LIB_PRO_PEND))}</b></button>`
@@ -36307,7 +36308,7 @@ function libFixPaint() {
     const n = LIB_FIX_N[s.key] || 3;
     const rows = s.list.slice(0, n).map(r => `<div class="lib820-fixrow"><div class="lib820-fixmain"><b>${esc(titleOf(r))}</b><span>${esc(s.detail ? s.detail(r) : s.label)}</span></div><button type="button" class="btn-secondary btn-sm" data-lib820-edit="${esc(r.id)}">${esc(t('lib820.editBtn'))}</button></div>`).join('');
     const more = s.list.length > n ? `<div class="rcp-more"><button type="button" class="btn-secondary" data-lib820-more="${s.key}">${esc(t('recipes.moreBtn', { n: s.list.length - n }))}</button></div>` : '';
-    return `<h3 class="lib-h3">${esc(s.label)} · ${esc(fmt(s.list.length))}</h3>${rows || `<p class="lib-note">${esc(t('lib820.noneState'))}</p>`}${more}`;
+    return `<h3 class="lib-h3">${esc(s.label)} · ${esc(fmt(s.count != null ? s.count : s.list.length))}</h3>${rows || `<p class="lib-note">${esc(t('lib820.noneState'))}</p>`}${more}`;
   }).join('');
   const noEn = libCatalogList().filter(r => !(r.title && r.title.en)).length;
   html += `<h3 class="lib-h3">${esc(t('lib820.stNoEn'))} · ${esc(fmt(noEn))}</h3><p class="lib-note">${esc(t('lib820.noEnNote'))}</p>`;
