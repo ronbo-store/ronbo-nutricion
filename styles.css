@@ -10317,6 +10317,29 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
 .food-seg-btn { flex: 1 1 0; border: 0; background: none; border-radius: 9px; padding: 9px 0; font-size: 15px; font-weight: 700; color: #0a1f44; cursor: pointer; font-family: inherit; }
 .food-seg-btn.active { background: #0aa17e; color: #fff; box-shadow: 0 2px 6px rgba(10,161,126,.35); }
 
+/* 822 · El selector de vistas de la sección (pastilla de dos
+   lados, la misma familia visual del segmentado de arriba) y la
+   vista profesional de Alimentación: la consulta del coach y la
+   banda del catálogo de la 820 en su nueva casa. */
+.vsel { display: flex; background: #e3ebef; border-radius: 12px; padding: 4px; gap: 4px; margin: 2px 0 14px; }
+.vsel-btn { flex: 1 1 0; border: 0; background: none; border-radius: 9px; padding: 10px 0; min-height: 44px; font-size: 15.5px; font-weight: 700; color: #0a1f44; cursor: pointer; font-family: inherit; }
+.vsel-btn.active { background: #0aa17e; color: #fff; box-shadow: 0 2px 6px rgba(10,161,126,.35); }
+.foodpro-sec { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.foodpro-seclink { background: none; border: 0; color: #0a7a5c; font-weight: 800; font-size: 14.5px; cursor: pointer; font-family: inherit; padding: 6px 0; white-space: nowrap; }
+.foodpro-tiles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 12px 0 4px; }
+.foodpro-tile { background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 14px; padding: 12px 6px; text-align: center; box-sizing: border-box; }
+.foodpro-tile b { display: block; font-size: 22px; font-weight: 800; color: #10222c; line-height: 1.1; }
+.foodpro-tile span { font-size: 12.5px; font-weight: 700; color: #42565f; }
+.foodpro-open { width: 100%; min-height: 48px; margin-top: 10px; }
+.foodpro-libcard { background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 14px; padding: 14px; box-sizing: border-box; }
+.foodpro-libcard b { display: block; font-size: 16.5px; color: #10222c; }
+.foodpro-libcard p { margin: 4px 0 12px; }
+.foodpro-libcard .btn-secondary { width: 100%; min-height: 48px; }
+.foodpro-shortcut { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 14px; padding: 14px; margin-top: 26px; text-align: left; font: inherit; cursor: pointer; }
+.foodpro-shortcut-t { font-weight: 800; font-size: 15.5px; color: #10222c; display: block; }
+.foodpro-shortcut-s { font-weight: 600; font-size: 13px; color: #42565f; display: block; }
+.foodpro-shortcut > span:last-child { margin-left: auto; font-size: 20px; color: #0a7a5c; font-weight: 800; }
+
 /* — la sugerencia (03) y las registradas — */
 .food-suggest-card { display: flex; flex-direction: column; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(10,31,68,.07); margin-bottom: 16px; }
 .food-suggest-review { margin: 12px 12px 0; min-height: 44px; background: #fff; border: 2px solid #0aa17e; color: #0a7a5c; border-radius: 10px; font-size: 15px; font-weight: 800; cursor: pointer; font-family: inherit; }
