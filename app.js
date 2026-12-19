@@ -33548,6 +33548,18 @@ function foodVselSet(v) {
   }
   foodVselSync();
 }
+/* 822 · Abrir la consulta DESDE la vista profesional: la
+   consulta es la página 'nutri' de siempre (798) y su vuelta va
+   a la página de origen que nutriOpenFloat captura; con la
+   familia de Comida abierta esa captura no ve la página de
+   Comida, así que el origen se declara tras abrir — el propio
+   comentario de la 798 lista «la página de Comida» como origen
+   legítimo — y el «atrás» de la consulta deja al coach otra vez
+   en su vista profesional, sin salir de Alimentación. */
+function foodProOpenConsole() {
+  try { nutriOpenFloat('console'); } catch {}
+  try { NUTRI_PAGE_ORIGIN = 'food'; } catch {}
+}
 function foodProPaint() {
   const wrap = $('food-pro'); if (!wrap) return;
   if (!foodProCan()) { wrap.innerHTML = ''; wrap.style.display = 'none'; return; }
@@ -33571,8 +33583,8 @@ function foodProPaint() {
       <p class="lib-note" id="foodpro-lib-n">${esc(t('food822.libToolHint', { n: nLib }))}</p>
       <button type="button" class="btn-secondary" id="foodpro-open-lib">${esc(t('food822.openLib'))} ›</button>
     </div>`;
-  const oc = $('foodpro-open-console'); if (oc) oc.onclick = () => { try { nutriOpenFloat('console'); } catch {} };
-  const rq = $('foodpro-req'); if (rq) rq.onclick = () => { try { nutriOpenFloat('console'); } catch {} };
+  const oc = $('foodpro-open-console'); if (oc) oc.onclick = () => foodProOpenConsole();
+  const rq = $('foodpro-req'); if (rq) rq.onclick = () => foodProOpenConsole();
   const ol = $('foodpro-open-lib'); if (ol) ol.onclick = () => { try { foodOpenRecipes(); } catch {} };
   try { foodProFill(); } catch {}
 }
