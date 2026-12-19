@@ -8469,7 +8469,7 @@ export default {
   'food763.suggestToday': 'Sugerencia para hoy',
   'food763.suggestDay': 'Sugerencia del día',
   'food763.viewRecipe': 'Ver receta',
-  'food763.reviewRecipes': 'Revisa las recetas',
+  'food763.reviewRecipes': 'Biblioteca de recetas',
   'food763.noMenuWeek': 'Esta semana no tiene menú. Cuando tengas uno, aquí verás el plato de cada día.',
   'food763.noDish': 'Sin plato asignado',
   'food763.kcalLeft': '{n} kcal restantes',

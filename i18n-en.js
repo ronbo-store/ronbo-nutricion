@@ -8471,7 +8471,7 @@ export default {
   'food763.suggestToday': 'Suggestion for today',
   'food763.suggestDay': "The day's suggestion",
   'food763.viewRecipe': 'See recipe',
-  'food763.reviewRecipes': 'Review recipes',
+  'food763.reviewRecipes': 'Recipe library',
   'food763.noMenuWeek': "This week has no menu. When you have one, you will see each day's dish here.",
   'food763.noDish': 'No dish assigned',
   'food763.kcalLeft': '{n} kcal left',
