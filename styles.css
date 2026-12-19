@@ -11716,3 +11716,11 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .vs821-stat span { font-size: 12.5px; font-weight: 700; color: #42565f; line-height: 1.3; }
 #train-content.vs-pro-on #fdcam-ad-box, #train-content.vs-pro-on #my-training, #train-content.vs-pro-on #train-custom-plans, #train-content.vs-pro-on #treq-box, #train-content.vs-pro-on #train-custom-panel, #train-content.vs-pro-on #fdcam-box { display: none !important; }
 #train-pro-host #students-section { margin-top: 14px; }
+
+/* ═══ 826 · LA BANDEJA «TE ELIGIERON» (Paquete C) ═══
+   La bandeja de decisión del entrenador dentro de la vista
+   profesional de Entrenamiento: tarjeta blanca de la casa con
+   sus filas .user-row de siempre (las mismas de la bandeja
+   N-07 de Mis clientes), entre el resumen y la superficie. */
+.vs826-tray { background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 14px; padding: 12px 14px; margin-top: 12px; }
+.vs826-tray .history-title { margin-top: 0; }

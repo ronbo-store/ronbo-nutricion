@@ -12854,6 +12854,105 @@ function vsTrainOnOpen() {
   vsTrainPaintSwitch();
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   826 · LA BANDEJA «TE ELIGIERON» (Paquete C de la propuesta de
+   vistas profesionales, aprobada por Ronald el 2026-12-19):
+   dentro de la vista profesional de Entrenamiento, el entrenador
+   ve a los alumnos que lo ELIGIERON (users.trainerUid == él) y
+   siguen SIN aprobar — el punto ciego G4 de la auditoría del
+   2026-11-27 — y decide sobre cada uno: APROBAR (la cuenta queda
+   aprobada y asignada a él) o RECHAZAR (el alumno vuelve a la
+   espera y puede elegir a otro).
+   ─ SIN LECTURAS NUEVAS: la bandeja sale de la MISMA pasada de
+     loadStudents, que ya lee a todos los que lo eligieron y
+     filtra los aprobados para la lista; el conjunto de la
+     bandeja es el complementario (trainerUid == yo, approved
+     != true, sin rechazo de cuenta) y viaja en STUDENTS_CHOSEN.
+   ─ SIN ESCRITURAS NUEVAS: aprobar reusa la maquinaria viva de
+     siempre — trainerApproveNow (AUTH-072, la réplica fiel del
+     lote N-07 con su límite fail-closed de
+     app_settings/approvals) para el entrenador, y approveUserNow
+     (la de Accesos) para propietario/administración — y
+     rechazar reusa escRejectStudent (§8.2), cuyo lote las reglas
+     vivas admiten acoplado (users + trainer_relations +
+     history). Delta de reglas CERO, verificado contra el
+     ruleset vivo de la 820 (ver reglas-826 del paquete).
+   ─ La bandeja solo existe dentro de la vista profesional:
+     fuera de ella (vista común, pestaña) no pinta nada. ═══════ */
+let STUDENTS_CHOSEN = [];   /* los que me eligieron y esperan mi decisión (pasada de loadStudents) */
+
+function vsChosenTsMs(v) {
+  if (!v) return 0;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (typeof v.seconds === 'number') return v.seconds * 1000;
+  const n = Date.parse(v);
+  return isFinite(n) ? n : 0;
+}
+
+/* La pinta el final de cada pasada de la lista (el mismo gancho
+   del resumen de la 821): solo pinta cuando la superficie está
+   alojada en la vista profesional. Para el entrenador lee el
+   límite y su contador FRESCOS (la disciplina fail-closed de la
+   bandeja N-07); administración no tiene límite ni contador. */
+async function vsTrainChosenPaint() {
+  const el = $('train-pro-chosen'); if (!el) return;
+  if (!VS_STU_IN_TRAIN || VS_STATE.train !== 'pro' || !vsTrainCanPro()) { el.innerHTML = ''; el.style.display = 'none'; return; }
+  const mine = STUDENTS_CHOSEN;
+  let limit = null, myUsed = 0;
+  if (ROLE !== 'administrador') {
+    const me = auth.currentUser.uid;
+    try { const s = await getDoc(doc(db, 'app_settings', 'approvals')); if (s.exists() && isFinite(Number(s.data().maxPerTrainer))) limit = Number(s.data().maxPerTrainer); } catch {}
+    myUsed = isFinite(Number(UDATA && UDATA.approvalsUsed)) ? Number(UDATA.approvalsUsed) : 0;
+    try { const m = await getDoc(doc(db, 'users', me)); if (m.exists() && isFinite(Number(m.data().approvalsUsed))) myUsed = Number(m.data().approvalsUsed); } catch {}
+    if (STUDENTS_CHOSEN !== mine) return;   /* llegó una pasada más fresca mientras leía */
+  }
+  const canApprove = ROLE === 'administrador' || (limit !== null && myUsed < limit);
+  el.style.display = '';
+  const rows = mine.map(u => `
+    <div class="user-row">
+      <div><b>${esc(u.name || '—')}</b><br><span class="muted">${esc(u.email || '')}</span><br><span class="muted">${esc(escModLabel(u.modality))}</span></div>
+      <div class="user-actions">
+        <button type="button" class="btn-primary btn-sm" data-chosen-approve="${u.id}"${canApprove ? '' : ' disabled'}>${esc(t('admin.approve'))}</button>
+        <button type="button" class="btn-ghost btn-sm" data-chosen-reject="${u.id}">${esc(t('esc.rejectBtn'))}</button>
+      </div>
+    </div>`).join('');
+  el.innerHTML = `<div class="vs826-tray">
+    <h3 class="history-title">${esc(t('elig826.title'))} (${mine.length})</h3>
+    <p class="progress-hint">${esc(t('elig826.hint'))}</p>
+    ${ROLE === 'administrador' ? '' : `<p class="progress-hint">${esc(limit === null ? t('appr.noLimit') : (canApprove ? t('appr.usedOf', { used: myUsed, limit }) : t('appr.exhausted')))}</p>`}
+    ${mine.length ? rows : `<div class="wempty">${esc(t('elig826.empty'))}</div>`}
+  </div>`;
+  el.querySelectorAll('[data-chosen-approve]').forEach(b => b.onclick = () => vsChosenApprove(b.dataset.chosenApprove, b));
+  el.querySelectorAll('[data-chosen-reject]').forEach(b => b.onclick = () => vsChosenReject(b.dataset.chosenReject, b));
+}
+
+async function vsChosenApprove(uid, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    if (ROLE === 'administrador') {
+      /* La vía de Accesos (approveUserNow) busca la fila en
+         ADMIN_USERS: la bandeja le entrega la suya si aún no
+         está cargada, para que su ajuste de cupo no se pierda. */
+      const u = STUDENTS_CHOSEN.find(x => x.id === uid);
+      if (u && !(typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.find(x => x.id === uid))) ADMIN_USERS.push({ ...u });
+      await approveUserNow(uid);
+    } else {
+      const u = STUDENTS_CHOSEN.find(x => x.id === uid);
+      await trainerApproveNow(uid, u ? (u.name || u.email || '') : '');
+    }
+    try { await loadStudents(); } catch {}
+  } catch { toast(t('appr.error'), true); if (btn) btn.disabled = false; }
+}
+
+async function vsChosenReject(uid, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    await escRejectStudent(uid);
+    toast(t('esc.rejectedOk'));
+    try { await loadStudents(); } catch {}
+  } catch { toast(t('appr.error'), true); if (btn) btn.disabled = false; }
+}
+
 /* ---------- filas, rejilla, filtros y detalle ---------- */
 function studentsSummary(u) {
   const L = STUDENTS_LAST;
@@ -19395,6 +19494,8 @@ function renderStudentsBody() {
      sigue a cada pasada de la lista (solo pinta si la
      superficie está alojada allí). */
   try { vsTrainSumPaint(); } catch {}
+  /* 826: la bandeja «Te eligieron» sigue a la misma pasada. */
+  try { vsTrainChosenPaint(); } catch {}
 }
 /* Barra de la vista: buscador + conmutador Lista/Rejilla en una
    fila y las tres pastillas debajo (A-A2), con el estado PROPIO
@@ -20083,12 +20184,17 @@ async function loadStudents() {
        denegaría entero, igual que en loadClients). */
     const snap = await getDocs(query(collection(db, 'users'), where('trainerUid', '==', myUid)));
     snap.forEach(d => users.push({ id: d.id, ...d.data() }));
-  } catch { STUDENTS_LOAD_ERROR = true; STUDENTS_LAST = null; renderStudentsViewbar(); renderStudentsBody(); return; }
+  } catch { STUDENTS_LOAD_ERROR = true; STUDENTS_LAST = null; STUDENTS_CHOSEN = []; renderStudentsViewbar(); renderStudentsBody(); return; }
   STUDENTS_LOAD_ERROR = false;
   /* Asignación + estado: aprobados y con la asignación activa. Un
      asignado desactivado o sin aprobar NO aparece aquí (su sitio
      es «Clientes» y sus bandejas) y nada se rompe por su ausencia. */
   const students = users.filter(u => !u.isOwner && u.trainerUid === myUid && u.approved === true && u.assignmentStatus === 'assigned');
+  /* 826: el complementario de la misma pasada — los que me
+     eligieron y siguen SIN aprobar (la bandeja «Te eligieron»
+     de la vista profesional; sin lecturas nuevas). */
+  STUDENTS_CHOSEN = users.filter(u => !u.isOwner && u.trainerUid === myUid && u.approved !== true && u.accountRejected !== true)
+    .sort((a, b) => vsChosenTsMs(b.createdAt) - vsChosenTsMs(a.createdAt));
   const ids = students.map(u => u.id);
   /* Las dos lecturas compartidas restantes salen EN PARALELO
      (antes: dos fases en serie). Mismos contenidos y mismos
