@@ -59944,6 +59944,66 @@ function resultsBodySVG(view, counts, maxSets) {
   }
   return `<svg class="musmap-svg" viewBox="0 0 100 212" role="img" aria-label="${esc(t(view === 'front' ? 'musmap.front' : 'musmap.back'))}">${MUSMAP_BODY}${z}</svg>`;
 }
+/* 813: los retratos REALES de la tarjeta «Tu cuerpo de hoy». Una
+   instancia desechable del motor 3D, montada fuera de pantalla,
+   toma Frente (0°) y Espalda (180°) con el estado del día que la
+   tarjeta ya calcula (los trabajados en verde) y los guarda por
+   (fecha, conteos). Si WebGL no puede, la tarjeta nace SIN
+   figuras — la figura de bloques de la 802 no vuelve jamás. */
+let RD_PORTRAITS = { key: '', front: '', back: '', busy: false, failed: false };
+function resultsPortraitKey(counts) {
+  return MUSCLE_KEYS.map(k => counts[k] || 0).join(',') + '|' + todayISO();
+}
+function resultsPortraitHTML(view, counts) {
+  if (RD_PORTRAITS.key === resultsPortraitKey(counts) && RD_PORTRAITS[view]) return `<span class="rd-portrait"><img src="${RD_PORTRAITS[view]}" alt=""></span>`;
+  return `<span class="rd-portrait rd-portrait-empty" aria-hidden="true"></span>`;
+}
+function resultsPortraitsEnsure(counts) {
+  if (RD_PORTRAITS.failed || RD_PORTRAITS.busy) return;
+  const key = resultsPortraitKey(counts);
+  if (RD_PORTRAITS.key === key && RD_PORTRAITS.front && RD_PORTRAITS.back) return;
+  RD_PORTRAITS.busy = true;
+  const fail = () => { RD_PORTRAITS.busy = false; RD_PORTRAITS.failed = true; if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'results') resultsSync(); };
+  try {
+    b3dGLLoadScript().then(() => {
+      if (!window.B3DGL || typeof window.B3DGL.create !== 'function') { fail(); return; }
+      const today = B3D_PARTS.filter(p => (counts[p.mus] || 0) > 0).map(p => p.id);
+      const host = document.createElement('div');
+      host.className = 'rd-portrait-host';
+      document.body.appendChild(host);
+      let eng = null, done = false;
+      const finish = (ok, front, back) => {
+        if (done) return; done = true;
+        try { if (eng) eng.dispose(); } catch {}
+        try { host.remove(); } catch {}
+        RD_PORTRAITS.busy = false;
+        if (ok && front && back) {
+          RD_PORTRAITS.key = key; RD_PORTRAITS.front = front; RD_PORTRAITS.back = back;
+          if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'results') resultsSync();
+        } else { RD_PORTRAITS.failed = true; if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'results') resultsSync(); }
+      };
+      const to = setTimeout(() => finish(false), 20000);
+      try {
+        eng = window.B3DGL.create({
+          skinUrl: 'assets/body3d/body-skin.glb', musclesUrl: 'assets/body3d/body-muscles.glb',
+          muscleMap: B3D_GL_MUS, fatMap: B3D_GL_FAT,
+          onPick: () => {}, onAngle: () => {},
+          onReady: () => {
+            try {
+              const st = { sel: '', today, alerts: [] };
+              const front = eng.snapshot({ state: st, props: B3D_GL_NEUTRAL, azimuth: 0 });
+              const back = eng.snapshot({ state: st, props: B3D_GL_NEUTRAL, azimuth: 180 });
+              clearTimeout(to);
+              finish(!!(front && back), front, back);
+            } catch { clearTimeout(to); finish(false); }
+          },
+          onError: () => { clearTimeout(to); finish(false); }
+        });
+        eng.mount(host);
+      } catch { clearTimeout(to); finish(false); }
+    }).catch(fail);
+  } catch { fail(); }
+}
 function resultsSync() {
   const fl = $('results-page-body');
   if (!fl) return;
@@ -60021,7 +60081,10 @@ function resultsSync() {
     const cls = inten >= 0.7 ? '' : inten >= 0.45 ? ' is-mid' : ' is-low';
     return `<span class="rd-lchip${cls}"><i>${n}</i>${esc(muscleName(mus))}</span>`;
   }).join('');
-  const body = `<div class="rd-card" data-rd-body3d="1" role="button" tabindex="0"><div class="rd-body-head"><span class="rd-body-t">${esc(t('results.bodyTitle'))}</span><span class="rd-chip">${esc(t('results.bodyChip'))}</span></div><div class="rd-body-sub">${esc(t('results.bodySub', { n: m.totSets }))}</div><div class="rd-zone"><span class="rd-corner c1"></span><span class="rd-corner c2"></span><span class="rd-corner c3"></span><span class="rd-corner c4"></span><div class="rd-musmap"><div class="musmap-fig">${resultsBodySVG('front', m.counts, maxSets)}<span class="musmap-cap">${esc(t('musmap.front'))}</span></div><div class="musmap-fig">${resultsBodySVG('back', m.counts, maxSets)}<span class="musmap-cap">${esc(t('musmap.back'))}</span></div></div></div>${legend ? `<div class="rd-legend">${legend}</div>` : ''}<div class="rd-body-open">${esc(t('results.bodyOpen'))}</div></div>`;
+  /* 813: Frente y Espalda son retratos del motor real con el
+     estado del día; sin motor, la tarjeta va sin figuras. */
+  const figs = RD_PORTRAITS.failed ? '' : `<div class="rd-musmap"><div class="musmap-fig">${resultsPortraitHTML('front', m.counts)}<span class="musmap-cap">${esc(t('musmap.front'))}</span></div><div class="musmap-fig">${resultsPortraitHTML('back', m.counts)}<span class="musmap-cap">${esc(t('musmap.back'))}</span></div></div>`;
+  const body = `<div class="rd-card" data-rd-body3d="1" role="button" tabindex="0"><div class="rd-body-head"><span class="rd-body-t">${esc(t('results.bodyTitle'))}</span><span class="rd-chip">${esc(t('results.bodyChip'))}</span></div><div class="rd-body-sub">${esc(t('results.bodySub', { n: m.totSets }))}</div><div class="rd-zone"><span class="rd-corner c1"></span><span class="rd-corner c2"></span><span class="rd-corner c3"></span><span class="rd-corner c4"></span>${figs}</div>${legend ? `<div class="rd-legend">${legend}</div>` : ''}<div class="rd-body-open">${esc(t('results.bodyOpen'))}</div></div>`;
   /* — Momento del día (solo si un ejercicio sobresale) — */
   const mom = resultsMoment(log, m.exs, m.per);
   const momBand = mom ? `<div class="rd-mom"><span class="rd-mom-flame" aria-hidden="true">🔥</span><div><div class="rd-mom-k">${esc(t('results.momKicker'))}</div><div class="rd-mom-t">${esc(t('results.momText', { name: mom.name, hoy: mom.hoy, frase: mom.frase, antes: mom.antes }))}</div></div></div>` : '';
@@ -60029,6 +60092,9 @@ function resultsSync() {
   /* 802: el panel del cuerpo es la puerta de Mi cuerpo 3D. */
   const b3dCard = fl.querySelector('[data-rd-body3d]');
   if (b3dCard) b3dCard.addEventListener('click', () => { try { body3dOpen('results'); } catch {} });
+  /* 813: los retratos de la tarjeta se toman una vez por estado
+     del día; al llegar, la página se repinta con ellos. */
+  resultsPortraitsEnsure(m.counts);
 }
 function resultsOpen() {
   RD_FROM = (typeof NAV_PAGE !== 'undefined') ? NAV_PAGE : null;
@@ -60112,7 +60178,50 @@ function resultsClose() { navPageShow(RD_FROM); }
    versión femenina del modelo (la maqueta aprobada trae el cuerpo
    masculino) y el registro de circunferencia de la papada (el
    sistema de evaluaciones no tiene esa medida: su panel lo dice).
-   Las zonas de grasa se siguen con su medida guía real. */
+   Las zonas de grasa se siguen con su medida guía real.
+   ── 813 «COLORES CON SENTIDO, LÍNEA DE DESPROPORCIONES Y LLAMADAS
+   FLOTANTES» (AUTH-2026-12-18-810; aprobado por Ronald el 2026-12-18
+   19:09 CST, «Sí, ejecútalo así», tras probar la 811 viva; precisiones
+   del 19:13 y su palabra expresa sobre el código del 19:20): el visor
+   de inicio pasa a PANTALLA COMPLETA — el escenario llena el viewport,
+   sin texto de ayuda ni pie, y el atrás/cerrar de la cabecera flotan
+   sutiles en las esquinas (clase b3d-full sobre la página). TODO lo
+   que vive sobre el modelo comparte UN estilo flotante sutil
+   (rgba(4,28,45,.45) + blur, borde celeste fino, pastilla): las
+   píldoras Frente/Espalda/Giro auto, la LEYENDA mínima de colores
+   (azul cuerpo base · verde trabajado hoy · rojo la que tocas ·
+   ámbar grasa/«Por mejorar» — «mal» jamás), los chips de la línea de
+   desproporciones, la fila Espejo·Hoy·Partes·Compartir, el panel de
+   Partes y la insignia de alerta (con su tinte naranja). COLORES CON
+   SENTIDO: son los que ya usa el motor (0x3f8cff/0x2fe07a/0xff4757/
+   0xf5a623) y la leyenda los explica DENTRO del visor. LA LÍNEA DE
+   DESPROPORCIONES (regla elegida por Ronald el 2026-12-18 19:21 CST,
+   «lo que más se ajuste a la realidad»): aparecen TODAS las zonas
+   cuya proporción se aleje del modelo base en 10 puntos o más (su %
+   de b3dPropOf fuera de 90–110, en cualquier dirección), cada chip
+   con su cinta vigente (sin cinta válida, su %); tocar un chip
+   resalta la parte representativa de la zona EN el modelo y gira
+   hacia su vista, sin salir del visor. NADA SACA DEL MODELO: tocar
+   una parte ya NO navega a la página de detalle — abre una LLAMADA
+   FLOTANTE translúcida sobre el visor con TODO lo que esa página
+   traía, pintado por los mismos pintores (descripción, alerta del
+   dato imposible con su corrección, medida vigente, historial y
+   gráfica, ejercicios) y el REGISTRO con control de rango acotado
+   por B3D_RANGES con su valor numérico, guardado por la misma vía
+   viva (b3dWriteMeasure); cerrar ahí mismo limpia la selección y el
+   modelo queda intacto. Al pasar por encima o acercarse, una
+   etiqueta flotante junto al puntero nombra la parte y su medida
+   vigente y desaparece sola (pickAt del motor; en la figura SVG de
+   reserva, mouseenter/mouseleave). Las vistas 'detail', 'register'
+   y 'parts' salen del flujo de b3dSync: Partes es un panel flotante
+   sobre el modelo y Espejo y Compartir conservan sus páginas.
+   LA TARJETA «TU CUERPO DE HOY» (Resultados del día) deja la figura
+   de bloques de la 802: sus vistas Frente/Espalda son RETRATOS DEL
+   MOTOR REAL (B3DGL.snapshot con el estado del día que la tarjeta
+   ya calcula — los trabajados en verde — en azimut 0° y 180°),
+   tomados por una instancia desechable del motor fuera de pantalla
+   y guardados por (fecha, conteos); si WebGL no puede, la tarjeta
+   nace SIN figuras — nunca bloques. Delta de reglas: CERO. */
 const B3D_RANGES = { pecho: [60, 170], hombros: [35, 70], brazos: [20, 60], cintura: [50, 200], caderas: [60, 170], muslos: [35, 90], pantorrillas: [25, 60] };
 const B3D_PARTS = [
   { id: 'chest', mus: 'chest', views: ['front'], measure: 'pecho' },
@@ -60188,7 +60297,10 @@ const B3D_PROP_REF = { hombros: 45.2, pecho: 96.3, cintura: 78.4, abdomen: 81.1,
 const B3D_PROP_MEASURE = { hombros: 'hombros', pecho: 'pecho', cintura: 'cintura', abdomen: 'cintura', cadera: 'caderas', brazos: 'brazos', piernas: 'muslos' };
 const B3D_PROP_ZONES = ['hombros', 'pecho', 'cintura', 'abdomen', 'cadera', 'brazos', 'piernas'];
 const B3D_MEASURE_ZONES = { pecho: ['pecho'], hombros: ['hombros'], brazos: ['brazos'], cintura: ['cintura', 'abdomen'], caderas: ['cadera'], muslos: ['piernas'], pantorrillas: [] };
-let B3D = { from: null, view: 'home', stack: [], sel: null, regMid: null, regPart: null, angle: 0, shownView: 'front', auto: false, autoTimer: null, animTimer: null, todayOn: false, todayMsg: false, marked: null, dragMoved: false };
+/* 813: la parte representativa de cada zona de proporción — la que
+   se resalta en el modelo al tocar su chip de desproporción. */
+const B3D_ZONE_PART = { hombros: 'shoulders', pecho: 'chest', cintura: 'abdominals', abdomen: 'fatAbdomen', cadera: 'glutes', brazos: 'biceps', piernas: 'quadriceps' };
+let B3D = { from: null, view: 'home', stack: [], sel: null, regMid: null, regPart: null, angle: 0, shownView: 'front', auto: false, autoTimer: null, animTimer: null, todayOn: false, todayMsg: false, marked: null, dragMoved: false, partsOpen: false, chipZone: null };
 let B3D_STATE = { ropa: 'normal', overrides: {} };
 let B3D_STATE_LOADED = false;
 function b3dFmtN(v) { const s = String(Math.round(v * 10) / 10); return (typeof LANG !== 'undefined' && LANG === 'es') ? s.replace('.', ',') : s; }
@@ -60249,24 +60361,29 @@ function b3dSVG(view, opts) {
   return `<svg class="b3d-svg" viewBox="0 0 200 440" role="img" aria-label="${esc(t('b3d.title'))}">${B3D_BASE}${z}</svg>`;
 }
 function b3dViewOpts() {
-  return { today: B3D.todayOn ? b3dTodayParts() : null, alerts: b3dAlertZones(), sel: null };
+  return { today: B3D.todayOn ? b3dTodayParts() : null, alerts: b3dAlertZones(), sel: B3D.sel || b3dChipPart() };
 }
 /* ── Apertura, cierre y navegación interna ── */
 function body3dOpen(from) {
   B3D.from = from || ((typeof NAV_PAGE !== 'undefined') ? NAV_PAGE : null);
   B3D.view = 'home'; B3D.stack = []; B3D.sel = null; B3D.todayOn = false; B3D.todayMsg = false;
-  B3D.angle = 0; B3D.shownView = 'front'; B3D.auto = false;
+  B3D.angle = 0; B3D.shownView = 'front'; B3D.auto = false; B3D.partsOpen = false; B3D.chipZone = null;
   b3dGLReset();
   const backEl = $('btn-body3d-back');
   if (backEl) backEl.innerHTML = '‹ ' + esc(t('nav.back'));
   try { b3dStateLoad(); } catch {}
   b3dSync();
   navPageShow('body3d');
-  if (typeof libEnsure === 'function') { try { libEnsure().then(() => { if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'body3d' && B3D.view === 'detail') b3dSync(); }); } catch {} }
+  if (typeof libEnsure === 'function') { try { libEnsure().then(() => { if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'body3d') b3dSync(); }); } catch {} }
   toast(t('b3d.openedToast'));
 }
-function body3dClose() { body3dAutoStop(); b3dGLDispose(); navPageShow(B3D.from); }
+function body3dClose() { body3dAutoStop(); b3dGLDispose(); const pc = $('body3d-content'); if (pc) pc.classList.remove('b3d-full'); navPageShow(B3D.from); }
 function body3dBack() {
+  /* 813: dentro del visor, «atrás» primero recoge lo flotante —
+     la llamada de una parte, luego el panel de Partes — y solo
+     después camina la pila de páginas (Espejo/Compartir) o cierra. */
+  if (B3D.view === 'home' && B3D.sel) { b3dCloseCallout(); return; }
+  if (B3D.view === 'home' && B3D.partsOpen) { B3D.partsOpen = false; b3dSync(); return; }
   if (B3D.stack.length) { const v = B3D.stack.pop(); B3D.view = v.view; B3D.sel = v.sel; b3dSync(); return; }
   body3dClose();
 }
@@ -60307,11 +60424,14 @@ function body3dEntrySync() {
 function b3dSync() {
   const host = $('body3d-page-body');
   if (!host) return;
+  /* 813: 'detail', 'register' y 'parts' ya no son vistas — la
+     llamada flotante, el registro dentro de ella y el panel de
+     Partes viven sobre el visor de inicio. */
+  if (B3D.view === 'detail' || B3D.view === 'register' || B3D.view === 'parts') B3D.view = 'home';
+  const page = $('body3d-content');
+  if (page) page.classList.toggle('b3d-full', B3D.view === 'home');
   if (B3D.view !== 'home') body3dAutoStopSoft();
   if (B3D.view === 'home') host.innerHTML = b3dHomeHTML();
-  else if (B3D.view === 'detail') host.innerHTML = b3dDetailHTML();
-  else if (B3D.view === 'register') host.innerHTML = b3dRegisterHTML();
-  else if (B3D.view === 'parts') host.innerHTML = b3dPartsHTML();
   else if (B3D.view === 'mirror') host.innerHTML = b3dMirrorHTML();
   else if (B3D.view === 'share') host.innerHTML = b3dShareHTML();
   b3dWire(host);
@@ -60323,29 +60443,39 @@ function b3dViewerHTML() {
 }
 function b3dHomeHTML() {
   const alerts = b3dAlerts();
-  const today = B3D.todayOn ? b3dTodayParts() : null;
   const badge = alerts.length ? `<button type="button" class="b3d-alertbadge" data-b3d-alertgo>⚠ ${esc(alerts.length === 1 ? t('b3d.alertOne') : t('b3d.alertN', { n: alerts.length }))}</button>` : '';
   const bar = [
     ['mirror', '🪞', 'b3d.barMirror', 'b3d.barMirrorSub'],
     ['today', '📅', 'b3d.barToday', 'b3d.barTodaySub'],
     ['parts', '🧩', 'b3d.barParts', 'b3d.barPartsSub'],
     ['share', '📤', 'b3d.barShare', 'b3d.barShareSub']
-  ].map(b => `<button type="button" class="b3d-bar-btn${b[0] === 'today' && B3D.todayOn ? ' on' : ''}" data-b3d-bar="${b[0]}"><span class="b3d-bar-ic" aria-hidden="true">${b[1]}</span><span class="b3d-bar-t">${esc(t(b[2]))}</span><span class="b3d-bar-s">${esc(t(b[3]))}</span></button>`).join('');
-  return `<div class="b3d-page">
-    <div class="b3d-viewer" id="b3d-viewer">
+  ].map(b => `<button type="button" class="b3d-bar-btn${b[0] === 'today' && B3D.todayOn ? ' on' : ''}${b[0] === 'parts' && B3D.partsOpen ? ' on' : ''}" data-b3d-bar="${b[0]}"><span class="b3d-bar-ic" aria-hidden="true">${b[1]}</span><span class="b3d-bar-t">${esc(t(b[2]))}</span><span class="b3d-bar-s">${esc(t(b[3]))}</span></button>`).join('');
+  /* 813: el visor de inicio es el escenario a pantalla completa —
+     sin ayuda ni pie — y todo lo demás flota sutil sobre el modelo:
+     la leyenda de colores, la insignia de alerta, el muelle inferior
+     (píldoras · línea de desproporciones · barra), el panel de
+     Partes, la etiqueta al pasar por encima y la llamada de la
+     parte tocada. */
+  return `<div class="b3d-page b3d-page-full">
+    <div class="b3d-viewer b3d-viewer-full" id="b3d-viewer">
       ${b3dViewerHTML()}
+      ${b3dLegendHTML()}
       ${badge}
-      <div class="b3d-pills">
-        <button type="button" class="b3d-pill" data-b3d-gotoangle="0">${esc(t('b3d.viewFront'))}</button>
-        <button type="button" class="b3d-pill" data-b3d-gotoangle="180">${esc(t('b3d.viewBack'))}</button>
-        <button type="button" class="b3d-pill${B3D.auto ? ' on' : ''}" data-b3d-auto>${esc(t('b3d.viewAuto'))}</button>
+      ${B3D_GL_FAILED ? `<p class="b3d-floatnote">${esc(t('b3d.glFallback'))}</p>` : ''}
+      ${B3D.todayMsg ? `<p class="b3d-floatnote">${esc(t('b3d.todayNone'))}</p>` : ''}
+      <div class="b3d-dock">
+        <div class="b3d-pills">
+          <button type="button" class="b3d-pill" data-b3d-gotoangle="0">${esc(t('b3d.viewFront'))}</button>
+          <button type="button" class="b3d-pill" data-b3d-gotoangle="180">${esc(t('b3d.viewBack'))}</button>
+          <button type="button" class="b3d-pill${B3D.auto ? ' on' : ''}" data-b3d-auto>${esc(t('b3d.viewAuto'))}</button>
+        </div>
+        ${b3dChipsHTML()}
+        <div class="b3d-bar b3d-bar-float">${bar}</div>
       </div>
+      ${B3D.partsOpen ? b3dPartsPanelHTML() : ''}
+      <div class="b3d-hover" id="b3d-hover" style="display:none"></div>
+      ${B3D.sel ? b3dCalloutHTML() : ''}
     </div>
-    ${B3D_GL_FAILED ? `<p class="b3d-note">${esc(t('b3d.glFallback'))}</p>` : ''}
-    <p class="b3d-help">${esc(t(B3D.todayOn && today ? 'b3d.helpToday' : 'b3d.help'))}</p>
-    ${B3D.todayMsg ? `<p class="b3d-note">${esc(t('b3d.todayNone'))}</p>` : ''}
-    <div class="b3d-bar">${bar}</div>
-    <div class="b3d-foot">${esc(t('train.close.foot'))}</div>
   </div>`;
 }
 function b3dWire(host) {
@@ -60353,7 +60483,7 @@ function b3dWire(host) {
     g.addEventListener('click', () => {
       if (B3D.dragMoved) { B3D.dragMoved = false; return; }
       const id = g.getAttribute('data-part');
-      if (id && B3D.view === 'home') b3dGo('detail', id);
+      if (id && B3D.view === 'home') b3dOpenCallout(id);
     });
   });
   const stage = $('b3d-stage');
@@ -60370,7 +60500,7 @@ function b3dWire(host) {
   if (alertB) alertB.addEventListener('click', () => {
     const mid = b3dAlerts()[0];
     const p = B3D_ALL.find(x => x.measure === mid) || B3D_ALL.find(x => x.guide === mid);
-    if (p) b3dGo('detail', p.id);
+    if (p) b3dOpenCallout(p.id);
   });
   host.querySelectorAll('[data-b3d-bar]').forEach(b => b.addEventListener('click', () => {
     const k = b.getAttribute('data-b3d-bar');
@@ -60383,11 +60513,11 @@ function b3dWire(host) {
       } else B3D.todayMsg = false;
       b3dSync();
     }
-    else if (k === 'parts') b3dGo('parts');
+    else if (k === 'parts') { B3D.partsOpen = !B3D.partsOpen; b3dSync(); }
     else if (k === 'mirror') { try { b3dStateLoad(); } catch {} b3dGo('mirror'); }
     else if (k === 'share') b3dGo('share');
   }));
-  host.querySelectorAll('[data-b3d-part]').forEach(b => b.addEventListener('click', () => b3dGo('detail', b.getAttribute('data-b3d-part'))));
+  host.querySelectorAll('[data-b3d-part]').forEach(b => b.addEventListener('click', () => { const id = b.getAttribute('data-b3d-part'); if (id) b3dOpenCallout(id); }));
   host.querySelectorAll('[data-b3d-ex]').forEach(b => b.addEventListener('click', () => { const id = b.getAttribute('data-b3d-ex'); if (id) { try { libCardOpen(id); } catch {} } }));
   const regBtn = host.querySelector('[data-b3d-reg]');
   if (regBtn) regBtn.addEventListener('click', () => { B3D.regMid = regBtn.getAttribute('data-b3d-reg'); B3D.regPart = B3D.sel; b3dGo('register'); });
@@ -60417,6 +60547,23 @@ function b3dWire(host) {
   });
   const shareBtn = host.querySelector('[data-b3d-share]');
   if (shareBtn) shareBtn.addEventListener('click', b3dSharePNG);
+  /* 813: los cables de lo flotante — chips de desproporción, la
+     llamada de la parte (cerrar, guardar con el rango) y el panel
+     de Partes — y la etiqueta al pasar por encima del modelo. */
+  host.querySelectorAll('[data-b3d-chip]').forEach(b => b.addEventListener('click', () => b3dChipTap(b.getAttribute('data-b3d-chip'))));
+  const coX = host.querySelector('[data-b3d-callout-close]');
+  if (coX) coX.addEventListener('click', b3dCloseCallout);
+  const ppX = host.querySelector('[data-b3d-parts-close]');
+  if (ppX) ppX.addEventListener('click', () => { B3D.partsOpen = false; b3dSync(); });
+  const coSave = host.querySelector('[data-b3d-cosave]');
+  if (coSave) coSave.addEventListener('click', b3dCalloutSave);
+  const coRange = host.querySelector('[data-b3d-coreg]');
+  const coNum = host.querySelector('[data-b3d-coregnum]');
+  if (coRange && coNum) {
+    coRange.addEventListener('input', () => { coNum.value = coRange.value; });
+    coNum.addEventListener('input', () => { const v = num(coNum.value); if (v > 0) coRange.value = v; });
+  }
+  if (B3D.view === 'home') b3dWireHover(host);
 }
 function b3dWireDrag(stage) {
   let down = null;
@@ -60454,7 +60601,7 @@ function b3dStageApply() {
     st.querySelectorAll('[data-part]').forEach(g => g.addEventListener('click', () => {
       if (B3D.dragMoved) { B3D.dragMoved = false; return; }
       const id = g.getAttribute('data-part');
-      if (id) b3dGo('detail', id);
+      if (id) b3dOpenCallout(id);
     }));
   }
 }
@@ -60551,12 +60698,13 @@ function b3dExercisesHTML(p) {
   const rows = list.map(ex => `<button type="button" class="b3d-exrow" data-b3d-ex="${esc(ex.id)}">${ex.foto_url ? `<img class="b3d-eximg" src="${esc(ex.foto_url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="b3d-exname">${esc(libNameOf(ex))}</span><span class="b3d-exgo" aria-hidden="true">›</span></button>`).join('');
   return `<div class="b3d-card"><div class="b3d-card-t">${esc(t('b3d.exTitle'))}</div>${rows}</div>`;
 }
-function b3dDetailHTML() {
-  const p = b3dPart(B3D.sel);
-  if (!p) return `<div class="b3d-page"><p class="b3d-desc">${esc(t('b3d.partsIntro'))}</p></div>`;
+function b3dDetailInnerHTML(p) {
+  /* El contenido del detalle de una parte, sin la envoltura de
+     página: lo pinta la llamada flotante de la 813 sobre el visor
+     (y la antigua página de detalle, si alguna ruta la pidiera). */
   const mid = b3dPartMeasure(p);
   const kicker = p.fat ? t('b3d.kickerFat') : t('b3d.kickerMuscle');
-  let h = `<div class="b3d-page"><div class="b3d-kicker${p.fat ? ' is-fat' : ''}">${esc(kicker)}</div><h3 class="b3d-name">${esc(t('b3d.p.' + p.id))}</h3>`;
+  let h = `<div class="b3d-kicker${p.fat ? ' is-fat' : ''}">${esc(kicker)}</div><h3 class="b3d-name">${esc(t('b3d.p.' + p.id))}</h3>`;
   if (!p.fat) h += `<p class="b3d-desc b3d-lead">${esc(t('b3d.d.' + p.id))}</p>`;
   h += b3dAlertBoxHTML(p);
   h += b3dMeasureBlockHTML(p);
@@ -60566,12 +60714,153 @@ function b3dDetailHTML() {
   }
   if (mid) h += b3dHistoryHTML(mid);
   h += b3dExercisesHTML(p);
+  return h;
+}
+function b3dDetailHTML() {
+  const p = b3dPart(B3D.sel);
+  if (!p) return `<div class="b3d-page"><p class="b3d-desc">${esc(t('b3d.partsIntro'))}</p></div>`;
+  const mid = b3dPartMeasure(p);
+  let h = `<div class="b3d-page">${b3dDetailInnerHTML(p)}`;
   if (mid) {
     const label = p.measure ? t('b3d.regBtn', { p: t('b3d.p.' + p.id) }) : t('b3d.regGuideBtn', { g: t('b3d.guideName.' + mid) });
     h += `<button type="button" class="btn-primary b3d-regbtn" data-b3d-reg="${esc(mid)}">${esc(label)}</button>`;
   }
   h += `<div class="b3d-foot">${esc(t('train.close.foot'))}</div></div>`;
   return h;
+}
+/* ── 813: la leyenda de colores, la línea de desproporciones, la
+   llamada flotante de la parte, su registro con rango, el panel de
+   Partes y la etiqueta al pasar por encima — todo sobre el visor. */
+function b3dLegendHTML() {
+  const item = (c, k) => `<span class="b3d-legend-i"><i style="background:${c}"></i>${esc(t(k))}</span>`;
+  return `<div class="b3d-legend">${item('#3f8cff', 'b3d.legend.base')}${item('#2fe07a', 'b3d.legend.today')}${item('#ff4757', 'b3d.legend.sel')}${item('#f5a623', 'b3d.legend.fat')}</div>`;
+}
+function b3dChipZones() {
+  /* La regla (a) de Ronald: toda zona cuyo % se aleje del modelo
+     base en 10 puntos o más, en cualquier dirección. */
+  const props = b3dProps();
+  const out = [];
+  B3D_PROP_ZONES.forEach(z => {
+    const pct = props[z].pct;
+    if (pct <= 90 || pct >= 110) out.push({ z, pct, lv: b3dLatestValid(B3D_PROP_MEASURE[z]) });
+  });
+  return out;
+}
+function b3dChipsHTML() {
+  const zs = b3dChipZones();
+  if (!zs.length) return '';
+  return `<div class="b3d-chips">${zs.map(o => `<button type="button" class="b3d-zchip${B3D.chipZone === o.z ? ' on' : ''}" data-b3d-chip="${o.z}">${esc(t('b3d.prop.' + o.z))} · ${o.lv ? esc(b3dFmtN(o.lv.value)) + ' cm' : o.pct + ' %'}</button>`).join('')}</div>`;
+}
+function b3dChipPart() { return B3D.chipZone ? (B3D_ZONE_PART[B3D.chipZone] || null) : null; }
+function b3dChipTap(z) {
+  if (!z) return;
+  if (B3D.chipZone === z) { B3D.chipZone = null; b3dSync(); return; }
+  B3D.chipZone = z;
+  B3D.sel = null;
+  B3D.partsOpen = false;
+  b3dSync();
+  const part = b3dPart(b3dChipPart());
+  if (part) b3dAngleTo(part.views.includes('front') ? 0 : 180);
+}
+function b3dOpenCallout(id) {
+  if (!b3dPart(id)) return;
+  B3D.sel = id;
+  B3D.chipZone = null;
+  B3D.partsOpen = false;
+  b3dSync();
+}
+function b3dCloseCallout() {
+  B3D.sel = null;
+  b3dSync();
+}
+function b3dRegisterSectionHTML(p) {
+  const mid = b3dPartMeasure(p);
+  if (!mid) return '';
+  const r = B3D_RANGES[mid];
+  if (!r) return '';
+  const lv = b3dLatestValid(mid);
+  const start = lv ? lv.value : Math.round((r[0] + r[1]) / 2 * 10) / 10;
+  const label = p.measure ? t('b3d.regBtn', { p: t('b3d.p.' + p.id) }) : t('b3d.regGuideBtn', { g: t('b3d.guideName.' + mid) });
+  return `<div class="b3d-card b3d-regcard"><div class="b3d-card-t">${esc(label)}</div>
+    <div class="b3d-regctl"><input type="range" min="${r[0]}" max="${r[1]}" step="0.5" value="${start}" data-b3d-coreg="${esc(mid)}" aria-label="${esc(t('b3d.newMeasure'))}">
+    <span class="b3d-regval"><input type="number" inputmode="decimal" step="0.1" min="${r[0]}" max="${r[1]}" value="${start}" data-b3d-coregnum="${esc(mid)}" aria-label="${esc(t('b3d.newMeasure'))}"> cm</span></div>
+    <p class="b3d-desc">${esc(t('b3d.sanityNote'))}</p>
+    <p class="b3d-err" id="b3d-co-err" style="display:none"></p>
+    <button type="button" class="btn-primary b3d-regbtn" data-b3d-cosave="${esc(mid)}">${esc(t('b3d.save'))}</button></div>`;
+}
+function b3dCalloutHTML() {
+  const p = b3dPart(B3D.sel);
+  if (!p) return '';
+  return `<div class="b3d-callout" role="dialog" aria-label="${esc(t('b3d.p.' + p.id))}">
+    <button type="button" class="b3d-callout-x" data-b3d-callout-close aria-label="${esc(t('client.close'))}">✕</button>
+    ${b3dDetailInnerHTML(p)}${b3dRegisterSectionHTML(p)}</div>`;
+}
+async function b3dCalloutSave() {
+  const btn = document.querySelector('[data-b3d-cosave]');
+  if (!btn) return;
+  const mid = btn.getAttribute('data-b3d-cosave');
+  const numInp = document.querySelector('[data-b3d-coregnum]');
+  const err = $('b3d-co-err');
+  const showErr = () => { if (err) { err.textContent = t('b3d.errRange', { p: t('b3d.guideName.' + mid), a: B3D_RANGES[mid][0], b: B3D_RANGES[mid][1] }); err.style.display = ''; } };
+  const v = numInp ? num(numInp.value) : NaN;
+  if (!mid || !(v > 0)) { if (err) { err.textContent = t('b3d.errEmpty'); err.style.display = ''; } return; }
+  if (!b3dInRange(mid, v)) { B3D.marked = mid; showErr(); return; }
+  const wasAlert = b3dAlerts().includes(mid);
+  try {
+    await b3dWriteMeasure(mid, v);
+    toast(t('b3d.savedOk', { p: t('b3d.guideName.' + mid), v: b3dFmtN(v) + ' cm' }));
+    if (wasAlert) toast(t('b3d.alertFixedToast'));
+    b3dSync();
+  } catch { toast(t('msg.uploadFail'), true); }
+}
+function b3dPartsPanelHTML() {
+  const muscles = B3D_PARTS.map(p => b3dPartRowHTML(b3dPart(p.id))).join('');
+  const fats = B3D_FATS.map(p => b3dPartRowHTML(b3dPart(p.id))).join('');
+  return `<div class="b3d-partspanel"><div class="b3d-partspanel-head"><span>${esc(t('b3d.barParts'))}</span><button type="button" class="b3d-callout-x b3d-partspanel-x" data-b3d-parts-close aria-label="${esc(t('client.close'))}">✕</button></div>
+    <div class="b3d-partspanel-body"><div class="b3d-card b3d-partscard">${muscles}</div><div class="b3d-card b3d-partscard"><div class="b3d-card-t">${esc(t('b3d.partsFatHead'))}</div>${fats}</div></div></div>`;
+}
+function b3dHoverText(id) {
+  const p = b3dPart(id);
+  if (!p) return '';
+  const mid = b3dPartMeasure(p);
+  const lv = mid ? b3dLatestValid(mid) : null;
+  return t('b3d.p.' + p.id) + (lv ? ' · ' + b3dFmtN(lv.value) + ' cm' : '');
+}
+function b3dWireHover(host) {
+  const stage = host.querySelector('#b3d-stage');
+  const tip = host.querySelector('#b3d-hover');
+  const viewer = host.querySelector('#b3d-viewer');
+  if (!stage || !tip || !viewer) return;
+  let last = 0, downAt = false;
+  const hide = () => { tip.style.display = 'none'; };
+  const place = e => {
+    const vr = viewer.getBoundingClientRect();
+    tip.style.left = (e.clientX - vr.left) + 'px';
+    tip.style.top = (e.clientY - vr.top) + 'px';
+  };
+  stage.addEventListener('pointerdown', () => { downAt = true; hide(); });
+  window.addEventListener('pointerup', () => { downAt = false; });
+  stage.addEventListener('pointerleave', hide);
+  stage.addEventListener('pointermove', e => {
+    if (downAt || B3D.dragMoved) { hide(); return; }
+    const now = Date.now();
+    if (now - last < 70) return;
+    last = now;
+    let id = null;
+    if (!B3D_GL_FAILED && B3D_GL && B3D_GL.isReady() && B3D_GL.canvas) {
+      const r = B3D_GL.canvas.getBoundingClientRect();
+      id = B3D_GL.pickAt(e.clientX - r.left, e.clientY - r.top);
+    }
+    if (!id) { hide(); return; }
+    tip.textContent = b3dHoverText(id);
+    place(e);
+    tip.style.display = '';
+  });
+  /* La figura SVG de reserva: la etiqueta entra y sale con la zona. */
+  stage.querySelectorAll('[data-part]').forEach(g => {
+    g.addEventListener('mouseenter', e => { tip.textContent = b3dHoverText(g.getAttribute('data-part')); place(e); tip.style.display = ''; });
+    g.addEventListener('mouseleave', hide);
+  });
 }
 /* ── Registrar tocando ── */
 function b3dRegisterHTML() {
@@ -60857,7 +61146,7 @@ function b3dGLLoadScript() {
   if (B3D_GL_SCRIPT) return B3D_GL_SCRIPT;
   B3D_GL_SCRIPT = new Promise(res => {
     const s = document.createElement('script');
-    s.src = 'body3d-gl.js?v=20261218-espejo3d';
+    s.src = 'body3d-gl.js?v=20261218-visor3d';
     s.onload = () => res(!!window.B3DGL);
     s.onerror = () => res(false);
     document.head.appendChild(s);
@@ -60866,7 +61155,10 @@ function b3dGLLoadScript() {
 }
 function b3dGLState() {
   const today = B3D.todayOn ? b3dTodayParts() : null;
-  return { sel: '', today: today ? Array.from(today) : [], alerts: Array.from(b3dAlertZones()) };
+  /* 813: el estado GL ya refleja la selección real — la parte de la
+     llamada abierta o la del chip de desproporción activo — para
+     que se pinte en rojo sobre la misma malla. */
+  return { sel: B3D.sel || b3dChipPart() || '', today: today ? Array.from(today) : [], alerts: Array.from(b3dAlertZones()) };
 }
 function b3dGLProps(props) {
   const f = z => (props[z] ? props[z].pct : 100) / 100;
@@ -60900,7 +61192,7 @@ async function b3dGLMount(hostKind) {
       musclesUrl: 'assets/body3d/body-muscles.glb',
       muscleMap: B3D_GL_MUS,
       fatMap: B3D_GL_FAT,
-      onPick: id => { if (B3D_GL_HOST === 'home' && B3D.view === 'home' && id) b3dGo('detail', id); },
+      onPick: id => { if (B3D_GL_HOST === 'home' && B3D.view === 'home' && id) b3dOpenCallout(id); },
       onAngle: deg => { B3D.angle = deg; },
       onReady: () => { b3dGLHideLoad(B3D_GL_HOST); if (B3D_GL_HOST === 'home') b3dGLSyncHome(); else if (B3D_GL_HOST === 'mirror') b3dGLSyncMirror(); },
       onError: () => b3dGLFail()

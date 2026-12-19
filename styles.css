@@ -11456,6 +11456,56 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .b3d-sharecard-gl { width: min(46vw, 170px); margin: 8px auto 4px; position: relative; }
 .b3d-sharecard-gl img { width: 100%; height: auto; display: block; }
 .b3d-glload-card { position: static; padding: 26px 0; }
+/* ── 813: el visor a pantalla completa y la familia flotante sutil
+   sobre el modelo — fondo rgba(4,28,45,.45) + blur, borde celeste
+   fino translúcido, texto claro pequeño, pastilla redondeada. ── */
+#body3d-content.b3d-full { padding: 0; overflow: hidden; background: #041c2d; }
+#body3d-content.b3d-full .nav-page-head { position: absolute; top: 0; left: 0; right: 0; z-index: 9; padding: 10px; pointer-events: none; margin: 0; }
+#body3d-content.b3d-full .nav-page-head > * { pointer-events: auto; }
+#body3d-content.b3d-full .nav-page-title { visibility: hidden; }
+#body3d-content.b3d-full .nav-page-back, #body3d-content.b3d-full .nav-page-x { background: rgba(4, 28, 45, .45); border: 1px solid rgba(125, 211, 252, .35); color: #e0f2fe; border-radius: 999px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); min-height: 40px; box-shadow: none; }
+.b3d-page-full { max-width: none; margin: 0; }
+.b3d-viewer-full { position: absolute; inset: 0; border-radius: 0; padding: 0; box-shadow: none; }
+.b3d-viewer-full .b3d-stage-gl { width: 100%; height: 100%; }
+.b3d-viewer-full .b3d-gl { height: 100%; border-radius: 0; }
+.b3d-viewer-full .b3d-stage:not(.b3d-stage-gl) { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+.b3d-viewer-full .b3d-svg { height: min(92dvh, 780px); width: auto; max-width: 92vw; }
+.b3d-viewer-full .b3d-pill { background: rgba(4, 28, 45, .45); border-color: rgba(125, 211, 252, .35); color: #e0f2fe; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.b3d-viewer-full .b3d-pill.on { background: rgba(2, 132, 199, .55); border-color: #38bdf8; color: #fff; }
+.b3d-legend { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: 6px 12px; flex-wrap: wrap; justify-content: center; padding: 7px 14px; border-radius: 999px; background: rgba(4, 28, 45, .45); border: 1px solid rgba(125, 211, 252, .30); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); max-width: calc(100vw - 20px); }
+.b3d-legend-i { display: inline-flex; align-items: center; gap: 5px; color: #e0f2fe; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.b3d-legend-i i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.b3d-viewer-full .b3d-alertbadge { top: 106px; right: 10px; background: rgba(234, 88, 12, .82); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.b3d-floatnote { position: absolute; top: 106px; left: 10px; z-index: 6; margin: 0; max-width: min(74vw, 400px); padding: 8px 12px; border-radius: 14px; background: rgba(4, 28, 45, .45); border: 1px solid rgba(252, 211, 77, .35); color: #fde68a; font-size: 12.5px; font-weight: 600; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.b3d-dock { position: absolute; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 6; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.b3d-dock .b3d-pills { position: static; }
+.b3d-chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.b3d-zchip { min-height: 38px; padding: 7px 13px; border-radius: 999px; background: rgba(4, 28, 45, .45); border: 1px solid rgba(125, 211, 252, .35); color: #e0f2fe; font-size: 12.5px; font-weight: 700; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.b3d-zchip.on { background: rgba(190, 40, 50, .55); border-color: #ff4757; color: #fff; }
+.b3d-bar-float { display: flex; gap: 8px; width: 100%; margin: 0; }
+.b3d-bar-float .b3d-bar-btn { flex: 1; flex-direction: row; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 4px; border-radius: 999px; background: rgba(4, 28, 45, .45); border: 1px solid rgba(125, 211, 252, .35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: none; }
+.b3d-bar-float .b3d-bar-t { color: #e0f2fe; font-size: 13px; }
+.b3d-bar-float .b3d-bar-s { display: none; }
+.b3d-bar-float .b3d-bar-btn.on { background: rgba(2, 132, 199, .55); border-color: #38bdf8; }
+.b3d-callout { position: absolute; left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 7; max-height: 62dvh; overflow-y: auto; overscroll-behavior: contain; background: rgba(4, 28, 45, .55); border: 1px solid rgba(125, 211, 252, .35); border-radius: 18px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: 14px 12px 12px; box-shadow: 0 14px 34px rgba(2, 12, 22, .45); }
+.b3d-callout .b3d-name { color: #f0f9ff; }
+.b3d-callout .b3d-desc { color: #d7e9f7; }
+.b3d-callout .b3d-kicker { color: #7dd3fc; }
+.b3d-callout .b3d-kicker.is-fat { color: #fbbf24; }
+.b3d-callout-x { position: sticky; top: 0; display: block; margin-left: auto; width: 36px; height: 36px; border-radius: 50%; background: rgba(4, 28, 45, .45); border: 1px solid rgba(125, 211, 252, .35); color: #e0f2fe; cursor: pointer; z-index: 2; font-size: 14px; line-height: 1; }
+.b3d-partspanel { position: absolute; left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 7; max-height: 62dvh; display: flex; flex-direction: column; background: rgba(4, 28, 45, .55); border: 1px solid rgba(125, 211, 252, .35); border-radius: 18px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: 12px; box-shadow: 0 14px 34px rgba(2, 12, 22, .45); }
+.b3d-partspanel-head { display: flex; align-items: center; justify-content: space-between; color: #f0f9ff; font-size: 15px; font-weight: 800; margin-bottom: 8px; }
+.b3d-partspanel-x { position: static; margin: 0; flex: none; }
+.b3d-partspanel-body { overflow-y: auto; overscroll-behavior: contain; }
+.b3d-partscard { margin: 0 0 8px; }
+.b3d-hover { position: absolute; z-index: 8; pointer-events: none; transform: translate(-50%, -150%); background: rgba(4, 28, 45, .55); border: 1px solid rgba(125, 211, 252, .35); color: #e0f2fe; border-radius: 999px; padding: 6px 11px; font-size: 12.5px; font-weight: 700; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); white-space: nowrap; }
+.b3d-regctl { display: flex; align-items: center; gap: 10px; margin: 8px 0 4px; }
+.b3d-regctl input[type="range"] { flex: 1; accent-color: #00aca1; min-height: 32px; }
+.b3d-regval { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: #0f3b34; white-space: nowrap; }
+.b3d-regval input { width: 74px; padding: 7px 8px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 15px; font-weight: 700; }
+.rd-portrait img { width: 100%; height: auto; display: block; border-radius: 10px; }
+.rd-portrait-empty { display: block; min-height: 180px; }
+.rd-portrait-host { position: fixed; left: -9999px; top: 0; width: 300px; height: 460px; visibility: hidden; }
 
 /* ════════════════════════════════════════════════════════════════
    807 · EL ESPEJO DEL CIERRE EN INICIO (AUTH-2026-12-18-803;
