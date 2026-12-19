@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261219-profesional">
+<link rel="stylesheet" href="styles.css?v=20261219-vistas">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -613,6 +613,27 @@
       <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-train-back" style="display:none"></button>
       <h2 class="nav-page-title" data-i18n="train.title">🏋️ My training plan</h2>
       <button type="button" class="pend-close nav-page-x" id="btn-train-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+      </div>
+      <!-- 821 · SELECTOR DE DOS VISTAS (Paquete A de la propuesta
+           de vistas profesionales aprobada por Ronald el
+           2026-12-19): la pastilla «Mi entrenamiento |
+           Profesional» la pinta vsTrainPaintSwitch (app.js) SOLO
+           para el profesional correspondiente (entrenador) y para
+           propietario/administración; el alumno no ve ninguna
+           puerta. La vista común nace siempre al abrir la página.
+           La vista profesional (#train-pro-view) lleva su banda y
+           su resumen, y aloja la superficie de «Mis alumnos»
+           (#students-section), que VIAJA hasta #train-pro-host
+           mientras la vista profesional está activa: un solo
+           nodo y una sola superficie, con dos casas — la pestaña
+           «Mis alumnos» queda como acceso equivalente a la misma
+           superficie. El mecanismo del selector (vs*) es
+           compartido: el Paquete B lo reusa en Alimentación. -->
+      <div id="train-view-switch" style="display:none"></div>
+      <div id="train-pro-view" style="display:none">
+        <div class="vs821-banner" id="train-pro-banner"></div>
+        <div class="vs821-sum" id="train-pro-sum"></div>
+        <div id="train-pro-host"></div>
       </div>
       <!-- LA FILA DE AÑADIR VIVIÓ AQUÍ ARRIBA (AUTH-2026-11-11-403
            la sacó del desplegable «Personaliza» a la parte
@@ -4778,7 +4799,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261219-profesional"></script>
+<script type="module" src="app.js?v=20261219-vistas"></script>
 
 </body>
 </html>
