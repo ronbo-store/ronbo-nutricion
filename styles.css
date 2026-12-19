@@ -10318,13 +10318,15 @@ body:has(> #auth-view:not([style*="display: none"])) .dock-scrim { display: none
 .food-seg-btn.active { background: #0aa17e; color: #fff; box-shadow: 0 2px 6px rgba(10,161,126,.35); }
 
 /* — la sugerencia (03) y las registradas — */
-.food-suggest-card { display: flex; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(10,31,68,.07); margin-bottom: 16px; }
+.food-suggest-card { display: flex; flex-direction: column; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(10,31,68,.07); margin-bottom: 16px; }
+.food-suggest-review { margin: 12px 12px 0; min-height: 44px; background: #fff; border: 2px solid #0aa17e; color: #0a7a5c; border-radius: 10px; font-size: 15px; font-weight: 800; cursor: pointer; font-family: inherit; }
+.food-suggest-row { display: flex; }
 .food-suggest-img { width: 42%; min-height: 118px; object-fit: cover; flex: none; }
 .food-suggest-ph { display: flex; align-items: center; justify-content: center; font-size: 40px; background: #e6f4f1; }
 .food-suggest-main { padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; }
 .food-suggest-chip { background: #d9f2e7; color: #0a7a5c; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; }
-.food-suggest-name { font-size: 18.5px; font-weight: 800; color: #0a1f44; line-height: 1.15; }
-.food-suggest-meta { font-size: 13.5px; color: #475569; }
+.food-suggest-name { font-size: 17.5px; font-weight: 800; color: #0a1f44; line-height: 1.15; }
+.food-suggest-meta { font-size: 13px; color: #475569; }
 .food-suggest-btn { margin-top: 6px; background: #0aa17e; color: #fff; border: 0; border-radius: 9px; padding: 8px 14px; font-weight: 700; font-size: 14px; cursor: pointer; font-family: inherit; }
 .food-reg-title { font-size: 19px; font-weight: 800; color: #0a1f44; margin: 0 0 10px; }
 #food-view-dia .panel.food-diary-panel { background: transparent; box-shadow: none; padding: 0; }
