@@ -59889,7 +59889,27 @@ function resultsModel(log) {
     if (!prim.length) return;
     counts[prim[0]] = (counts[prim[0]] || 0) + per[i].sets;
   });
-  return { plan, exs, per, totReps, totSets, counts,
+  /* 816: el detalle por músculo de la señalética de «Tu cuerpo de
+     hoy»: los ejercicios ejecutados que afectaron a cada músculo,
+     con sus series, por la MISMA atribución de counts (la primera
+     principal de la forma; la de la variante primero). Solo entran
+     ejercicios con series hechas y nombre visible: si un músculo
+     no tiene ejercicios identificables en la sesión, no tiene
+     entrada y no se le fabrica señal. */
+  const byMuscle = {};
+  exs.forEach((e, i) => {
+    const entry = e.exerciseId ? LIB_BY_ID[e.exerciseId] : null;
+    if (!entry || !per[i].sets) return;
+    let prim = [];
+    const v = trainVariantOf(e);
+    if (v) prim = muscleListOf(v, 'musculos_principales');
+    if (!prim.length) prim = muscleListOf(entry, 'musculos_principales');
+    if (!prim.length) return;
+    const name = trainExName(e) || e.name || '';
+    if (!name) return;
+    (byMuscle[prim[0]] = byMuscle[prim[0]] || []).push({ name, sets: per[i].sets });
+  });
+  return { plan, exs, per, totReps, totSets, counts, byMuscle,
     avgReps: exs.length ? totReps / exs.length : 0,
     avgSets: exs.length ? totSets / exs.length : 0,
     avgLoadKg: perLoads.length ? perLoads.reduce((a, b) => a + b, 0) / perLoads.length : null };
@@ -59996,65 +60016,212 @@ function resultsBodySVG(view, counts, maxSets) {
   }
   return `<svg class="musmap-svg" viewBox="0 0 100 212" role="img" aria-label="${esc(t(view === 'front' ? 'musmap.front' : 'musmap.back'))}">${MUSMAP_BODY}${z}</svg>`;
 }
-/* 813: los retratos REALES de la tarjeta «Tu cuerpo de hoy». Una
-   instancia desechable del motor 3D, montada fuera de pantalla,
-   toma Frente (0°) y Espalda (180°) con el estado del día que la
-   tarjeta ya calcula (los trabajados en verde) y los guarda por
-   (fecha, conteos). Si WebGL no puede, la tarjeta nace SIN
-   figuras — la figura de bloques de la 802 no vuelve jamás. */
-let RD_PORTRAITS = { key: '', front: '', back: '', busy: false, failed: false };
-function resultsPortraitKey(counts) {
-  return MUSCLE_KEYS.map(k => counts[k] || 0).join(',') + '|' + todayISO();
+/* 816: las figuras de «Tu cuerpo de hoy» son VISTAS VIVAS del
+   motor real (las de la 813 eran retratos fijos por snapshot).
+   Dos instancias del motor — Frente nace a 0°, Espalda a 180° —
+   con las proporciones de Ronald aplicadas (las del espejo:
+   b3dProps → b3dGLProps; la 813 las pintaba neutras) y el vaivén
+   del motor (setSway): oscilan 180° derecha–izquierda en vaivén
+   sinusoidal continuo (amplitud ±90°, período 14 s). El giro se
+   pausa cuando la tarjeta no está visible o la app pasa a
+   segundo plano (setActive vía IntersectionObserver y
+   visibilitychange), y con «reducir movimiento» del sistema las
+   figuras nacen quietas. Sobre estas figuras vive la
+   SEÑALÉTICA de ejercicios (resultsSign*): al tocar una figura
+   o un chip, el giro se detiene y cada músculo trabajado con
+   ejercicios identificables en la sesión de hoy lleva su punto;
+   la llamada del elegido dice qué ejercicios ejecutó y con
+   cuántas series (m.byMuscle: la misma atribución de counts).
+   Si WebGL no puede, la tarjeta va SIN figuras ni señalética —
+   la figura de bloques de la 802 no vuelve jamás. */
+let RD_FIGS = { key: '', front: null, back: null, busy: false, failed: false, reduced: false, visible: true, cardEl: null, center: { front: 0, back: 180 } };
+let RD_SIGN = { on: false, sel: '', muscles: [] };
+let RD_LAST_MODEL = null;
+const RD_SWAY = { amp: 90, period: 14 };
+function resultsPropsSig() {
+  try { const p = b3dProps(); return B3D_PROP_ZONES.map(z => (p[z] ? p[z].pct : 100)).join('.'); } catch { return ''; }
 }
-function resultsPortraitHTML(view, counts) {
-  if (RD_PORTRAITS.key === resultsPortraitKey(counts) && RD_PORTRAITS[view]) return `<span class="rd-portrait"><img src="${RD_PORTRAITS[view]}" alt=""></span>`;
-  return `<span class="rd-portrait rd-portrait-empty" aria-hidden="true"></span>`;
+function resultsFigKey(counts) {
+  return MUSCLE_KEYS.map(k => counts[k] || 0).join(',') + '|' + todayISO() + '|' + resultsPropsSig();
 }
-function resultsPortraitsEnsure(counts) {
-  if (RD_PORTRAITS.failed || RD_PORTRAITS.busy) return;
-  const key = resultsPortraitKey(counts);
-  if (RD_PORTRAITS.key === key && RD_PORTRAITS.front && RD_PORTRAITS.back) return;
-  RD_PORTRAITS.busy = true;
-  const fail = () => { RD_PORTRAITS.busy = false; RD_PORTRAITS.failed = true; if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'results') resultsSync(); };
+function resultsFigHTML(view) {
+  if (RD_FIGS.failed) return '';
+  return `<span class="rd-livefig" data-rd-livefig="${view}"><span class="rd-livefig-host" data-rd-host="${view}"></span><span class="rd-sign-layer" data-rd-signlayer="${view}"></span></span>`;
+}
+function resultsFigsDispose() {
+  for (const v of ['front', 'back']) {
+    const e = RD_FIGS[v];
+    if (e) { try { e.dispose(); } catch {} RD_FIGS[v] = null; }
+  }
+}
+function resultsFigsActivate() {
+  const on = RD_FIGS.visible && !(typeof document !== 'undefined' && document.hidden);
+  for (const v of ['front', 'back']) {
+    const e = RD_FIGS[v];
+    if (e) { try { e.setActive(on); } catch {} }
+  }
+}
+let RD_FIGS_IO = null;
+function resultsFigsObserve(cardEl) {
+  if (typeof IntersectionObserver === 'undefined') { RD_FIGS.visible = true; resultsFigsActivate(); return; }
+  if (!RD_FIGS_IO) {
+    RD_FIGS_IO = new IntersectionObserver(es => {
+      for (const en of es) {
+        if (en.target.hasAttribute('data-rd-body3d')) { RD_FIGS.visible = en.isIntersecting; resultsFigsActivate(); }
+      }
+    }, { threshold: 0.05 });
+    document.addEventListener('visibilitychange', resultsFigsActivate);
+  }
+  if (RD_FIGS.cardEl && RD_FIGS.cardEl !== cardEl) { try { RD_FIGS_IO.unobserve(RD_FIGS.cardEl); } catch {} }
+  RD_FIGS.cardEl = cardEl || null;
+  if (cardEl) { try { RD_FIGS_IO.observe(cardEl); } catch {} }
+}
+function resultsSwayApply() {
+  for (const v of ['front', 'back']) {
+    const e = RD_FIGS[v];
+    if (!e) continue;
+    try {
+      if (RD_SIGN.on || RD_FIGS.reduced) e.setSway(null);
+      else e.setSway({ center: RD_FIGS.center[v], amp: RD_SWAY.amp, period: RD_SWAY.period, resume: true });
+    } catch {}
+  }
+}
+function resultsFigsEnsure(m) {
+  if (RD_FIGS.failed || RD_FIGS.busy) return;
+  const hostF = document.querySelector('[data-rd-host="front"]');
+  const hostB = document.querySelector('[data-rd-host="back"]');
+  if (!hostF || !hostB) return;
+  const key = resultsFigKey(m.counts);
+  if (RD_FIGS.key === key && RD_FIGS.front && RD_FIGS.back) {
+    /* La tarjeta se repintó: las vistas vivas se remueven a los
+       anfitriones nuevos (mount mueve el mismo lienzo). */
+    for (const [v, host] of [['front', hostF], ['back', hostB]]) {
+      const e = RD_FIGS[v];
+      if (e && e.canvas && e.canvas.parentElement !== host) { try { e.mount(host); } catch {} }
+    }
+    resultsFigsActivate();
+    return;
+  }
+  resultsFigsDispose();
+  RD_FIGS.busy = true;
+  /* Sus medidas pueden no estar cargadas aún en esta página: se
+     piden por la vía viva y, al llegar, la tarjeta se repinta con
+     la firma de proporciones nueva (la clave cambia y las figuras
+     nacen ya adaptadas). */
+  if (typeof B3D_STATE_LOADED !== 'undefined' && !B3D_STATE_LOADED) {
+    try { b3dStateLoad().then(() => { if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'results') resultsSync(); }); } catch {}
+  }
+  const fail = () => {
+    RD_FIGS.busy = false; RD_FIGS.failed = true; resultsFigsDispose();
+    if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'results') resultsSync();
+  };
   try {
     b3dGLLoadScript().then(() => {
+      RD_FIGS.busy = false;
       if (!window.B3DGL || typeof window.B3DGL.create !== 'function') { fail(); return; }
-      const today = B3D_PARTS.filter(p => (counts[p.mus] || 0) > 0).map(p => p.id);
-      const host = document.createElement('div');
-      host.className = 'rd-portrait-host';
-      document.body.appendChild(host);
-      let eng = null, done = false;
-      const finish = (ok, front, back) => {
-        if (done) return; done = true;
-        try { if (eng) eng.dispose(); } catch {}
-        try { host.remove(); } catch {}
-        RD_PORTRAITS.busy = false;
-        if (ok && front && back) {
-          RD_PORTRAITS.key = key; RD_PORTRAITS.front = front; RD_PORTRAITS.back = back;
-          if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'results') resultsSync();
-        } else { RD_PORTRAITS.failed = true; if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'results') resultsSync(); }
+      const hF = document.querySelector('[data-rd-host="front"]');
+      const hB = document.querySelector('[data-rd-host="back"]');
+      if (!hF || !hB) return;
+      RD_FIGS.reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      const today = B3D_PARTS.filter(p => (m.counts[p.mus] || 0) > 0).map(p => p.id);
+      let props = null;
+      try { props = b3dGLProps(b3dProps()); } catch { props = B3D_GL_NEUTRAL; }
+      const mk = (view, host) => {
+        const center = RD_FIGS.center[view];
+        let eng = null;
+        try {
+          eng = window.B3DGL.create({
+            skinUrl: 'assets/body3d/body-skin.glb', musclesUrl: 'assets/body3d/body-muscles.glb',
+            muscleMap: B3D_GL_MUS, fatMap: B3D_GL_FAT,
+            onPick: () => {}, onAngle: () => {},
+            onReady: () => {
+              try {
+                eng.angleNow(center);
+                if (!RD_SIGN.on && !RD_FIGS.reduced) eng.setSway({ center, amp: RD_SWAY.amp, period: RD_SWAY.period });
+                resultsFigsActivate();
+                if (RD_SIGN.on && typeof NAV_PAGE !== 'undefined' && NAV_PAGE === 'results' && RD_LAST_MODEL) resultsSignPaint(RD_LAST_MODEL);
+              } catch {}
+            },
+            onError: () => { fail(); }
+          });
+          eng.setState({ sel: '', today, alerts: [] });
+          if (props) eng.setProps(props);
+          eng.mount(host);
+        } catch { fail(); }
+        return eng;
       };
-      const to = setTimeout(() => finish(false), 20000);
-      try {
-        eng = window.B3DGL.create({
-          skinUrl: 'assets/body3d/body-skin.glb', musclesUrl: 'assets/body3d/body-muscles.glb',
-          muscleMap: B3D_GL_MUS, fatMap: B3D_GL_FAT,
-          onPick: () => {}, onAngle: () => {},
-          onReady: () => {
-            try {
-              const st = { sel: '', today, alerts: [] };
-              const front = eng.snapshot({ state: st, props: B3D_GL_NEUTRAL, azimuth: 0 });
-              const back = eng.snapshot({ state: st, props: B3D_GL_NEUTRAL, azimuth: 180 });
-              clearTimeout(to);
-              finish(!!(front && back), front, back);
-            } catch { clearTimeout(to); finish(false); }
-          },
-          onError: () => { clearTimeout(to); finish(false); }
-        });
-        eng.mount(host);
-      } catch { clearTimeout(to); finish(false); }
+      RD_FIGS.front = mk('front', hF);
+      RD_FIGS.back = mk('back', hB);
+      RD_FIGS.key = key;
+      resultsFigsActivate();
     }).catch(fail);
   } catch { fail(); }
+}
+/* — La señalética de ejercicios (816): solo en esta tarjeta — */
+function resultsSignAnchors() {
+  const out = { front: {}, back: {} };
+  for (const v of ['front', 'back']) {
+    const eng = RD_FIGS[v];
+    const host = document.querySelector(`[data-rd-host="${v}"]`);
+    if (!eng || !host || !eng.isReady || !eng.isReady()) continue;
+    const rect = host.getBoundingClientRect();
+    if (!rect.width || !rect.height) continue;
+    const seen = {};
+    for (const p of B3D_PARTS) {
+      const mus = p.mus;
+      if (!RD_SIGN.muscles.includes(mus) || seen[mus]) continue;
+      let pt = null;
+      try { pt = eng.project(p.id); } catch {}
+      if (pt && !pt.behind) { out[v][mus] = { x: pt.x / rect.width * 100, y: pt.y / rect.height * 100 }; seen[mus] = 1; }
+    }
+  }
+  return out;
+}
+function resultsSignPaint(m) {
+  const layers = { front: document.querySelector('[data-rd-signlayer="front"]'), back: document.querySelector('[data-rd-signlayer="back"]') };
+  if (!layers.front && !layers.back) return;
+  if (!RD_SIGN.on) { for (const v of ['front', 'back']) { if (layers[v]) layers[v].innerHTML = ''; } return; }
+  const anchors = resultsSignAnchors();
+  const callView = anchors.front[RD_SIGN.sel] ? 'front' : (anchors.back[RD_SIGN.sel] ? 'back' : '');
+  const setsWord = esc(t('sel.setsWord'));
+  for (const v of ['front', 'back']) {
+    const layer = layers[v];
+    if (!layer) continue;
+    let h = '';
+    for (const mus of RD_SIGN.muscles) {
+      const a = anchors[v][mus];
+      if (!a) continue;
+      h += `<button type="button" class="rd-sign-dot${mus === RD_SIGN.sel ? ' is-sel' : ''}" data-rd-sign="${esc(mus)}" style="left:${a.x.toFixed(1)}%;top:${a.y.toFixed(1)}%" aria-label="${esc(muscleName(mus))}"></button>`;
+    }
+    if (v === callView) {
+      const a = anchors[v][RD_SIGN.sel];
+      const list = (m.byMuscle[RD_SIGN.sel] || []).map(x => `<span class="rd-sign-ex">${esc(x.name)} · ${x.sets} ${setsWord}</span>`).join('');
+      const cx = Math.max(24, Math.min(76, a.x));
+      h += `<div class="rd-sign-call${a.y < 36 ? ' is-below' : ''}" style="left:${cx.toFixed(1)}%;top:${a.y.toFixed(1)}%"><div class="rd-sign-mus">${esc(muscleName(RD_SIGN.sel))}</div><div class="rd-sign-list">${list}</div></div>`;
+    }
+    layer.innerHTML = h;
+  }
+  layerWireSign();
+}
+function layerWireSign() {
+  document.querySelectorAll('[data-rd-sign]').forEach(d => d.addEventListener('click', ev => {
+    ev.stopPropagation();
+    RD_SIGN.sel = d.getAttribute('data-rd-sign');
+    if (RD_LAST_MODEL) resultsSignPaint(RD_LAST_MODEL);
+  }));
+  document.querySelectorAll('.rd-sign-call').forEach(c => c.addEventListener('click', ev => ev.stopPropagation()));
+}
+function resultsSignToggle(m, mus) {
+  if (mus) {
+    RD_SIGN.on = true; RD_SIGN.sel = mus;
+  } else if (RD_SIGN.on) {
+    RD_SIGN.on = false;
+  } else {
+    RD_SIGN.on = true;
+    if (!RD_SIGN.muscles.includes(RD_SIGN.sel)) RD_SIGN.sel = RD_SIGN.muscles[0] || '';
+  }
+  resultsSwayApply();
+  resultsSync();
 }
 function resultsSync() {
   const fl = $('results-page-body');
@@ -60128,14 +60295,22 @@ function resultsSync() {
   /* — El cuerpo: espacio reservado del cuerpo 3D — */
   const entries = Object.entries(m.counts).sort((a, b) => b[1] - a[1]);
   const maxSets = entries.length ? entries[0][1] : 0;
+  /* 816: los músculos con señal posible son los trabajados hoy
+     CON ejercicios identificables en la sesión (byMuscle); su
+     chip abre la señalética de ese músculo. */
+  RD_SIGN.muscles = entries.filter(([mus]) => (m.byMuscle[mus] || []).length).map(([mus]) => mus);
+  if (!RD_SIGN.muscles.includes(RD_SIGN.sel)) RD_SIGN.sel = RD_SIGN.muscles[0] || '';
+  RD_LAST_MODEL = m;
   const legend = entries.map(([mus, n]) => {
     const inten = maxSets > 0 ? n / maxSets : 0;
     const cls = inten >= 0.7 ? '' : inten >= 0.45 ? ' is-mid' : ' is-low';
-    return `<span class="rd-lchip${cls}"><i>${n}</i>${esc(muscleName(mus))}</span>`;
+    const sign = RD_SIGN.muscles.includes(mus) ? ` data-rd-chip="${esc(mus)}"` : '';
+    return `<span class="rd-lchip${cls}"${sign}><i>${n}</i>${esc(muscleName(mus))}</span>`;
   }).join('');
-  /* 813: Frente y Espalda son retratos del motor real con el
-     estado del día; sin motor, la tarjeta va sin figuras. */
-  const figs = RD_PORTRAITS.failed ? '' : `<div class="rd-musmap"><div class="musmap-fig">${resultsPortraitHTML('front', m.counts)}<span class="musmap-cap">${esc(t('musmap.front'))}</span></div><div class="musmap-fig">${resultsPortraitHTML('back', m.counts)}<span class="musmap-cap">${esc(t('musmap.back'))}</span></div></div>`;
+  /* 816: Frente y Espalda son vistas VIVAS del motor real con
+     sus proporciones y el vaivén; sin motor, la tarjeta va sin
+     figuras (la degradación de la 813). */
+  const figs = RD_FIGS.failed ? '' : `<div class="rd-musmap"><div class="musmap-fig">${resultsFigHTML('front')}<span class="musmap-cap">${esc(t('musmap.front'))}</span></div><div class="musmap-fig">${resultsFigHTML('back')}<span class="musmap-cap">${esc(t('musmap.back'))}</span></div></div>`;
   const body = `<div class="rd-card" data-rd-body3d="1" role="button" tabindex="0"><div class="rd-body-head"><span class="rd-body-t">${esc(t('results.bodyTitle'))}</span><span class="rd-chip">${esc(t('results.bodyChip'))}</span></div><div class="rd-body-sub">${esc(t('results.bodySub', { n: m.totSets }))}</div><div class="rd-zone"><span class="rd-corner c1"></span><span class="rd-corner c2"></span><span class="rd-corner c3"></span><span class="rd-corner c4"></span>${figs}</div>${legend ? `<div class="rd-legend">${legend}</div>` : ''}<div class="rd-body-open">${esc(t('results.bodyOpen'))}</div></div>`;
   /* — Momento del día (solo si un ejercicio sobresale) — */
   const mom = resultsMoment(log, m.exs, m.per);
@@ -60144,9 +60319,17 @@ function resultsSync() {
   /* 802: el panel del cuerpo es la puerta de Mi cuerpo 3D. */
   const b3dCard = fl.querySelector('[data-rd-body3d]');
   if (b3dCard) b3dCard.addEventListener('click', () => { try { body3dOpen('results'); } catch {} });
-  /* 813: los retratos de la tarjeta se toman una vez por estado
-     del día; al llegar, la página se repinta con ellos. */
-  resultsPortraitsEnsure(m.counts);
+  /* 816: tocar una FIGURA no abre el visor: detiene el giro y
+     muestra la señalética (tocarla de nuevo lo reanuda); tocar
+     un CHIP con señal la abre en ese músculo. El resto de la
+     tarjeta sigue abriendo el visor como siempre. */
+  fl.querySelectorAll('[data-rd-livefig]').forEach(w => w.addEventListener('click', ev => { ev.stopPropagation(); resultsSignToggle(m); }));
+  fl.querySelectorAll('[data-rd-chip]').forEach(c => c.addEventListener('click', ev => { ev.stopPropagation(); resultsSignToggle(m, c.getAttribute('data-rd-chip')); }));
+  /* 816: las vistas vivas se crean una vez por estado del día y
+     proporciones; el observador pausa su giro fuera de pantalla. */
+  resultsFigsObserve(b3dCard);
+  resultsFigsEnsure(m);
+  if (RD_SIGN.on) resultsSignPaint(m);
 }
 function resultsOpen() {
   RD_FROM = (typeof NAV_PAGE !== 'undefined') ? NAV_PAGE : null;
@@ -61198,7 +61381,7 @@ function b3dGLLoadScript() {
   if (B3D_GL_SCRIPT) return B3D_GL_SCRIPT;
   B3D_GL_SCRIPT = new Promise(res => {
     const s = document.createElement('script');
-    s.src = 'body3d-gl.js?v=20261218-visor3d';
+    s.src = 'body3d-gl.js?v=20261218-marcado';
     s.onload = () => res(!!window.B3DGL);
     s.onerror = () => res(false);
     document.head.appendChild(s);
@@ -61258,7 +61441,10 @@ async function b3dGLMount(hostKind) {
 }
 function b3dGLSyncHome() {
   if (!B3D_GL) return;
-  B3D_GL.setProps(B3D_GL_NEUTRAL);
+  /* 816: «Hoy» muestra SU cuerpo: las proporciones del espejo
+     (b3dProps), no las neutras — el modelo se adapta a su
+     fotografía también al abrir el visor. */
+  B3D_GL.setProps(b3dGLProps(b3dProps()));
   B3D_GL.setState(b3dGLState());
   B3D_GL.setAuto(!!B3D.auto);
 }
@@ -61271,7 +61457,9 @@ function b3dGLSyncMirror() {
 function b3dGLSnapshotURL() {
   if (!B3D_GL || !B3D_GL.isReady()) return '';
   const today = b3dTodayParts();
-  return B3D_GL.snapshot({ state: { sel: '', today: today ? Array.from(today) : [], alerts: [] }, props: B3D_GL_NEUTRAL });
+  /* 816: la foto de Compartir sale del mismo cuerpo adaptado
+     que él ve en «Hoy» (sus proporciones), no del base neutro. */
+  return B3D_GL.snapshot({ state: { sel: '', today: today ? Array.from(today) : [], alerts: [] }, props: b3dGLProps(b3dProps()) });
 }
 function b3dGLSharePreview(tries) {
   const img = $('b3d-share-img');
