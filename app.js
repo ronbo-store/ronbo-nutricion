@@ -13044,7 +13044,7 @@ function av824TrainPaint() {
   av824Paint(host, 'train', AV824_TRAIN, av824TrainEvents(), ['alerta', 'revisar', 'peticion', 'chat'], { reviewPlus: true });
 }
 /* ── La bandeja del COACH DE ALIMENTACIÓN ── */
-async function av824CoachAlertsFor(uid, udata) {
+async function av824CoachAlertsFor(uid, goals) {
   const c = AV824_COACH_CACHE[uid];
   if (c && (Date.now() - c.at) < 30000) return c;
   const totals = {}, mealsByDate = {};
@@ -13059,9 +13059,15 @@ async function av824CoachAlertsFor(uid, udata) {
   } catch {}
   /* cfg y plan en null A PROPÓSITO (ver la cabecera del bloque):
      sin pendconfig no nace la A5 y sin plan no nacen A4/A6 —
-     el filtro de abajo deja solo las de comida, A1/A2/A3/A3L. */
-  const ctx = { goals: (udata && udata.goals) || {}, prov: (udata && udata.goalsProvenance) || null,
-    overrides: (udata && udata.goalsDayOverrides) || null, plan: null, plans: null, cfg: null };
+     el filtro de abajo deja solo las de comida, A1/A2/A3/A3L.
+     LAS METAS son las de SU plan activo para ese alumno (las
+     que el propio coach fijó): el documento users del alumno
+     NO es legible por el coach en las reglas vivas (su get no
+     tiene rama de coach — verificado contra el ruleset de la
+     820 y en vivo en la batería de este paquete), así que sin
+     plan activo suyo no hay metas contra las que derivar y
+     A1/A2 no nacen para ese alumno (la racha sí). */
+  const ctx = { goals: goals || {}, prov: null, overrides: null, plan: null, plans: null, cfg: null };
   let alerts = [];
   try { alerts = trainerAlertsCompute(ctx, { totals, mealsByDate, marks: {}, logDates: new Set() }).filter(a => ['A1', 'A2', 'A3', 'A3L'].includes(a.kind)); } catch {}
   let racha = 0;
@@ -13084,25 +13090,34 @@ async function av824CoachBuild() {
   for (const rel of clients) {
     const sid = rel.studentUid || rel.uid;
     if (!sid) continue;
-    let udata = null;
-    try { const s = await getDoc(doc(db, 'users', sid)); if (s.exists()) udata = s.data(); } catch {}
-    const name = (udata && (udata.name || udata.email)) || await nutriNameOf(sid);
+    const name = await nutriNameOf(sid);
+    /* SUS planes para ese alumno, con la consulta ACOTADA
+       también por nutritionistUid: la rama de lista de
+       nutrition_plans exige que la consulta demuestre la
+       autoría (con solo studentUid las reglas vivas la
+       deniegan entera — verificado en vivo en la batería).
+       De esta única lectura salen las decisiones Y las metas
+       de su plan activo. */
+    const plans = [];
     try {
-      const r = await av824CoachAlertsFor(sid, udata || {});
+      const snap = await getDocs(query(collection(db, 'nutrition_plans'), where('studentUid', '==', sid), where('nutritionistUid', '==', me)));
+      snap.forEach(d => plans.push({ id: d.id, ...d.data() }));
+    } catch {}
+    try {
+      const activePlan = plans.find(p => p.status === 'activo' && p.goals);
+      const r = await av824CoachAlertsFor(sid, activePlan ? activePlan.goals : {});
       for (const a of r.alerts)
         evs.push({ cat: 'alerta', uid: sid, name, title: talertText(a), detail: t('av824.alertKind', { kind: a.kind }) + ' · ' + talertDateTag(a.date), at: av824DayMs(a.date), dest: { type: 'client' } });
       if (r.racha >= 3)
         evs.push({ cat: 'alerta', uid: sid, name, title: t('av824.streak', { n: r.racha }), detail: t('av824.streakSub'), at: Date.now() - r.racha * 864e5, dest: { type: 'client' } });
     } catch {}
     /* «Tu propuesta fue decidida»: el estado vive en el plan
-       del alumno (nutrition_plans, la lectura de su ficha);
-       la ventana honesta sin «visto» persistente es la de las
-       decisiones de los últimos 7 días. */
-    try {
-      const snap = await getDocs(query(collection(db, 'nutrition_plans'), where('studentUid', '==', sid)));
+       (la lectura de arriba); la ventana honesta sin «visto»
+       persistente es la de las decisiones de los últimos
+       7 días. */
+    {
       const since = Date.now() - 7 * 864e5;
-      snap.forEach(d => { const p = { id: d.id, ...d.data() };
-        if (p.nutritionistUid !== me) return;
+      for (const p of plans) {
         const acc = av824Ts(p.acceptedAt), dec = av824Ts(p.declinedAt), chg = p.changeRequest ? av824Ts(p.changeRequest.at) : 0;
         if (p.status === 'activo' && acc > since)
           evs.push({ cat: 'decidida', uid: sid, name, title: t('av824.decAccepted'), detail: '', at: acc, dest: { type: 'client' } });
@@ -13110,8 +13125,8 @@ async function av824CoachBuild() {
           evs.push({ cat: 'decidida', uid: sid, name, title: t('av824.decDeclined'), detail: p.declineReason ? t('av824.decReason', { text: p.declineReason }) : '', at: dec, dest: { type: 'client' } });
         else if (p.status === 'borrador' && chg > since)
           evs.push({ cat: 'decidida', uid: sid, name, title: t('av824.decChange'), detail: [t('plan.change.' + (p.changeRequest.reason || 'other')), p.changeRequest.text || ''].filter(Boolean).join(' — '), at: chg, dest: { type: 'client' } });
-      });
-    } catch {}
+      }
+    }
   }
   /* Las solicitudes: las MISMAS dos lecturas de la consola
      (nutriViewConsole), en intentos separados como allí. */
