@@ -34418,10 +34418,12 @@ function libPageClose() {
 }
 function libShow(view) {
   LIB_VIEW = view;
-  const v = { home: $('lib-view-home'), main: $('lib-view-main'), explore: $('lib-view-explore'), ficha: $('rcpf-float') };
+  const v = { home: $('lib-view-home'), main: $('lib-view-main'), explore: $('lib-view-explore'), ficha: $('rcpf-float'), fix: $('lib-view-fix'), edit: $('lib-view-edit') };
   for (const k of Object.keys(v)) { if (v[k]) v[k].style.display = (k === view) ? '' : 'none'; }
   const title = $('foodlib-title');
   if (title) title.textContent = view === 'ficha' ? t('recipes.fichaTitle')
+    : view === 'fix' ? t('lib820.fixTitle')
+    : view === 'edit' ? t('lib820.editTitle')
     : view === 'explore' ? ((LIB_EXPLORE && LIB_EXPLORE.title) || t('lib819.title'))
     : view === 'main' ? t('lib819.results') : t('lib819.title');
   const pg = $('food-recipes'); if (pg) { try { pg.scrollTop = 0; } catch {} }
@@ -34618,6 +34620,9 @@ function libHomePaint() {
     if (LIB_VIEW !== 'main') libGo('main');
     recipesRenderList();
   });
+  /* 820: la banda profesional se pinta (o se vacía) con el
+     inicio — solo existe para el rol profesional. */
+  try { libProBandPaint(); } catch {}
 }
 /* ── EXPLORAR (maquetas 05, 06 y 07): la página de una faceta,
    con sus subfiltros y las mismas tarjetas compactas. ── */
@@ -34752,9 +34757,13 @@ function libExploreSub(dim, val) {
   }; }
 { const pg = $('food-recipes');
   if (pg) pg.addEventListener('click', e => {
-    const el = e.target && e.target.closest ? e.target.closest('[data-lib-open],[data-lib-cat],[data-lib-cuisine],[data-lib-cats],[data-lib-cuisines],[data-lib-ease],[data-lib-diff],[data-lib-time],[data-lib-diet],[data-lib-goal],[data-lib-noclass],[data-lib-subchip],[data-lib-explore-more],[data-lib-clear],[data-lib-clearall]') : null;
+    const el = e.target && e.target.closest ? e.target.closest('[data-lib-open],[data-lib-cat],[data-lib-cuisine],[data-lib-cats],[data-lib-cuisines],[data-lib-ease],[data-lib-diff],[data-lib-time],[data-lib-diet],[data-lib-goal],[data-lib-noclass],[data-lib-subchip],[data-lib-explore-more],[data-lib-clear],[data-lib-clearall],[data-lib820-new],[data-lib820-fix],[data-lib820-edit],[data-lib820-more]') : null;
     if (!el || !pg.contains(el)) return;
     const d = el.dataset;
+    if (d.lib820New) { recipesFormShow(); return; }
+    if (d.lib820Fix) { libFixOpen(); return; }
+    if (d.lib820Edit) { libEditOpen(d.lib820Edit); return; }
+    if (d.lib820More) { LIB_FIX_N[d.lib820More] = (LIB_FIX_N[d.lib820More] || 3) + 20; libFixPaint(); return; }
     if (d.libOpen) { rcpfOpen(d.libOpen); return; }
     if (d.libClear) { libClearDim(d.libClear); return; }
     if (d.libClearall) { libClearAllFilters(); return; }
@@ -35298,6 +35307,8 @@ async function recipesFormShow(editRecipe) {
     <label>${esc(t(pro ? 'recipes.fPhotoOpt' : 'recipes.fPhoto'))}<input type="url" id="rcp-photo" placeholder="https://…"></label>
     <label>${esc(t('recipes.fTime'))}<input type="number" id="rcp-time" min="0" max="600" step="1" value="15"></label>
     <label>${esc(t('recipes.fYield'))}<input type="number" id="rcp-yield" min="1" max="100" step="1" value="${editing ? REC_FORM.servings : 1}"></label>
+    <label>${esc(t('lib820.fCuisine'))}<span class="lib820-newtag">${esc(t('lib820.newTag'))}</span><input type="text" id="rcp-cuisine" list="rcp-cuisine-list" maxlength="60" placeholder="${esc(t('lib820.fCuisinePh'))}"><datalist id="rcp-cuisine-list">${libCuisineNames().map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
+    <label>${esc(t('lib820.fDifficulty'))}<span class="lib820-newtag">${esc(t('lib820.newTag'))}</span><select id="rcp-diff">${libDiffOptions('')}</select></label>
     <div id="rcp-form-ings"></div>
     <button type="button" class="btn-secondary btn-sm" id="rcp-add-ing">${esc(t('recipes.addIng'))}</button>
     <p class="rcp-vals" id="rcp-form-totals"></p>
@@ -35307,6 +35318,7 @@ async function recipesFormShow(editRecipe) {
       <button type="button" class="btn-main" id="rcp-save">${esc(t('recipes.save'))}</button>
       <button type="button" class="btn-secondary" id="rcp-cancel">${esc(t('recipes.cancel'))}</button>
     </div>
+    <p class="lib-note">${esc(t((typeof IS_OWNER !== 'undefined' && IS_OWNER === true) ? 'lib820.formNoteOwner' : pro ? 'lib820.formNoteCoach' : 'lib820.formNoteStudent'))}</p>
   </div>`;
   const a0 = $('rcp-add-ing'); if (a0) a0.onclick = () => { REC_FORM.ings.push({ refId: '', qty: 50, unit: 'g' }); recipesFormIngsPaint(); };
   const y0 = $('rcp-yield'); if (y0) y0.oninput = () => { REC_FORM.servings = Math.min(100, Math.max(1, Math.round(Number(y0.value) || 1))); recipesFormTotals(); };
@@ -35331,6 +35343,10 @@ async function recipesFormShow(editRecipe) {
     setV('rcp-time', editing.timeMin != null ? String(editing.timeMin) : '15');
     setV('rcp-steps-es', ((editing.steps && editing.steps.es) || []).join('\n'));
     setV('rcp-steps-en', ((editing.steps && editing.steps.en) || []).join('\n'));
+    /* 820: cocina y dificultad precargadas del documento (o de
+       la ficha, por los lectores de la 819). */
+    setV('rcp-cuisine', libCuisineOf(editing));
+    const dselF = $('rcp-diff'); if (dselF) dselF.innerHTML = libDiffOptions(libDiffKey(editing) || '');
   }
   recipesFormIngsPaint();
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -35522,10 +35538,35 @@ async function recipesFormSave() {
   } else {
     data.createdAt = serverTimestamp();
   }
+  /* 820 · COCINA Y DIFICULTAD (maqueta 09): viajan del
+     formulario al documento como mapas {es, en} — el contrato
+     de la pasada 818. En modo edición, vaciar el campo retira
+     el dato (deleteField) en vez de dejar un texto vacío; el
+     texto en inglés guardado se conserva. */
+  const cuiEl = $('rcp-cuisine'), difEl = $('rcp-diff');
+  const cuiTxt = cuiEl ? (cuiEl.value || '').trim() : null;
+  const difSel = difEl ? (difEl.value || '') : null;
+  const origR = editId ? (RECIPES_UI.list || []).find(x => x.id === editId) : null;
+  if (cuiEl) {
+    if (cuiTxt) data.cuisine = { es: cuiTxt, en: (origR && origR.cuisine && origR.cuisine.en) || null };
+    else if (origR && origR.cuisine) data.cuisine = deleteField();
+  }
+  if (difEl) {
+    if (difSel) data.difficulty = { es: difSel, en: (origR && origR.difficulty && origR.difficulty.en) || null };
+    else if (origR && origR.difficulty) data.difficulty = deleteField();
+  }
   const btn = $('rcp-save'); if (btn) btn.disabled = true;
   try {
     if (editId) await updateDoc(doc(db, 'recipes', editId), data);
     else await addDoc(collection(db, 'recipes'), data);
+    /* 820: si la receta editada trae ficha y se fijó cocina o
+       dificultad, la ficha recibe los mismos valores (su copia
+       es la que la ficha misma muestra); un fallo de esa copia
+       no deshace el guardado del documento, que es la copia
+       operativa de las facetas. */
+    if (editId && origR && recipeHasFicha(origR) && (cuiTxt || difSel)) {
+      try { await libProFichaSync(origR, cuiTxt || null, difSel || null); } catch {}
+    }
     RECIPES_UI.list = null;
     box.style.display = 'none'; box.innerHTML = ''; REC_FORM = null;
     toast(editId ? t('recipes.updatedOk') : t(data.status === 'publicada' ? 'recipes.savedOk' : 'recipes.proposedOk'));
@@ -36068,6 +36109,7 @@ function rcpfPaint(r) {
       <button type="button" class="btn-main" data-libf-use="1">${esc(t('recipes.logBtn'))}</button>
       <button type="button" class="btn-secondary" data-rcpf-review="1">${esc(t('rcp763.reviewGo'))}</button>
       ${mineF ? `<button type="button" class="btn-secondary" data-libf-edit="1">${esc(t('recipes.editBtn'))}</button>` : ''}
+      ${(!mineF && typeof libProIsPro === 'function' && libProIsPro()) ? `<button type="button" class="btn-secondary" data-libf-proedit="1">${esc(t('lib820.editRecipe'))}</button>` : ''}
     </div>
     ${secList('utensils', 'recipes.utensils', Array.isArray(f.utensils) ? f.utensils : [])}
     ${secList('tips', 'recipes.tips', pickArr(f.tips))}
@@ -36094,6 +36136,10 @@ function rcpfPaint(r) {
   if (useF) useF.onclick = () => recipeUseDraft(r);
   const edF = body.querySelector('[data-libf-edit]');
   if (edF) edF.onclick = () => { if (recipeMine(r)) recipesFormShow(r); };
+  /* 820: el profesional edita CUALQUIER receta del catálogo
+     desde su ficha — el editor del catálogo (vista 'edit'). */
+  const peF = body.querySelector('[data-libf-proedit]');
+  if (peF) peF.onclick = () => libEditOpen(r.id);
 }
 (function rcpfWire() {
   const c = $('btn-rcpf-close'); if (c) c.onclick = rcpfClose;
@@ -36121,6 +36167,346 @@ function rcpfPaint(r) {
     if (f && f.style.display !== 'none') rcpfClose();
   });
 })();
+
+/* ════════════════════════════════════════════════════════════
+   820 · LA VISTA PROFESIONAL DE LA BIBLIOTECA (propuesta
+   aprobada por Ronald, 2026-12-19 «Sí, ejecútala completa»;
+   maquetas 04, 08, 09 y 10 de propuesta-biblioteca-2026-12-19).
+   La misma página de la 819, otra vista según el rol: el
+   profesional — administrador/propietario o coach de
+   alimentación con el perfil aprobado — encuentra en el inicio
+   su banda de «Gestión del catálogo» (Nueva receta, la zona
+   «Por mejorar» con sus estados reales y las propuestas por
+   aprobar) y puede EDITAR cualquier receta del catálogo desde
+   su ficha o desde la zona, con los campos nuevos Cocina y
+   Dificultad guardando en el documento y en la ficha. El
+   alumno no ve nada de esto y el entrenador no gana poderes
+   sobre el recetario (inventario §5). Cada guardado del editor
+   es un updateDoc parcial: status, scope, ownerUid, book y
+   valuesOrigin se conservan por construcción. La capacidad se
+   apoya en el ajuste de reglas de `recipes` y de su ficha,
+   medido y anunciado a Ronald antes de publicarse. ═══ */
+function libProIsPro() {
+  if (typeof IS_OWNER !== 'undefined' && IS_OWNER === true) return true;
+  if (typeof UDATA !== 'undefined' && UDATA && UDATA.role === 'administrador') return true;
+  if (typeof NUTRI !== 'undefined' && NUTRI && NUTRI.myProfile && NUTRI.myProfile.status === 'aprobado') return true;
+  return false;
+}
+function libProIsAdmin() {
+  return (typeof IS_OWNER !== 'undefined' && IS_OWNER === true)
+    || (typeof UDATA !== 'undefined' && UDATA && UDATA.role === 'administrador');
+}
+function libCatalogList() {
+  return (RECIPES_UI.list || []).filter(r => r && r.scope === 'general' && r.status === 'publicada');
+}
+function libCuisineNames() {
+  const s = new Set();
+  for (const r of (RECIPES_UI.list || [])) { const c = libCuisineOf(r); if (c) s.add(c); }
+  return [...s].sort((a, b) => a.localeCompare(b));
+}
+function libDiffOptions(selKey) {
+  const opt = (val, key, label) => `<option value="${esc(val)}"${selKey === key ? ' selected' : ''}>${esc(label)}</option>`;
+  return opt('', '', t('lib820.fDiffNone'))
+    + opt('Fácil', 'facil', t('lib819.diffFacil'))
+    + opt('Media', 'media', t('lib819.diffMedia'))
+    + opt('Avanzada', 'avanzada', t('lib819.diffAvanzada'));
+}
+/* ── Los estados «por mejorar», detectados sobre el catálogo
+   cargado con los datos de hoy (inventario §4): sin foto, solo
+   kcal, sin ficha, sin pasos, título duplicado y etiqueta de
+   objetivo fuera de la casa. Los conteos de la banda y las
+   filas de la zona salen de esta misma lista. ── */
+function libFixBadTags(r) {
+  return (Array.isArray(r && r.goalTags) ? r.goalTags : []).filter(g => !['mantener', 'bajar', 'ganar'].includes(g));
+}
+function libFixStates() {
+  const cat = libCatalogList();
+  const byTitle = new Map();
+  for (const r of cat) {
+    const k = acNorm((r.title && r.title.es) || '');
+    if (!k) continue;
+    if (!byTitle.has(k)) byTitle.set(k, []);
+    byTitle.get(k).push(r);
+  }
+  const dup = new Set();
+  for (const arr of byTitle.values()) if (arr.length > 1) for (const r of arr) dup.add(r.id);
+  return [
+    { key: 'nophoto', label: t('lib820.stNoPhoto'), list: cat.filter(r => !r.photoUrl) },
+    { key: 'onlykcal', label: t('lib820.stOnlyKcal'), list: cat.filter(r => recipeValues(r).macrosPartial) },
+    { key: 'noficha', label: t('lib820.stNoFicha'), list: cat.filter(r => !recipeHasFicha(r)) },
+    { key: 'nosteps', label: t('lib820.stNoSteps'), list: cat.filter(r => !(((r.steps || {}).es || []).length)) },
+    { key: 'dup', label: t('lib820.stDup'), list: cat.filter(r => dup.has(r.id)) },
+    {
+      key: 'badtag', label: t('lib820.stTag'), list: cat.filter(r => libFixBadTags(r).length),
+      detail: r => {
+        const b = libFixBadTags(r);
+        return b.includes('subir')
+          ? t('lib820.stTagDetail', { bad: b.join(', '), good: 'ganar' })
+          : t('lib820.stTagDetailGeneric', { bad: b.join(', ') });
+      }
+    },
+  ];
+}
+/* ── La banda profesional del inicio (maqueta 04): solo se
+   pinta para el rol profesional; para cualquier otra cuenta el
+   hueco #lib-pro-band queda vacío y oculto. Las propuestas por
+   aprobar se cuentan con una lectura perezosa que solo se
+   intenta para administración/propietario (las reglas la
+   acotan); si la lectura no está permitida, la cifra queda
+   en «—» y nada se inventa. ── */
+let LIB_PRO_PEND = null;
+function libProBandPaint() {
+  const band = $('lib-pro-band'); if (!band) return;
+  if (!libProIsPro() || !RECIPES_UI.list) { band.innerHTML = ''; band.style.display = 'none'; return; }
+  band.style.display = '';
+  const role = libProIsAdmin() ? t('lib820.roleAdmin') : t('lib820.roleCoach');
+  const states = libFixStates();
+  const cnt = k => { const s = states.find(x => x.key === k); return s ? s.list.length : 0; };
+  const stat = (k, label) => `<button type="button" class="lib820-stat" data-lib820-fix="1"><span>${esc(label)}</span><b>${esc(fmt(cnt(k)))}</b></button>`;
+  const pendRow = libProIsAdmin()
+    ? `<button type="button" class="lib820-stat" data-lib820-fix="1"><span>${esc(t('lib820.proposals'))}</span><b id="lib820-pend-n">${(LIB_PRO_PEND == null || LIB_PRO_PEND < 0) ? '…' : esc(fmt(LIB_PRO_PEND))}</b></button>`
+    : '';
+  band.innerHTML = `<div class="lib820-band">
+    <span class="lib820-proview">${esc(t('lib820.proView'))} · ${esc(role)}</span>
+    <div class="lib-sec"><h2>${esc(t('lib820.manageTitle'))}</h2></div>
+    <p class="lib-note" style="margin-top:0">${esc(t('lib820.manageHint'))}</p>
+    <div class="lib-rowbtns">
+      <button type="button" class="btn-main lib-half" data-lib820-new="1">${esc(t('lib820.newRecipe'))}</button>
+      <button type="button" class="btn-secondary lib-half" data-lib820-fix="1">${esc(t('lib820.fixTitle'))} · ${esc(t('lib820.fixGoHint'))}</button>
+    </div>
+    <div class="lib820-stats">
+      ${stat('nophoto', t('lib820.stNoPhoto'))}
+      ${stat('onlykcal', t('lib820.stOnlyKcal'))}
+      ${stat('noficha', t('lib820.stNoFicha'))}
+      ${stat('dup', t('lib820.stDup'))}
+      ${pendRow}
+    </div>
+    <div class="lib-sec"><h2>${esc(t('lib820.catalog'))}</h2></div>
+    ${libCatalogList().slice(0, 2).map(r => libCardHTML(r) + `<button type="button" class="btn-secondary lib820-editbtn" data-lib820-edit="${esc(r.id)}">${esc(t('lib820.editRecipe'))}</button>`).join('')}
+  </div>`;
+  if (libProIsAdmin() && LIB_PRO_PEND === null) {
+    LIB_PRO_PEND = -1;
+    getCountFromServer(query(collection(db, 'recipes'), where('status', '==', 'pendiente')))
+      .then(c => { LIB_PRO_PEND = c.data().count; const el = $('lib820-pend-n'); if (el) el.textContent = fmt(LIB_PRO_PEND); })
+      .catch(() => { LIB_PRO_PEND = -2; const el = $('lib820-pend-n'); if (el) el.textContent = '—'; });
+  }
+}
+/* ── La zona «Por mejorar» (maqueta 10): cada estado con su
+   conteo real y sus recetas, y cada fila lleva a su arreglo en
+   el editor. El estado de los títulos sin inglés se declara
+   como nota: es trabajo de traducción, no de un toque. ── */
+const LIB_FIX_N = {};
+function libFixOpen() { if (LIB_VIEW !== 'fix') libGo('fix'); libFixPaint(); }
+function libFixPaint() {
+  const body = $('lib-fix-body'); if (!body) return;
+  const sub = $('lib-fix-sub'); if (sub) sub.textContent = t('lib820.fixSub');
+  const L = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'es';
+  const titleOf = r => (r.title && (r.title[L] || r.title.es || r.title.en)) || '';
+  const states = libFixStates();
+  let html = states.map(s => {
+    const n = LIB_FIX_N[s.key] || 3;
+    const rows = s.list.slice(0, n).map(r => `<div class="lib820-fixrow"><div class="lib820-fixmain"><b>${esc(titleOf(r))}</b><span>${esc(s.detail ? s.detail(r) : s.label)}</span></div><button type="button" class="btn-secondary btn-sm" data-lib820-edit="${esc(r.id)}">${esc(t('lib820.editBtn'))}</button></div>`).join('');
+    const more = s.list.length > n ? `<div class="rcp-more"><button type="button" class="btn-secondary" data-lib820-more="${s.key}">${esc(t('recipes.moreBtn', { n: s.list.length - n }))}</button></div>` : '';
+    return `<h3 class="lib-h3">${esc(s.label)} · ${esc(fmt(s.list.length))}</h3>${rows || `<p class="lib-note">${esc(t('lib820.noneState'))}</p>`}${more}`;
+  }).join('');
+  const noEn = libCatalogList().filter(r => !(r.title && r.title.en)).length;
+  html += `<h3 class="lib-h3">${esc(t('lib820.stNoEn'))} · ${esc(fmt(noEn))}</h3><p class="lib-note">${esc(t('lib820.noEnNote'))}</p>`;
+  body.innerHTML = html;
+}
+/* ── La sincronía con la ficha: cocina y dificultad viven en
+   el documento (las facetas) y en la ficha (su copia manda en
+   la ficha misma). Se actualiza por rutas de puntos; si la
+   ficha aún no existe, se crea con sus espejos (ownerUid,
+   scope, status) como las fichas de siempre. Devuelve
+   'created' cuando nace la ficha. ── */
+async function libProFichaSync(r, cuisineTxt, diffTxt) {
+  const ref = doc(db, 'recipes', r.id, 'ficha', 'full');
+  const f = (r && r.ficha) || {};
+  const cui = cuisineTxt ? { es: cuisineTxt, en: (f.cuisine && f.cuisine.en) || null } : null;
+  const dif = diffTxt ? { es: diffTxt, en: (f.difficulty && f.difficulty.en) || null } : null;
+  const dot = {};
+  dot['ficha.cuisine'] = cui || deleteField();
+  dot['ficha.difficulty'] = dif || deleteField();
+  try {
+    await updateDoc(ref, dot);
+    return 'updated';
+  } catch (e) {
+    const nf = { ficha: {}, ownerUid: r.ownerUid, scope: r.scope, status: r.status };
+    if (cui) nf.ficha.cuisine = cui;
+    if (dif) nf.ficha.difficulty = dif;
+    if (Array.isArray(r.ingredientsDetail)) nf.ingredientsDetail = r.ingredientsDetail;
+    await setDoc(ref, nf);
+    return 'created';
+  }
+}
+/* ── El editor del catálogo (maqueta 08): la ficha en modo
+   edición para el profesional. Edita el documento (títulos,
+   foto, tiempo, rinde, cocina, dificultad, objetivo y — en las
+   recetas editoriales, sin ingredientes anclados — los
+   valores, los ingredientes de texto y los pasos) y sincroniza
+   cocina/dificultad con la ficha. Las recetas ancladas no
+   reescriben aquí sus ingredientes ni sus valores: se calculan
+   de la tabla y se editan en el formulario de la casa. ── */
+let LIB820_EDIT = null;
+async function libEditOpen(id) {
+  const r = (RECIPES_UI.list || []).find(x => x.id === id); if (!r) return;
+  if (r.ficha === undefined) {
+    try {
+      const s = await getDoc(doc(db, 'recipes', id, 'ficha', 'full'));
+      if (s.exists()) { const d = s.data() || {}; r.ficha = d.ficha || {}; if (Array.isArray(d.ingredientsDetail)) r.ingredientsDetail = d.ingredientsDetail; }
+      else r.ficha = {};
+    } catch { r.ficha = {}; }
+  }
+  const anchored = Array.isArray(r.ings) && r.ings.length > 0;
+  LIB820_EDIT = {
+    id,
+    ings: anchored ? null : ((((r.ingredients || {}).es) || []).map(it => ({ name: it.name || '', qty: it.qty != null ? it.qty : '', unit: it.unit || 'g' }))),
+    goals: new Set(libGoalTagsOf(r)),
+  };
+  LIB820_EDIT.goals.add('mantener');
+  if (LIB_VIEW !== 'edit') libGo('edit'); else libShow('edit');
+  libEditPaint();
+}
+function libEditIngRow(it, i) {
+  return `<div class="lib820-ingrow">
+    <input type="text" data-le-ing-name="${i}" value="${esc(it.name)}" placeholder="${esc(t('lib820.ingNamePh'))}">
+    <input type="number" data-le-ing-qty="${i}" min="0" step="any" value="${esc(it.qty === '' ? '' : String(it.qty))}">
+    <input type="text" data-le-ing-unit="${i}" value="${esc(it.unit)}">
+    <button type="button" class="lib820-ingx" data-le-ing-del="${i}" aria-label="✕">✕</button>
+  </div>`;
+}
+function libEditCollect() {
+  if (!LIB820_EDIT || !LIB820_EDIT.ings) return;
+  const body = $('lib-edit-body'); if (!body) return;
+  body.querySelectorAll('[data-le-ing-name]').forEach(inp => { const it = LIB820_EDIT.ings[Number(inp.dataset.leIngName)]; if (it) it.name = inp.value; });
+  body.querySelectorAll('[data-le-ing-qty]').forEach(inp => { const it = LIB820_EDIT.ings[Number(inp.dataset.leIngQty)]; if (it) it.qty = inp.value === '' ? '' : Number(inp.value); });
+  body.querySelectorAll('[data-le-ing-unit]').forEach(inp => { const it = LIB820_EDIT.ings[Number(inp.dataset.leIngUnit)]; if (it) it.unit = inp.value; });
+}
+function libEditWireIngs() {
+  const body = $('lib-edit-body'); if (!body) return;
+  body.querySelectorAll('[data-le-ing-del]').forEach(b => b.onclick = () => { libEditCollect(); LIB820_EDIT.ings.splice(Number(b.dataset.leIngDel), 1); libEditPaintIngs(); });
+}
+function libEditPaintIngs() {
+  const box = $('le-ings'); if (!box || !LIB820_EDIT || !LIB820_EDIT.ings) return;
+  box.innerHTML = LIB820_EDIT.ings.map((it, i) => libEditIngRow(it, i)).join('');
+  libEditWireIngs();
+}
+function libEditPaint() {
+  const body = $('lib-edit-body'); if (!body || !LIB820_EDIT) return;
+  const r = (RECIPES_UI.list || []).find(x => x.id === LIB820_EDIT.id); if (!r) return;
+  const sub = $('lib-edit-sub'); if (sub) sub.textContent = t('lib820.editSub');
+  const anchored = Array.isArray(r.ings) && r.ings.length > 0;
+  const m = r.macrosPerServing || {};
+  const num = v => (v == null ? '' : String(v));
+  const ingRows = anchored
+    ? `<p class="lib-note">${esc(t('lib820.ingsNoteAnchored'))}</p><ul class="rcp-ings">${r.ings.map(g => `<li>${esc(g.name || '')} — ${esc(String(g.grams))} g</li>`).join('')}</ul>`
+    : `<div id="le-ings">${LIB820_EDIT.ings.map((it, i) => libEditIngRow(it, i)).join('')}</div>
+       <button type="button" class="btn-secondary btn-sm" id="le-add-ing">${esc(t('recipes.addIng'))}</button>`;
+  const goalChip = (g, label) => `<button type="button" class="lib-chip${LIB820_EDIT.goals.has(g) ? ' on' : ''}" data-le-goal="${g}">${esc(label)}</button>`;
+  body.innerHTML = `<div class="rcp-form lib820-form">
+    <label>${esc(t('recipes.fTitleEs'))}<input type="text" id="le-title-es" maxlength="90" value="${esc((r.title && r.title.es) || '')}"></label>
+    <label>${esc(t('recipes.fTitleEn'))}<input type="text" id="le-title-en" maxlength="90" value="${esc((r.title && r.title.en) || '')}" placeholder="${esc(t('lib820.stNoEn'))}"></label>
+    <label>${esc(t('recipes.fPhoto'))}<input type="url" id="le-photo" value="${esc(r.photoUrl || '')}" placeholder="https://…"></label>
+    <label>${esc(t('recipes.fTime'))}<input type="number" id="le-time" min="0" max="600" step="1" value="${esc(num(r.timeMin))}"></label>
+    <label>${esc(t('recipes.fYield'))}<input type="number" id="le-yield" min="1" max="100" step="1" value="${esc(num(r.servings) || '1')}"></label>
+    <label>${esc(t('lib820.fCuisine'))}<span class="lib820-newtag">${esc(t('lib820.newTag'))}</span><input type="text" id="le-cuisine" list="le-cuisine-list" maxlength="60" placeholder="${esc(t('lib820.fCuisinePh'))}" value="${esc(libCuisineOf(r))}"><datalist id="le-cuisine-list">${libCuisineNames().map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
+    <label>${esc(t('lib820.fDifficulty'))}<span class="lib820-newtag">${esc(t('lib820.newTag'))}</span><select id="le-diff">${libDiffOptions(libDiffKey(r) || '')}</select></label>
+    ${anchored ? '' : `<h3 class="lib-h3">${esc(t('lib820.valuesTitle'))}</h3><p class="lib-note" style="margin-top:0">${esc(t('lib820.valuesNote'))}</p>
+    <div class="lib820-vals">
+      <label>${esc(t('form.kcal'))}<input type="number" id="le-v-kcal" min="0" step="any" value="${esc(num(m.kcal))}"></label>
+      <label>${esc(t('form.protein'))}<input type="number" id="le-v-prot" min="0" step="any" value="${esc(num(m.prot))}"></label>
+      <label>${esc(t('form.carbs'))}<input type="number" id="le-v-carb" min="0" step="any" value="${esc(num(m.carb))}"></label>
+      <label>${esc(t('form.sugar'))}<input type="number" id="le-v-azuc" min="0" step="any" value="${esc(num(m.azuc))}"></label>
+      <label>${esc(t('form.fat'))}<input type="number" id="le-v-gras" min="0" step="any" value="${esc(num(m.gras))}"></label>
+      <label>${esc(t('form.fiber'))}<input type="number" id="le-v-fiber" min="0" step="any" value="${esc(num(r.fiber))}"></label>
+    </div>`}
+    <h3 class="lib-h3">${esc(t('lib820.ingsTitle'))}</h3>
+    ${ingRows}
+    <label>${esc(t('recipes.fStepsEs'))}<textarea id="le-steps-es" rows="5">${esc((((r.steps || {}).es) || []).join('\n'))}</textarea></label>
+    <h3 class="lib-h3">${esc(t('lib820.goalTitle'))}</h3>
+    <div class="lib820-goals">
+      ${goalChip('mantener', t('lib820.goalKeep'))}
+      ${goalChip('bajar', t('lib819.goalBajar'))}
+      ${goalChip('ganar', t('lib819.goalGanar'))}
+    </div>
+    <div class="ai-actions">
+      <button type="button" class="btn-main" id="le-save">${esc(t('lib820.saveChanges'))}</button>
+      <button type="button" class="btn-secondary" id="le-cancel">${esc(t('recipes.cancel'))}</button>
+    </div>
+  </div>`;
+  const addB = $('le-add-ing'); if (addB) addB.onclick = () => { libEditCollect(); LIB820_EDIT.ings.push({ name: '', qty: '', unit: 'g' }); libEditPaintIngs(); };
+  body.querySelectorAll('[data-le-goal]').forEach(b => b.onclick = () => {
+    const g = b.dataset.leGoal;
+    if (g === 'mantener') return;
+    if (LIB820_EDIT.goals.has(g)) LIB820_EDIT.goals.delete(g); else LIB820_EDIT.goals.add(g);
+    b.classList.toggle('on');
+  });
+  const sv = $('le-save'); if (sv) sv.onclick = libEditSave;
+  const cn = $('le-cancel'); if (cn) cn.onclick = () => { LIB820_EDIT = null; libBack(); };
+  libEditWireIngs();
+}
+async function libEditSave() {
+  if (!LIB820_EDIT) return;
+  const r = (RECIPES_UI.list || []).find(x => x.id === LIB820_EDIT.id); if (!r) return;
+  const gv = id => { const el = $(id); return el ? el.value : ''; };
+  const titleEs = gv('le-title-es').trim();
+  if (!titleEs) { toast(t('recipes.needTitle'), true); return; }
+  const titleEn = gv('le-title-en').trim();
+  const anchored = Array.isArray(r.ings) && r.ings.length > 0;
+  const numOrNull = id => { const s = gv(id).trim(); if (s === '') return null; const n = Number(s); return isNaN(n) ? null : n; };
+  const cuiTxt = gv('le-cuisine').trim();
+  const difSel = gv('le-diff');
+  const data = { updatedAt: serverTimestamp() };
+  data.title = { ...(r.title || {}), es: titleEs, en: titleEn || null };
+  data.photoUrl = gv('le-photo').trim();
+  const tm = numOrNull('le-time'); data.timeMin = tm == null ? 0 : Math.max(0, Math.round(tm));
+  const yv = numOrNull('le-yield'); data.servings = Math.max(1, Math.min(100, Math.round(yv == null ? 1 : yv)));
+  if (cuiTxt) data.cuisine = { es: cuiTxt, en: (r.cuisine && r.cuisine.en) || null };
+  else if (r.cuisine) data.cuisine = deleteField();
+  if (difSel) data.difficulty = { es: difSel, en: (r.difficulty && r.difficulty.en) || null };
+  else if (r.difficulty) data.difficulty = deleteField();
+  if (!anchored) {
+    const mv = k => numOrNull('le-v-' + k);
+    data.macrosPerServing = { kcal: mv('kcal'), prot: mv('prot'), carb: mv('carb'), azuc: mv('azuc'), gras: mv('gras') };
+    data.fiber = mv('fiber');
+    libEditCollect();
+    data.ingredients = {
+      es: LIB820_EDIT.ings.filter(it => (it.name || '').trim()).map(it => ({ name: it.name.trim(), qty: (it.qty === '' || it.qty == null) ? null : Number(it.qty), unit: (it.unit || '').trim() })),
+      en: (r.ingredients && r.ingredients.en) || null
+    };
+  }
+  data.steps = { es: gv('le-steps-es').split('\n').map(s => s.trim()).filter(Boolean), en: (r.steps && r.steps.en) || null };
+  const goals = ['mantener', 'bajar', 'ganar'].filter(g => LIB820_EDIT.goals.has(g));
+  data.goalTags = goals.length ? goals : ['mantener'];
+  const btn = $('le-save'); if (btn) btn.disabled = true;
+  try {
+    await updateDoc(doc(db, 'recipes', r.id), data);
+    /* La ficha se sincroniza cuando hay algo que sincronizar:
+       cocina o dificultad fijadas, o una ficha ya existente a
+       la que propagar el vaciado. */
+    let syncRes = null;
+    if (cuiTxt || difSel || r.hasFicha === true) syncRes = await libProFichaSync(r, cuiTxt || null, difSel || null);
+    /* Memoria: los valores llanos guardados, sin los centinelas. */
+    r.title = data.title; r.photoUrl = data.photoUrl; r.timeMin = data.timeMin; r.servings = data.servings;
+    if (cuiTxt) r.cuisine = data.cuisine; else delete r.cuisine;
+    if (difSel) r.difficulty = data.difficulty; else delete r.difficulty;
+    if (!anchored) { r.macrosPerServing = data.macrosPerServing; r.fiber = data.fiber; r.ingredients = data.ingredients; }
+    r.steps = data.steps;
+    r.goalTags = data.goalTags;
+    if (syncRes === 'created') r.hasFicha = true;
+    if (syncRes) {
+      if (!r.ficha) r.ficha = {};
+      if (cuiTxt) r.ficha.cuisine = r.cuisine; else delete r.ficha.cuisine;
+      if (difSel) r.ficha.difficulty = r.difficulty; else delete r.ficha.difficulty;
+    }
+    toast(t('lib820.savedOk'));
+    LIB820_EDIT = null;
+    libBack();
+    if (LIB_VIEW === 'ficha') rcpfPaint(r);
+    else if (LIB_VIEW === 'fix') libFixPaint();
+    else if (LIB_VIEW === 'home') libHomePaint();
+  } catch { toast(t('lib820.saveErr'), true); if (btn) btn.disabled = false; }
+}
 
 /* Cierre tocando fuera (el label COMIDA del dock se excluye: su
    propio handler ya alterna) y con Escape — espejo de actividad. */

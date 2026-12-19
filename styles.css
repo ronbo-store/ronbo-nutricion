@@ -11668,3 +11668,32 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .lib-ficha-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
 .lib-ficha-actions .rcp-stepper { justify-content: center; }
 .lib-ficha-actions .btn-main, .lib-ficha-actions .btn-secondary { width: 100%; min-height: 52px; }
+/* ── 820 · LA VISTA PROFESIONAL DE LA BIBLIOTECA (maquetas 04,
+   08, 09 y 10): la banda de gestión en el inicio, la zona «Por
+   mejorar» y el editor del catálogo — la misma línea de la casa
+   (tarjetas blancas, verde #0aa17e, chips con borde, toques
+   grandes). Solo lo pinta el rol profesional. ── */
+.lib820-band { margin-top: 26px; border-top: 2px solid rgba(13, 148, 136, .30); padding-top: 4px; }
+.lib820-proview { display: inline-block; background: #0d9488; color: #fff; font-weight: 800; font-size: 13px; border-radius: 999px; padding: 6px 14px; margin: 12px 2px 0; }
+.lib820-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.lib820-stat { background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 14px; padding: 12px 14px; text-align: left; font: inherit; cursor: pointer; width: 100%; box-sizing: border-box; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.lib820-stat span { font-weight: 700; font-size: 14.5px; color: #42565f; }
+.lib820-stat b { font-size: 19px; font-weight: 800; color: #10222c; }
+.lib820-editbtn { width: 100%; min-height: 48px; margin: 8px 0 18px; }
+.lib820-fixrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; box-sizing: border-box; }
+.lib820-fixmain { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lib820-fixmain b { font-size: 15.5px; color: #10222c; }
+.lib820-fixmain span { font-size: 13px; color: #b45309; font-weight: 700; }
+.lib820-fixrow .btn-secondary { flex: none; min-height: 44px; }
+.lib820-form label { display: block; font-weight: 700; font-size: 14px; color: #42565f; margin: 14px 0 0; }
+.lib820-form input[type="text"], .lib820-form input[type="url"], .lib820-form input[type="number"], .lib820-form select, .lib820-form textarea { width: 100%; box-sizing: border-box; margin-top: 6px; min-height: 48px; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 15.5px; color: #10222c; background: #fff; }
+.lib820-form textarea { min-height: 0; line-height: 1.5; }
+.lib820-newtag { display: inline-block; font-size: 11.5px; font-weight: 800; color: #0a7a5c; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 999px; padding: 2px 9px; margin-left: 8px; vertical-align: 2px; }
+.lib820-ingrow { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.lib820-ingrow input[type="text"] { flex: 1; min-width: 0; margin-top: 0; }
+.lib820-ingrow input[type="number"] { width: 92px; flex: none; margin-top: 0; }
+.lib820-ingrow select { width: 96px; flex: none; margin-top: 0; }
+.lib820-ingx { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1.5px solid #fecaca; background: #fef2f2; color: #991b1b; font-size: 16px; cursor: pointer; }
+.lib820-vals { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.lib820-vals label { margin-top: 10px; }
+.lib820-goals { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
