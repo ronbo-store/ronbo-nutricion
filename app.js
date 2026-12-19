@@ -37210,6 +37210,15 @@ document.addEventListener('click', e => {
      planificador de la 793: la superficie queda encima y al
      cerrarse, la página de Comida sigue ahí. */
   { const ap = $('aporte-float'); if (ap && ap.contains(e.target)) return; }
+  /* 822: la página de la consulta (#nutri-float) se abre DESDE
+     la vista profesional de Comida y su «atrás» devuelve a ella
+     (el origen 'food' de la 798): sus toques no son «fuera» —
+     sin esta exclusión, el toque de su propio «Volver atrás»
+     burbujeaba hasta aquí y cerraba la ventana de Comida que la
+     abrió, y la vuelta aterrizaba en Inicio. Como con el
+     planificador de la 793 y la pantalla de la 805: la página
+     queda encima y al cerrarse, Comida sigue ahí. */
+  { const nf = $('nutri-float'); if (nf && nf.contains(e.target)) return; }
   const l = $('btn-round-food'); if (l && l.contains(e.target)) return;
   /* Superficies cuyos botones ABREN una hoja de Comida (puntos
      19–20): el aviso del borrador (#ai-draft-notice: «Revisarla») y
