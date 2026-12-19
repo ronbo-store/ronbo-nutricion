@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261219-avisos">
+<link rel="stylesheet" href="styles.css?v=20261219-alimentacion">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1855,6 +1855,21 @@
       <button type="button" class="btn-secondary meal-manual-pill" id="btn-food-help" aria-label="Help" data-i18n-aria="food.help">❓</button>
       <button type="button" class="pend-close nav-page-x" id="btn-food-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
+    <!-- 822 · EL SELECTOR DE VISTAS DE ALIMENTACIÓN (propuesta de
+         vistas profesionales, aprobada por Ronald el 2026-12-19):
+         la pastilla «Mis comidas | Profesional» arriba de la
+         sección, la misma familia visual del segmentado
+         Día/Semana/Galería. Solo la enseña foodVselSync al coach
+         de alimentación aprobado y a administración/propietario;
+         para cualquier otra cuenta queda oculta y la sección es
+         la de siempre, sin ninguna puerta que explicar. La vista
+         común es la que nace al abrir (foodViewSync). -->
+    <div id="food-vsel" style="display:none">
+      <div class="vsel" role="tablist" aria-label="Views" data-i18n-aria="food822.views">
+        <button type="button" class="vsel-btn active" id="food-vsel-mine" role="tab" aria-selected="true" data-i18n="food822.mine">My meals</button>
+        <button type="button" class="vsel-btn" id="food-vsel-pro" role="tab" aria-selected="false" data-i18n="food822.pro">Professional</button>
+      </div>
+    </div>
     <!-- VARIANTE A (AUTH-125): los 4 botones en rejilla 2×2 de tarjetas
          iguales con objetivos táctiles generosos (clase .meal-chips);
          los ids y el cableado de cada chip no cambian. -->
@@ -2014,6 +2029,14 @@
         <span class="act-chip-lab" data-i18n="food.assigned">See my assigned meals</span>
       </button>
     </div>
+    <!-- 822 · LA VISTA PROFESIONAL DE ALIMENTACIÓN: la consulta
+         del coach de alimentación y la banda de gestión del
+         catálogo de la 820, que CAMBIA DE CASA desde la
+         Biblioteca a esta vista. La pinta foodProPaint y solo la
+         ve el rol profesional (foodProCan); es hermana de
+         #food-main/#food-detail/#food-register y el selector la
+         enseña ocultando a las demás (foodVselSet). -->
+    <div id="food-pro" style="display:none"></div>
   </div>
 
   <!-- 703 · EL MINI CONTROL DE LA ESCUCHA DE LA REFLEXIÓN: flotante, solo mientras la escucha vive fuera de su despliegue (su pintor es reflMiniSync, en app.js). -->
@@ -4800,7 +4823,7 @@ cuando no hay declaración legible (decisión 5). -->
 })();
 </script>
 
-<script type="module" src="app.js?v=20261219-avisos"></script>
+<script type="module" src="app.js?v=20261219-alimentacion"></script>
 
 </body>
 </html>

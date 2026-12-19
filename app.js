@@ -33908,6 +33908,7 @@ let FOOD_SUB = 'resumen';
    compras NO se duplican: son la hoja #plan-float de siempre.
    ════════════════════════════════════════════════════════════ */
 let FOOD763_VIEW = 'main';        // 'main' | 'detalle' | 'registro'
+let FOOD_VSEL = 'mine';           // 822: la vista elegida en Alimentación — 'mine' (la común) | 'pro' (la profesional)
 let FOOD763_SEG = 'dia';          // 'dia' | 'semana' | 'galeria'
 let FOOD763_WEEK = null;          // lunes ISO de la semana en Semana/Galería
 let FOOD763_REG_MEAL = null;      // momento elegido en la vista Registro
@@ -33920,6 +33921,17 @@ function foodCurDate() { const s = $('dateSel'); return (s && s.value) || todayI
    sugerencia con los datos del día elegido. */
 function foodShowView(v) {
   FOOD763_VIEW = v;
+  /* 822: con la vista profesional elegida, las tres vistas de la
+     común quedan ocultas pase lo que pase (un repintado de fondo
+     no puede resucitarlas sobre la profesional); el selector es
+     quien manda (foodVselSet). */
+  if (FOOD_VSEL === 'pro') {
+    const m0 = $('food-main'), d0 = $('food-detail'), r0 = $('food-register');
+    if (m0) m0.style.display = 'none';
+    if (d0) d0.style.display = 'none';
+    if (r0) r0.style.display = 'none';
+    return;
+  }
   const m = $('food-main'), d = $('food-detail'), r = $('food-register');
   if (m) m.style.display = v === 'main' ? '' : 'none';
   if (d) d.style.display = v === 'detalle' ? '' : 'none';
@@ -33934,10 +33946,167 @@ function foodViewSync() {
      destinos de un toque dentro de la visita, no el sitio
      donde la ventana reaparece — el mismo aterrizaje que
      foodLandOnMetrics ha hecho siempre tras guardar. */
+  /* 822: la vista COMÚN es la que nace al abrir la sección —
+     la elección profesional es del momento, no un ajuste
+     guardado; el selector se repinta con su regla de rol. */
+  FOOD_VSEL = 'mine';
+  const fp0 = $('food-pro'); if (fp0) fp0.style.display = 'none';
   FOOD763_VIEW = 'main';
   foodShowView('main');
   foodSetSeg(FOOD763_SEG || 'dia');
+  try { foodVselSync(); } catch {}
 }
+
+/* ═══ 822 · EL SELECTOR DE VISTAS Y LA VISTA PROFESIONAL DE
+   ALIMENTACIÓN (propuesta de vistas profesionales aprobada por
+   Ronald el 2026-12-19, maquetas 03, 04 y 05): la sección tiene
+   dos vistas seleccionables — la común («Mis comidas», la de
+   siempre, y la que nace al abrir) y la profesional — con UNA
+   pastilla de dos lados arriba (la familia visual del
+   segmentado Día/Semana/Galería). El selector SOLO existe para
+   el profesional correspondiente: el coach de alimentación
+   aprobado y administración/propietario (la misma regla de la
+   820, libProIsPro). El alumno y el entrenador no ven ni el
+   selector ni la vista: su sección es exactamente la de hoy.
+   La vista profesional trae a casa lo que hoy vive fuera: la
+   consulta del coach (su resumen y su puerta, sin duplicar la
+   página 'nutri') y la BANDA DE GESTIÓN DEL CATÁLOGO de la
+   820, que cambia de casa desde la Biblioteca (libProBandPaint
+   pinta aquí la banda entera y en la Biblioteca solo una
+   fila-atajo que lleva a esta vista). Ninguna lectura ni
+   escritura nueva: delta de reglas CERO.
+   NOTA DE MECANISMO (para el trasplante con el paquete A): el
+   paquete A construye el mismo selector en Entrenamiento en
+   paralelo; este paquete usa el mismo diseño y la misma
+   gramática de nombres — contenedor #<sección>-vsel, botones
+   #<sección>-vsel-mine / #<sección>-vsel-pro, clases .vsel /
+   .vsel-btn(.active) y estado por sección (FOOD_VSEL) con su
+   par de funciones <sección>VselSync/<sección>VselSet. Si el A
+   aterriza con nombres distintos, la coincidencia se declara
+   en el ESTADO-822 para reconciliarla en el trasplante. ═══ */
+function foodProCan() {
+  return typeof libProIsPro === 'function' && libProIsPro();
+}
+function foodVselSync() {
+  const bar = $('food-vsel'); if (!bar) return;
+  const can = foodProCan();
+  bar.style.display = can ? '' : 'none';
+  if (!can && FOOD_VSEL === 'pro') {
+    FOOD_VSEL = 'mine';
+    const pro = $('food-pro'); if (pro) pro.style.display = 'none';
+    try { foodShowView(FOOD763_VIEW || 'main'); } catch {}
+  }
+  const bm = $('food-vsel-mine'), bp = $('food-vsel-pro');
+  if (bm) { bm.classList.toggle('active', FOOD_VSEL === 'mine'); bm.setAttribute('aria-selected', FOOD_VSEL === 'mine' ? 'true' : 'false'); }
+  if (bp) { bp.classList.toggle('active', FOOD_VSEL === 'pro'); bp.setAttribute('aria-selected', FOOD_VSEL === 'pro' ? 'true' : 'false'); }
+}
+function foodVselSet(v) {
+  if (v === 'pro' && !foodProCan()) v = 'mine';
+  FOOD_VSEL = v;
+  const pro = $('food-pro');
+  if (v === 'pro') {
+    const m = $('food-main'), d = $('food-detail'), r = $('food-register');
+    if (m) m.style.display = 'none';
+    if (d) d.style.display = 'none';
+    if (r) r.style.display = 'none';
+    if (pro) pro.style.display = '';
+    try { foodProPaint(); } catch {}
+    const ff = $('food-float'); if (ff) { try { ff.scrollTop = 0; } catch {} }
+  } else {
+    if (pro) pro.style.display = 'none';
+    try { foodShowView(FOOD763_VIEW || 'main'); } catch {}
+  }
+  foodVselSync();
+}
+function foodProPaint() {
+  const wrap = $('food-pro'); if (!wrap) return;
+  if (!foodProCan()) { wrap.innerHTML = ''; wrap.style.display = 'none'; return; }
+  const role = libProIsAdmin() ? t('lib820.roleAdmin') : t('lib820.roleCoach');
+  const nLib = (typeof RECIPES_UI !== 'undefined' && RECIPES_UI.list) ? fmt(RECIPES_UI.list.length) : '—';
+  wrap.innerHTML = `
+    <span class="lib820-proview">${esc(t('lib820.proView'))} · ${esc(role)}</span>
+    <p class="lib-note" style="margin-top:8px">${esc(t('food822.proHint'))}</p>
+    <div class="lib-sec foodpro-sec"><h2>${esc(t('food822.consultTitle'))}</h2><button type="button" class="foodpro-seclink" id="foodpro-req">${esc(t('food822.requests'))} ›</button></div>
+    <div class="foodpro-tiles">
+      <div class="foodpro-tile"><b id="foodpro-n-clients">—</b><span>${esc(t('food822.tClients'))}</span></div>
+      <div class="foodpro-tile"><b id="foodpro-n-req">—</b><span>${esc(t('food822.tRequests'))}</span></div>
+      <div class="foodpro-tile"><b>—</b><span>${esc(t('food822.tPlans'))}</span></div>
+    </div>
+    <p class="lib-note">${esc(t('food822.consultHint'))}</p>
+    <button type="button" class="btn-main foodpro-open" id="foodpro-open-console">${esc(t('food822.openConsult'))} ›</button>
+    <div id="food-pro-band"></div>
+    <div class="lib-sec"><h2>${esc(t('food822.libToolTitle'))}</h2></div>
+    <div class="foodpro-libcard">
+      <b>${esc(t('lib819.title'))}</b>
+      <p class="lib-note" id="foodpro-lib-n">${esc(t('food822.libToolHint', { n: nLib }))}</p>
+      <button type="button" class="btn-secondary" id="foodpro-open-lib">${esc(t('food822.openLib'))} ›</button>
+    </div>`;
+  const oc = $('foodpro-open-console'); if (oc) oc.onclick = () => { try { nutriOpenFloat('console'); } catch {} };
+  const rq = $('foodpro-req'); if (rq) rq.onclick = () => { try { nutriOpenFloat('console'); } catch {} };
+  const ol = $('foodpro-open-lib'); if (ol) ol.onclick = () => { try { foodOpenRecipes(); } catch {} };
+  try { foodProFill(); } catch {}
+}
+async function foodProFill() {
+  /* Los conteos de la consulta salen de las MISMAS lecturas que
+     la consola del coach (nutriViewConsole): sus alumnos con
+     relación activa y sus solicitudes por decidir. «Planes por
+     revisar» no tiene una lectura propia hoy: queda en «—»,
+     como en la maqueta 04, sin inventar la cifra. */
+  try {
+    const clients = await nutriMyClients();
+    const el = $('foodpro-n-clients'); if (el) el.textContent = fmt(clients.length);
+  } catch {}
+  try {
+    const me = auth.currentUser && auth.currentUser.uid;
+    if (me) {
+      let n = 0;
+      const s1 = await getDocs(query(collection(db, 'nutrition_followups'), where('nutritionistUid', '==', me)));
+      s1.forEach(d => { if ((d.data() || {}).status === 'pendiente_nutricionista') n++; });
+      const s2 = await getDocs(collection(db, 'nutritionist_relations'));
+      s2.forEach(d => { const x = d.data() || {}; if (x.pendingChange && x.pendingChange.toUid === me && x.pendingChange.stage === 'espera_nutricionista') n++; });
+      const el2 = $('foodpro-n-req'); if (el2) el2.textContent = fmt(n);
+    }
+  } catch {}
+  /* La banda del catálogo necesita la lista de recetas: si aún
+     no se ha cargado, se pide por el camino de siempre
+     (recipesPaint termina repintando la banda y el inicio de la
+     Biblioteca); si ya está, la banda se pinta directamente. */
+  try {
+    if (typeof RECIPES_UI !== 'undefined' && RECIPES_UI.list) {
+      libProBandPaint();
+      const el3 = $('foodpro-lib-n'); if (el3) el3.textContent = t('food822.libToolHint', { n: fmt(RECIPES_UI.list.length) });
+    } else {
+      await recipesPaint();
+      const el3 = $('foodpro-lib-n'); if (el3 && RECIPES_UI.list) el3.textContent = t('food822.libToolHint', { n: fmt(RECIPES_UI.list.length) });
+    }
+  } catch {}
+}
+/* El atajo de la Biblioteca («Gestión del catálogo»): deja al
+   profesional en la vista profesional de Alimentación. */
+function foodProGoto() {
+  try { libPageClose(); } catch {}
+  try { foodOpenFloat(); } catch {}
+  foodVselSet('pro');
+}
+{ const bm = $('food-vsel-mine'); if (bm) bm.onclick = () => foodVselSet('mine'); }
+{ const bp = $('food-vsel-pro'); if (bp) bp.onclick = () => foodVselSet('pro'); }
+/* Los botones de la banda cuando vive en esta vista (Nueva
+   receta, Por mejorar, Editar y las tarjetas del catálogo):
+   abren la Biblioteca en su vista correspondiente — la banda
+   se enseña aquí, pero sus herramientas siguen siendo las
+   páginas de la Biblioteca, sin duplicarlas. */
+{ const ff = $('food-float');
+  if (ff) ff.addEventListener('click', e => {
+    const el = e.target && e.target.closest ? e.target.closest('[data-lib820-new],[data-lib820-fix],[data-lib820-edit],[data-lib-open]') : null;
+    if (!el) return;
+    const band = $('food-pro-band');
+    if (!band || !band.contains(el)) return;
+    const d = el.dataset;
+    if (d.lib820New) { foodOpenRecipes(); try { recipesFormShow(); } catch {} return; }
+    if (d.lib820Fix) { foodOpenRecipes(); try { libFixOpen(); } catch {} return; }
+    if (d.lib820Edit) { foodOpenRecipes(); try { libEditOpen(d.lib820Edit); } catch {} return; }
+    if (d.libOpen) { foodOpenRecipes(); try { rcpfOpen(d.libOpen); } catch {} return; }
+  }); }
 
 /* El segmentado Día/Semana/Galería de la maqueta 03. */
 function foodSetSeg(s) {
@@ -35227,9 +35396,10 @@ function libExploreSub(dim, val) {
   }; }
 { const pg = $('food-recipes');
   if (pg) pg.addEventListener('click', e => {
-    const el = e.target && e.target.closest ? e.target.closest('[data-lib-open],[data-lib-cat],[data-lib-cuisine],[data-lib-cats],[data-lib-cuisines],[data-lib-ease],[data-lib-diff],[data-lib-time],[data-lib-diet],[data-lib-goal],[data-lib-noclass],[data-lib-subchip],[data-lib-explore-more],[data-lib-clear],[data-lib-clearall],[data-lib820-new],[data-lib820-fix],[data-lib820-edit],[data-lib820-more]') : null;
+    const el = e.target && e.target.closest ? e.target.closest('[data-lib-open],[data-lib-cat],[data-lib-cuisine],[data-lib-cats],[data-lib-cuisines],[data-lib-ease],[data-lib-diff],[data-lib-time],[data-lib-diet],[data-lib-goal],[data-lib-noclass],[data-lib-subchip],[data-lib-explore-more],[data-lib-clear],[data-lib-clearall],[data-lib820-new],[data-lib820-fix],[data-lib820-edit],[data-lib820-more],[data-foodpro-goto]') : null;
     if (!el || !pg.contains(el)) return;
     const d = el.dataset;
+    if (d.foodproGoto) { foodProGoto(); return; }
     if (d.lib820New) { recipesFormShow(); return; }
     if (d.lib820Fix) { libFixOpen(); return; }
     if (d.lib820Edit) { libEditOpen(d.lib820Edit); return; }
@@ -36718,16 +36888,28 @@ function libFixStates() {
     },
   ];
 }
-/* ── La banda profesional del inicio (maqueta 04): solo se
-   pinta para el rol profesional; para cualquier otra cuenta el
-   hueco #lib-pro-band queda vacío y oculto. Las propuestas por
-   aprobar se cuentan con una lectura perezosa que solo se
-   intenta para administración/propietario (las reglas la
-   acotan); si la lectura no está permitida, la cifra queda
-   en «—» y nada se inventa. ── */
+/* ── La banda profesional (maqueta 04 de la 820): desde la 822
+   la banda CAMBIA DE CASA — la banda entera se pinta en la
+   vista profesional de Alimentación (#food-pro-band) y en el
+   inicio de la Biblioteca (#lib-pro-band) queda solo UNA
+   fila-atajo que lleva a esa vista (foodProGoto). Solo existe
+   para el rol profesional; para cualquier otra cuenta ambos
+   huecos quedan vacíos y ocultos. Las propuestas por aprobar
+   se cuentan con una lectura perezosa que solo se intenta
+   para administración/propietario (las reglas la acotan); si
+   la lectura no está permitida, la cifra queda en «—» y nada
+   se inventa. ── */
 let LIB_PRO_PEND = null;
 function libProBandPaint() {
-  const band = $('lib-pro-band'); if (!band) return;
+  const shortcut = $('lib-pro-band');
+  if (shortcut) {
+    if (!libProIsPro()) { shortcut.innerHTML = ''; shortcut.style.display = 'none'; }
+    else {
+      shortcut.style.display = '';
+      shortcut.innerHTML = `<button type="button" class="foodpro-shortcut" data-foodpro-goto="1"><span><span class="foodpro-shortcut-t">${esc(t('lib820.manageTitle'))}</span><span class="foodpro-shortcut-s">${esc(t('food822.shortcutHint'))}</span></span><span aria-hidden="true">›</span></button>`;
+    }
+  }
+  const band = $('food-pro-band'); if (!band) return;
   if (!libProIsPro() || !RECIPES_UI.list) { band.innerHTML = ''; band.style.display = 'none'; return; }
   band.style.display = '';
   const role = libProIsAdmin() ? t('lib820.roleAdmin') : t('lib820.roleCoach');
@@ -100400,6 +100582,9 @@ async function nutriBoot() {
   const me = auth.currentUser.uid;
   try { const s = await getDoc(doc(db, 'nutritionist_profiles', me)); NUTRI.myProfile = s.exists() ? { uid: s.id, ...s.data() } : null; } catch {}
   try { roleDiscsHeaderSync(); } catch {}
+  /* 822: con el perfil del coach ya leído, el selector de
+     vistas de Alimentación se repinta con su regla de rol. */
+  try { foodVselSync(); } catch {}
   if (NUTRI.myProfile) {
     try { const s = await getDoc(doc(db, 'nutritionist_memberships', me)); NUTRI.myMembership = s.exists() ? s.data() : null; } catch {}
   }
