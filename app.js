@@ -796,8 +796,21 @@ let suppressAuthCheck = false; // evita el chequeo durante el registro (el doc a
    cambia de entrenador con una solicitud viva, esta se cierra
    como cancelada en el mismo lote. */
 const ESC_MODALITIES = ['presencial', 'hibrido', 'virtual'];
-const ESC_QUOTA = { basico: 5, premium: 10, elite: 30 };
-const ESC_AI_BY_LEVEL = { basico: 10, premium: 20, elite: 50 };
+/* 828 · RECALIBRACIÓN «INDEPENDIENTE» (decisión de Ronald,
+   2026-12-19): la línea de membresías se renombra «Independiente»
+   y sus tramos quedan 5 · 10 · 15 · 20 con los precios decididos
+   (FIG827.TIER_PRICE, por cupo: $24,99 · $46,99 · $68,99 ·
+   $89,99). El respaldo de código refleja la escalera decidida:
+   elite pasa de 30 a 15 y nace el tramo «maximo» de 20. NADIE
+   puede pasar de 20: ÉLITE (>20) no es un nivel — no tiene
+   precio ni se vende; vive como vía caso por caso en la pantalla
+   «Entrenadores» del dueño (paquete 828). El documento vivo
+   app_settings/membership_catalog sigue mandando donde define
+   un nivel (hoy solo define «prueba»); el dueño ajusta los cupos
+   desde la propia app (editor de tramos de la 828), nunca por
+   detrás. */
+const ESC_QUOTA = { basico: 5, premium: 10, elite: 15, maximo: 20 };
+const ESC_AI_BY_LEVEL = { basico: 10, premium: 20, elite: 50, maximo: 50 };
 const ESC_FEATURE_DEFAULTS = { training: true, activity: true, photos: true, metrics: true, meals: true, somatotype: true };
 const ESC_FLAG_KEYS = ['meals', 'activity', 'training', 'photos', 'metrics', 'somatotype'];
 let FEATURE_FLAGS = null;        // app_settings/feature_flags { flags }
@@ -1698,8 +1711,8 @@ async function renderMembershipBox() {
     <p class="progress-hint">${esc(t('esc.aiByLevel', { n: ESC_AI_BY_LEVEL[st.level] || 10 }))}</p>`
       : `<p class="progress-hint">${esc(t('esc.quotaNone'))}</p>`}
     ${m.level === 'prueba' && status === 'activa' && m.currentPeriodEnd && dosMs(m.currentPeriodEnd) != null ? `<p class="progress-hint">🧪 ${esc(t(dosMs(m.currentPeriodEnd) >= Date.now() ? 'purpose.trialEndsLine' : 'purpose.trialExpiredLine', { date: new Date(dosMs(m.currentPeriodEnd)).toLocaleDateString() }))}</p>` : ''}
-    ${status !== 'pendiente' ? `<div class="eval-actions">${['basico', 'premium', 'elite', 'prueba'].map(l => `<button type="button" class="btn-ghost btn-sm" data-membership-request="${l}"${escLevelFits(l, st.used) ? '' : ' disabled'}>${esc(t('esc.requestLevel'))} ${esc(escLevelLabel(l))} (${membershipQuotaOf(l)})</button>`).join('')}</div>
-    ${['basico', 'premium', 'elite', 'prueba'].some(l => !escLevelFits(l, st.used)) ? `<p class="progress-hint">⚠️ ${esc(t('esc.levelHint', { used: st.used }))}</p>` : ''}` : ''}
+    ${status !== 'pendiente' ? `<div class="eval-actions">${['basico', 'premium', 'elite', 'maximo', 'prueba'].map(l => `<button type="button" class="btn-ghost btn-sm" data-membership-request="${l}"${escLevelFits(l, st.used) ? '' : ' disabled'}>${esc(t('esc.requestLevel'))} ${esc(escLevelLabel(l))} (${membershipQuotaOf(l)})</button>`).join('')}</div>
+    ${['basico', 'premium', 'elite', 'maximo', 'prueba'].some(l => !escLevelFits(l, st.used)) ? `<p class="progress-hint">⚠️ ${esc(t('esc.levelHint', { used: st.used }))}</p>` : ''}` : ''}
     <label class="muted">${esc(t('esc.bioLabel'))} <input type="text" id="prof-bio" value="${esc(prof.bio || '')}" placeholder="${esc(t('esc.bioPh'))}"></label>
     <label class="muted"><input type="checkbox" id="prof-available" ${prof.available === false ? '' : 'checked'}> ${esc(t('esc.availableLabel'))}</label>
     <p class="progress-hint">${esc(t('esc.modalitiesLabel'))}: ${mods.map(x => esc(escModLabel(x))).join(' · ')}</p>
@@ -2300,7 +2313,7 @@ async function renderEscAdminBoxes() {
         ${ESC_MODALITIES.map(md => `<label class="muted"><input type="checkbox" data-mod-for="${u.id}" value="${md}" ${mods.includes(md) ? 'checked' : ''}> ${esc(escModLabel(md))}</label>`).join(' ')}
         </div>
         <div class="user-actions">
-          <label class="muted">${esc(t('esc.grantLevel'))} <select data-grant-for="${u.id}">${['', 'basico', 'premium', 'elite', 'prueba'].map(l => `<option value="${l}"${(m.level || '') === l && m.status === 'activa' ? ' selected' : ''}>${l ? esc(escLevelLabel(l)) : '—'}</option>`).join('')}</select></label>
+          <label class="muted">${esc(t('esc.grantLevel'))} <select data-grant-for="${u.id}">${['', 'basico', 'premium', 'elite', 'maximo', 'prueba'].map(l => `<option value="${l}"${(m.level || '') === l && m.status === 'activa' ? ' selected' : ''}>${l ? esc(escLevelLabel(l)) : '—'}</option>`).join('')}</select></label>
         </div>
       </div>`; }).join('')}`;
     document.querySelectorAll('[data-membership-approve]').forEach(b => b.onclick = async () => {
@@ -3526,7 +3539,14 @@ function adm597DoorsSync() {
   const acc = document.getElementById('adm597-access-doors');
   if (acc) acc.innerHTML = IS_OWNER ? ['access-pending', 'access-rejected', 'access-users', 'access-limits'].map(adm597DoorHTML).join('') : '';
   const trn = document.getElementById('adm597-trainers-doors');
-  if (trn) trn.innerHTML = IS_OWNER ? ['trainers-requests', 'trainers-approvals', 'trainers-memberships', 'trainers-trial', 'trainers-meals', 'trainers-modality', 'trainers-directory'].map(adm597DoorHTML).join('') : '';
+  /* 828: la puerta «Entrenadores — gestión del dueño» viaja con
+     las puertas de Entrenadores del propietario (misma fila). */
+  if (trn) {
+    trn.innerHTML = IS_OWNER ? ['trainers-requests', 'trainers-approvals', 'trainers-memberships', 'trainers-trial', 'trainers-meals', 'trainers-modality', 'trainers-directory'].map(adm597DoorHTML).join('')
+      + `<button type="button" class="pl-fold adm597-door" data-own828-open="1"><span class="pl-fold-label">${esc(t('own828.door'))}</span><span class="pl-fold-chev" aria-hidden="true">›</span></button>` : '';
+    const od = trn.querySelector('[data-own828-open]');
+    if (od) od.onclick = () => own828Open();
+  }
   const cli = document.getElementById('adm597-clients-doors');
   if (cli) cli.innerHTML = ['clients-membership', 'clients-meal', 'clients-modality', 'clients-waiting', 'clients-approvals'].filter(k => ADM597_SHOW[k]).map(adm597DoorHTML).join('');
 }
@@ -7861,6 +7881,7 @@ function purposeRender() {
       ${membCard('basico', '🥉')}
       ${membCard('premium', '🥈')}
       ${membCard('elite', '🥇')}
+      ${membCard('maximo', '🏆')}
       ${membCard('prueba', '🧪', 'purpose.newChip')}
     </div>
     <div class="purpose-foot"><button type="button" class="btn-ghost purpose-back" id="purpose-back">${esc(t('purpose.backBtn'))}</button><button type="button" class="btn-primary purpose-cta" id="purpose-done" ${P.membership ? '' : 'disabled'}>${esc(t(P.mode === 'declare' ? 'purpose.saveBtn' : 'purpose.createBtn'))}</button></div>`;
@@ -8217,7 +8238,7 @@ function rolSheetOpen(kind) {
 }
 function rolSheetClose() { const f = rolFloatEl(); if (f) f.style.display = 'none'; try { coverSync(); } catch {} }
 function rolMembCards(levels) {
-  const icons = { basico: '🥉', premium: '🥈', elite: '🥇', prueba: '🧪' };
+  const icons = { basico: '🥉', premium: '🥈', elite: '🥇', maximo: '🏆', prueba: '🧪' };
   return levels.map(lvl => {
     const sub = lvl === 'prueba' ? esc(t('purpose.trialDesc', { days: trialDaysOf(), n: membershipQuotaOf('prueba') })) : esc(t('purpose.upTo', { n: membershipQuotaOf(lvl) }));
     return rolOptCard('memb', lvl, icons[lvl], 'esc.level.' + lvl, sub, ROL.level === lvl);
@@ -8251,7 +8272,7 @@ function rolSheetRender() {
     body = `${head('rol.reqTrainer')}
     <p class="purpose-sub">${esc(t('rol.reqTrainerSub'))}</p>
     <p class="purpose-sub"><b>${esc(t('rol.levelPick'))}</b> <span class="purpose-chip">${esc(t('rol.noCharge'))}</span></p>
-    <div class="purpose-opts">${rolMembCards(['basico', 'premium', 'elite', 'prueba'])}</div>
+    <div class="purpose-opts">${rolMembCards(['basico', 'premium', 'elite', 'maximo', 'prueba'])}</div>
     <div class="purpose-foot"><button type="button" class="btn-primary purpose-cta" data-rol-send ${ROL.level ? '' : 'disabled'}>${esc(t('rol.send'))}</button></div>`;
   } else if (ROL.kind === 'coach') {
     body = `${head('rol.reqCoach')}
@@ -13982,8 +14003,10 @@ function fig827PaintCards() {
           <button type="button" class="btn-ghost btn-sm fig827-see" data-fig827-open="${esc(f.figure)}">${esc(t('fig827.seeFigure'))} ›</button>
         </div>`).join('')
       + (figs.some(f => f.figure === 'socio') ? `<p class="fig827-note">${esc(t('fig827.socioOnly'))}</p>` : '')
+      + ((typeof IS_OWNER !== 'undefined' && IS_OWNER) ? `<button type="button" class="btn-ghost btn-sm fig827-see" data-own828-open="1">${esc(t('own828.door'))} ›</button>` : '')
       + `</div>`;
     fig827WireCodeBlocks(el, figs);
+    el.querySelectorAll('[data-own828-open]').forEach(b => b.onclick = () => own828Open());
   }
   /* El perfil de socio puede llegar tarde (la disciplina de la
      825): si aún no se ha pedido, se pide una vez; y una vigía
@@ -14127,6 +14150,576 @@ function fig827CloseStudentsPage() {
 }
 { const bx = $('btn-stulist-x'); if (bx) bx.onclick = () => fig827CloseStudentsPage(); }
 { const bb = $('btn-stulist-back'); if (bb) bb.onclick = () => fig827CloseStudentsPage(); }
+
+/* ═══════════════════════════════════════════════════════════════
+   828 · GESTIÓN DEL DUEÑO — la pantalla «Entrenadores» (página
+   completa, NAV_PAGE 'dueno', SOLO el propietario): contadores
+   (Socios · Pool · Independientes · Solicitudes), la lista de
+   entrenadores con sus insignias por figura, las solicitudes
+   con decisión en un toque (socio listo para activar y
+   membresías pendientes — los escritores de siempre, con su
+   registro permanente: quién decidió, qué figura, cuándo), el
+   cambio de figura de una relación tocando su insignia (en esta
+   pantalla y en la ficha del alumno) con la guarda nunca-bajar
+   de la 827, la línea del dueño (Pool + DUEÑO, «sin reparto»,
+   §7 de la auditoría) y el editor de tramos de la línea
+   «Independiente» sobre el catálogo vivo
+   (app_settings/membership_catalog — el mecanismo de siempre,
+   por la interfaz, nunca por detrás). Maqueta 02 aprobada por
+   Ronald el 2026-12-19. Delta de reglas: CERO — cada lectura y
+   escritura usa una rama viva (el propietario lee y escribe
+   users, trainer_relations, socio_profiles, memberships y
+   app_settings; la historia de la relación admite al dueño).
+   ═══════════════════════════════════════════════════════════════ */
+let OWN828 = null;             /* estado de la pantalla (se crea al abrir) */
+let OWN828_PAGE_ORIGIN = null; /* NAV_PAGE de origen */
+
+/* La insignia de la ficha: para el propietario es un BOTÓN que
+   abre el selector de figura de esa relación (828); para todos
+   los demás, la insignia de siempre de la 827. */
+function own828FichaBadgeHTML(u) {
+  const fig = fig827FigureOfMine(u);
+  if (!(typeof IS_OWNER !== 'undefined' && IS_OWNER)) return fig827BadgeHTML(fig, true);
+  return `<button type="button" class="own828-badgebtn" data-own828-ficha="${esc(u.id)}" aria-label="${esc(t('own828.changeFigure'))}">${fig827BadgeHTML(fig, true)}</button>`;
+}
+
+function own828IsOwnerNow() { return typeof IS_OWNER !== 'undefined' && IS_OWNER === true; }
+
+function own828Open() {
+  if (!own828IsOwnerNow()) return;
+  if (NAV_PAGE !== 'dueno') OWN828_PAGE_ORIGIN = NAV_PAGE || null;
+  const body = $('owners-body'); if (!body) return;
+  const tt = $('owners-title'); if (tt) tt.textContent = t('own828.title');
+  const bb = $('btn-owners-back'); if (bb) bb.textContent = '‹ ' + t('pendact.back');
+  body.innerHTML = `<div class="wempty">${esc(t('access.loading'))}</div>`;
+  if (NAV_PAGE !== 'dueno') {
+    navSaveScroll();
+    NAV_PAGE = 'dueno';
+    navRender();
+    navRestoreScroll('dueno');
+  }
+  try { backSync(); } catch {}
+  own828Load(true);
+}
+function own828Close() {
+  if (NAV_PAGE === 'dueno') {
+    navSaveScroll();
+    NAV_PAGE = OWN828_PAGE_ORIGIN || null;
+    OWN828_PAGE_ORIGIN = null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  } else {
+    const pg = $('page-owners'); if (pg) pg.style.display = 'none';
+    try { coverSync(); } catch {}
+  }
+  try { backSync(); } catch {}
+}
+{ const bx = $('btn-owners-x'); if (bx) bx.onclick = () => own828Close(); }
+{ const bb = $('btn-owners-back'); if (bb) bb.onclick = () => own828Close(); }
+{ const dr = $('own828-door'); if (dr) dr.onclick = () => own828Open(); }
+
+/* ── La carga: una pasada del propietario, sin colección nueva ── */
+async function own828Load(repaint) {
+  if (!own828IsOwnerNow()) return;
+  const S = {
+    users: [], trainers: [], socioProfs: {}, socioTerms: {}, membs: {}, profs: {},
+    studentsBy: {}, relByStudent: {}, expanded: (OWN828 && OWN828.expanded) || new Set(),
+    changeMode: (OWN828 && OWN828.changeMode) || new Set(), chooser: null
+  };
+  try {
+    const snap = await getDocs(collection(db, 'users'));
+    snap.forEach(d => S.users.push({ id: d.id, ...d.data() }));
+  } catch {}
+  try { const s = await getDocs(collection(db, 'socio_profiles')); s.forEach(d => { S.socioProfs[d.id] = d.data(); }); } catch {}
+  try { const s = await getDocs(collection(db, 'socio_terms')); s.forEach(d => { S.socioTerms[d.id] = d.data(); }); } catch {}
+  try { const s = await getDocs(collection(db, 'memberships')); s.forEach(d => { S.membs[d.id] = d.data(); }); } catch {}
+  try { const s = await getDocs(collection(db, 'trainer_profiles')); s.forEach(d => { S.profs[d.id] = d.data(); }); } catch {}
+  try { const s = await getDocs(collection(db, 'trainer_relations')); s.forEach(d => { S.relByStudent[d.id] = d.data(); }); } catch {}
+  S.trainers = S.users.filter(u => u.isOwner || u.role === 'entrenador')
+    .sort((a, b) => (b.isOwner ? 1 : 0) - (a.isOwner ? 1 : 0) || String(a.name || a.email || '').localeCompare(String(b.name || b.email || '')));
+  for (const u of S.users) {
+    if (u.trainerUid && u.approved === true) (S.studentsBy[u.trainerUid] = S.studentsBy[u.trainerUid] || []).push(u);
+  }
+  OWN828 = S;
+  if (repaint !== false) own828Paint();
+}
+
+/* La figura de una relación, derivada contra los códigos DE ESE
+   entrenador (su código de socio vive en su socio_profiles; su
+   código PRO, en su users) — la misma derivación de la 827, sin
+   depender del directorio público. */
+function own828FigureOf(stu, trainerUid) {
+  if (!stu || !trainerUid || !OWN828) return 'pool';
+  const tr = OWN828.users.find(x => x.id === trainerUid) || {};
+  const pro = String(stu.purposeProCode || '').trim().toUpperCase();
+  const trPro = String(tr.purposeProCode || '').trim().toUpperCase();
+  if (pro && trPro && pro === trPro) return 'independiente';
+  const soc = String(stu.purposeSocioCode || '').trim().toUpperCase();
+  const sp = OWN828.socioProfs[trainerUid];
+  const trSoc = sp && sp.socioCode ? String(sp.socioCode).trim().toUpperCase() : '';
+  if (soc && trSoc && soc === trSoc) return 'socio';
+  const rel = OWN828.relByStudent[stu.id];
+  if (rel && rel.trainerUid === trainerUid && (rel.figure === 'socio' || rel.figure === 'independiente' || rel.figure === 'pool')) return rel.figure;
+  return 'pool';
+}
+function own828StudentsOf(trainerUid) { return (OWN828 && OWN828.studentsBy[trainerUid]) || []; }
+function own828CountFig(trainerUid, figure) {
+  return own828StudentsOf(trainerUid).filter(u => own828FigureOf(u, trainerUid) === figure).length;
+}
+/* Las figuras QUE TIENE un entrenador (para sus insignias):
+   socio si su perfil está activo; independiente si su membresía
+   está activa; pool, la de todo entrenador aprobado. */
+function own828TrainerFigures(tr) {
+  const sp = OWN828.socioProfs[tr.id];
+  const mb = OWN828.membs[tr.id];
+  return {
+    socio: (sp && sp.status === 'activo') ? { code: sp.socioCode || '', n: own828CountFig(tr.id, 'socio') } : null,
+    pool: { n: own828CountFig(tr.id, 'pool') },
+    ind: (mb && mb.status === 'activa') ? { level: mb.level, quota: membershipQuotaOf(mb.level), used: own828CountFig(tr.id, 'independiente') } : null
+  };
+}
+function own828SocioReady(uid) {
+  const sp = OWN828.socioProfs[uid];
+  return !!sp && sp.status === 'invitado' && socioTermsCurrent(OWN828.socioTerms[uid]);
+}
+function own828Requests() {
+  const out = [];
+  for (const tr of OWN828.trainers) {
+    if (tr.isOwner) continue;
+    if (own828SocioReady(tr.id)) out.push({ kind: 'socio', uid: tr.id });
+    const mb = OWN828.membs[tr.id];
+    if (mb && mb.status === 'pendiente') out.push({ kind: 'memb', uid: tr.id, level: mb.requestedLevel || 'basico' });
+  }
+  return out;
+}
+function own828NameOf(uid) {
+  const u = (OWN828 && OWN828.users.find(x => x.id === uid)) || {};
+  return u.name || u.email || '—';
+}
+function own828BadgesHTML(f) {
+  let h = '';
+  if (f.socio) h += fig827BadgeHTML('socio') + ' ';
+  h += fig827BadgeHTML('pool');
+  if (f.ind) h += ' ' + fig827BadgeHTML('independiente');
+  return h;
+}
+
+/* ── La pintura (maqueta 02, al pie) ── */
+function own828Paint() {
+  const body = $('owners-body');
+  if (!body || !OWN828) return;
+  const S = OWN828;
+  const reqs = own828Requests();
+  const nSocios = S.trainers.filter(tr => { const sp = S.socioProfs[tr.id]; return sp && sp.status === 'activo'; }).length;
+  const nInd = S.trainers.filter(tr => { const mb = S.membs[tr.id]; return mb && mb.status === 'activa'; }).length;
+  let h = `<p class="own828-sub">${esc(t('own828.sub'))}</p>
+  <div class="own828-sumrow">
+    <span class="own828-sum">${esc(t('own828.cSocios', { n: nSocios }))}</span>
+    <span class="own828-sum">${esc(t('own828.cPool', { n: S.trainers.length }))}</span>
+    <span class="own828-sum">${esc(t('own828.cInd', { n: nInd }))}</span>
+    <span class="own828-sum">${esc(t('own828.cReq', { n: reqs.length }))}</span>
+  </div>
+  <div class="own828-sec"><h2>${esc(t('own828.activos'))}</h2></div>`;
+  if (!S.trainers.length) h += `<div class="wempty">${esc(t('own828.empty'))}</div>`;
+  for (const tr of S.trainers) h += own828TrainerCardHTML(tr);
+  h += `<div class="own828-sec"><h2>${esc(t('own828.solicitudes'))}</h2></div>`;
+  if (!reqs.length) h += `<p class="own828-note">${esc(t('own828.noRequests'))}</p>`;
+  for (const r of reqs) h += own828RequestCardHTML(r);
+  h += own828CatalogHTML();
+  h += `<div class="own828-sec"><h2>${esc(t('own828.howTitle'))}</h2></div>
+  <div class="own828-card"><p class="own828-vals" style="margin-top:0">${t('own828.howBody')}</p></div>`;
+  body.innerHTML = h;
+  own828Wire(body);
+}
+
+function own828TrainerCardHTML(tr) {
+  const S = OWN828;
+  const f = own828TrainerFigures(tr);
+  const mb = S.membs[tr.id] || {};
+  const sp = S.socioProfs[tr.id];
+  if (tr.isOwner) {
+    return `<div class="own828-card">
+      <div class="own828-fighead"><b>${esc(tr.name || tr.email || '—')}</b><span>${fig827BadgeHTML('pool')} <span class="own828-ownertag">${esc(t('own828.ownerTag'))}</span></span></div>
+      <p class="own828-vals">${esc(t('own828.ownerLine', { price: fig827Money(FIG827.POOL_CENTS) }))}</p>
+      <button type="button" class="own828-exrow" data-own828-ingresos="1"><span>${esc(t('own828.ingRow'))}</span><span class="own828-mini">${esc(t('own828.see'))} &#8250;</span></button>
+    </div>`;
+  }
+  const lines = [];
+  if (f.socio) lines.push(esc(t('own828.socioLine', { n: f.socio.n })) + (f.socio.code ? ` · ${esc(f.socio.code)}` : ''));
+  if (f.ind) lines.push(esc(t('own828.indLine', { level: escLevelLabel(f.ind.level), q: f.ind.quota, used: f.ind.used })));
+  lines.push(esc(t('own828.poolLine', { n: f.pool.n })));
+  let rec = '';
+  if (mb.decidedAt && mb.status === 'activa')
+    rec = `<br><span class="muted">${esc(t('own828.decidedLine', { who: own828NameOf(mb.decidedBy), date: socioDate(dosMs(mb.decidedAt)) }))}</span>`;
+  const expanded = S.expanded.has(tr.id);
+  return `<div class="own828-card">
+    <div class="own828-fighead"><b>${esc(tr.name || tr.email || '—')}</b><span>${own828BadgesHTML(f)}</span></div>
+    <p class="own828-vals">${lines.join(' · ')}${rec}</p>
+    ${own828SocioStateHTML(tr, sp)}
+    <div class="own828-rowbtns">
+      <button type="button" class="btn-ghost btn-sm" data-own828-change="${tr.id}">${esc(t('own828.changeFigure'))}</button>
+      <button type="button" class="btn-ghost btn-sm" data-own828-students="${tr.id}">${esc(t(expanded ? 'own828.hideStudents' : 'own828.seeStudents'))}</button>
+    </div>
+    <div id="own828-stu-${tr.id}">${expanded ? own828StudentRowsHTML(tr) : ''}</div>
+  </div>`;
+}
+
+/* El estado de socio del entrenador dentro de su tarjeta: la
+   línea de siempre de Administración (socio.admin.*) con su
+   gesto — los MISMOS escritores de renderSocioAdminBox. */
+function own828SocioStateHTML(tr, sp) {
+  const tm = OWN828.socioTerms[tr.id];
+  let line = '', action = '';
+  if (!sp) {
+    line = esc(t('socio.st.sin_admision'));
+    action = `<button type="button" class="btn-ghost btn-sm" data-own828-socio-admit="${tr.id}">${esc(t('socio.admin.admit'))}</button>`;
+  } else if (sp.status === 'invitado') {
+    if (socioTermsCurrent(tm)) {
+      line = esc(t('socio.admin.accepted', { v: tm.version, date: socioDate(dosMs(tm.acceptedAt)) }));
+      action = `<button type="button" class="btn-primary btn-sm" data-own828-socio-activate="${tr.id}">${esc(t('socio.admin.activate'))}</button>`;
+    } else {
+      line = esc(t('socio.admin.invited', { v: SOCIO_TERMS_VERSION }));
+    }
+  } else if (sp.status === 'activo') {
+    line = esc(t('socio.admin.active', { code: sp.socioCode || '—' })) + (socioTermsCurrent(tm) ? '' : `<br>${esc(t('socio.admin.stale', { v: SOCIO_TERMS_VERSION }))}`);
+    action = `<button type="button" class="btn-ghost btn-sm" data-own828-socio-suspend="${tr.id}">${esc(t('socio.admin.suspend'))}</button>`;
+  } else if (sp.status === 'suspendido') {
+    line = esc(t('socio.admin.suspended', { code: sp.socioCode || '—' }));
+    action = `<button type="button" class="btn-ghost btn-sm" data-own828-socio-resume="${tr.id}">${esc(t('socio.admin.resume'))}</button>`;
+  } else {
+    line = esc(t('socio.admin.terminated'));
+    action = `<button type="button" class="btn-ghost btn-sm" data-own828-socio-admit="${tr.id}">${esc(t('own828.readmit'))}</button>`;
+  }
+  return `<p class="own828-vals"><span class="muted">${line}</span></p>${action ? `<div class="own828-rowbtns">${action}</div>` : ''}`;
+}
+
+function own828StudentRowsHTML(tr) {
+  const S = OWN828;
+  const stu = own828StudentsOf(tr.id);
+  let h = '';
+  if (S.changeMode.has(tr.id)) h += `<p class="own828-note">${esc(t('own828.chooseNote'))}</p>`;
+  if (!stu.length) return h + `<p class="own828-note">${esc(t('fig827.noneYet'))}</p>`;
+  h += stu.map(u => {
+    const fig = own828FigureOf(u, tr.id);
+    return `<div class="user-row">
+      <div><b>${esc(stuName(u))}</b><br><span class="muted">${esc(t('own828.studentPays', { price: fig827Money(fig827PriceCents(fig)) }))}</span></div>
+      <div><button type="button" class="own828-badgebtn" data-own828-badge="${esc(u.id)}" data-trainer="${esc(tr.id)}" aria-label="${esc(t('own828.changeFigure'))}">${fig827BadgeHTML(fig, true)}</button></div>
+    </div>
+    <div class="own828-chooser" id="own828-ch-${esc(u.id)}"></div>`;
+  }).join('');
+  return h;
+}
+
+function own828RequestCardHTML(r) {
+  const name = own828NameOf(r.uid);
+  if (r.kind === 'socio') {
+    const tm = OWN828.socioTerms[r.uid];
+    return `<div class="own828-card">
+      <div class="own828-fighead"><b>${esc(name)}</b><span class="fig socio">${esc(t('own828.reqSocioBadge'))}</span></div>
+      <p class="own828-vals">${esc(t('own828.reqSocioLine'))}</p>
+      <p class="own828-vals"><span class="muted">${esc(t('socio.admin.accepted', { v: tm && tm.version, date: socioDate(dosMs(tm && tm.acceptedAt)) }))}</span></p>
+      <div class="own828-rowbtns">
+        <button type="button" class="btn-primary btn-sm" data-own828-socio-activate="${r.uid}">${esc(t('own828.approveSocio'))}</button>
+        <button type="button" class="btn-ghost btn-sm" data-own828-socio-reject="${r.uid}">${esc(t('esc.rejectBtn'))}</button>
+      </div>
+    </div>`;
+  }
+  return `<div class="own828-card">
+    <div class="own828-fighead"><b>${esc(name)}</b><span>${fig827BadgeHTML('independiente')}</span></div>
+    <p class="own828-vals">${esc(t('own828.reqMembLine', { level: escLevelLabel(r.level), n: membershipQuotaOf(r.level) }))}</p>
+    <div class="own828-rowbtns">
+      <button type="button" class="btn-primary btn-sm" data-own828-memb-approve="${r.uid}">${esc(t('admin.approve'))}</button>
+      <button type="button" class="btn-ghost btn-sm" data-own828-memb-reject="${r.uid}">${esc(t('esc.rejectBtn'))}</button>
+    </div>
+  </div>`;
+}
+
+/* ── El catálogo de la línea Independiente (scope 5): los tramos
+   son un DATO (app_settings/membership_catalog) y el dueño los
+   ajusta aquí, por la interfaz — el mismo setDoc de
+   renderTrialConfigBox. ÉLITE no es un tramo: sin precio y no
+   vendible; nadie pasa de 20. ── */
+const OWN828_LEVELS = ['basico', 'premium', 'elite', 'maximo'];
+function own828CatalogHTML() {
+  const rows = OWN828_LEVELS.map(l => {
+    const q = membershipQuotaOf(l);
+    const price = FIG827.TIER_PRICE[q];
+    return `<div class="own828-catrow">
+      <span class="own828-catname">${esc(escLevelLabel(l))}</span>
+      <span class="muted">${esc(t('own828.catQuota'))}</span>
+      <input type="number" class="own828-qin" id="own828-q-${l}" min="1" max="20" step="1" value="${q}">
+      <span class="own828-catprice">${price ? esc(fig827Money(price)) + esc(t('fig827.perMonth')) : esc(t('own828.catNoPrice'))}</span>
+    </div>`;
+  }).join('');
+  return `<div class="own828-sec"><h2>${esc(t('own828.catTitle'))}</h2></div>
+  <div class="own828-card">
+    ${rows}
+    <div class="own828-catrow own828-elite">
+      <span class="own828-catname">${esc(t('own828.catEliteName'))}</span>
+      <span class="muted">${esc(t('own828.catEliteLine'))}</span>
+    </div>
+    <p class="own828-note">${esc(t('own828.catNote'))}</p>
+    <div class="own828-rowbtns">
+      <button type="button" class="btn-ghost btn-sm" id="own828-cat-decided">${esc(t('own828.catDecided'))}</button>
+      <button type="button" class="btn-primary btn-sm" id="own828-cat-save">${esc(t('form.save'))}</button>
+    </div>
+  </div>`;
+}
+async function own828CatSave() {
+  const want = {};
+  for (const l of OWN828_LEVELS) {
+    const v = Math.floor(Number((($('own828-q-' + l) || {}).value)));
+    if (!(v >= 1 && v <= 20)) { toast(t('own828.catInvalid'), true); return; }
+    want[l] = v;
+  }
+  /* La guarda de siempre (§8.3) también al recalibrar: ningún
+     tramo puede quedar por debajo de los alumnos activos de un
+     entrenador que lo tenga. */
+  for (const [uid, mb] of Object.entries(OWN828.membs)) {
+    if (!mb || mb.status !== 'activa' || !mb.level || !(mb.level in want)) continue;
+    const used = Number((OWN828.profs[uid] || {}).activeStudents) || 0;
+    if (want[mb.level] < used) { toast(t('esc.levelBlocked', { level: escLevelLabel(mb.level), quota: want[mb.level], used }), true); return; }
+  }
+  let levels = {};
+  try { const s = await getDoc(doc(db, 'app_settings', 'membership_catalog')); if (s.exists() && s.data().levels) levels = { ...s.data().levels }; } catch {}
+  for (const l of OWN828_LEVELS) levels[l] = { ...(levels[l] || {}), quota: want[l] };
+  await setDoc(doc(db, 'app_settings', 'membership_catalog'), { levels }, { merge: true });
+  MEMBERSHIP_CATALOG = { ...(MEMBERSHIP_CATALOG || {}), levels };
+  await auditLog('membership', 'membership.catalogUpdated', null, OWN828_LEVELS.map(l => l + '=' + want[l]).join(','));
+  toast(t('own828.catSaved'));
+  own828Load(true);
+}
+
+/* ── El selector de figura (en la pantalla y en la ficha) ── */
+function own828ChooserOptions(stu, trainerUid) {
+  const S = OWN828;
+  const cur = own828FigureOf(stu, trainerUid);
+  const curPrice = fig827PriceCents(cur);
+  const sp = S.socioProfs[trainerUid];
+  const mb = S.membs[trainerUid];
+  const socioN = own828CountFig(trainerUid, 'socio');
+  const indUsed = own828CountFig(trainerUid, 'independiente');
+  const indQuota = (mb && mb.status === 'activa') ? membershipQuotaOf(mb.level) : 0;
+  const mk = (fig) => {
+    const price = fig827PriceCents(fig);
+    let blocked = '';
+    if (fig === cur) blocked = t('own828.current');
+    else if (price < curPrice) blocked = t('own828.guardBlocked', { now: fig827Money(curPrice), next: fig827Money(price) });
+    else if (fig === 'socio' && !(sp && sp.status === 'activo')) blocked = t('own828.notSocio');
+    else if (fig === 'socio' && socioN >= FIG827.SOCIO_MAX) blocked = t('own828.socioFull');
+    else if (fig === 'independiente' && !(mb && mb.status === 'activa')) blocked = t('own828.notMember');
+    else if (fig === 'independiente' && indUsed >= indQuota) blocked = t('own828.indFull', { used: indUsed, q: indQuota });
+    return { fig, price, blocked };
+  };
+  return { cur, opts: ['socio', 'pool', 'independiente'].map(mk) };
+}
+function own828OpenChooser(stuId, trainerUid, host) {
+  if (!host || !OWN828) return;
+  const stu = OWN828.users.find(x => x.id === stuId);
+  if (!stu) return;
+  document.querySelectorAll('.own828-chooser').forEach(el => { if (el !== host) el.innerHTML = ''; });
+  const fich = $('own828-chooser-ficha'); if (fich && fich !== host) fich.innerHTML = '';
+  const { cur, opts } = own828ChooserOptions(stu, trainerUid);
+  OWN828.chooser = { stuId, trainerUid };
+  host.innerHTML = `<div class="own828-chpanel">
+    <p class="own828-chtitle">${esc(t('own828.chooseTitle', { name: stuName(stu) }))}</p>
+    ${opts.map(o => o.blocked
+      ? `<div class="own828-opt is-off">${fig827BadgeHTML(o.fig, true)}<span class="own828-optline">${esc(t('own828.studentPays', { price: fig827Money(o.price) }))}</span><span class="own828-optwhy">${esc(o.blocked)}</span></div>`
+      : `<button type="button" class="own828-opt" data-own828-apply="${o.fig}">${fig827BadgeHTML(o.fig, true)}<span class="own828-optline">${esc(t('own828.studentPays', { price: fig827Money(o.price) }))}</span></button>`).join('')}
+    <p class="own828-note">${esc(t('own828.chooseNote'))}</p>
+    <div class="own828-rowbtns"><button type="button" class="btn-ghost btn-sm" data-own828-chcancel="1">${esc(t('own828.cancel'))}</button></div>
+  </div>`;
+  host.querySelectorAll('[data-own828-apply]').forEach(b => b.onclick = () => own828ApplyFigure(b.dataset.own828Apply, host));
+  const cx = host.querySelector('[data-own828-chcancel]');
+  if (cx) cx.onclick = () => { host.innerHTML = ''; if (OWN828) OWN828.chooser = null; };
+}
+
+/* El cambio de figura: lecturas FRESCAS, la guarda nunca-bajar
+   de la 827 aplicada al alumno (no a quien toca), cupos
+   fail-closed, y la escritura de la casa — los códigos del
+   alumno (users), el espejo de la relación (solo si existe: la
+   derivación manda) y el evento en su historia, con auditoría. */
+async function own828ApplyFigure(target, host) {
+  const ch = OWN828 && OWN828.chooser;
+  if (!ch) return;
+  const { stuId, trainerUid } = ch;
+  try {
+    const sSnap = await getDoc(doc(db, 'users', stuId));
+    if (!sSnap.exists()) { toast(t('own828.changeErr'), true); return; }
+    const stu = { id: stuId, ...sSnap.data() };
+    let rel = null;
+    try { const r = await getDoc(doc(db, 'trainer_relations', stuId)); if (r.exists()) rel = r.data(); } catch {}
+    const trUser = (OWN828.users.find(x => x.id === trainerUid)) || {};
+    let sp = null, mb = null;
+    try { const s2 = await getDoc(doc(db, 'socio_profiles', trainerUid)); if (s2.exists()) sp = s2.data(); } catch {}
+    try { const s3 = await getDoc(doc(db, 'memberships', trainerUid)); if (s3.exists()) mb = s3.data(); } catch {}
+    /* Foto fresca de los alumnos de ese entrenador (para la
+       derivación y los cupos), con los códigos de ESE entrenador. */
+    const mine = own828StudentsOf(trainerUid);
+    const figOf = (u) => {
+      const pro = String(u.purposeProCode || '').trim().toUpperCase();
+      const trPro = String(trUser.purposeProCode || '').trim().toUpperCase();
+      if (pro && trPro && pro === trPro) return 'independiente';
+      const soc = String(u.purposeSocioCode || '').trim().toUpperCase();
+      const trSoc = sp && sp.socioCode ? String(sp.socioCode).trim().toUpperCase() : '';
+      if (soc && trSoc && soc === trSoc) return 'socio';
+      const r2 = OWN828.relByStudent[u.id];
+      if (r2 && r2.trainerUid === trainerUid && (r2.figure === 'socio' || r2.figure === 'independiente' || r2.figure === 'pool')) return r2.figure;
+      return 'pool';
+    };
+    const cur = figOf(stu);
+    if (target === cur) { if (host) host.innerHTML = ''; OWN828.chooser = null; return; }
+    const curPrice = fig827PriceCents(cur), newPrice = fig827PriceCents(target);
+    if (newPrice < curPrice) { toast(t('own828.guardBlocked', { now: fig827Money(curPrice), next: fig827Money(newPrice) }), true); return; }
+    if (target === 'socio') {
+      if (!(sp && sp.status === 'activo')) { toast(t('own828.notSocio'), true); return; }
+      const n = mine.filter(u => u.id !== stuId && figOf(u) === 'socio').length;
+      if (n >= FIG827.SOCIO_MAX) { toast(t('own828.socioFull'), true); return; }
+    }
+    let proCodeEff = String(trUser.purposeProCode || '').trim().toUpperCase();
+    if (target === 'independiente') {
+      if (!(mb && mb.status === 'activa')) { toast(t('own828.notMember'), true); return; }
+      const q = membershipQuotaOf(mb.level);
+      const used = mine.filter(u => u.id !== stuId && figOf(u) === 'independiente').length;
+      if (used >= q) { toast(t('own828.indFull', { used, q }), true); return; }
+      if (!proCodeEff) {
+        const c = await fig827EnsureProCode(trainerUid);
+        if (c) proCodeEff = String(c).trim().toUpperCase();
+      }
+      if (!proCodeEff) { toast(t('own828.changeErr'), true); return; }
+    }
+    const trPro = proCodeEff;
+    const trSoc = sp && sp.socioCode ? String(sp.socioCode).trim().toUpperCase() : '';
+    const upd = {};
+    const myPro = String(stu.purposeProCode || '').trim().toUpperCase();
+    const mySoc = String(stu.purposeSocioCode || '').trim().toUpperCase();
+    if (target === 'socio') {
+      upd.purposeSocioCode = trSoc;
+      if (myPro && trPro && myPro === trPro) upd.purposeProCode = '';
+    } else if (target === 'independiente') {
+      upd.purposeProCode = trPro;
+      if (mySoc && trSoc && mySoc === trSoc) upd.purposeSocioCode = '';
+    } else {
+      if (mySoc && trSoc && mySoc === trSoc) upd.purposeSocioCode = '';
+      if (myPro && trPro && myPro === trPro) upd.purposeProCode = '';
+    }
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'users', stuId), upd, { merge: true });
+    if (rel) batch.set(doc(db, 'trainer_relations', stuId), { figure: target, modality: rel.modality, updatedAt: serverTimestamp() }, { merge: true });
+    await batch.commit();
+    try {
+      await setDoc(doc(db, 'trainer_relations', stuId, 'history', 'ev' + Date.now()), {
+        type: 'figura', fromFigure: cur, toFigure: target, fromTrainerUid: trainerUid, toTrainerUid: trainerUid, by: auth.currentUser.uid, at: serverTimestamp()
+      });
+    } catch {}
+    await auditLog('figure', 'figure.changed', stuId, cur + ' → ' + target + ' · entrenador ' + trainerUid);
+    toast(t('own828.changedOk', { figure: t('fig827.' + target) }));
+    OWN828.chooser = null;
+    if (host && host.id === 'own828-chooser-ficha') {
+      try { STUDENTS_RESTORE = true; await loadStudents(); } catch {}
+    } else {
+      await own828Load(true);
+    }
+  } catch { toast(t('own828.changeErr'), true); }
+}
+
+/* ── Las decisiones de Solicitudes (los escritores de siempre) ── */
+async function own828MembApprove(uid) {
+  const m = (OWN828 && OWN828.membs[uid]) || {};
+  if (m.requestedLevel) {
+    let usedNow = 0;
+    try { const s = await getDoc(doc(db, 'trainer_profiles', uid)); if (s.exists()) usedNow = Number(s.data().activeStudents) || 0; } catch {}
+    if (!escLevelFits(m.requestedLevel, usedNow)) { toast(t('esc.levelBlocked', { level: escLevelLabel(m.requestedLevel), quota: membershipQuotaOf(m.requestedLevel), used: usedNow }), true); return; }
+  }
+  await setDoc(doc(db, 'memberships', uid), {
+    level: m.requestedLevel || 'basico', status: 'activa', source: 'gratis',
+    decidedBy: auth.currentUser.uid, decidedAt: serverTimestamp(), startedAt: serverTimestamp(),
+    currentPeriodEnd: m.requestedLevel === 'prueba' ? Timestamp.fromMillis(trialPeriodEnd(trialDaysOf(), Date.now())) : null
+  }, { merge: true });
+  await fig827EnsureProCode(uid);
+  await auditLog('membership', 'membership.approved', uid, m.requestedLevel || '');
+  toast(t('esc.mealApprovedOk'));
+  own828Load(true);
+}
+async function own828MembReject(uid) {
+  await setDoc(doc(db, 'memberships', uid), {
+    status: 'sin_membresia', requestedLevel: null, decidedBy: auth.currentUser.uid, decidedAt: serverTimestamp()
+  }, { merge: true });
+  await auditLog('membership', 'membership.rejected', uid, '');
+  own828Load(true);
+}
+async function own828SocioReject(uid) {
+  /* Rechazar la solicitud de socio: la admisión se cierra
+     (estado «terminado», el de siempre) y queda en auditoría;
+     el dueño puede readmitirlo desde su tarjeta. */
+  await setDoc(doc(db, 'socio_profiles', uid), { status: 'terminado', updatedAt: serverTimestamp() }, { merge: true });
+  await auditLog('socio', 'socio.rejected', uid, '');
+  toast(t('own828.socioRejectedOk'));
+  own828Load(true);
+}
+function own828GotoIngresos() {
+  own828Close();
+  const tab = document.querySelector('.main-tab[data-tab="train"]');
+  if (tab) tab.click();
+  try { vsTrainSet('pro'); } catch {}
+  setTimeout(() => { const el = $('train-pro-income'); if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {} } }, 350);
+}
+
+/* ── El cableado de la pantalla ── */
+function own828Wire(root) {
+  const q = (sel, fn) => root.querySelectorAll(sel).forEach(b => b.onclick = () => fn(b));
+  q('[data-own828-students]', b => { const id = b.dataset.own828Students; OWN828.expanded.has(id) ? OWN828.expanded.delete(id) : OWN828.expanded.add(id); own828Paint(); });
+  q('[data-own828-change]', b => { const id = b.dataset.own828Change; OWN828.expanded.add(id); OWN828.changeMode.add(id); own828Paint(); const host = $('own828-stu-' + id); if (host) { try { host.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch {} } });
+  q('[data-own828-badge]', b => { const host = $('own828-ch-' + b.dataset.own828Badge); own828OpenChooser(b.dataset.own828Badge, b.dataset.trainer, host); });
+  q('[data-own828-ingresos]', () => own828GotoIngresos());
+  q('[data-own828-socio-activate]', async b => { await socioAdminActivate(b.dataset.own828SocioActivate); own828Load(true); });
+  q('[data-own828-socio-admit]', async b => { await socioAdminAdmit(b.dataset.own828SocioAdmit); own828Load(true); });
+  q('[data-own828-socio-suspend]', async b => { await socioAdminSetStatus(b.dataset.own828SocioSuspend, 'suspendido'); own828Load(true); });
+  q('[data-own828-socio-resume]', async b => { await socioAdminResume(b.dataset.own828SocioResume); own828Load(true); });
+  q('[data-own828-socio-reject]', b => own828SocioReject(b.dataset.own828SocioReject));
+  q('[data-own828-memb-approve]', b => own828MembApprove(b.dataset.own828MembApprove));
+  q('[data-own828-memb-reject]', b => own828MembReject(b.dataset.own828MembReject));
+  const dec = $('own828-cat-decided');
+  if (dec) dec.onclick = () => { const d = { basico: 5, premium: 10, elite: 15, maximo: 20 }; for (const l of OWN828_LEVELS) { const inp = $('own828-q-' + l); if (inp) inp.value = d[l]; } };
+  const sav = $('own828-cat-save');
+  if (sav) sav.onclick = () => own828CatSave();
+}
+/* La insignia de la ficha abre el mismo selector (delegado, como
+   el cableado de los días de la ficha: vale en cada repintado). */
+document.addEventListener('click', e => {
+  const tgt = e.target && e.target.closest ? e.target : null;
+  if (!tgt) return;
+  const b = tgt.closest('[data-own828-ficha]');
+  if (!b) return;
+  if (!own828IsOwnerNow()) return;
+  const stuId = b.dataset.own828Ficha;
+  const host = $('own828-chooser-ficha');
+  if (!host) return;
+  if (!OWN828) { OWN828 = { users: [], trainers: [], socioProfs: {}, socioTerms: {}, membs: {}, profs: {}, studentsBy: {}, relByStudent: {}, expanded: new Set(), changeMode: new Set(), chooser: null }; }
+  (async () => {
+    /* Foto mínima y fresca para el selector de la ficha: el
+       alumno, su entrenador y los códigos de ese entrenador. */
+    try {
+      const s = await getDoc(doc(db, 'users', stuId));
+      if (!s.exists()) return;
+      const stu = { id: stuId, ...s.data() };
+      const trainerUid = stu.trainerUid;
+      if (!trainerUid) return;
+      const put = (arr, doc2) => { const i = arr.findIndex(x => x.id === doc2.id); if (i >= 0) arr[i] = doc2; else arr.push(doc2); };
+      put(OWN828.users, stu);
+      const ts = await getDoc(doc(db, 'users', trainerUid));
+      if (ts.exists()) put(OWN828.users, { id: trainerUid, ...ts.data() });
+      try { const sp = await getDoc(doc(db, 'socio_profiles', trainerUid)); OWN828.socioProfs[trainerUid] = sp.exists() ? sp.data() : undefined; } catch {}
+      try { const mb = await getDoc(doc(db, 'memberships', trainerUid)); OWN828.membs[trainerUid] = mb.exists() ? mb.data() : {}; } catch {}
+      try { const rl = await getDoc(doc(db, 'trainer_relations', stuId)); if (rl.exists()) OWN828.relByStudent[stuId] = rl.data(); } catch {}
+      const snap = await getDocs(collection(db, 'users'));
+      const arr = [];
+      snap.forEach(d => { const v = { id: d.id, ...d.data() }; if (v.trainerUid === trainerUid && v.approved === true) arr.push(v); });
+      OWN828.studentsBy[trainerUid] = arr;
+      own828OpenChooser(stuId, trainerUid, host);
+    } catch {}
+  })();
+});
 function fig827OpenTray(chip) {
   AV824_TRAIN.chip = chip || 'todos';
   AV824_TRAIN.shown = AV824_PAGE;
@@ -20747,7 +21340,8 @@ function studentsDetailHTML(u) {
      cambia: la cabecera del alumno conserva su avatar y su
      aviso de pendiente en rojo. */
   let h = `<div class="detail-card">
-    <div class="detail-head">${stuAvatarHTML(u, name)}<span class="detail-main"><span class="detail-name">${esc(name)}</span>${fig827BadgeHTML(fig827FigureOfMine(u), true)}${alertChipHTML((L.alertsByUid || {})[u.id])}<span class="detail-sub">${err ? esc(t('students.pendLoadError')) : pend.items.length ? esc(t('students.pendToResolve', { n: pend.items.length })) : esc(t('students.upToDate'))}</span></span>${stuWeekStripHTML(u)}</div>`;
+    <div class="detail-head">${stuAvatarHTML(u, name)}<span class="detail-main"><span class="detail-name">${esc(name)}</span>${own828FichaBadgeHTML(u)}${alertChipHTML((L.alertsByUid || {})[u.id])}<span class="detail-sub">${err ? esc(t('students.pendLoadError')) : pend.items.length ? esc(t('students.pendToResolve', { n: pend.items.length })) : esc(t('students.upToDate'))}</span></span>${stuWeekStripHTML(u)}</div>
+    <div id="own828-chooser-ficha"></div>`;
   /* TARJETAS (2026-11-24, maqueta aprobada): las tres puertas de
      la ficha en tarjetas estilo «Progreso». Aquí vivían los
      botones largos: el de «Análisis corporal» suelto bajo la
@@ -40954,7 +41548,7 @@ let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : page === 'dueno' ? $('page-owners') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {

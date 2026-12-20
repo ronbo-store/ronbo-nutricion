@@ -3074,7 +3074,7 @@ div.cgrid-cell { cursor: default; }
    El dock, sus discos y su comportamiento no se tocan. */
 .nav-veil { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 37; }
 
-#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #plauto-float.nav-page-on, #body3d-content.nav-page-on, #food-recipes.nav-page-on, #page-figure.nav-page-on, #page-students.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
+#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #plauto-float.nav-page-on, #body3d-content.nav-page-on, #food-recipes.nav-page-on, #page-figure.nav-page-on, #page-students.nav-page-on, #page-owners.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
 
 body.nav-lock { overflow: hidden; }
 /* EL SCROLL SE QUEDA EN LA VENTANA (orden de Ronald, 2026-11-06):
@@ -11886,6 +11886,39 @@ button.vs821-stat.vs827-statbtn:active { transform: scale(.985); }
 
 /* 827: las páginas «Mi figura» y «Mis alumnos» sobre la pila,
    como la Biblioteca de la 819. */
-#page-figure.nav-page-on, #page-students.nav-page-on { z-index: 49; background: #f1f5f9; }
-#page-figure .nav-page-head, #page-students .nav-page-head { margin-bottom: 8px; }
-#page-figure .nav-page-title, #page-students .nav-page-title { margin-bottom: 0; }
+#page-figure.nav-page-on, #page-students.nav-page-on, #page-owners.nav-page-on { z-index: 49; background: #f1f5f9; }
+#page-figure .nav-page-head, #page-students .nav-page-head, #page-owners .nav-page-head { margin-bottom: 8px; }
+#page-figure .nav-page-title, #page-students .nav-page-title, #page-owners .nav-page-title { margin-bottom: 0; }
+
+/* ═══ 828 · «ENTRENADORES» — LA PÁGINA DEL DUEÑO (maqueta 02
+   aprobada): contadores en pastillas, tarjetas blancas, la
+   insignia-botón que cambia la figura, el selector en línea
+   (nada de modales) y el editor de tramos. Toques ≥44px. ═══ */
+#page-owners.nav-page-on { z-index: 49; background: #f1f5f9; }
+.own828-sub { color: #64748b; font-size: 13.5px; margin: 2px 2px 10px; }
+.own828-sumrow { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.own828-sum { background: #fff; border: 1px solid #e2e8f0; border-radius: 999px; padding: 8px 14px; font-size: 13.5px; font-weight: 700; color: #0f172a; }
+.own828-sec h2 { font-size: 17px; margin: 14px 2px 8px; color: #0f172a; }
+.own828-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+.own828-fighead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.own828-fighead b { font-size: 15.5px; color: #0f172a; }
+.own828-ownertag { background: #0f172a; color: #fff; border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 800; letter-spacing: .4px; vertical-align: 2px; }
+.own828-vals { color: #475569; font-size: 13.5px; margin: 6px 0 0; }
+.own828-note { color: #64748b; font-size: 13px; margin: 8px 2px; }
+.own828-rowbtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.own828-rowbtns .btn-ghost, .own828-rowbtns .btn-primary { min-height: 44px; }
+.own828-exrow { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; background: none; border: 0; border-top: 1px solid #e2e8f0; margin-top: 10px; padding: 10px 2px 2px; font-size: 14px; font-weight: 600; color: #0f172a; cursor: pointer; text-align: left; }
+.own828-mini { color: #2563eb; font-weight: 700; }
+.own828-badgebtn { background: none; border: 0; padding: 6px; margin: -6px; min-height: 44px; min-width: 44px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.own828-chpanel { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
+.own828-chtitle { font-size: 13.5px; font-weight: 700; color: #0f172a; margin: 0 0 8px; }
+.own828-opt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer; text-align: left; }
+.own828-opt.is-off { cursor: default; opacity: .75; flex-wrap: wrap; }
+.own828-optline { font-size: 13.5px; color: #0f172a; font-weight: 600; }
+.own828-optwhy { font-size: 12.5px; color: #b45309; width: 100%; }
+.own828-catrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eef2f7; flex-wrap: wrap; }
+.own828-catrow:last-of-type { border-bottom: 0; }
+.own828-catname { font-weight: 700; color: #0f172a; min-width: 130px; font-size: 14px; }
+.own828-qin { width: 72px; min-height: 44px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 8px; font-size: 15px; }
+.own828-catprice { margin-left: auto; font-weight: 700; color: #0f172a; font-size: 14px; }
+.own828-elite { background: #f8fafc; border-radius: 10px; padding: 10px; }
