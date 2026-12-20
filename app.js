@@ -3070,7 +3070,7 @@ function dosNormalize(uid, prof, x) {
     modalities: Array.isArray(prof.modalities) && prof.modalities.length ? prof.modalities.filter(m => ESC_MODALITIES.includes(m)) : [...ESC_MODALITIES],
     languages: dosStrList(prof.languages, 4, 30),
     places,
-    inPerson: (typeof disp829FromPlaces === 'function' ? disp829FromPlaces(prof) : null),
+    inPerson: (typeof disp829DirInPerson === 'function' ? disp829DirInPerson(prof) : null),
     ratingAvg: (x.ratingAvg == null ? null : Math.round(Number(x.ratingAvg) * 10) / 10),
     ratingCount: Number(x.ratingCount) || 0,
     myStars: Number(x.myStars) || 0,
@@ -9630,7 +9630,7 @@ async function loadAdmin() {
           contexts: prof.contexts || [], clientTypes: prof.clientTypes || [],
           topSkills: prof.topSkills || [], certifications: prof.certifications || [],
           specialties: prof.specialties || [], notTrains: prof.notTrains || '',
-          languages: prof.languages || [], places: prof.places || [], inPerson: (typeof disp829FromPlaces === 'function' ? disp829FromPlaces(prof) : null),
+          languages: prof.languages || [], places: prof.places || [], inPerson: (typeof disp829DirInPerson === 'function' ? disp829DirInPerson(prof) : null),
           ratingAvg: r.avg, ratingCount: r.count,
           socioCode: (sp731 && sp731.status === 'activo' && sp731.socioCode) ? String(sp731.socioCode) : '',
           /* 827: el código PRO viaja en el directorio para que el
@@ -14957,6 +14957,14 @@ function disp829Published(raw) {
   const n = disp829Normalize(raw);
   return { durationMin: n.durationMin, durationMax: n.durationMax,
            places: n.places.filter(p => p.days.length && p.slots.length) };
+}
+/* Lo que el directorio publica de un entrenador: su
+   disponibilidad SOLO si tiene al menos un lugar con días Y
+   tramos; sin disponibilidad no se publica ninguna (null),
+   nunca una vacía con las duraciones por defecto. */
+function disp829DirInPerson(prof) {
+  const pub = disp829Published(disp829FromPlaces(prof));
+  return pub.places.length ? pub : null;
 }
 function disp829DayShort(d) { return t('disp829.day' + d); }
 function disp829DaysLabel(days) {
