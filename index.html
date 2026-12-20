@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261220-disponibilidad">
+<link rel="stylesheet" href="styles.css?v=20261220-reserva">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -3331,6 +3331,7 @@ cuando no hay declaración legible (decisión 5). -->
   <div class="tab-pane" id="tab-trainer" style="display:none">
   <div class="people-backbar" style="display:none"><button type="button" class="back-row people-backchip" data-people-back>‹ <span data-i18n="pendact.back">Back</span></button></div>
     <div id="my-trainer-box" style="display:none"></div>
+    <div id="bk830-student-box"></div>
     <div id="coach-pane-trainer"></div>
   </div>
   <!-- /tab-trainer -->
@@ -4886,7 +4887,23 @@ cuando no hay declaración legible (decisión 5). -->
     <div class="nav-page-body" id="disp-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261220-disponibilidad"></script>
+  <!-- ════════════════════════════════════════════════════════════
+       830 · «RESERVAR UNA SESIÓN PRESENCIAL» — la página del
+       alumno: lugar → día (próximos 7, solo con disponibilidad)
+       → hora (franjas por duración máxima, con cupos desde la
+       ocupación bkOcc que publica el entrenador) → confirmar.
+       Página completa con CERRAR y VOLVER ATRÁS, como la casa.
+       ════════════════════════════════════════════════════════════ -->
+  <div id="page-book" class="nav-page" role="dialog" aria-modal="true" aria-labelledby="book-title">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm" id="btn-book-back">‹ Volver atrás</button>
+      <b id="book-title">Reservar una sesión presencial</b>
+      <button type="button" class="btn-ghost btn-sm" id="btn-book-x" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="nav-page-body" id="book-body"></div>
+  </div>
+
+<script type="module" src="app.js?v=20261220-reserva"></script>
 
 </body>
 </html>
