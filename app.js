@@ -14691,6 +14691,11 @@ document.addEventListener('click', e => {
   if (!tgt) return;
   const b = tgt.closest('[data-own828-ficha]');
   if (!b) return;
+  /* La insignia vive DENTRO de .detail-head, cuya pulsación
+     pliega la ficha (AUTH-2026-11-02-186): en fase de captura
+     el evento se detiene aquí y la ficha NO se cierra — el
+     toque es para la insignia, no para la cabecera. */
+  e.stopPropagation();
   if (!own828IsOwnerNow()) return;
   const stuId = b.dataset.own828Ficha;
   const host = $('own828-chooser-ficha');
@@ -14719,7 +14724,7 @@ document.addEventListener('click', e => {
       own828OpenChooser(stuId, trainerUid, host);
     } catch {}
   })();
-});
+}, true);
 function fig827OpenTray(chip) {
   AV824_TRAIN.chip = chip || 'todos';
   AV824_TRAIN.shown = AV824_PAGE;
