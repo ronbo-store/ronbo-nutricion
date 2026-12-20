@@ -13814,6 +13814,17 @@ async function fig827FigureForStudentUid(studentUid, trainerUid) {
   return 'pool';
 }
 function fig827FigureOfMine(studentDoc) {
+  if (!studentDoc) return 'pool';
+  /* Primero MIS códigos, que sí conozco sin directorio: si el
+     alumno trae MI código PRO es mi cliente independiente; si
+     trae MI código de socio, es de mi grupo. El directorio solo
+     es el respaldo (en sesión puede no estar cargado). */
+  const pro = String(studentDoc.purposeProCode || '').trim().toUpperCase();
+  const myPro = (typeof UDATA !== 'undefined' && UDATA && UDATA.purposeProCode) ? String(UDATA.purposeProCode).trim().toUpperCase() : '';
+  if (pro && myPro && pro === myPro) return 'independiente';
+  const soc = String(studentDoc.purposeSocioCode || '').trim().toUpperCase();
+  const mySoc = (typeof SOCIO_PROF !== 'undefined' && SOCIO_PROF && SOCIO_PROF.socioCode) ? String(SOCIO_PROF.socioCode).trim().toUpperCase() : '';
+  if (soc && mySoc && soc === mySoc) return 'socio';
   const me = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : null;
   return fig827FigureOf(studentDoc, me, studentDoc && studentDoc._relFigure);
 }
@@ -13963,10 +13974,19 @@ function fig827PaintCards() {
     fig827WireCodeBlocks(el, figs);
   }
   /* El perfil de socio puede llegar tarde (la disciplina de la
-     825): si aún no se ha pedido, se pide una vez y se repinta. */
-  if (typeof SOCIO_PROF !== 'undefined' && SOCIO_PROF === undefined && !FIG827.socioKicked && typeof socioLoadMine === 'function' && auth.currentUser) {
-    FIG827.socioKicked = true;
-    socioLoadMine().then(() => { try { fig827PaintCards(); } catch {} }).catch(() => {});
+     825): si aún no se ha pedido, se pide una vez y se repinta;
+     y mientras no haya llegado, la tarjeta se repinta sola unas
+     veces (acotado) para converger en cuanto el perfil aterrice,
+     lo haya cargado quien lo haya cargado. */
+  if (typeof SOCIO_PROF !== 'undefined' && SOCIO_PROF === undefined && typeof socioLoadMine === 'function' && auth.currentUser) {
+    if (!FIG827.socioKicked) {
+      FIG827.socioKicked = true;
+      socioLoadMine().then(() => { try { fig827PaintCards(); } catch {} }).catch(() => {});
+    }
+    if ((FIG827.socioRetries || 0) < 8) {
+      FIG827.socioRetries = (FIG827.socioRetries || 0) + 1;
+      setTimeout(() => { try { fig827PaintCards(); } catch {} }, 2500);
+    }
   }
 }
 /* ── La página «Mi figura» (maqueta 04) ── */
