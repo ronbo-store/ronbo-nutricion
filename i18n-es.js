@@ -9044,5 +9044,7 @@ export default {
   'book830.noShowBtn': 'No asistió',
   'book830.actionError': 'No se pudo guardar el cambio. Inténtalo otra vez.',
   'book830.whenLine': '{date} · {time} · {place}',
+  'plan831.authLink': 'Ver planes y precios',
+  'plan831.figLink': 'Ver las figuras y los planes de colaborador',
 
 };
