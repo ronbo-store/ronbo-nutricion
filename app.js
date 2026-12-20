@@ -14721,7 +14721,11 @@ document.addEventListener('click', e => {
       const arr = [];
       snap.forEach(d => { const v = { id: d.id, ...d.data() }; if (v.trainerUid === trainerUid && v.approved === true) arr.push(v); });
       OWN828.studentsBy[trainerUid] = arr;
-      own828OpenChooser(stuId, trainerUid, host);
+      /* El anfitrión se busca OTRA VEZ al pintar: la ficha
+         puede haberse repintado durante la carga y el nodo
+         capturado al toque ya no está en el documento. */
+      const host2 = $('own828-chooser-ficha');
+      if (host2) own828OpenChooser(stuId, trainerUid, host2);
     } catch {}
   })();
 }, true);
