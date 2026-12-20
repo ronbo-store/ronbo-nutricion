@@ -41552,7 +41552,7 @@ function navPageEl(page) { return page === 'progress' ? $('progress-content') : 
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist', 'dueno']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
