@@ -14024,6 +14024,9 @@ function fig827PaintCards() {
         </div>`).join('')
       + (figs.some(f => f.figure === 'socio') ? `<p class="fig827-note">${esc(t('fig827.socioOnly'))}</p>` : '')
       + ((typeof IS_OWNER !== 'undefined' && IS_OWNER) ? `<button type="button" class="btn-ghost btn-sm fig827-see" data-own828-open="1">${esc(t('own828.door'))} ›</button>` : '')
+      /* 831 · PLANES: el enlace a la superficie pública de planes
+         (planes.html), a la pestaña de su oficio. */
+      + `<a class="btn-ghost btn-sm fig827-see" href="planes.html${hostId === 'food-pro-figures' ? '#coaches' : '#entrenadores'}">${esc(t('plan831.figLink'))} ›</a>`
       + `</div>`;
     fig827WireCodeBlocks(el, figs);
     el.querySelectorAll('[data-own828-open]').forEach(b => b.onclick = () => own828Open());
@@ -14077,7 +14080,8 @@ function fig827OpenFigure(figure) {
     </div>
     <div class="fig827-stulist"><h3 class="history-title">${esc(t('fig827.yourStudents'))} (${f.students.length})</h3>
       ${f.students.length ? f.students.map(u => `<div class="user-row"><div><b>${esc(stuName(u))}</b><br><span class="muted">${esc(figure === 'independiente' ? t('fig827.ingIndepRow') : t('e724.payLine', { price: fig827Money(fig827PriceCents(figure)) }))}</span></div><div>${fig827BadgeHTML(figure, true)}</div></div>`).join('') : `<p class="fig827-note">${esc(t('fig827.noneYet'))}</p>`}
-    </div>`;
+    </div>
+    <p style="margin-top:12px"><a class="btn-ghost btn-sm fig827-see" href="planes.html#entrenadores">${esc(t('plan831.figLink'))} ›</a></p>`;
   const tt = $('figure-title'); if (tt) tt.textContent = t('fig827.pageTitle');
   const bb = $('btn-figure-back'); if (bb) bb.textContent = '‹ ' + t('pendact.back');
   fig827WireCodeBlocks(body, [f]);

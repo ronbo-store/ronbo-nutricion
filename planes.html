@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RONBO FIT — Plans · Planes</title>
+<meta name="description" content="RONBO FIT plans for everyone, and the figures for trainers and food coaches who work with the app. Planes de RONBO FIT para todas las personas, y las figuras para entrenadores y coaches de alimentación.">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #0a0f0c; color: #e8f0ea; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 14px 14px 28px; }
+  .phead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+  .phead .ttl { font-weight: 800; font-size: 15px; color: #fff; text-align: center; flex: 1; }
+  .hbtn { min-height: 44px; min-width: 44px; padding: 9px 12px; border-radius: 10px; border: 1px solid #2ee06f; background: transparent; color: #2ee06f; font-weight: 800; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+  .brand { text-align: center; padding: 8px 0 12px; }
+  .brand .logo { font-weight: 900; font-size: 27px; letter-spacing: 1px; color: #fff; }
+  .brand .logo span { color: #2ee06f; }
+  .brand .slogan { font-size: 11px; color: #9db8a6; letter-spacing: 1.5px; margin-top: 3px; text-transform: uppercase; }
+  .langrow { text-align: center; margin: 2px 0 10px; }
+  .langrow button { min-height: 36px; padding: 7px 16px; border-radius: 20px; border: 1px solid #2c4a37; background: transparent; color: #9db8a6; font-weight: 800; font-size: 12px; cursor: pointer; }
+  .langrow button.on { background: #14532d; color: #fff; border-color: #2ee06f; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tabs button { flex: 1; padding: 11px 4px; min-height: 44px; border-radius: 10px; border: 1px solid #2c4a37; background: transparent; color: #9db8a6; font-weight: 800; font-size: 12.5px; cursor: pointer; }
+  .tabs button.on { border-color: #2ee06f; background: #14532d; color: #fff; }
+  .vtitle { text-align: center; font-size: 16px; font-weight: 800; color: #fff; margin: 2px 0 12px; }
+  table.cmp { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; line-height: 1.35; table-layout: fixed; }
+  table.cmp th, table.cmp td { padding: 7px 4px; }
+  .pill { display: inline-block; background: #2ee06f; color: #0a0f0c; font-weight: 900; font-size: 10.5px; letter-spacing: 1px; padding: 4px 9px; border-radius: 20px; }
+  th.colh { text-align: center; padding: 10px 2px 9px; background: #141f18; vertical-align: top; position: relative; }
+  th.colh .nm { font-size: 12.5px; font-weight: 900; letter-spacing: .3px; }
+  th.colh .tag { color: #cfe6d6; font-size: 9.5px; font-style: italic; line-height: 1.25; display: inline-block; }
+  th.colh .desc { color: #9db8a6; font-size: 10px; }
+  th.colh .pr { color: #fff; font-weight: 900; font-size: 12.5px; }
+  td.lab { font-weight: 600; color: #e8f0ea; padding-left: 10px; }
+  td.val { text-align: center; font-size: 11.5px; }
+  .ok { color: #2ee06f; } .no { color: #9db8a6; } .money { color: #fff; font-weight: 700; }
+  tr.alt td { background: #101713; }
+  .sticker { position: absolute; top: -11px; right: -4px; transform: rotate(6deg); background: #ffd21f; color: #191c05; font-weight: 900; font-size: 9.5px; letter-spacing: .4px; padding: 4px 8px; border-radius: 6px; box-shadow: 0 3px 8px rgba(0,0,0,.45); z-index: 2; }
+  .choose { width: 94%; padding: 11px 2px; min-height: 44px; border-radius: 10px; border: none; background: #1f7a3d; color: #fff; font-weight: 900; font-size: 12px; cursor: pointer; }
+  .notes { font-size: 11.5px; color: #9db8a6; line-height: 1.6; margin-top: 12px; }
+  .notes div { margin-bottom: 4px; }
+  .sect { font-size: 13px; font-weight: 800; color: #fff; margin: 14px 0 6px; }
+  .card { background: #101713; border: 1px solid #1d2b21; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font-size: 12.5px; line-height: 1.55; color: #e8f0ea; }
+  .card .n { color: #2ee06f; font-weight: 900; }
+  .cross { background: #0e1511; border: 1px dashed #2c4a37; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  .cross b { display: block; font-size: 12.5px; color: #e8f0ea; }
+  .cross span { font-size: 12.5px; line-height: 1.55; color: #9db8a6; }
+  .dhead { text-align: center; margin: 12px 0 4px; }
+  .dhead .nm { color: #fff; font-size: 22px; font-weight: 900; letter-spacing: .5px; }
+  .dhead .pr { color: #fff; font-weight: 800; font-size: 15px; }
+  .planbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .planbtns button { flex: 1; min-width: 92px; padding: 10px 4px; min-height: 52px; border-radius: 11px; border: 2px solid #2c4a37; background: #101713; color: #fff; cursor: pointer; }
+  .planbtns button.on { border-color: #2ee06f; background: #14532d; }
+  .planbtns .pn { font-weight: 900; font-size: 15px; display: block; }
+  .planbtns .pp { font-size: 11px; color: #9db8a6; }
+  .planbtns button.on .pp { color: #fff; }
+  .chosen { font-size: 12px; color: #9db8a6; margin-top: 6px; }
+  .chosen b { color: #fff; }
+  .cta { display: block; width: 100%; text-align: center; padding: 13px; min-height: 46px; border-radius: 10px; border: none; background: #1f7a3d; color: #fff; font-weight: 900; font-size: 14px; cursor: pointer; text-decoration: none; margin-top: 14px; }
+  .backbtn { width: 100%; padding: 12px; min-height: 46px; border-radius: 10px; border: 1px solid #2ee06f; background: transparent; color: #2ee06f; font-weight: 800; font-size: 13px; cursor: pointer; margin-top: 8px; }
+  footer { text-align: center; margin-top: 26px; font-size: 12px; color: #9db8a6; }
+  footer a { color: #2ee06f; font-weight: 700; text-decoration: none; }
+</style>
+</head>
+<body>
+<!-- ════════════════════════════════════════════════════════════
+     831 · «PLANES» — la superficie pública de planes de RONBO FIT:
+     la tabla general del público y las tablas de colaboradores
+     (entrenadores y coaches de alimentación, mismos precios), con
+     la página de detalle de cada plan y de cada figura. Página
+     pública sin sesión, hermana de ayuda.html y privacidad.html;
+     bilingüe EN/ES con la misma clave de idioma de la app
+     (localStorage 'ronbo-nutri-lang'). Los botones Elegir llevan
+     a la app: el registro y la solicitud de figura viven allí
+     (827/828); ningún cobro se simula — la fase de prueba sigue.
+     ════════════════════════════════════════════════════════════ -->
+<div class="wrap">
+  <div class="phead">
+    <button type="button" class="hbtn" id="btn-back">‹</button>
+    <div class="ttl" id="head-title">Planes</div>
+    <a class="hbtn" href="./" id="btn-close" aria-label="Close">✕</a>
+  </div>
+  <div class="brand">
+    <div class="logo">RONBO<span>.FIT</span></div>
+    <div class="slogan" id="brand-slogan">Eat well · Train strong · Live present</div>
+  </div>
+  <div class="langrow">
+    <button type="button" id="lang-en">EN</button>
+    <button type="button" id="lang-es">ES</button>
+  </div>
+  <div id="view"></div>
+  <footer>
+    <div><a href="./" id="foot-open">Open RONBO FIT</a> · <a href="privacidad.html" id="foot-priv">Privacy notice</a></div>
+    <div style="margin-top:8px">RONBO.FIT</div>
+  </footer>
+</div>
+<script>
+(function () {
+  'use strict';
+  /* Idioma: la misma cadena de mando de la app (guardado →
+     cookie → idioma del aparato; inglés por defecto en público). */
+  function resolveLang() {
+    var l = '';
+    try { l = localStorage.getItem('ronbo-nutri-lang') || ''; } catch (e) {}
+    if (l !== 'es' && l !== 'en') { var m = String(document.cookie || '').match(/(?:^|;\s*)ronbofit-lang=(es|en)/); l = m ? m[1] : ''; }
+    if (l !== 'es' && l !== 'en') {
+      var ls = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ''];
+      l = 'en';
+      for (var i = 0; i < ls.length; i++) { if (String(ls[i] || '').toLowerCase().indexOf('es') === 0) { l = 'es'; break; } }
+    }
+    return l;
+  }
+  var LANG = resolveLang();
+  function setLang(l) {
+    LANG = l;
+    try { localStorage.setItem('ronbo-nutri-lang', l); } catch (e) {}
+    try { document.cookie = 'ronbofit-lang=' + l + '; path=/; max-age=31536000'; } catch (e) {}
+    document.documentElement.lang = l;
+    render();
+  }
+
+  /* ══ TABLA GENERAL (público) ══
+     Celdas: solo símbolos (✓ / — / números / «Limitado»).
+     Retos = «1» en las cuatro columnas (el Reto 21 es gratis
+     para todos). Registro de comidas y Biblioteca de recetas
+     llevan «—» en TRAINER (decisión de la ESPEC). */
+  var GEN = {
+    en: {
+      title: 'Plans for you', includes: 'INCLUDES', choose: 'Choose',
+      cols: [
+        { id: 'start', name: 'START', tag: 'Your trial time', sub: 'Trial', price: '$0' },
+        { id: 'trainer', name: 'TRAINER', tag: 'Just someone to train you?', sub: 'With a Trainer', price: '$29.99/mo' },
+        { id: 'nutri', name: 'NUTRI', tag: 'Just help with your food?', sub: 'With a Food Coach', price: '$29.99/mo' },
+        { id: 'total', name: 'TOTAL', tag: 'Everything together, in one plan', sub: 'The Complete Plan', price: '$53.98/mo', sticker: 'THE FAVORITE · −10%' }
+      ],
+      rows: [
+        ['A plan made for you, with a scientific basis', ['lim', 'y', 'y', 'y']],
+        ['Virtual personal trainer', ['lim', 'y', 'n', 'y']],
+        ['Food coach', ['lim', 'n', 'y', 'y']],
+        ['Meal logging', ['lim', 'n', 'y', 'y']],
+        ['Full exercise library', ['lim', 'y', 'n', 'y']],
+        ['Recipe library', ['lim', 'n', 'y', 'y']],
+        ['Ronbo, your AI assistant', ['lim', 'y', 'y', 'y']],
+        ['Vitamin & nutrient guide for your age and weight', ['lim', 'y', 'y', 'y']],
+        ['Review & adjustment every 15 days', ['lim', 'y', 'y', 'y']],
+        ['Challenges', ['1', '1', '1', '1']],
+        ['One free in-person trial session', ['n', 'y', 'y', 'y']]
+      ],
+      limited: 'Limited',
+      notes: [
+        'Challenges: the «1» is Reto 21, the free challenge; the other challenges are paid.',
+        'Meal plan: +$4.99/mo on any plan.',
+        'Regular in-person training has its own plan, apart (price to be defined).',
+        'If you pay for a plan and cancel, you keep enjoying it until the end of the paid period; what stops right away is the automatic charge.',
+        'Trial phase (until January, exact date to be defined): it gives access to practically everything; this table is the paid structure.'
+      ]
+    },
+    es: {
+      title: 'Planes para ti', includes: 'INCLUYE', choose: 'Elegir',
+      cols: [
+        { id: 'start', name: 'START', tag: 'Tu tiempo de prueba', sub: 'Prueba', price: '$0' },
+        { id: 'trainer', name: 'TRAINER', tag: '¿Solo alguien que te entrene?', sub: 'Con Entrenador', price: '$29.99/mes' },
+        { id: 'nutri', name: 'NUTRI', tag: '¿Solo ayuda con tu alimentación?', sub: 'Con Coach de Alimentación', price: '$29.99/mes' },
+        { id: 'total', name: 'TOTAL', tag: 'Todo junto, en un plan', sub: 'Plan Completo', price: '$53.98/mes', sticker: 'EL FAVORITO · −10%' }
+      ],
+      rows: [
+        ['Plan hecho a tu medida, con fundamento científico', ['lim', 'y', 'y', 'y']],
+        ['Entrenador personal virtual', ['lim', 'y', 'n', 'y']],
+        ['Coach de alimentación', ['lim', 'n', 'y', 'y']],
+        ['Registro de comidas', ['lim', 'n', 'y', 'y']],
+        ['Biblioteca de ejercicios completa', ['lim', 'y', 'n', 'y']],
+        ['Biblioteca de recetas', ['lim', 'n', 'y', 'y']],
+        ['Ronbo, tu asistente con IA', ['lim', 'y', 'y', 'y']],
+        ['Guía de vitaminas y nutrientes según la edad y el peso', ['lim', 'y', 'y', 'y']],
+        ['Seguimiento y ajuste cada 15 días', ['lim', 'y', 'y', 'y']],
+        ['Retos', ['1', '1', '1', '1']],
+        ['Una sesión presencial de prueba gratis', ['n', 'y', 'y', 'y']]
+      ],
+      limited: 'Limitado',
+      notes: [
+        'Retos: el «1» es el Reto 21, el reto gratis; los demás retos son pagos.',
+        'Plan de comidas: +$4.99/mes en cualquier plan.',
+        'El entrenamiento presencial regular tiene su propio plan, aparte (precio por definir).',
+        'Si pagas un plan y cancelas, lo sigues disfrutando hasta el fin del período pagado; lo que se detiene de inmediato es el cargo automático.',
+        'Fase de prueba (hasta enero, fecha exacta por definir): da acceso a prácticamente todo; esta tabla es la estructura de pago.'
+      ]
+    }
+  };
+  var PLAN_DET = {
+    en: {
+      start: { name: 'START', price: 'Trial · $0', inc: [
+        'Explore the app during your trial: while the trial phase lasts (until January), practically everything is open.',
+        'The first challenge is free: Reto 21.',
+        'The recipe showcase: categories and recipes by name and photo, with about 10 full recipes open.',
+        'Meet Ronbo, the assistant who helps you in the app.'],
+        miss: [['Want your own virtual personal trainer?', 'Get the TRAINER plan'], ['Want help with your food?', 'Get the NUTRI plan'], ['Want everything together?', 'Get the TOTAL plan']] },
+      trainer: { name: 'TRAINER', price: 'With a Trainer · $29.99/mo', inc: [
+        'Virtual personal trainer: your training plan, made for you, with a scientific basis.',
+        'Full exercise library: by muscle, equipment and grip, with machine distinctions — scan the machine or name it by voice.',
+        'Every 15 days your trainer reviews and adjusts your plan, as part of their work, when you log your metrics on time (photo optional).',
+        'Vitamin & nutrient guide for your age and weight.',
+        'Ronbo, the AI assistant, helps your trainer follow your progress.',
+        'Challenges: the first one is free (Reto 21); paid challenges cost $9.99 (the first paid one after Reto 21, $4.99).',
+        'One free in-person trial session, once, with any in-person trainer.',
+        'A 100% virtual plan.'],
+        miss: [['Want help with your food too?', 'Get the NUTRI plan, or everything together in the TOTAL plan'], ['Want regular in-person training?', 'That is the separate PRESENCIAL plan (price to be defined)']] },
+      nutri: { name: 'NUTRI', price: 'With a Food Coach · $29.99/mo', inc: [
+        'Food coach: your food plan, made for you, with a scientific basis.',
+        'Meal logging, day by day, with your photos.',
+        'Full recipe library to build your food plan.',
+        'Every 15 days your coach reviews and adjusts your plan, as part of their work, when you log your metrics on time (photo optional).',
+        'Vitamin & nutrient guide for your age and weight.',
+        'Ronbo, the AI assistant, helps your coach follow your progress.',
+        'Challenges: the first one is free (Reto 21); paid challenges cost $9.99 (the first paid one after Reto 21, $4.99).',
+        'One free in-person trial session, once, with any in-person trainer.',
+        'A 100% virtual plan.'],
+        miss: [['Want a personal trainer too?', 'Get the TRAINER plan, or everything together in the TOTAL plan'], ['Want regular in-person training?', 'That is the separate PRESENCIAL plan (price to be defined)']] },
+      total: { name: 'TOTAL', price: 'The Complete Plan · $53.98/mo', inc: [
+        'Both coaches together: your virtual personal trainer and your food coach.',
+        'Your training plan and your food plan, each made for you, with a scientific basis.',
+        'Full exercise library (muscle, equipment, grip, machines — scan it or name it by voice) and the full recipe library.',
+        'Meal logging, day by day, with your photos.',
+        'Every 15 days both coaches review and adjust your plans, as part of their work, when you log your metrics on time (photo optional).',
+        'Vitamin & nutrient guide for your age and weight.',
+        'Ronbo, the AI assistant, helps both coaches follow your progress.',
+        'Challenges: the first one is free (Reto 21); paid challenges cost $9.99 (the first paid one after Reto 21, $4.99).',
+        'One free in-person trial session, once, with any in-person trainer.',
+        'A 100% virtual plan, with 10% off for taking both coaches: $53.98/mo instead of $59.98.'],
+        miss: [['Want regular in-person training?', 'That is the separate PRESENCIAL plan (price to be defined)']] },
+      ui: { inc: 'What this plan includes', miss: 'Looking for something else?', cta: 'Create my account in the app', back: 'Back to the table',
+        cancel: 'If you pay for a plan and cancel, you keep enjoying it until the end of the paid period; what stops right away is the automatic charge.' }
+    },
+    es: {
+      start: { name: 'START', price: 'Prueba · $0', inc: [
+        'Explora la app en tu prueba: mientras dura la fase de prueba (hasta enero), prácticamente todo está abierto.',
+        'El primer reto es gratis: el Reto 21.',
+        'La vitrina de recetas: categorías y recetas por nombre y foto, con unas 10 recetas completas abiertas.',
+        'Conoce a Ronbo, el asistente que te ayuda en la app.'],
+        miss: [['¿Quieres tu entrenador personal virtual?', 'Adquiere plan TRAINER'], ['¿Quieres ayuda con tu alimentación?', 'Adquiere plan NUTRI'], ['¿Quieres todo junto?', 'Adquiere plan TOTAL']] },
+      trainer: { name: 'TRAINER', price: 'Con Entrenador · $29.99/mes', inc: [
+        'Entrenador personal virtual: tu plan de entrenamiento, hecho a tu medida, con fundamento científico.',
+        'Biblioteca de ejercicios completa: por músculo, equipo y agarre, con distinción de máquinas — escanea la máquina o nómbrala por voz.',
+        'Cada 15 días tu entrenador analiza y ajusta tu plan, como parte de su labor, cuando registras tus métricas a tiempo (foto opcional).',
+        'Guía de vitaminas y nutrientes según tu edad y tu peso.',
+        'Ronbo, el asistente con IA, ayuda a tu entrenador en tu seguimiento.',
+        'Retos: el primero es gratis (Reto 21); los retos pagos cuestan $9.99 (el primer reto pago después del Reto 21, $4.99).',
+        'Una sesión presencial de prueba gratis, una sola vez, con cualquier entrenador presencial.',
+        'Plan 100% virtual.'],
+        miss: [['¿También quieres ayuda con tu alimentación?', 'Adquiere plan NUTRI, o todo junto en el plan TOTAL'], ['¿Quieres entrenamiento presencial regular?', 'Es el plan PRESENCIAL, aparte (precio por definir)']] },
+      nutri: { name: 'NUTRI', price: 'Con Coach de Alimentación · $29.99/mes', inc: [
+        'Coach de alimentación: tu plan de alimentación, hecho a tu medida, con fundamento científico.',
+        'Registro de comidas, día a día, con tus fotos.',
+        'Biblioteca de recetas completa para armar tu plan de alimentación.',
+        'Cada 15 días tu coach analiza y ajusta tu plan, como parte de su labor, cuando registras tus métricas a tiempo (foto opcional).',
+        'Guía de vitaminas y nutrientes según tu edad y tu peso.',
+        'Ronbo, el asistente con IA, ayuda a tu coach en tu seguimiento.',
+        'Retos: el primero es gratis (Reto 21); los retos pagos cuestan $9.99 (el primer reto pago después del Reto 21, $4.99).',
+        'Una sesión presencial de prueba gratis, una sola vez, con cualquier entrenador presencial.',
+        'Plan 100% virtual.'],
+        miss: [['¿También quieres un entrenador personal?', 'Adquiere plan TRAINER, o todo junto en el plan TOTAL'], ['¿Quieres entrenamiento presencial regular?', 'Es el plan PRESENCIAL, aparte (precio por definir)']] },
+      total: { name: 'TOTAL', price: 'Plan Completo · $53.98/mes', inc: [
+        'Los dos coaches juntos: tu entrenador personal virtual y tu coach de alimentación.',
+        'Tu plan de entrenamiento y tu plan de alimentación, cada uno hecho a tu medida, con fundamento científico.',
+        'Biblioteca de ejercicios completa (músculo, equipo, agarre, máquinas — escanéala o nómbrala por voz) y la biblioteca de recetas completa.',
+        'Registro de comidas, día a día, con tus fotos.',
+        'Cada 15 días los dos coaches analizan y ajustan tus planes, como parte de su labor, cuando registras tus métricas a tiempo (foto opcional).',
+        'Guía de vitaminas y nutrientes según tu edad y tu peso.',
+        'Ronbo, el asistente con IA, ayuda a los dos coaches en tu seguimiento.',
+        'Retos: el primero es gratis (Reto 21); los retos pagos cuestan $9.99 (el primer reto pago después del Reto 21, $4.99).',
+        'Una sesión presencial de prueba gratis, una sola vez, con cualquier entrenador presencial.',
+        'Plan 100% virtual, con 10% de descuento por llevar los dos coaches: $53.98/mes en vez de $59.98.'],
+        miss: [['¿Quieres entrenamiento presencial regular?', 'Es el plan PRESENCIAL, aparte (precio por definir)']] },
+      ui: { inc: 'Lo que incluye este plan', miss: '¿Buscas otra cosa?', cta: 'Crear mi cuenta en la app', back: 'Volver a la tabla',
+        cancel: 'Si pagas un plan y cancelas, lo sigues disfrutando hasta el fin del período pagado; lo que se detiene de inmediato es el cargo automático.' }
+    }
+  };
+
+  /* ══ TABLAS DE COLABORADORES (entrenadores y coaches) ══
+     Mismas figuras y mismos precios en las dos pestañas; solo
+     cambian las filas de herramientas de cada oficio. */
+  var FIG_COLS = {
+    en: [
+      { id: 'local', name: 'LOCAL PARTNER', color: '#ffb020', tag: 'Your group, with your code', desc: '', price: 'You pay $0' },
+      { id: 'intl', name: 'INTERNATIONAL PARTNER', color: '#c084fc', tag: 'Chosen from all over the world', desc: 'On our recommended list', price: 'You pay $9.99' },
+      { id: 'indep', name: 'INDEPENDENT', color: '#38bdf8', tag: 'Your own clients, your own management', desc: '', price: 'From $24.99' }
+    ],
+    es: [
+      { id: 'local', name: 'SOCIO LOCAL', color: '#ffb020', tag: 'Tu grupo, con tu código', desc: '', price: 'Pagas $0' },
+      { id: 'intl', name: 'SOCIO INTERNACIONAL', color: '#c084fc', tag: 'Te eligen de todo el mundo', desc: 'En nuestra lista de recomendados', price: 'Pagas $9.99' },
+      { id: 'indep', name: 'INDEPENDIENTE', color: '#38bdf8', tag: 'Tu clientela y tu propia administración', desc: '', price: 'Desde $24.99' }
+    ]
+  };
+  var SUMA = { en: 'By adding International Partner', es: 'Sumando Socio Internacional' };
+  function figRows(lang, kind) {
+    var s = SUMA[lang];
+    var commonHead = lang === 'es' ? [
+      ['Tu código personal que nunca cambia', ['y', 'y', 'y']],
+      ['Tu QR personal, listo para compartir', ['y', 'y', 'y']],
+      ['Lo que pagas tú al mes', ['$0', '$9.99', 'Según tu plan']],
+      ['Alumnos que entran con tu código', ['10', '10', '5 · 10 · 15 · 25 · 30']],
+      ['Lo que paga tu alumno', ['$4.99', '$29.99', '$0']],
+      ['Lo que recibes por alumno', ['$0', '70% ($20.99)', '$0']],
+      ['Apareces en la lista de favoritos y recomendados', ['n', 'y', s]],
+      ['Te pueden seleccionar desde cualquier parte del mundo', ['n', 'y', s]],
+      ['Escalar el límite de alumnos', ['n', '✓ · $19.98', s]]
+    ] : [
+      ['Your personal code, which never changes', ['y', 'y', 'y']],
+      ['Your personal QR, ready to share', ['y', 'y', 'y']],
+      ['What you pay per month', ['$0', '$9.99', 'Depends on your plan']],
+      ['Students who join with your code', ['10', '10', '5 · 10 · 15 · 25 · 30']],
+      ['What your student pays', ['$4.99', '$29.99', '$0']],
+      ['What you receive per student', ['$0', '70% ($20.99)', '$0']],
+      ['You appear on the favorites & recommended list', ['n', 'y', s]],
+      ['Students can select you from anywhere in the world', ['n', 'y', s]],
+      ['Scale your student limit', ['n', '✓ · $19.98', s]]
+    ];
+    var tools = kind === 'ent' ? (lang === 'es' ? [
+      ['Cifras: sesiones, constancia y peso de tus alumnos', ['y', 'y', 'y']],
+      ['Biblioteca de ejercicios para armar los planes', ['y', 'y', 'y']],
+      ['Editor de planes', ['y', 'y', 'y']],
+      ['Chat directo con tus alumnos', ['y', 'y', 'y']],
+      ['Disponibilidad presencial', ['y', 'y', 'y']],
+      ['Reservas presenciales', ['y', 'y', 'y']]
+    ] : [
+      ["Figures: sessions, consistency and your students' weight", ['y', 'y', 'y']],
+      ['Exercise library to build the plans', ['y', 'y', 'y']],
+      ['Plan editor', ['y', 'y', 'y']],
+      ['Direct chat with your students', ['y', 'y', 'y']],
+      ['In-person availability', ['y', 'y', 'y']],
+      ['In-person bookings', ['y', 'y', 'y']]
+    ]) : (lang === 'es' ? [
+      ['Cifras: registro y avance de tus alumnos', ['y', 'y', 'y']],
+      ['Registro de comidas de tus alumnos, día a día', ['y', 'y', 'y']],
+      ['Biblioteca de recetas completa', ['y', 'y', 'y']],
+      ['Gestión del catálogo de recetas', ['y', 'y', 'y']],
+      ['Chat directo con tus alumnos', ['Pronto', 'Pronto', 'Pronto']],
+      ['Revisión y ajuste cada 15 días con la app', ['y', 'y', 'y']]
+    ] : [
+      ["Figures: your students' logging and progress", ['y', 'y', 'y']],
+      ["Your students' meal logging, day by day", ['y', 'y', 'y']],
+      ['Full recipe library', ['y', 'y', 'y']],
+      ['Recipe catalog management', ['y', 'y', 'y']],
+      ['Direct chat with your students', ['Soon', 'Soon', 'Soon']],
+      ['Review & adjustment every 15 days with the app', ['y', 'y', 'y']]
+    ]);
+    var commonTail = lang === 'es' ? [
+      ['Panel «Mis alumnos»', ['y', 'y', 'y']],
+      ['Bandeja de avisos «Por revisar»', ['y', 'y', 'y']],
+      ['Tu vista de Ingresos', ['y', 'y', 'y']],
+      ['Asistente con IA — Ronbo', ['y', 'y', 'y']],
+      ['Guía de vitaminas y nutrientes según la edad y el peso', ['y', 'y', 'y']],
+      ['La app cobra y te paga en automático', ['n', 'y', 'y']]
+    ] : [
+      ['«My students» panel', ['y', 'y', 'y']],
+      ['«To review» notice tray', ['y', 'y', 'y']],
+      ['Your Income view', ['y', 'y', 'y']],
+      ['AI assistant — Ronbo', ['y', 'y', 'y']],
+      ['Vitamin & nutrient guide for your age and weight', ['y', 'y', 'y']],
+      ['The app charges and pays you automatically', ['n', 'y', 'y']]
+    ];
+    return commonHead.concat(tools).concat(commonTail);
+  }
+  var FIG_UI = {
+    en: { entTitle: 'Work with RONBO FIT — Trainers', coachTitle: 'Work with RONBO FIT — Food Coaches', includes: 'INCLUDES', choose: 'Choose',
+      entNote: 'LOCAL PARTNER: you pay $0 and receive $0; your group of 10 joins only with your code, pays $4.99 straight to the app, and you do not appear on the list. INTERNATIONAL PARTNER: you pay $9.99, appear on the list and can be selected from anywhere in the world; your student pays $29.99 and you receive 70% ($20.99) per student; if you scale your limit, visibility doubles ($19.98). INDEPENDENT: you pay for the plan you choose (5 · 10 · 15 · 25 · 30 students, from $24.99) and your clients pay nothing for the plan; the app is also your charging tool: you charge them through the app, at the price you set. On your own you do not appear on the list: to be seen and selected you add International Partner, which joins your plan without changing it.',
+      coachNote: 'The same figures for the food coach: Local Partner, International Partner and Independent, with your work on meal logging and the recipe library, and a review every 15 days.',
+      foot: 'Joining as a partner or independent is approved by Ronald; students join directly with the code of their trainer or coach. Each figure has its own contract.' },
+    es: { entTitle: 'Trabaja con RONBO FIT — Entrenadores', coachTitle: 'Trabaja con RONBO FIT — Coaches de alimentación', includes: 'INCLUYE', choose: 'Elegir',
+      entNote: 'SOCIO LOCAL: pagas $0 y recibes $0; tu grupo de 10 entra solo con tu código, paga $4.99 directo a la app y no apareces en la lista. SOCIO INTERNACIONAL: pagas $9.99, apareces en la lista y te pueden seleccionar de cualquier parte del mundo; tu alumno paga $29.99 y recibes el 70% ($20.99) por alumno; si escalas tu límite, la visibilidad va al doble ($19.98). INDEPENDIENTE: pagas según el plan que elijas (5 · 10 · 15 · 25 · 30 alumnos, desde $24.99) y tus clientes no pagan nada por el plan; la app también es tu herramienta de cobro: les cobras por la app, al precio que tú pongas. Por ti solo no apareces en la lista: para ser visto y seleccionado sumas el Socio Internacional, que se añade sin tocar tu plan.',
+      coachNote: 'Las mismas figuras para el coach de alimentación: Socio Local, Socio Internacional e Independiente, con su trabajo sobre el registro de comidas y la biblioteca de recetas, y revisión cada 15 días.',
+      foot: 'El ingreso como socio o independiente lo aprueba Ronald; los alumnos entran directo con el código de su entrenador o coach. Cada figura tiene su propio contrato.' }
+  };
+  var BEN = {
+    ent: {
+      es: ['Panel «Mis alumnos»: ves a cada alumno, su plan y su avance, en una sola pantalla.', 'Editor de planes: armas el plan de cada alumno arrastrando ejercicios de la biblioteca.', 'Biblioteca de ejercicios completa, por músculo, equipo y agarre.', 'Cifras de tus alumnos: sesiones, constancia y peso, siempre a la vista.', 'Guía de vitaminas y nutrientes ajustada a la edad y el peso de cada alumno.', 'Bandeja «Por revisar»: la app te avisa de cada pendiente, agrupado por tipo.', 'Chat directo con tus alumnos, dentro de la app.', 'Disponibilidad y reservas presenciales: publicas tus lugares y horarios, y confirmas cada reserva en un toque.', 'Asistente con IA — Ronbo: te ayuda con el seguimiento de cada alumno.', 'Tu vista de Ingresos: lo que llevas ganado, claro y al día.'],
+      en: ['«My students» panel: see each student, their plan and their progress, on a single screen.', 'Plan editor: build each student\'s plan by dragging exercises from the library.', 'Full exercise library, by muscle, equipment and grip.', 'Your students\' figures: sessions, consistency and weight, always in view.', 'Vitamin & nutrient guide adjusted to each student\'s age and weight.', '«To review» tray: the app flags every pending item, grouped by type.', 'Direct chat with your students, inside the app.', 'In-person availability and bookings: publish your places and hours, and confirm each booking in one tap.', 'AI assistant — Ronbo: helps you follow up with each student.', 'Your Income view: what you have earned, clear and up to date.']
+    },
+    coach: {
+      es: ['Panel «Mis alumnos»: ves a cada alumno, su plan de alimentación y su avance.', 'Registro de comidas de tus alumnos, día a día, con sus fotos.', 'Biblioteca de recetas completa para armar los planes.', 'Gestión del catálogo de recetas, si eres coach aprobado.', 'Cifras de tus alumnos: registro, proteína y avance frente a su plan.', 'Guía de vitaminas y nutrientes ajustada a la edad y el peso de cada alumno.', 'Revisión y ajuste cada 15 días, con la ayuda de la app.', 'Bandeja «Por revisar»: cada pendiente de tus alumnos, agrupado por tipo.', 'Asistente con IA — Ronbo: te ayuda con el seguimiento.', 'Tu vista de Ingresos: lo que llevas ganado, claro y al día.'],
+      en: ['«My students» panel: see each student, their food plan and their progress.', 'Your students\' meal logging, day by day, with their photos.', 'Full recipe library to build the plans.', 'Recipe catalog management, if you are an approved coach.', 'Your students\' figures: logging, protein and progress against their plan.', 'Vitamin & nutrient guide adjusted to each student\'s age and weight.', 'Review & adjustment every 15 days, with the app\'s help.', '«To review» tray: every pending item from your students, grouped by type.', 'AI assistant — Ronbo: helps you with the follow-up.', 'Your Income view: what you have earned, clear and up to date.']
+    }
+  };
+  var BEN_PAGO = {
+    es: ['La app es tu herramienta de cobro: administras la recepción de los pagos de tu clientela en automático, sin cobrar persona a persona ni por medios inseguros.', 'El precio que ve tu cliente lo pones tú, y le queda claro: ese precio es tuyo, su acuerdo es contigo, y la app solo gestiona el pago como intermediaria.'],
+    en: ['The app is your charging tool: you manage your clients\' payments automatically, without charging person by person or through insecure means.', 'The price your client sees is set by you, and it is clear to them: that price is yours, their agreement is with you, and the app only manages the payment as an intermediary.']
+  };
+  var INDEP_PLANS = [{ n: 5, p: '$24.99' }, { n: 10, p: '$46.99' }, { n: 15, p: '$68.99' }, { n: 25, p: '$109.99' }, { n: 30, p: '$128.99' }];
+
+  var FIG_DET = {
+    es: {
+      ui: { steps: 'Cómo empiezas, paso a paso', how: 'Cómo funciona tu figura', ben: 'Tus beneficios en RONBO FIT', scale: 'Si necesitas escalar', miss: '¿Buscas otra cosa?',
+        pickPlan: 'Elige tu plan — toca el tuyo', chosen: 'Tu plan elegido:', perMonth: '/mes', students: 'alumnos', canScale: 'Puedes subir de plan cuando lo necesites.',
+        cta: 'Empezar en la app', ctaNote: 'En la app te registras y pides tu figura; Ronald aprueba el ingreso.', back: 'Volver a la tabla' },
+      local: { name: 'SOCIO LOCAL', price: 'Pagas $0 · Recibes $0',
+        pasos: ['Tocas «Elegir» en esta figura y envías tu solicitud.', 'RONBO FIT revisa y aprueba tu ingreso como socio.', 'Recibes tu código personal (tu nombre + un número) y tu QR: ninguno de los dos cambia nunca.', 'Compartes tu código o tu QR con tu gente: así entran tus alumnos.', 'Cada alumno que entra acepta su compromiso: $4.99/mes directo a la app, por 12 meses.'],
+        lineas: ['Tu grupo es de 10 personas, y solo entran con tu código o tu QR: nadie te puede seleccionar en la app.', 'No apareces en la lista de entrenadores favoritos y recomendados de RONBO FIT.', 'Tus alumnos pagan $4.99/mes directo a la app; su relación de pago es con la app, no contigo, y tú recibes $0.', 'Si un día dejas la app, Ronbo (la IA) sigue el seguimiento de tus alumnos: el servicio no se interrumpe y no hay devolución.', 'Tienes tu propio contrato de Socio Local.'],
+        escalar: ['Tu grupo por código es de 10 y no crece: es el tope de esta figura.', 'Si quieres alumnos que te seleccionen en la app, pasas a SOCIO INTERNACIONAL: apareces en la lista y recibes el 70% de cada seleccionado.', 'Si atiendes clientes privados por tu cuenta, sumas el INDEPENDIENTE: tu clientela paga $0 en la app.'],
+        falta: [['¿Quieres que te elijan de todo el mundo?', 'SOCIO INTERNACIONAL: apareces en la lista, te seleccionan y recibes el 70% ($20.99) por alumno'], ['¿Tu clientela propia, sin que pague en la app?', 'INDEPENDIENTE: planes de 5 · 10 · 15 · 25 · 30 alumnos']] },
+      intl: { name: 'SOCIO INTERNACIONAL', price: 'Pagas $9.99 · Recibes el 70% por alumno',
+        pasos: ['Tocas «Elegir» en esta figura y envías tu solicitud.', 'RONBO FIT revisa y aprueba tu ingreso.', 'Pagas tus $9.99/mes y tu perfil entra en la lista de favoritos y recomendados.', 'Las personas te ven en la lista, tocan tu perfil y te seleccionan: no necesitan tu código.', 'Cada alumno que te selecciona paga $29.99/mes, 100% virtual, y la app te paga el 70% en automático.'],
+        lineas: ['Tu alumno paga $29.99/mes y recibes el 70%: $20.99 por alumno.', 'Tu tope de seleccionados es 10, aparte de los 10 de tu grupo por código: son topes separados.', 'De tu grupo por código sigues recibiendo $0.', 'Tienes tu propio contrato de Socio Internacional.'],
+        escalar: ['Si llenas tus 10 seleccionados y tienes más demanda, escalas tu límite a 20.', 'Al escalar, tu visibilidad pasa al doble: pagas $19.98/mes en vez de $9.99.', 'Tu grupo por código no cambia: sigue en 10.'],
+        falta: [['¿No quieres aparecer en la lista?', 'SOCIO LOCAL: pagas $0 y trabajas solo con tu grupo por código'], ['¿Tu clientela propia?', 'INDEPENDIENTE: pagas por alumno y tus clientes pagan $0 en la app']] },
+      indep: { name: 'INDEPENDIENTE', price: 'Desde $24.99 según tu plan · Tus clientes pagan $0', selector: true,
+        pasos: ['Eliges tu plan aquí, según cuántos alumnos atiendes: 5, 10, 15, 25 o 30.', 'Pagas tu plan y recibes tu código PRO y tu QR personales.', 'Compartes tu código o tu QR con tus clientes.', 'Cada cliente entra directo contigo: sin pagar nada en la app por el plan.'],
+        lineas: ['Tu clientela es tuya: la gestionas tú, en virtual y en presencial, y por el plan tus clientes no pagan nada en la app.', 'La app también es tu herramienta de cobro: si quieres, les cobras por la app, al precio que tú pongas; la app cobra en automático y te paga, menos el costo del servicio.', 'Por ti solo no apareces en la lista de recomendados: nadie te puede seleccionar en la app.', 'Si quieres ser visto y seleccionado, sumas el Socio Internacional (+$9.99/mes): se añade a tu plan sin modificarlo — tu plan de alumnos sigue igual, sin alumnos extra — y los seleccionados van por esa vía: pagan $29.99 y recibes el 70% ($20.99), con su tope propio.', 'Tienes tu propio contrato de Independiente.'],
+        escalar: ['Cuando llenas tu plan, la app te avisa antes de que entre el alumno que no cabe.', 'Subes al siguiente plan cuando lo necesites: de 5 a 10, de 10 a 15, de 15 a 25 y de 25 a 30.', 'Tu código y tu QR no cambian al subir de plan: tus clientes no notan nada.'],
+        falta: [['¿Tu grupo es pequeño y de confianza?', 'SOCIO LOCAL: pagas $0 y recibes $0, grupo de 10 por código'], ['¿Quieres alcance mundial sin clientela propia?', 'SOCIO INTERNACIONAL: $9.99 y el 70% por alumno']] }
+    },
+    en: {
+      ui: { steps: 'How you start, step by step', how: 'How your figure works', ben: 'Your benefits in RONBO FIT', scale: 'If you need to scale', miss: 'Looking for something else?',
+        pickPlan: 'Choose your plan — tap yours', chosen: 'Your chosen plan:', perMonth: '/mo', students: 'students', canScale: 'You can move up a plan whenever you need to.',
+        cta: 'Start in the app', ctaNote: 'In the app you register and request your figure; Ronald approves joining.', back: 'Back to the table' },
+      local: { name: 'LOCAL PARTNER', price: 'You pay $0 · You receive $0',
+        pasos: ['You tap «Choose» on this figure and send your request.', 'RONBO FIT reviews and approves you joining as a partner.', 'You receive your personal code (your name + a number) and your QR: neither ever changes.', 'You share your code or your QR with your people: that is how your students join.', 'Each student who joins accepts their commitment: $4.99/mo straight to the app, for 12 months.'],
+        lineas: ['Your group is 10 people, and they join only with your code or your QR: nobody can select you in the app.', 'You do not appear on the RONBO FIT favorites & recommended trainers list.', 'Your students pay $4.99/mo straight to the app; their payment relationship is with the app, not with you, and you receive $0.', 'If one day you leave the app, Ronbo (the AI) keeps following up with your students: the service is not interrupted and there is no refund.', 'You have your own Local Partner contract.'],
+        escalar: ['Your by-code group is 10 and does not grow: that is this figure\'s cap.', 'If you want students who select you in the app, you move to INTERNATIONAL PARTNER: you appear on the list and receive 70% of each selected student.', 'If you serve private clients on your own, you add INDEPENDENT: your clients pay $0 in the app.'],
+        falta: [['Want to be chosen from all over the world?', 'INTERNATIONAL PARTNER: you appear on the list, they select you and you receive 70% ($20.99) per student'], ['Your own clients, without them paying in the app?', 'INDEPENDENT: plans of 5 · 10 · 15 · 25 · 30 students']] },
+      intl: { name: 'INTERNATIONAL PARTNER', price: 'You pay $9.99 · You receive 70% per student',
+        pasos: ['You tap «Choose» on this figure and send your request.', 'RONBO FIT reviews and approves you joining.', 'You pay your $9.99/mo and your profile enters the favorites & recommended list.', 'People see you on the list, tap your profile and select you: they do not need your code.', 'Each student who selects you pays $29.99/mo, 100% virtual, and the app pays you the 70% automatically.'],
+        lineas: ['Your student pays $29.99/mo and you receive 70%: $20.99 per student.', 'Your selected-students cap is 10, apart from the 10 of your by-code group: they are separate caps.', 'From your by-code group you still receive $0.', 'You have your own International Partner contract.'],
+        escalar: ['If you fill your 10 selected students and have more demand, you scale your limit to 20.', 'When you scale, your visibility doubles: you pay $19.98/mo instead of $9.99.', 'Your by-code group does not change: it stays at 10.'],
+        falta: [['Do not want to appear on the list?', 'LOCAL PARTNER: you pay $0 and work only with your by-code group'], ['Your own clients?', 'INDEPENDENT: you pay per student and your clients pay $0 in the app']] },
+      indep: { name: 'INDEPENDENT', price: 'From $24.99 depending on your plan · Your clients pay $0', selector: true,
+        pasos: ['You choose your plan here, by how many students you serve: 5, 10, 15, 25 or 30.', 'You pay your plan and receive your personal PRO code and your QR.', 'You share your code or your QR with your clients.', 'Each client joins straight with you: paying nothing in the app for the plan.'],
+        lineas: ['Your clients are yours: you manage them, virtually and in person, and for the plan your clients pay nothing in the app.', 'The app is also your charging tool: if you want, you charge them through the app, at the price you set; the app charges automatically and pays you, minus the cost of the service.', 'On your own you do not appear on the recommended list: nobody can select you in the app.', 'If you want to be seen and selected, you add International Partner (+$9.99/mo): it joins your plan without changing it — your student plan stays the same, with no extra students in it — and selected students come through that route: they pay $29.99 and you receive 70% ($20.99), with its own cap.', 'You have your own Independent contract.'],
+        escalar: ['When you fill your plan, the app warns you before the student who does not fit tries to join.', 'You move up to the next plan whenever you need: from 5 to 10, 10 to 15, 15 to 25 and 25 to 30.', 'Your code and your QR do not change when you move up: your clients notice nothing.'],
+        falta: [['Is your group small and trusted?', 'LOCAL PARTNER: you pay $0 and receive $0, a group of 10 by code'], ['Want worldwide reach without your own clients?', 'INTERNATIONAL PARTNER: $9.99 and 70% per student']] }
+    }
+  };
+  /* Variantes del coach de alimentación: misma economía; cambian
+     los pasos y la línea de su oficio (registro y recetas). */
+  FIG_DET.es.clocal = JSON.parse(JSON.stringify(FIG_DET.es.local));
+  FIG_DET.es.cintl = JSON.parse(JSON.stringify(FIG_DET.es.intl));
+  FIG_DET.es.cindep = JSON.parse(JSON.stringify(FIG_DET.es.indep));
+  FIG_DET.en.clocal = JSON.parse(JSON.stringify(FIG_DET.en.local));
+  FIG_DET.en.cintl = JSON.parse(JSON.stringify(FIG_DET.en.intl));
+  FIG_DET.en.cindep = JSON.parse(JSON.stringify(FIG_DET.en.indep));
+  FIG_DET.es.cindep.lineas.push('Trabajas el registro de comidas y la biblioteca de recetas de tus alumnos.');
+  FIG_DET.en.cindep.lineas.push('You work with your students\' meal logging and the recipe library.');
+  FIG_DET.es.clocal.lineas.splice(2, 0, 'Trabajas con su registro de comidas y la biblioteca de recetas, con revisión cada 15 días.');
+  FIG_DET.en.clocal.lineas.splice(2, 0, 'You work with their meal logging and the recipe library, with a review every 15 days.');
+
+  var UI = {
+    en: { headPlans: 'Plans', slogan: 'Eat well · Train strong · Live present', tabs: ['Plans', 'For Trainers', 'For Food Coaches'],
+      back: '‹ Back', footOpen: 'Open RONBO FIT', footPriv: 'Privacy notice' },
+    es: { headPlans: 'Planes', slogan: 'Come bien · Entrena fuerte · Vive el presente', tabs: ['Planes', 'Para entrenadores', 'Para coaches de alimentación'],
+      back: '‹ Volver atrás', footOpen: 'Abrir RONBO FIT', footPriv: 'Aviso de privacidad' }
+  };
+  var state = { view: 'planes', plan: 5, cplan: 5 };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function cell(v, limited) {
+    if (v === 'y') return '<span class="ok">✓</span>';
+    if (v === 'n') return '<span class="no">—</span>';
+    if (v === 'lim') return '<span class="no">' + esc(limited) + '</span>';
+    if (v.charAt(0) === '$') return '<span class="money">' + esc(v) + '</span>';
+    return esc(v);
+  }
+  function tabsHTML() {
+    var u = UI[LANG];
+    var keys = ['planes', 'ent', 'coach'];
+    var h = '<div class="tabs">';
+    keys.forEach(function (k, i) {
+      var on = (state.view === k) || (k === 'ent' && state.view.indexOf('fig-ent') === 0) || (k === 'coach' && state.view.indexOf('fig-coach') === 0) || (k === 'planes' && state.view.indexOf('plan-') === 0);
+      h += '<button type="button" data-tab="' + k + '"' + (on ? ' class="on"' : '') + '>' + esc(u.tabs[i]) + '</button>';
+    });
+    return h + '</div>';
+  }
+  function genTableHTML() {
+    var G = GEN[LANG];
+    var h = '<div class="vtitle">' + esc(G.title) + '</div>';
+    h += '<table class="cmp"><colgroup><col style="width:34%"><col style="width:16%"><col style="width:17%"><col style="width:16%"><col style="width:17%"></colgroup>';
+    h += '<tr><th style="text-align:left;padding:10px 8px;vertical-align:bottom"><span class="pill">' + esc(G.includes) + '</span></th>';
+    G.cols.forEach(function (c, ci) {
+      h += '<th class="colh" style="border-top:3px solid ' + (ci === 3 ? '#2ee06f' : '#2c4a37') + (ci > 0 ? ';border-radius:12px 12px 0 0' : '') + '">'
+        + (c.sticker ? '<span class="sticker">' + esc(c.sticker) + '</span>' : '')
+        + '<span class="nm" style="color:' + (ci === 3 ? '#2ee06f' : '#ffffff') + '">' + esc(c.name) + '</span><br>'
+        + '<span class="tag">' + esc(c.tag) + '</span><br>'
+        + '<span class="desc">' + esc(c.sub) + '</span><br>'
+        + '<span class="pr">' + esc(c.price) + '</span></th>';
+    });
+    h += '</tr>';
+    G.rows.forEach(function (r, ri) {
+      h += '<tr' + (ri % 2 ? ' class="alt"' : '') + '><td class="lab" style="border-left:3px solid ' + (ri % 2 ? '#2ee06f' : '#24402f') + '">' + esc(r[0]) + '</td>';
+      r[1].forEach(function (v) { h += '<td class="val">' + cell(v, G.limited) + '</td>'; });
+      h += '</tr>';
+    });
+    h += '<tr><td></td>';
+    G.cols.forEach(function (c) { h += '<td style="text-align:center"><button type="button" class="choose" data-plan="' + c.id + '">' + esc(G.choose) + '</button></td>'; });
+    h += '</tr></table>';
+    h += '<div class="notes">' + G.notes.map(function (n) { return '<div>' + esc(n) + '</div>'; }).join('') + '</div>';
+    return h;
+  }
+  function figTableHTML(kind) {
+    var U = FIG_UI[LANG], C = FIG_COLS[LANG], rows = figRows(LANG, kind);
+    var h = '<div class="vtitle">' + esc(kind === 'ent' ? U.entTitle : U.coachTitle) + '</div>';
+    h += '<table class="cmp"><colgroup><col style="width:40%"><col style="width:19%"><col style="width:22%"><col style="width:19%"></colgroup>';
+    h += '<tr><th style="text-align:left;padding:10px 8px;vertical-align:bottom"><span class="pill">' + esc(U.includes) + '</span></th>';
+    C.forEach(function (c, ci) {
+      h += '<th class="colh" style="border-top:3px solid ' + c.color + (ci > 0 ? ';border-radius:12px 12px 0 0' : '') + '">'
+        + '<span class="nm" style="color:' + c.color + '">' + esc(c.name) + '</span><br>'
+        + '<span class="tag">' + esc(c.tag) + '</span>'
+        + (c.desc ? '<br><span class="desc">' + esc(c.desc) + '</span>' : '')
+        + '<br><span class="pr">' + esc(c.price) + '</span></th>';
+    });
+    h += '</tr>';
+    rows.forEach(function (r, ri) {
+      h += '<tr' + (ri % 2 ? ' class="alt"' : '') + '><td class="lab" style="border-left:3px solid ' + (ri % 2 ? '#2ee06f' : '#24402f') + '">' + esc(r[0]) + '</td>';
+      r[1].forEach(function (v) { h += '<td class="val">' + cell(v, '') + '</td>'; });
+      h += '</tr>';
+    });
+    h += '<tr><td></td>';
+    C.forEach(function (c) { h += '<td style="text-align:center"><button type="button" class="choose" data-fig="' + kind + '-' + c.id + '">' + esc(U.choose) + '</button></td>'; });
+    h += '</tr></table>';
+    h += '<div class="notes"><div>' + esc(kind === 'ent' ? U.entNote : U.coachNote) + '</div><div>' + esc(U.foot) + '</div></div>';
+    return h;
+  }
+  function sect(title, items, numbered) {
+    var h = '<div class="sect">' + esc(title) + '</div>';
+    items.forEach(function (l, i) {
+      h += '<div class="card">' + (numbered ? '<span class="n">' + (i + 1) + '.</span> ' : '✓ ') + esc(l) + '</div>';
+    });
+    return h;
+  }
+  function planDetailHTML(id) {
+    var D = PLAN_DET[LANG], p = D[id], u = D.ui;
+    var h = '<div class="dhead"><div class="nm">' + esc(p.name) + '</div><div class="pr">' + esc(p.price) + '</div></div>';
+    h += sect(u.inc, p.inc, false);
+    h += '<div class="sect">' + esc(u.miss) + '</div>';
+    p.miss.forEach(function (f) { h += '<div class="cross"><b>' + esc(f[0]) + '</b><span>' + esc(f[1]) + '.</span></div>'; });
+    h += '<div class="notes"><div>' + esc(u.cancel) + '</div></div>';
+    h += '<a class="cta" href="./">' + esc(u.cta) + '</a>';
+    h += '<button type="button" class="backbtn" data-back="planes">‹ ' + esc(u.back) + '</button>';
+    return h;
+  }
+  function figDetailHTML(viewId) {
+    var kind = viewId.indexOf('fig-coach') === 0 ? 'coach' : 'ent';
+    var fig = viewId.split('-')[2];
+    var key = (kind === 'coach' ? 'c' : '') + fig;
+    var D = FIG_DET[LANG], p = D[key], u = D.ui;
+    var h = '<div class="dhead"><div class="nm">' + esc(p.name) + '</div><div class="pr">' + esc(p.price) + '</div></div>';
+    if (p.selector) {
+      var selKey = kind === 'coach' ? 'cplan' : 'plan', sel = state[selKey];
+      h += '<div class="sect">' + esc(u.pickPlan) + '</div><div class="planbtns">';
+      INDEP_PLANS.forEach(function (pl) {
+        h += '<button type="button" data-indep="' + pl.n + '" data-kind="' + kind + '"' + (sel === pl.n ? ' class="on"' : '') + '><span class="pn">' + pl.n + ' ' + esc(u.students) + '</span><span class="pp">' + pl.p + esc(u.perMonth) + '</span></button>';
+      });
+      h += '</div>';
+      var chosen = INDEP_PLANS.filter(function (x) { return x.n === sel; })[0];
+      h += '<div class="chosen">' + esc(u.chosen) + ' <b>' + chosen.n + ' ' + esc(u.students) + ' · ' + chosen.p + esc(u.perMonth) + '</b>. ' + esc(u.canScale) + '</div>';
+    }
+    h += sect(u.steps, p.pasos, true);
+    h += sect(u.how, p.lineas, false);
+    var ben = BEN[kind][LANG].concat(p.selector ? BEN_PAGO[LANG] : []);
+    h += sect(u.ben, ben, false);
+    h += sect(u.scale, p.escalar, false);
+    h += '<div class="sect">' + esc(u.miss) + '</div>';
+    p.falta.forEach(function (f) { h += '<div class="cross"><b>' + esc(f[0]) + '</b><span>' + esc(f[1]) + '.</span></div>'; });
+    h += '<a class="cta" href="./">' + esc(u.cta) + '</a>';
+    h += '<div class="notes"><div>' + esc(u.ctaNote) + '</div></div>';
+    h += '<button type="button" class="backbtn" data-back="' + kind + '">‹ ' + esc(u.back) + '</button>';
+    return h;
+  }
+  function render() {
+    var u = UI[LANG];
+    document.getElementById('brand-slogan').textContent = u.slogan;
+    document.getElementById('lang-en').className = LANG === 'en' ? 'on' : '';
+    document.getElementById('lang-es').className = LANG === 'es' ? 'on' : '';
+    document.getElementById('foot-open').textContent = u.footOpen;
+    document.getElementById('foot-priv').textContent = u.footPriv;
+    document.getElementById('btn-back').textContent = u.back;
+    var v = document.getElementById('view'), h = '', title = u.headPlans;
+    if (state.view === 'planes') { h = tabsHTML() + genTableHTML(); }
+    else if (state.view === 'ent' || state.view === 'coach') { h = tabsHTML() + figTableHTML(state.view); }
+    else if (state.view.indexOf('plan-') === 0) { h = planDetailHTML(state.view.slice(5)); title = PLAN_DET[LANG][state.view.slice(5)].name; }
+    else if (state.view.indexOf('fig-') === 0) { h = figDetailHTML(state.view); var kk = state.view.split('-'); title = FIG_DET[LANG][(kk[1] === 'coach' ? 'c' : '') + kk[2]].name; }
+    document.getElementById('head-title').textContent = title;
+    v.innerHTML = h;
+    wire();
+    window.scrollTo(0, 0);
+  }
+  function go(view, push) {
+    state.view = view;
+    if (push !== false) { try { history.pushState({ v: view }, '', '#' + view); } catch (e) {} }
+    render();
+  }
+  function wire() {
+    var v = document.getElementById('view');
+    v.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { go(b.getAttribute('data-tab')); }); });
+    v.querySelectorAll('[data-plan]').forEach(function (b) { b.addEventListener('click', function () { go('plan-' + b.getAttribute('data-plan')); }); });
+    v.querySelectorAll('[data-fig]').forEach(function (b) { b.addEventListener('click', function () { go('fig-' + b.getAttribute('data-fig')); }); });
+    v.querySelectorAll('[data-back]').forEach(function (b) { b.addEventListener('click', function () { go(b.getAttribute('data-back')); }); });
+    v.querySelectorAll('[data-indep]').forEach(function (b) { b.addEventListener('click', function () {
+      state[b.getAttribute('data-kind') === 'coach' ? 'cplan' : 'plan'] = parseInt(b.getAttribute('data-indep'), 10);
+      render();
+    }); });
+  }
+  document.getElementById('lang-en').addEventListener('click', function () { setLang('en'); });
+  document.getElementById('lang-es').addEventListener('click', function () { setLang('es'); });
+  document.getElementById('btn-back').addEventListener('click', function () {
+    if (state.view.indexOf('plan-') === 0) { go('planes'); return; }
+    if (state.view.indexOf('fig-') === 0) { go(state.view.indexOf('fig-coach') === 0 ? 'coach' : 'ent'); return; }
+    if (window.history.length > 1) { history.back(); } else { location.href = './'; }
+  });
+  window.addEventListener('popstate', function () {
+    var hv = (location.hash || '').replace('#', '');
+    if (hv && hv !== state.view) { state.view = hv; render(); }
+  });
+  /* Entrada directa: #entrenadores / #coaches (enlaces desde la
+     app) o el hash de una vista. */
+  (function init() {
+    var hv = (location.hash || '').replace('#', '');
+    if (hv === 'entrenadores') state.view = 'ent';
+    else if (hv === 'coaches') state.view = 'coach';
+    else if (hv === 'planes' || hv === 'ent' || hv === 'coach' || hv.indexOf('plan-') === 0 || hv.indexOf('fig-') === 0) state.view = hv;
+    render();
+  })();
+})();
+</script>
+</body>
+</html>

@@ -9046,5 +9046,7 @@ export default {
   'book830.noShowBtn': 'No-show',
   'book830.actionError': 'The change could not be saved. Please try again.',
   'book830.whenLine': '{date} · {time} · {place}',
+  'plan831.authLink': 'See plans & pricing',
+  'plan831.figLink': 'See the collaborator figures & plans',
 
 };
