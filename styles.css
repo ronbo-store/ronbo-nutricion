@@ -11841,3 +11841,45 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .cf823-cell span { font-size: 12px; font-weight: 600; color: #42565f; line-height: 1.3; }
 .cf823-more { width: 100%; font: inherit; font-size: 15px; font-weight: 800; color: #0b7c72; background: #fff; border: 1.5px solid #0d9488; border-radius: 14px; padding: 13px; min-height: 48px; margin-top: 12px; cursor: pointer; }
 .cf823-empty { font-size: 14px; color: #5b6b73; padding: 12px 2px 2px; }
+
+/* ═══ 827 · TIPOS Y CÓDIGOS — la insignia de figura (socio /
+   pool / independiente) con los colores EXACTOS de las maquetas
+   aprobadas por Ronald el 2026-12-19 (maquetas-estructura/
+   _badges.css), la tarjeta «Tus figuras» del panel profesional,
+   el QR personal permanente y la página «Mi figura». ═══ */
+.fig { display: inline-block; border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 800; letter-spacing: .4px; white-space: nowrap; }
+.fig.socio { background: #fdf0d5; color: #8a5a00; border: 1.5px solid #e5b95c; }
+.fig.pool { background: #e2f4ee; color: #0a7a5c; border: 1.5px solid #0aa17e; }
+.fig.ind { background: #e3ecfd; color: #274b9f; border: 1.5px solid #7ea0e8; }
+.fig.sm { padding: 3px 9px; font-size: 11px; vertical-align: 2px; }
+.fig827-card { background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 14px; padding: 12px 14px; margin-top: 12px; }
+.fig827-card .history-title { margin-top: 0; }
+.fig827-sub { color: #42565f; font-size: 13px; margin: 2px 0 4px; }
+.fig827-fig { border-top: 1px solid #eef3f0; padding: 10px 0 2px; margin-top: 8px; }
+.fig827-fig:first-of-type { border-top: 0; margin-top: 2px; }
+.fig827-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fig827-head b { font-size: 16px; color: #10222c; }
+.fig827-nums { display: flex; gap: 14px; margin-top: 7px; font-size: 13.5px; color: #42565f; flex-wrap: wrap; }
+.fig827-nums b { color: #10222c; font-size: 15px; }
+.fig827-bar { height: 10px; background: #eef3f0; border-radius: 99px; margin-top: 8px; overflow: hidden; }
+.fig827-bar i { display: block; height: 100%; background: linear-gradient(90deg, #e5b95c, #d99a16); border-radius: 99px; }
+.fig827-codebox { font-size: 22px; font-weight: 800; letter-spacing: 2px; color: #10222c; background: #f2f7f5; border: 1.5px dashed rgba(13, 148, 136, .5); border-radius: 12px; text-align: center; padding: 10px; margin-top: 10px; }
+.fig827-qrrow { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
+.fig827-qr { width: 104px; height: 104px; flex: none; border: 1.5px solid rgba(13, 148, 136, .35); border-radius: 12px; background: #fff; }
+.fig827-qr canvas { width: 100%; height: 100%; display: block; border-radius: 10px; }
+.fig827-qrbtns { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 140px; }
+.fig827-note { color: #42565f; font-size: 12.5px; margin-top: 8px; }
+.fig827-see { margin-top: 10px; }
+.fig827-full { color: #b3261e; font-weight: 700; font-size: 12.5px; }
+#page-figure { background: #f6faf8; }
+.fig827-pfig { background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 14px; padding: 14px; margin: 12px; }
+.fig827-pfig .fig827-codebox { font-size: 24px; }
+.fig827-pfig .fig827-qr { width: 148px; height: 148px; }
+.fig827-stulist { margin: 0 12px 12px; background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 14px; padding: 12px 14px; }
+.fig827-stulist .user-row { padding: 7px 0; border-top: 1px solid #eef3f0; }
+.fig827-stulist .user-row:first-of-type { border-top: 0; }
+.fig827-guard { background: #fdf0d5; border: 1.5px solid #e5b95c; color: #8a5a00; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; font-weight: 600; margin-top: 10px; }
+/* 827: el contador del resumen como botón (precisión 18:50) —
+   misma tarjeta de la 821, ahora accionable y con su foco. */
+button.vs821-stat.vs827-statbtn { font: inherit; cursor: pointer; width: 100%; min-height: 44px; }
+button.vs821-stat.vs827-statbtn:active { transform: scale(.985); }

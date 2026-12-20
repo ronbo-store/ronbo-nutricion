@@ -1606,6 +1606,15 @@ async function untrainApply() {
    lote; la auditoría va aparte, como en ND-2. */
 async function escChangeTrainer(newTrainerUid) {
   const me = auth.currentUser.uid;
+  /* 827 · La guarda nunca-bajar en el cambio de entrenador: si
+     la figura con el entrenador nuevo haría que el alumno pague
+     MENOS que hoy, el cambio queda bloqueado con su explicación
+     en una línea (subir o mantener, sí). Quedar en espera (sin
+     entrenador) no es un cambio de figura: queda fuera. */
+  if (newTrainerUid) {
+    const newFig = fig827FigureOf(typeof UDATA !== 'undefined' ? UDATA : null, newTrainerUid, null);
+    if (!fig827GuardAllows(fig827PriceCents(newFig))) return;
+  }
   const oldT = (MY_REL && MY_REL.trainerUid) || null;
   const modality = (MY_REL && MY_REL.modality) || UDATA.modality || 'virtual';
   const approved = UDATA && UDATA.approved === true;
@@ -1795,16 +1804,18 @@ function socioCanActivate(prof, terms) {
 }
 function socioMoney(cents) { return '$' + (Number(cents || 0) / 100).toFixed(2); }
 function socioDate(ms) { return ms ? new Date(ms).toLocaleDateString() : '—'; }
-/* El código de socio: iniciales del nombre + número derivado del
-   uid (estable: reactivar conserva el código ya asignado, que vive
-   en el documento; esto solo lo genera la primera vez). */
+/* El código de socio (827): NOMBRE-#### — el primer nombre en
+   mayúsculas + el número derivado del uid de siempre (estable:
+   reactivar conserva el código ya asignado, que vive en el
+   documento; esto solo lo genera la primera vez — los códigos
+   antiguos de iniciales ya guardados NO se tocan: el documento
+   manda). */
 function socioCodeFor(name, uid) {
   const words = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).filter(Boolean);
-  const a = (words[0] || 'R').charAt(0);
-  const b = words.length > 1 ? words[words.length - 1].charAt(0) : ((words[0] || 'RF').charAt(1) || 'F');
+  const first = (words[0] || 'RONBO').toUpperCase();
   let h = 0; const s = String(uid || '');
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return (a + b).toUpperCase() + '-' + String(1000 + (h % 9000));
+  return first + '-' + String(1000 + (h % 9000));
 }
 function socioCodeUnique(name, uid, taken) {
   let code = socioCodeFor(name, uid);
@@ -1813,6 +1824,44 @@ function socioCodeUnique(name, uid, taken) {
   let n = parseInt(code.slice(code.lastIndexOf('-') + 1), 10) || 1000;
   do { n = n >= 9999 ? 1000 : n + 1; code = base + String(n); } while (taken.has(code));
   return code;
+}
+/* 827 · El código PRO del independiente: NOMBRE-PRO-####, con el
+   mismo número derivado del uid que el de socio (personal e
+   intransferible; vive en users.purposeProCode y nace al
+   concederse la membresía). */
+function proCodeFor(name, uid) {
+  const words = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const first = (words[0] || 'RONBO').toUpperCase();
+  let h = 0; const s = String(uid || '');
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return first + '-PRO-' + String(1000 + (h % 9000));
+}
+function proCodeUnique(name, uid, taken) {
+  let code = proCodeFor(name, uid);
+  if (!taken || !taken.has(code)) return code;
+  const base = code.slice(0, code.lastIndexOf('-') + 1);
+  let n = parseInt(code.slice(code.lastIndexOf('-') + 1), 10) || 1000;
+  do { n = n >= 9999 ? 1000 : n + 1; code = base + String(n); } while (taken.has(code));
+  return code;
+}
+/* 827 · Al conceder la membresía (la figura de independiente) el
+   código PRO nace si el entrenador aún no tiene uno: se escribe
+   en su users con merge (el propietario puede actualizar users
+   sin límite de campos) y se comprueba su unicidad contra los
+   directorios vivos, como hace el código de socio. */
+async function fig827EnsureProCode(uid) {
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (!snap.exists()) return null;
+    const u = snap.data();
+    if (u.purposeProCode) return String(u.purposeProCode);
+    const taken = new Set();
+    for (const e of [...(typeof REG_DIRECTORY !== 'undefined' ? REG_DIRECTORY : []), ...(typeof NUTRI_REG_DIRECTORY !== 'undefined' ? NUTRI_REG_DIRECTORY : [])])
+      if (e && e.proCode) taken.add(String(e.proCode).trim().toUpperCase());
+    const code = proCodeUnique(u.name || '', uid, taken);
+    await setDoc(doc(db, 'users', uid), { purposeProCode: code }, { merge: true });
+    return code;
+  } catch { return null; }
 }
 /* Estado EFECTIVO de un movimiento: el «pagado» guardado manda;
    si no, manda la fecha — generado hasta que se cumplen los 14
@@ -2266,6 +2315,8 @@ async function renderEscAdminBoxes() {
            activarla — los días salen de la configuración viva. */
         currentPeriodEnd: m.requestedLevel === 'prueba' ? Timestamp.fromMillis(trialPeriodEnd(trialDaysOf(), Date.now())) : null
       }, { merge: true });
+      /* 827: al activarse la membresía nace su código PRO. */
+      await fig827EnsureProCode(uid);
       await auditLog('membership', 'membership.approved', uid, m.requestedLevel || '');
       toast(t('esc.mealApprovedOk')); loadAdmin();
     });
@@ -2290,6 +2341,7 @@ async function renderEscAdminBoxes() {
         if (!escLevelFits(lvl, usedG)) { toast(t('esc.levelBlocked', { level: escLevelLabel(lvl), quota: membershipQuotaOf(lvl), used: usedG }), true); loadAdmin(); return; }
       }
       if (lvl) await setDoc(doc(db, 'memberships', uid), { level: lvl, status: 'activa', source: 'gratis', decidedBy: auth.currentUser.uid, decidedAt: serverTimestamp(), startedAt: serverTimestamp(), currentPeriodEnd: lvl === 'prueba' ? Timestamp.fromMillis(trialPeriodEnd(trialDaysOf(), Date.now())) : null }, { merge: true });
+      if (lvl) await fig827EnsureProCode(uid);   /* 827: su código PRO nace con la concesión */
       else await setDoc(doc(db, 'memberships', uid), { level: null, status: 'sin_membresia', decidedBy: auth.currentUser.uid, decidedAt: serverTimestamp() }, { merge: true });
       await auditLog('membership', 'membership.granted', uid, lvl || 'none');
       toast(t('esc.modSaved')); loadAdmin();
@@ -3083,6 +3135,7 @@ function dosRenderHTML(d, ctx) {
       <h2 class="dos-name">${esc(d.name)}</h2>
       ${d.headline ? `<p class="dos-headline">${esc(d.headline)}</p>` : ''}
       <div class="dos-cover-rating">${ratingHead}</div>
+      ${dos827Line(d, ctx)}
     </div>
   </div>
   <div class="dos-body">
@@ -8447,9 +8500,15 @@ async function regCreateAccount(pd, opts684) {
          (el cambio de entrenador del propio alumno o la asignación
          del administrador, que ya la crean al asignar). */
       try {
+        /* 827: si la cuenta nace con un código (socio o PRO), la
+           relación nace con su figura guardada — las reglas la
+           admiten al CREAR; después manda la derivación. */
+        const figBirth = pd.extraBirth && pd.extraBirth.purposeProCode ? 'independiente'
+          : (pd.extraBirth && pd.extraBirth.purposeSocioCode ? 'socio' : null);
         await setDoc(doc(db, 'trainer_relations', cred.user.uid), {
           alumnoUid: cred.user.uid, trainerUid: trainerChoice || null, modality,
           status: trainerChoice ? 'activa' : 'en_espera',
+          ...(figBirth && trainerChoice ? { figure: figBirth } : {}),
           startedAt: serverTimestamp(), updatedAt: serverTimestamp()
         });
       } catch {}
@@ -9527,7 +9586,11 @@ async function loadAdmin() {
           specialties: prof.specialties || [], notTrains: prof.notTrains || '',
           languages: prof.languages || [], places: prof.places || [],
           ratingAvg: r.avg, ratingCount: r.count,
-          socioCode: (sp731 && sp731.status === 'activo' && sp731.socioCode) ? String(sp731.socioCode) : ''
+          socioCode: (sp731 && sp731.status === 'activo' && sp731.socioCode) ? String(sp731.socioCode) : '',
+          /* 827: el código PRO viaja en el directorio para que el
+             registro lo resuelva sin sesión (es un código de
+             captación, como el de socio: no es un dato privado). */
+          proCode: u.purposeProCode ? String(u.purposeProCode) : ''
         });
       }
       await setDoc(doc(db, 'trainer_directory', 'current'), { trainers, updatedAt: serverTimestamp() });
@@ -12804,8 +12867,19 @@ function vsTrainSumPaint() {
     pend += items.length;
     for (const x of items) if (x.kind === 'food' || x.kind === 'mealreq' || x.kind === 'trainreq' || x.kind === 'chaljoin') review++;
   }
-  const stat = (n, key) => `<div class="vs821-stat"><b>${n}</b><span>${esc(t(key))}</span></div>`;
-  el.innerHTML = stat(L.clients.length, 'vs821.sumAssigned') + stat(pend, 'vs821.sumPending') + stat(review, 'vs821.sumReview');
+  /* 827 (precisión de Ronald, 2026-12-19 18:50): los tres
+     contadores son BOTONES y cada uno abre SOLO su parte —
+     «alumnos asignados» abre «Mis alumnos» como página completa;
+     «pendientes» y «por revisar» abren su parte de la bandeja
+     de la 824. Toques de sobra (la tarjeta ya supera 44px). */
+  const stat = (n, key, act) => `<button type="button" class="vs821-stat vs827-statbtn" data-sum827="${act}"><b>${n}</b><span>${esc(t(key))}</span></button>`;
+  el.innerHTML = stat(L.clients.length, 'vs821.sumAssigned', 'assigned') + stat(pend, 'vs821.sumPending', 'pending') + stat(review, 'vs821.sumReview', 'review');
+  el.querySelectorAll('[data-sum827]').forEach(b => b.onclick = () => {
+    const act = b.dataset.sum827;
+    if (act === 'assigned') fig827OpenStudentsPage();
+    else if (act === 'review') fig827OpenTray('revisar');
+    else fig827OpenTray('todos');
+  });
 }
 
 function vsStuToTrain() {
@@ -12818,6 +12892,10 @@ function vsStuToTrain() {
 }
 
 function vsStuHome() {
+  /* 827: si «Mis alumnos» está abierta como página, volver a la
+     pestaña pasa por cerrar la página (devuelve la superficie
+     y restaura la navegación) — nunca queda varada dentro. */
+  if (typeof FIG827_STU_PAGE !== 'undefined' && FIG827_STU_PAGE) { try { fig827CloseStudentsPage(); } catch {} return; }
   if (!VS_STU_IN_TRAIN) return;
   const sec = $('students-section');
   if (sec && VS_STU_ANCHOR && VS_STU_ANCHOR.parentNode) VS_STU_ANCHOR.parentNode.insertBefore(sec, VS_STU_ANCHOR);
@@ -12974,6 +13052,7 @@ function av824Open(scope, ev) {
   if (!ev) return;
   const d = ev.dest || {};
   if (scope === 'train') {
+    if (d.type === 'chosen') { const el = $('train-pro-chosen'); if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {} } return; }
     if (d.type === 'record') { studentsOpenRecord(ev.uid, d.kind, d.reqKey || ''); return; }
     if (d.type === 'chat') { CHAT_OPEN_FOR = ev.uid; studentsGoFicha(ev.uid); return; }
     if (d.type === 'checkin') {
@@ -13040,6 +13119,12 @@ function av824TrainEvents() {
     if (th && th.unreadTrainer > 0)
       evs.push({ cat: 'chat', uid: u.id, name, title: t(th.unreadTrainer === 1 ? 'av824.chatText1' : 'av824.chatText', { n: th.unreadTrainer }), detail: th.lastText || '', at: av824Ts(th.lastAt), dest: { type: 'chat' } });
   }
+  /* 827: si alguien espera en «Te eligieron» y el cupo de su
+     figura está lleno, la bandeja avisa (una sola vez en la
+     lista, derivado — sin colección nueva). */
+  const chosen = (typeof STUDENTS_CHOSEN !== 'undefined') ? STUDENTS_CHOSEN : [];
+  if (ROLE !== 'administrador' && chosen.some(u => { try { return fig827EntrantBlocked(u); } catch { return false; } }))
+    evs.push({ cat: 'peticion', group: 'trainreq', uid: '', name: '', title: t('fig827.trayFullTitle'), detail: t('fig827.trayFullSub'), at: Date.now(), dest: { type: 'chosen' } });
   return evs;
 }
 function av824TrainPaint() {
@@ -13271,11 +13356,12 @@ function ingNextPayMs(nowMs) {
 }
 /* Las filas visibles según el tramo («Ver más» de 4 en 4,
    como dibujan las maquetas 05 y 06). */
-function ingRowsHTML(rows, section, showAll, planKey) {
+function ingRowsHTML(rows, section, showAll, planKey, amtCents) {
+  const amt = amtCents || ING825.SHARE_CENTS;
   const vis = showAll ? rows : rows.slice(0, ING825.PAGE);
   let h = vis.map(r => `
     <div class="ing825-row"><div class="ing825-who"><b>${esc(r.name)}</b><p>${esc(t(planKey))} · ${esc(t('ing825.chargeOf', { d: ingDate(r.chargeMs) }))}</p></div>
-    <div class="ing825-amt"><b>${ingMoney(ING825.SHARE_CENTS)}</b>${r.state === 'reserva'
+    <div class="ing825-amt"><b>${ingMoney(amt)}</b>${r.state === 'reserva'
       ? `<span class="ing825-chip hold">${esc(t('ing825.releasesOn', { d: ingDate(r.releaseMs) }))}</span>`
       : `<span class="ing825-chip free">${esc(t('ing825.stReleased'))}</span>`}</div></div>`).join('');
   if (!showAll && rows.length > ING825.PAGE)
@@ -13293,11 +13379,12 @@ function ingSocioRowsHTML(rows) {
          groupN} | null, mealsNote:boolean } */
 function ingAreaHTML(o) {
   const now = Date.now();
-  const pool = o.pool || [], socio = o.socio || [];
+  const pool = o.pool || [], socio = o.socio || [], indep = o.indep || [];
+  const poolAmt = o.owner ? ING825.POOL_CENTS : ING825.SHARE_CENTS;
   let month = 0, reserve = 0, released = 0;
   for (const r of pool) {
-    month += ING825.SHARE_CENTS;
-    if (r.state === 'reserva') reserve += ING825.SHARE_CENTS; else released += ING825.SHARE_CENTS;
+    month += poolAmt;
+    if (r.state === 'reserva') reserve += poolAmt; else released += poolAmt;
   }
   const socioGen = socio.length * ING825.SOCIO_CENTS;
   const socioHero = !pool.length && socio.length && !!o.socioInfo;
@@ -13324,8 +13411,18 @@ function ingAreaHTML(o) {
   }
   if (pool.length) {
     h += `<h3 class="ing825-sub">${esc(t('ing825.perStudent'))}</h3><div class="ing825-card">`
+      + (o.owner ? `<p class="ing825-note" style="margin:0 0 6px">${esc(t('fig827.ingOwnerLine'))}</p>` : '')
       + ingRowsHTML(pool, o.section, o.section === 'train' ? ING825.showAllTrain : ING825.showAllFood,
-          o.section === 'food' ? 'ing825.planPoolC' : 'ing825.planPoolT')
+          o.section === 'food' ? 'ing825.planPoolC' : 'ing825.planPoolT', poolAmt)
+      + `</div>`;
+  }
+  if (indep.length) {
+    /* 827: la línea del independiente va SEPARADA, nunca sumada
+       a las demás: sus clientes pagan $0 en la app y su cifra es
+       la membresía que ÉL paga. */
+    h += `<h3 class="ing825-sub">${esc(t('fig827.independiente'))}</h3><div class="ing825-card" style="padding:12px 14px">`
+      + `<p class="ing825-note" style="margin:0">${esc(t('fig827.ingIndepLine', { price: o.indepPrice || '—' }))}</p>`
+      + `<div style="margin-top:4px">${indep.map(r => `<div class="ing825-row"><div class="ing825-who"><b>${esc(r.name)}</b><p>${esc(t('fig827.ingIndepRow'))}</p></div><div class="ing825-amt"><b>${ingMoney(0)}</b></div></div>`).join('')}</div>`
       + `</div>`;
   }
   if (socio.length || o.socioInfo) {
@@ -13355,22 +13452,31 @@ function ingTrainData() {
   const now = Date.now();
   const myCode = (SOCIO_PROF && SOCIO_PROF.socioCode)
     ? String(SOCIO_PROF.socioCode).trim().toUpperCase() : '';
-  const pool = [], socio = [];
+  const pool = [], socio = [], indep = [];
   let groupN = 0;
   for (const u of L.clients) {
     const code = String(u.purposeSocioCode || '').trim().toUpperCase();
     const row = ingDeriveRow((typeof stuName === 'function' ? stuName(u) : (u.name || '')), dosMs(u.createdAt), now);
-    if (code) { socio.push(row); if (myCode && code === myCode) groupN++; }
+    /* 827: la clasificación es por FIGURA de la relación (la
+       derivación única de la 827), no solo por el código de
+       socio: pool, socio e independiente en líneas separadas. */
+    const fig = fig827FigureOfMine(u);
+    if (fig === 'socio') { socio.push(row); if (myCode && code === myCode) groupN++; }
+    else if (fig === 'independiente') indep.push(row);
     else pool.push(row);
   }
-  return { pool, socio, socioInfo: myCode ? { code: String(SOCIO_PROF.socioCode), groupN } : null };
+  const owner = !!((typeof UDATA !== 'undefined' && UDATA && UDATA.isOwner) || ROLE === 'administrador');
+  const memb827 = (typeof MY_MEMB !== 'undefined') ? MY_MEMB : null;
+  const quota827 = (memb827 && memb827.status === 'activa') ? membershipQuotaOf(memb827.level) : 0;
+  const indepPrice = FIG827.TIER_PRICE[quota827] ? ingMoney(FIG827.TIER_PRICE[quota827]) : '—';
+  return { pool, socio, indep, owner, indepPrice, socioInfo: myCode ? { code: String(SOCIO_PROF.socioCode), groupN } : null };
 }
 function ingTrainPaint() {
   const el = $('train-pro-income'); if (!el) return;
   if (!VS_STU_IN_TRAIN || VS_STATE.train !== 'pro') { el.innerHTML = ''; return; }
   const d = ingTrainData();
   if (!d) { el.innerHTML = ''; return; }
-  el.innerHTML = ingAreaHTML({ section: 'train', pool: d.pool, socio: d.socio, socioInfo: d.socioInfo, mealsNote: false });
+  el.innerHTML = ingAreaHTML({ section: 'train', pool: d.pool, socio: d.socio, indep: d.indep, owner: d.owner, indepPrice: d.indepPrice, socioInfo: d.socioInfo, mealsNote: false });
   ingWireMore(el, 'train');
   /* El bloque de socio necesita el perfil propio: si aún no
      se ha cargado, se pide UNA vez por el camino de la 731 y
@@ -13439,6 +13545,574 @@ function vsChosenTsMs(v) {
   return isFinite(n) ? n : 0;
 }
 
+/* 827 · Codificador QR propio (modo byte, ECC M, versiones
+   1–10): la app trae el DECODIFICADOR (zxing) pero ningún
+   codificador, y el QR personal permanente no puede depender de
+   un servicio externo. Verificado módulo a módulo contra la
+   librería de referencia (qrcode de Python, las 8 máscaras × 6
+   cargas, 0 diferencias — batería 827). */
+const QR827_M_EC = [10, 16, 26, 18, 24, 16, 18, 22, 22, 26];      // ECC por bloque (M), v1–v10
+const QR827_M_BLOCKS = [1, 1, 1, 2, 2, 4, 4, 4, 5, 5];           // nº de bloques (M), v1–v10
+const QR827_ALIGN = [[], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+const QR827_RAW_CW = [26, 44, 70, 100, 134, 172, 196, 242, 292, 346]; // palabras totales por versión
+const QR827_EXP = new Array(512), QR827_LOG = new Array(256);
+{ let x = 1; for (let i = 0; i < 255; i++) { QR827_EXP[i] = x; QR827_LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; } for (let i = 255; i < 512; i++) QR827_EXP[i] = QR827_EXP[i - 255]; }
+function qr827Mul(a, b) { return (a && b) ? QR827_EXP[QR827_LOG[a] + QR827_LOG[b]] : 0; }
+function qr827PolyMul(p, q) { const r = new Array(p.length + q.length - 1).fill(0); for (let i = 0; i < p.length; i++) for (let j = 0; j < q.length; j++) r[i + j] ^= qr827Mul(p[i], q[j]); return r; }
+function qr827RsGen(n) { let g = [1]; for (let i = 0; i < n; i++) g = qr827PolyMul(g, [1, QR827_EXP[i]]); return g; }
+function qr827RsRem(data, n) {
+  const gen = qr827RsGen(n), res = new Array(n).fill(0);
+  for (const b of data) { const f = b ^ res.shift(); res.push(0); if (f) for (let i = 0; i < n; i++) res[i] ^= qr827Mul(gen[i + 1], f); }
+  return res;
+}
+function qr827DataCodewords(bytes, version) {
+  const ec = QR827_M_EC[version - 1], blocks = QR827_M_BLOCKS[version - 1];
+  const totalData = QR827_RAW_CW[version - 1] - ec * blocks;
+  const bits = [];
+  const push = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+  push(0x4, 4);                                   // modo byte
+  push(bytes.length, version <= 9 ? 8 : 16);      // contador
+  for (const b of bytes) push(b, 8);
+  const cap = totalData * 8;
+  if (bits.length > cap) return null;
+  const term = Math.min(4, cap - bits.length);
+  for (let i = 0; i < term; i++) bits.push(0);
+  while (bits.length % 8) bits.push(0);
+  const out = [];
+  for (let i = 0; i < bits.length; i += 8) { let v = 0; for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j]; out.push(v); }
+  for (let pad = 0xec; out.length < totalData; pad ^= 0xec ^ 0x11) out.push(pad);
+  return out;
+}
+function qr827Blocks(dataCw, version) {
+  const ec = QR827_M_EC[version - 1], nb = QR827_M_BLOCKS[version - 1];
+  const shortLen = Math.floor(dataCw.length / nb);
+  const longCount = dataCw.length % nb;
+  const blocks = []; let k = 0;
+  for (let i = 0; i < nb; i++) {
+    const len = shortLen + (i >= nb - longCount ? 1 : 0);
+    const d = dataCw.slice(k, k + len); k += len;
+    blocks.push({ d, e: qr827RsRem(d, ec) });
+  }
+  const out = [];
+  const maxD = Math.max(...blocks.map(b => b.d.length));
+  for (let i = 0; i < maxD; i++) for (const b of blocks) if (i < b.d.length) out.push(b.d[i]);
+  for (let i = 0; i < ec; i++) for (const b of blocks) out.push(b.e[i]);
+  return out;
+}
+function qr827RemainderBits(version) { return [0, 7, 7, 7, 7, 7, 0, 0, 0, 0][version - 1]; }
+function qr827FormatBits(mask) {
+  const data = mask; // nivel M: bits de nivel = 0 → data = (0<<3)|mask
+  let rem = data;
+  for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+  return ((data << 10) | rem) ^ 0x5412;
+}
+function qr827VersionBits(version) {
+  let rem = version;
+  for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+  return (version << 12) | rem;
+}
+function qr827Encode(text, forceMask) {
+  const bytes = Array.from(new TextEncoder().encode(text));
+  let version = 0, dataCw = null;
+  for (let v = 1; v <= 10; v++) { const d = qr827DataCodewords(bytes, v); if (d) { version = v; dataCw = d; break; } }
+  if (!version) return null;
+  const size = version * 4 + 17;
+  const codewords = qr827Blocks(dataCw, version);
+  const bits = [];
+  for (const c of codewords) for (let i = 7; i >= 0; i--) bits.push((c >>> i) & 1);
+  for (let i = 0; i < qr827RemainderBits(version); i++) bits.push(0);
+  function build(mask) {
+    const m = [], fn = [];
+    for (let i = 0; i < size; i++) { m.push(new Array(size).fill(0)); fn.push(new Array(size).fill(false)); }
+    const setF = (x, y, v) => { if (x >= 0 && x < size && y >= 0 && y < size) { m[y][x] = v; fn[y][x] = true; } };
+    // timing
+    for (let i = 0; i < size; i++) { setF(i, 6, i % 2 === 0 ? 1 : 0); setF(6, i, i % 2 === 0 ? 1 : 0); }
+    // finders + separators
+    const finder = (cx, cy) => {
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+        const xx = cx + dx, yy = cy + dy;
+        const dist = Math.max(Math.abs(dx), Math.abs(dy));
+        setF(xx, yy, (dist !== 2 && dist !== 4) ? 1 : 0);
+      }
+    };
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    // alignment
+    const pos = QR827_ALIGN[version - 1];
+    for (const a of pos) for (const b of pos) {
+      if ((a === 6 && b === 6) || (a === 6 && b === size - 7) || (a === size - 7 && b === 6)) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++)
+        setF(b + dx, a + dy, (Math.max(Math.abs(dx), Math.abs(dy)) !== 1) ? 1 : 0);
+    }
+    // format placeholders + dark module
+    for (let i = 0; i < 9; i++) { if (!fn[8][i]) setF(i, 8, 0); if (!fn[i][8]) setF(8, i, 0); }
+    for (let i = 0; i < 8; i++) setF(size - 1 - i, 8, 0);
+    for (let i = 0; i < 8; i++) setF(8, size - 1 - i, 0);
+    setF(8, size - 8, 1);
+    // version info
+    if (version >= 7) {
+      const vb = qr827VersionBits(version);
+      for (let i = 0; i < 18; i++) {
+        const bit = (vb >>> i) & 1;
+        setF(Math.floor(i / 3), size - 11 + (i % 3), bit);
+        setF(size - 11 + (i % 3), Math.floor(i / 3), bit);
+      }
+    }
+    // data placement
+    let idx = 0, upward = true;
+    for (let col = size - 1; col >= 1; col -= 2) {
+      if (col === 6) col = 5;
+      for (let i = 0; i < size; i++) {
+        const row = upward ? size - 1 - i : i;
+        for (let dx = 0; dx < 2; dx++) {
+          const x = col - dx;
+          if (fn[row][x]) continue;
+          let bit = idx < bits.length ? bits[idx++] : 0;
+          // apply mask
+          let inv = false;
+          switch (mask) {
+            case 0: inv = (row + x) % 2 === 0; break;
+            case 1: inv = row % 2 === 0; break;
+            case 2: inv = x % 3 === 0; break;
+            case 3: inv = (row + x) % 3 === 0; break;
+            case 4: inv = (Math.floor(row / 2) + Math.floor(x / 3)) % 2 === 0; break;
+            case 5: inv = ((row * x) % 2) + ((row * x) % 3) === 0; break;
+            case 6: inv = (((row * x) % 2) + ((row * x) % 3)) % 2 === 0; break;
+            case 7: inv = (((row + x) % 2) + ((row * x) % 3)) % 2 === 0; break;
+          }
+          if (inv) bit ^= 1;
+          m[row][x] = bit;
+        }
+      }
+      upward = !upward;
+    }
+    // format bits
+    const fb = qr827FormatBits(mask);
+    const fbit = i => (fb >>> i) & 1;
+    for (let i = 0; i <= 5; i++) m[i][8] = fbit(i);
+    m[7][8] = fbit(6); m[8][8] = fbit(7); m[8][7] = fbit(8);
+    for (let i = 9; i < 15; i++) m[8][14 - i] = fbit(i);
+    for (let i = 0; i < 8; i++) m[8][size - 1 - i] = fbit(i);
+    for (let i = 8; i < 15; i++) m[size - 15 + i][8] = fbit(i);
+    m[size - 8][8] = 1;
+    return m;
+  }
+  function penalty(m) {
+    let score = 0;
+    const runHist = new Array(size).fill(0);
+    // rule 1: rows
+    for (let y = 0; y < size; y++) {
+      let runColor = m[y][0], runLen = 1;
+      for (let x = 1; x < size; x++) {
+        if (m[y][x] === runColor) { runLen++; if (x === size - 1 && runLen >= 5) score += 3 + runLen - 5; }
+        else { if (runLen >= 5) score += 3 + runLen - 5; runColor = m[y][x]; runLen = 1; }
+      }
+    }
+    for (let x = 0; x < size; x++) {
+      let runColor = m[0][x], runLen = 1;
+      for (let y = 1; y < size; y++) {
+        if (m[y][x] === runColor) { runLen++; if (y === size - 1 && runLen >= 5) score += 3 + runLen - 5; }
+        else { if (runLen >= 5) score += 3 + runLen - 5; runColor = m[y][x]; runLen = 1; }
+      }
+    }
+    // rule 2
+    for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++)
+      if (m[y][x] === m[y][x + 1] && m[y][x] === m[y + 1][x] && m[y][x] === m[y + 1][x + 1]) score += 3;
+    // rule 3
+    const pat = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0], pat2 = [0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1];
+    const test = arr => {
+      for (let i = 0; i + 11 <= arr.length; i++) {
+        let a = true, b = true;
+        for (let j = 0; j < 11; j++) { if (arr[i + j] !== pat[j]) a = false; if (arr[i + j] !== pat2[j]) b = false; }
+        if (a || b) score += 40;
+      }
+    };
+    for (let y = 0; y < size; y++) test(m[y]);
+    for (let x = 0; x < size; x++) test(m.map(r => r[x]));
+    // rule 4
+    let dark = 0; for (const row of m) for (const v of row) dark += v;
+    const total = size * size;
+    const k = Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1;
+    score += Math.max(0, k) * 10;
+    return score;
+  }
+  if (forceMask != null) return { version, size, matrix: build(forceMask) };
+  let best = null, bestScore = Infinity;
+  for (let mask = 0; mask < 8; mask++) {
+    const m = build(mask), sc = penalty(m);
+    if (sc < bestScore) { bestScore = sc; best = m; }
+  }
+  return { version, size, matrix: best };
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   827 · TIPOS Y CÓDIGOS — la figura por relación (socio / pool /
+   independiente), los códigos NOMBRE-#### y NOMBRE-PRO-#### con
+   su QR personal permanente, la guarda nunca-bajar ejecutada en
+   la app y la página «Mi figura». Propuesta aprobada por Ronald
+   el 2026-12-19 (maquetas-estructura 01–04).
+
+   DÓNDE VIVE LA FIGURA: la derivación MANDA sobre el documento
+   del alumno, como ya hacía la 825 con el socio: si el código
+   PRO que el alumno trae (users.purposeProCode) es de su
+   entrenador actual → independiente; si el de socio
+   (users.purposeSocioCode) es de su entrenador actual → socio;
+   si no, pool. La relación (trainer_relations.figure) la guarda
+   SOLO al nacer (registro y asignación del administrador): las
+   reglas vigentes no dejan al alumno cambiar ese campo en una
+   actualización propia, y los reemplazos completos de la
+   relación lo conservan solo cuando ya existe — por eso la
+   derivación es la fuente y el campo guardado, un espejo.
+   Delta de reglas: CERO.
+   ═══════════════════════════════════════════════════════════════ */
+const FIG827 = {
+  SOCIO_MAX: 10,
+  SOCIO_CENTS: 499, POOL_CENTS: 2999, AUTO_CENTS: 999,
+  SHARE_CENTS: 2099,
+  TIER_PRICE: { 5: 2499, 10: 4699, 15: 6899, 20: 8999 },
+  QR_BASE: 'https://fit.ronbo.store/registro?codigo='
+};
+let FIG827_PAGE_FIG = null;    /* figura abierta en «Mi figura» */
+let FIG827_PAGE_ORIGIN = null; /* NAV_PAGE de origen de «Mi figura» */
+let FIG827_STU_PAGE = false;   /* «Mis alumnos» vive en su página */
+let FIG827_STU_ORIGIN = null;
+
+function fig827Money(cents) { return ingMoney(cents); }
+/* La figura de UNA relación: el documento del alumno + su
+   entrenador actual (+ el espejo guardado en la relación). */
+function fig827FigureOf(studentDoc, trainerUid, relFigure) {
+  if (!studentDoc || !trainerUid) return 'pool';
+  const pro = String(studentDoc.purposeProCode || '').trim().toUpperCase();
+  if (pro) {
+    const owner = fig827CodeOwner(pro);
+    if (owner && owner === trainerUid) return 'independiente';
+  }
+  const soc = String(studentDoc.purposeSocioCode || '').trim().toUpperCase();
+  if (soc) {
+    const owner = fig827CodeOwner(soc);
+    if (owner && owner === trainerUid) return 'socio';
+  }
+  if (relFigure && (relFigure === 'socio' || relFigure === 'independiente' || relFigure === 'pool')) return relFigure;
+  return 'pool';
+}
+/* ¿De quién es este código? Se resuelve contra los directorios
+   vivos (la misma fuente del registro): devuelve el uid o null. */
+function fig827CodeOwner(code) {
+  const c = String(code || '').trim().toUpperCase();
+  if (!c) return null;
+  for (const e of [...(typeof REG_DIRECTORY !== 'undefined' ? REG_DIRECTORY : []), ...(typeof NUTRI_REG_DIRECTORY !== 'undefined' ? NUTRI_REG_DIRECTORY : [])]) {
+    if (!e) continue;
+    if (String(e.socioCode || '').trim().toUpperCase() === c) return e.uid;
+    if (String(e.proCode || '').trim().toUpperCase() === c) return e.uid;
+  }
+  return null;
+}
+async function fig827FigureForStudentUid(studentUid, trainerUid) {
+  try {
+    const snap = await getDoc(doc(db, 'users', studentUid));
+    if (snap.exists()) return fig827FigureOf(snap.data(), trainerUid, null);
+  } catch {}
+  return 'pool';
+}
+function fig827FigureOfMine(studentDoc) {
+  const me = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : null;
+  return fig827FigureOf(studentDoc, me, studentDoc && studentDoc._relFigure);
+}
+function fig827PriceCents(figure) {
+  return figure === 'socio' ? FIG827.SOCIO_CENTS : figure === 'independiente' ? 0 : FIG827.POOL_CENTS;
+}
+function fig827BadgeHTML(figure, sm) {
+  const key = figure === 'socio' ? 'fig827.socio' : figure === 'independiente' ? 'fig827.independiente' : 'fig827.pool';
+  const cls = figure === 'socio' ? 'socio' : figure === 'independiente' ? 'ind' : 'pool';
+  return `<span class="fig ${cls}${sm ? ' sm' : ''}">${esc(t(key))}</span>`;
+}
+/* Lo que el alumno paga HOY (para la guarda nunca-bajar): su
+   figura con su entrenador actual; sin entrenador, el plan
+   autónomo. Se lee de SU documento y de SU relación (MY_REL). */
+function fig827MyCurrentPayCents() {
+  const rel = (typeof MY_REL !== 'undefined') ? MY_REL : null;
+  const trainerUid = (rel && rel.trainerUid) || (typeof UDATA !== 'undefined' && UDATA ? UDATA.trainerUid : null);
+  if (!trainerUid) return FIG827.AUTO_CENTS;
+  return fig827PriceCents(fig827FigureOf(typeof UDATA !== 'undefined' ? UDATA : null, trainerUid, rel && rel.figure));
+}
+/* La guarda nunca-bajar (decisión de Ronald, 2026-12-19): un
+   cambio que BAJA lo que el alumno paga queda bloqueado, con su
+   explicación en una línea; mantener o subir, sí. Devuelve true
+   si el cambio está permitido. */
+function fig827GuardAllows(newCents, silent) {
+  if (!auth.currentUser) return true;
+  const now = fig827MyCurrentPayCents();
+  if (newCents >= now) return true;
+  if (!silent) toast(t('fig827.guardBlocked', { now: fig827Money(now), next: fig827Money(newCents) }), true);
+  return false;
+}
+/* ── El QR personal permanente ── */
+function fig827QrURL(code) { return FIG827.QR_BASE + encodeURIComponent(String(code || '').trim().toUpperCase()); }
+function fig827DrawQR(canvas, code) {
+  if (!canvas) return;
+  const enc = qr827Encode(fig827QrURL(code));
+  if (!enc) return;
+  const q = 4, scale = 8, px = (enc.size + q * 2) * scale;
+  canvas.width = px; canvas.height = px;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, px, px);
+  ctx.fillStyle = '#10222c';
+  for (let y = 0; y < enc.size; y++) for (let x = 0; x < enc.size; x++)
+    if (enc.matrix[y][x]) ctx.fillRect((x + q) * scale, (y + q) * scale, scale, scale);
+  canvas.dataset.qrText = fig827QrURL(code);
+}
+async function fig827ShareQR(code, canvas) {
+  const url = fig827QrURL(code);
+  try {
+    if (canvas && navigator.canShare && typeof canvas.toBlob === 'function') {
+      const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+      if (blob) {
+        const file = new File([blob], 'ronbo-fit-qr.png', { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'RONBO FIT', text: url }); return; }
+      }
+    }
+    if (navigator.share) { await navigator.share({ title: 'RONBO FIT', text: url, url }); return; }
+    await navigator.clipboard.writeText(url);
+    toast(t('fig827.copied'));
+  } catch {}
+}
+async function fig827CopyCode(code) {
+  try { await navigator.clipboard.writeText(String(code || '').trim().toUpperCase()); toast(t('fig827.copied')); } catch {}
+}
+/* ── Mis figuras (la tarjeta del panel y la página) ── */
+function fig827MyFigures() {
+  const out = [];
+  const me = auth.currentUser ? auth.currentUser.uid : null;
+  const isOwner = !!((typeof UDATA !== 'undefined' && UDATA && UDATA.isOwner) || ROLE === 'administrador');
+  const L = (typeof STUDENTS_LAST !== 'undefined') ? STUDENTS_LAST : null;
+  const clients = (L && L.clients) || [];
+  const byFig = { socio: [], pool: [], independiente: [] };
+  for (const u of clients) byFig[fig827FigureOfMine(u)].push(u);
+  const socioCode = (typeof SOCIO_PROF !== 'undefined' && SOCIO_PROF && SOCIO_PROF.socioCode) ? String(SOCIO_PROF.socioCode) : '';
+  if (socioCode) out.push({ figure: 'socio', code: socioCode, students: byFig.socio, isOwner });
+  if (typeof vsTrainCanPro === 'function' ? vsTrainCanPro() : (ROLE === 'entrenador'))
+    out.push({ figure: 'pool', code: '', students: byFig.pool, isOwner });
+  const proCode = (typeof UDATA !== 'undefined' && UDATA && UDATA.purposeProCode) ? String(UDATA.purposeProCode) : '';
+  const memb = (typeof MY_MEMB !== 'undefined') ? MY_MEMB : null;
+  const membActiva = !!(memb && memb.status === 'activa');
+  if (proCode || membActiva) {
+    const quota = membActiva ? membershipQuotaOf(memb.level) : 0;
+    out.push({ figure: 'independiente', code: proCode, students: byFig.independiente, isOwner, quota, tierPrice: FIG827.TIER_PRICE[quota] || null });
+  }
+  return out;
+}
+function fig827FigureNumsHTML(f) {
+  if (f.figure === 'socio')
+    return `<div class="fig827-nums"><span>${esc(t('fig827.youPay'))} <b>$0</b></span><span>${esc(t('fig827.theyPay'))} <b>${fig827Money(FIG827.SOCIO_CENTS)}${esc(t('fig827.perMonth'))}</b></span><span>${esc(t('fig827.youGet'))} <b>$0</b></span></div>`
+      + `<div class="fig827-bar"><i style="width:${Math.min(100, f.students.length * 10)}%"></i></div>`
+      + `<p class="fig827-note">${esc(t('fig827.groupOf', { n: f.students.length }))}</p>`;
+  if (f.figure === 'independiente')
+    return `<div class="fig827-nums"><span>${esc(t('fig827.youPay'))} <b>${f.tierPrice ? fig827Money(f.tierPrice) + esc(t('fig827.perMonth')) : '—'}</b></span><span>${esc(t('fig827.theyPay'))} <b>$0</b></span><span>${esc(t('fig827.youGet'))} <b>${esc(t('fig827.youGetInd'))}</b></span></div>`
+      + (f.quota ? `<p class="fig827-note">${esc(t('fig827.tierOf', { n: f.quota }))}</p>` : '');
+  if (f.isOwner)
+    return `<div class="fig827-nums"><span><b>${esc(t('fig827.ownerLine'))}</b></span></div>`
+      + `<p class="fig827-note">${esc(t('fig827.ownerNote'))}</p>`;
+  return `<div class="fig827-nums"><span>${esc(t('fig827.youPay'))} <b>$0</b></span><span>${esc(t('fig827.theyPay'))} <b>${fig827Money(FIG827.POOL_CENTS)}${esc(t('fig827.perMonth'))}</b></span><span>${esc(t('fig827.youGet'))} <b>${fig827Money(FIG827.SHARE_CENTS)} ${esc(t('fig827.perStudent'))}</b></span></div>`;
+}
+function fig827CodeBlockHTML(f, big) {
+  if (!f.code) return `<p class="fig827-note">${esc(t('fig827.noCodeYet'))}</p>`;
+  const cid = 'fig827-qr-' + f.figure + (big ? '-page' : '');
+  return `<div class="fig827-codebox">${esc(f.code)}</div>
+  <div class="fig827-qrrow">
+    <div class="fig827-qr"><canvas id="${cid}" role="img" aria-label="${esc(t('fig827.qrAlt'))}"></canvas></div>
+    <div class="fig827-qrbtns">
+      <button type="button" class="btn-primary btn-sm" data-fig827-share="${esc(f.figure)}">${esc(t('fig827.shareQr'))}</button>
+      <button type="button" class="btn-ghost btn-sm" data-fig827-copy="${esc(f.figure)}">${esc(t('fig827.copyCode'))}</button>
+    </div>
+  </div>
+  <p class="fig827-note">${esc(t('fig827.qrNote'))}</p>`;
+}
+function fig827WireCodeBlocks(root, figs) {
+  if (!root) return;
+  for (const f of figs) {
+    if (!f.code) continue;
+    root.querySelectorAll('canvas').forEach(cv => { if (cv.id && cv.id.startsWith('fig827-qr-' + f.figure)) fig827DrawQR(cv, f.code); });
+  }
+  root.querySelectorAll('[data-fig827-share]').forEach(b => b.onclick = () => {
+    const f = figs.find(x => x.figure === b.dataset.fig827Share);
+    if (f) fig827ShareQR(f.code, root.querySelector('canvas[id^="fig827-qr-' + f.figure + '"]'));
+  });
+  root.querySelectorAll('[data-fig827-copy]').forEach(b => b.onclick = () => {
+    const f = figs.find(x => x.figure === b.dataset.fig827Copy);
+    if (f) fig827CopyCode(f.code);
+  });
+  root.querySelectorAll('[data-fig827-open]').forEach(b => b.onclick = () => fig827OpenFigure(b.dataset.fig827Open));
+}
+/* La tarjeta «Tus figuras» (panel profesional de Entrenamiento
+   y de Alimentación): una fila por figura, como la maqueta 01. */
+function fig827PaintCards() {
+  const figs = (auth.currentUser && (ROLE === 'entrenador' || ROLE === 'administrador')) ? fig827MyFigures() : [];
+  for (const hostId of ['train-pro-figures', 'food-pro-figures']) {
+    const el = $(hostId); if (!el) continue;
+    if (hostId === 'train-pro-figures' && (!VS_STU_IN_TRAIN || VS_STATE.train !== 'pro')) { el.innerHTML = ''; continue; }
+    if (!figs.length) { el.innerHTML = ''; continue; }
+    el.innerHTML = `<div class="fig827-card"><h3 class="history-title">${esc(t('fig827.cardTitle'))}</h3>`
+      + `<p class="fig827-sub">${esc(t('fig827.cardSub'))}</p>`
+      + figs.map(f => `<div class="fig827-fig">
+          <div class="fig827-head"><b>${esc(t(f.figure === 'socio' ? 'fig827.socio' : f.figure === 'independiente' ? 'fig827.independiente' : 'fig827.pool'))}</b>${fig827BadgeHTML(f.figure)}</div>
+          ${fig827FigureNumsHTML(f)}
+          ${fig827CodeBlockHTML(f, false)}
+          <button type="button" class="btn-ghost btn-sm fig827-see" data-fig827-open="${esc(f.figure)}">${esc(t('fig827.seeFigure'))} ›</button>
+        </div>`).join('')
+      + (figs.some(f => f.figure === 'socio') ? `<p class="fig827-note">${esc(t('fig827.socioOnly'))}</p>` : '')
+      + `</div>`;
+    fig827WireCodeBlocks(el, figs);
+  }
+  /* El perfil de socio puede llegar tarde (la disciplina de la
+     825): si aún no se ha pedido, se pide una vez y se repinta. */
+  if (typeof SOCIO_PROF !== 'undefined' && SOCIO_PROF === undefined && !FIG827.socioKicked && typeof socioLoadMine === 'function' && auth.currentUser) {
+    FIG827.socioKicked = true;
+    socioLoadMine().then(() => { try { fig827PaintCards(); } catch {} }).catch(() => {});
+  }
+}
+/* ── La página «Mi figura» (maqueta 04) ── */
+function fig827OpenFigure(figure) {
+  const f = fig827MyFigures().find(x => x.figure === figure);
+  if (!f) return;
+  FIG827_PAGE_FIG = figure;
+  if (NAV_PAGE !== 'figura') FIG827_PAGE_ORIGIN = NAV_PAGE || null;
+  const body = $('figure-body'); if (!body) return;
+  const how = figure === 'socio' ? 'fig827.socioHow' : figure === 'independiente' ? 'fig827.indHow' : 'fig827.poolHow';
+  body.innerHTML = `<div class="fig827-pfig">
+      <div class="fig827-head"><b>${esc(t(figure === 'socio' ? 'fig827.socio' : figure === 'independiente' ? 'fig827.independiente' : 'fig827.pool'))}</b>${fig827BadgeHTML(figure)}</div>
+      ${fig827FigureNumsHTML(f)}
+      ${fig827CodeBlockHTML(f, true)}
+      <h3 class="history-title" style="margin-top:14px">${esc(t('fig827.howItWorks'))}</h3>
+      <p class="fig827-sub">${esc(t(how))}</p>
+      <p class="fig827-note">${esc(t('fig827.testNote'))}</p>
+    </div>
+    <div class="fig827-stulist"><h3 class="history-title">${esc(t('fig827.yourStudents'))} (${f.students.length})</h3>
+      ${f.students.length ? f.students.map(u => `<div class="user-row"><div><b>${esc(stuName(u))}</b><br><span class="muted">${esc(figure === 'independiente' ? t('fig827.ingIndepRow') : t('e724.payLine', { price: fig827Money(fig827PriceCents(figure)) }))}</span></div><div>${fig827BadgeHTML(figure, true)}</div></div>`).join('') : `<p class="fig827-note">${esc(t('fig827.noneYet'))}</p>`}
+    </div>`;
+  const tt = $('figure-title'); if (tt) tt.textContent = t('fig827.pageTitle');
+  const bb = $('btn-figure-back'); if (bb) bb.textContent = '‹ ' + t('pendact.back');
+  fig827WireCodeBlocks(body, [f]);
+  if (NAV_PAGE !== 'figura') {
+    navSaveScroll();
+    NAV_PAGE = 'figura';
+    navRender();
+    navRestoreScroll('figura');
+  }
+  try { backSync(); } catch {}
+}
+function fig827CloseFigure() {
+  if (NAV_PAGE === 'figura') {
+    navSaveScroll();
+    NAV_PAGE = FIG827_PAGE_ORIGIN || null;
+    FIG827_PAGE_ORIGIN = null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  } else {
+    const pg = $('page-figure'); if (pg) pg.style.display = 'none';
+    try { coverSync(); } catch {}
+  }
+  FIG827_PAGE_FIG = null;
+  try { backSync(); } catch {}
+}
+{ const bx = $('btn-figure-x'); if (bx) bx.onclick = () => fig827CloseFigure(); }
+{ const bb = $('btn-figure-back'); if (bb) bb.onclick = () => fig827CloseFigure(); }
+/* 827 · La línea de figura del dossier que ve el ALUMNO: su
+   insignia y SOLO lo que él paga (nunca lo que gana el
+   profesional — regla de Ronald, 2026-12-19). En el directorio
+   la figura de entrada es Pool; si el entrenador tiene código
+   PRO, la nota para sus clientes propios. Con su entrenador
+   actual, la figura de SU relación. */
+function dos827Line(d, ctx) {
+  if (ctx.mode !== 'directory' && ctx.mode !== 'live') return '';
+  if (typeof ROLE !== 'undefined' && ROLE !== 'usuario') return '';
+  let figure = 'pool';
+  if (ctx.isCurrent && typeof UDATA !== 'undefined' && UDATA)
+    figure = fig827FigureOf(UDATA, d.uid, (typeof MY_REL !== 'undefined' && MY_REL) ? MY_REL.figure : null);
+  const entry = (typeof REG_DIRECTORY !== 'undefined' ? REG_DIRECTORY : []).find(e => e && e.uid === d.uid);
+  const proNote = entry && entry.proCode ? `<p class="progress-hint" style="margin-top:6px">${esc(t('e724.dirProNote'))}</p>` : '';
+  return `<div style="margin-top:8px">${fig827BadgeHTML(figure, true)} <span style="font-weight:700">${esc(t('e724.payLine', { price: fig827Money(fig827PriceCents(figure)) }))}</span>${proNote}</div>`;
+}
+/* ── Precisión de Ronald (2026-12-19 18:50): los contadores del
+   resumen profesional son BOTONES — «alumnos asignados» abre
+   «Mis alumnos» como PÁGINA COMPLETA (la superficie de siempre
+   viaja a la página y vuelve a su casa al cerrar), y
+   «pendientes» / «por revisar» abren su parte de la bandeja de
+   la 824. Cada contador abre SOLO su parte. ── */
+function fig827OpenStudentsPage() {
+  const sec = $('students-section'), host = $('stu-page-host');
+  if (!sec || !host) return;
+  host.appendChild(sec);
+  sec.style.display = '';
+  FIG827_STU_PAGE = true;
+  if (NAV_PAGE !== 'stulist') FIG827_STU_ORIGIN = NAV_PAGE || null;
+  const tt = $('stulist-title'); if (tt) tt.textContent = t('students.title');
+  const bb = $('btn-stulist-back'); if (bb) bb.textContent = '‹ ' + t('pendact.back');
+  if (NAV_PAGE !== 'stulist') {
+    navSaveScroll();
+    NAV_PAGE = 'stulist';
+    navRender();
+    navRestoreScroll('stulist');
+  }
+  try { backSync(); } catch {}
+  try { loadStudents(); } catch {}
+}
+function fig827CloseStudentsPage() {
+  const sec = $('students-section');
+  FIG827_STU_PAGE = false;
+  if (sec) {
+    if (VS_STATE.train === 'pro' && vsTrainCanPro()) {
+      const host = $('train-pro-host');
+      if (host) { host.appendChild(sec); VS_STU_IN_TRAIN = true; }
+    } else {
+      try { vsStuHome(); } catch {}
+    }
+  }
+  if (NAV_PAGE === 'stulist') {
+    navSaveScroll();
+    NAV_PAGE = FIG827_STU_ORIGIN || null;
+    FIG827_STU_ORIGIN = null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  } else {
+    const pg = $('page-students'); if (pg) pg.style.display = 'none';
+    try { coverSync(); } catch {}
+  }
+  try { backSync(); } catch {}
+}
+{ const bx = $('btn-stulist-x'); if (bx) bx.onclick = () => fig827CloseStudentsPage(); }
+{ const bb = $('btn-stulist-back'); if (bb) bb.onclick = () => fig827CloseStudentsPage(); }
+function fig827OpenTray(chip) {
+  AV824_TRAIN.chip = chip || 'todos';
+  AV824_TRAIN.shown = AV824_PAGE;
+  try { av824TrainPaint(); } catch {}
+  const host = $('train-pro-avisos');
+  if (host) { try { host.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {} }
+}
+/* ── El cupo fail-closed por figura (bandeja de la 826): socio
+   grupo de 10; independiente su tramo de membresía. El cliente
+   que no cabe NO entra ni se le cobra: su aprobación queda
+   bloqueada y la bandeja de la 824 avisa. ── */
+function fig827QuotaState() {
+  const L = (typeof STUDENTS_LAST !== 'undefined') ? STUDENTS_LAST : null;
+  const clients = (L && L.clients) || [];
+  let socioUsed = 0, indUsed = 0;
+  for (const u of clients) {
+    const f = fig827FigureOfMine(u);
+    if (f === 'socio') socioUsed++;
+    else if (f === 'independiente') indUsed++;
+  }
+  const memb = (typeof MY_MEMB !== 'undefined') ? MY_MEMB : null;
+  const indTotal = (memb && memb.status === 'activa') ? membershipQuotaOf(memb.level) : 0;
+  return { socioUsed, indUsed, indTotal };
+}
+function fig827EntrantBlocked(u) {
+  if (ROLE === 'administrador') return false;
+  const f = fig827FigureOfMine(u);
+  const q = fig827QuotaState();
+  if (f === 'socio') return q.socioUsed >= FIG827.SOCIO_MAX;
+  if (f === 'independiente') return q.indUsed >= q.indTotal;
+  return false;
+}
+
 /* La pinta el final de cada pasada de la lista (el mismo gancho
    del resumen de la 821): solo pinta cuando la superficie está
    alojada en la vista profesional. Para el entrenador lee el
@@ -13458,14 +14132,14 @@ async function vsTrainChosenPaint() {
   }
   const canApprove = ROLE === 'administrador' || (limit !== null && myUsed < limit);
   el.style.display = '';
-  const rows = mine.map(u => `
+  const rows = mine.map(u => { const figBlocked = fig827EntrantBlocked(u); return `
     <div class="user-row">
-      <div><b>${esc(u.name || '—')}</b><br><span class="muted">${esc(u.email || '')}</span><br><span class="muted">${esc(escModLabel(u.modality))}</span></div>
+      <div><b>${esc(u.name || '—')}</b> ${fig827BadgeHTML(fig827FigureOfMine(u), true)}<br><span class="muted">${esc(u.email || '')}</span><br><span class="muted">${esc(escModLabel(u.modality))}</span>${figBlocked ? `<br><span class="fig827-full">${esc(t('fig827.trayFullRow'))}</span>` : ''}</div>
       <div class="user-actions">
-        <button type="button" class="btn-primary btn-sm" data-chosen-approve="${u.id}"${canApprove ? '' : ' disabled'}>${esc(t('admin.approve'))}</button>
+        <button type="button" class="btn-primary btn-sm" data-chosen-approve="${u.id}"${canApprove && !figBlocked ? '' : ' disabled'}>${esc(t('admin.approve'))}</button>
         <button type="button" class="btn-ghost btn-sm" data-chosen-reject="${u.id}">${esc(t('esc.rejectBtn'))}</button>
       </div>
-    </div>`).join('');
+    </div>`; }).join('');
   el.innerHTML = `<div class="vs826-tray">
     <h3 class="history-title">${esc(t('elig826.title'))} (${mine.length})</h3>
     <p class="progress-hint">${esc(t('elig826.hint'))}</p>
@@ -13488,6 +14162,9 @@ async function vsChosenApprove(uid, btn) {
       await approveUserNow(uid);
     } else {
       const u = STUDENTS_CHOSEN.find(x => x.id === uid);
+      /* 827: el cupo de la figura se re-verifica al aprobar —
+         quien no cabe no entra (ni se le cobra). */
+      if (u && fig827EntrantBlocked(u)) { toast(t('fig827.quotaFullToast'), true); if (btn) btn.disabled = false; try { vsTrainChosenPaint(); } catch {} return; }
       await trainerApproveNow(uid, u ? (u.name || u.email || '') : '');
     }
     try { await loadStudents(); } catch {}
@@ -13924,7 +14601,7 @@ function studentsRowHTML(u) {
      cambia; una entrada fresca a la vista nace con todas las
      fichas cerradas, como pide la restauración. */
   const alerts = (typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && STUDENTS_LAST.alertsByUid && STUDENTS_LAST.alertsByUid[u.id]) || [];
-  return `<button type="button" class="srow" data-stu="${u.id}">${stuAvatarDotHTML(u, name)}<span class="srow-main"><span class="srow-nameline"><span class="srow-name">${esc(name)}</span>${lvlChipHTML(u)}${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}${chatChipHTML(u)}</span><span class="srow-sub">${studentsSummary(u)}</span><span class="srow-assign">${assignRowLine(u)}</span></span>${studentsBadge(u)}<span class="srow-chev">›</span></button>`;
+  return `<button type="button" class="srow" data-stu="${u.id}">${stuAvatarDotHTML(u, name)}<span class="srow-main"><span class="srow-nameline"><span class="srow-name">${esc(name)}</span>${fig827BadgeHTML(fig827FigureOfMine(u), true)}${lvlChipHTML(u)}${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}${chatChipHTML(u)}</span><span class="srow-sub">${studentsSummary(u)}</span><span class="srow-assign">${assignRowLine(u)}</span></span>${studentsBadge(u)}<span class="srow-chev">›</span></button>`;
 }
 function studentsGridCellHTML(u) {
   const name = stuName(u);
@@ -13937,7 +14614,7 @@ function studentsGridCellHTML(u) {
   const ring = (err || alerts.length) ? '#dc2626' : n ? '#f59e0b' : '#0d9488';
   return `<button type="button" class="cgrid-cell" data-stu="${u.id}">
     <span class="cgrid-thumb">${u.photoURL ? `<img src="${esc(u.photoURL)}" alt="">` : `<span class="mt-initials" style="background:${stuTint(u.id)};color:#134e4a">${esc(stuInitials(name).toUpperCase() || '·')}</span>`}<span class="cgrid-ring" style="border-color:${ring}"></span>${stuLiveDotHTML(u)}</span>
-    <span class="cgrid-nameline"><span class="cgrid-name">${esc(name)}</span>${lvlChipHTML(u)}${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}${chatChipHTML(u)}</span>
+    <span class="cgrid-nameline"><span class="cgrid-name">${esc(name)}</span>${fig827BadgeHTML(fig827FigureOfMine(u), true)}${lvlChipHTML(u)}${roleDiscsHTML(u)}${alertChipHTML(alerts)}${wchkChipHTML(u)}${chatChipHTML(u)}</span>
     <span class="cgrid-cat" style="color:#6b7280">${studentsSummary(u)}</span>
     <span class="cgrid-assign">${assignRowLine(u)}</span>
   </button>`;
@@ -20023,7 +20700,7 @@ function studentsDetailHTML(u) {
      cambia: la cabecera del alumno conserva su avatar y su
      aviso de pendiente en rojo. */
   let h = `<div class="detail-card">
-    <div class="detail-head">${stuAvatarHTML(u, name)}<span class="detail-main"><span class="detail-name">${esc(name)}</span>${alertChipHTML((L.alertsByUid || {})[u.id])}<span class="detail-sub">${err ? esc(t('students.pendLoadError')) : pend.items.length ? esc(t('students.pendToResolve', { n: pend.items.length })) : esc(t('students.upToDate'))}</span></span>${stuWeekStripHTML(u)}</div>`;
+    <div class="detail-head">${stuAvatarHTML(u, name)}<span class="detail-main"><span class="detail-name">${esc(name)}</span>${fig827BadgeHTML(fig827FigureOfMine(u), true)}${alertChipHTML((L.alertsByUid || {})[u.id])}<span class="detail-sub">${err ? esc(t('students.pendLoadError')) : pend.items.length ? esc(t('students.pendToResolve', { n: pend.items.length })) : esc(t('students.upToDate'))}</span></span>${stuWeekStripHTML(u)}</div>`;
   /* TARJETAS (2026-11-24, maqueta aprobada): las tres puertas de
      la ficha en tarjetas estilo «Progreso». Aquí vivían los
      botones largos: el de «Análisis corporal» suelto bajo la
@@ -20425,6 +21102,7 @@ function renderStudentsBody() {
      sigue a cada pasada de la lista (solo pinta si la
      superficie está alojada allí). */
   try { vsTrainSumPaint(); } catch {}
+  try { fig827PaintCards(); } catch {}
   /* 825: el área de Ingresos sigue a la misma pasada (solo
      pinta si la vista profesional está activa). */
   try { ingTrainPaint(); } catch {}
@@ -30691,6 +31369,13 @@ function captureSignupLinks() {
        existía forma de caer directo en el registro: la puerta
        abría siempre en «Entrar». */
     if (q.get('registro') === '1') { try { sessionStorage.setItem('rf-link-registro', '1'); } catch {} captured = true; }
+    /* 827: el enlace del QR personal permanente (?codigo=…,
+       servido por /registro?codigo=… vía 404.html) se captura con
+       el MISMO patrón: sobrevive en sessionStorage y el asistente
+       de registro lo aplica UNA vez en su pantalla de código
+       (e724LinkCodeApply). Solo la forma de un código. */
+    const cod827 = q.get('codigo');
+    if (cod827 && /^[A-Za-z0-9-]{3,40}$/.test(cod827)) { try { sessionStorage.setItem('rf-link-codigo', cod827.toUpperCase()); } catch {} captured = true; }
     /* D5 (punto 106): el enlace del aviso de la base (?base=peso|
        datos|privado|objetivo) se captura con el MISMO patrón: solo
        el conjunto cerrado de pasos; sobrevive al inicio de sesión
@@ -34760,6 +35445,7 @@ function foodProPaint() {
     <p class="lib-note">${esc(t('food822.consultHint'))}</p>
     <button type="button" class="btn-main foodpro-open" id="foodpro-open-console">${esc(t('food822.openConsult'))} ›</button>
     <div id="food-pro-band"></div>
+    <div id="food-pro-figures"></div>
     <div id="food-pro-income"></div>
     <div id="food-pro-cifras"></div>
     <div class="lib-sec"><h2>${esc(t('food822.libToolTitle'))}</h2></div>
@@ -34772,6 +35458,8 @@ function foodProPaint() {
   const rq = $('foodpro-req'); if (rq) rq.onclick = () => foodProOpenConsole();
   const ol = $('foodpro-open-lib'); if (ol) ol.onclick = () => { try { foodOpenRecipes(); } catch {} };
   try { foodProFill(); } catch {}
+  /* 827: «Tus figuras» también vive en esta vista. */
+  try { fig827PaintCards(); } catch {}
 }
 async function foodProFill() {
   /* Los conteos de la consulta salen de las MISMAS lecturas que
@@ -40212,18 +40900,18 @@ let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0, waadm: 0, foodlib: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0, waadm: 0, foodlib: 0, figura: 0, stulist: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -40295,6 +40983,9 @@ function navRender() {
   document.body.classList.toggle('waadm-page', NAV_PAGE === 'waadm');
   /* 819: la página de la Biblioteca de recetas gana su marca, simétrica. */
   document.body.classList.toggle('foodlib-page', NAV_PAGE === 'foodlib');
+  /* 827: las páginas «Mi figura» y «Mis alumnos» ganan su marca, simétricas. */
+  document.body.classList.toggle('figura-page', NAV_PAGE === 'figura');
+  document.body.classList.toggle('stulist-page', NAV_PAGE === 'stulist');
   /* 801: la página del Programa automático gana su marca, simétrica. */
   document.body.classList.toggle('plauto-page', NAV_PAGE === 'plauto');
 
@@ -76459,6 +77150,7 @@ function e724Paint() {
   e724CompanionWire();
   const bk = $('entry724-back');
   if (bk) bk.style.visibility = (E724.idx > 0 && !['fin', 'finreto', 'finInt'].includes(scr)) ? '' : 'hidden';
+  try { e724LinkCodeApply(); } catch {}
 }
 function e724PaintLoading() {
   const body = $('entry724-body'); if (!body) return;
@@ -76591,7 +77283,7 @@ function e724SearchHTML(kind) {
   const hits = ql ? dir.filter(x => String(x.name || '').toLowerCase().includes(ql)).slice(0, 6) : [];
   const hitCards = hits.map(x => e724Card('pick' + kind, x.uid, x.name || t(isT ? 'esc.currentTrainer' : 'nutri.boxTitle'), e724DirSub(x), { photo: x.photoUrl || '', selected: !!pick && pick.uid === x.uid })).join('');
   return `${e724Title(t(isT ? 'e724.searchTTitle' : 'e724.searchCTitle'))}
-  ${pick ? `<div class="e724-pickbox"><p><b>${esc(t('e724.yourPick'))}</b> ${esc(pick.name || '')}${pick.viaCode ? ` · ${esc(t('e724.byCode'))}` : ''}</p>
+  ${pick ? `<div class="e724-pickbox"><p><b>${esc(t('e724.yourPick'))}</b> ${esc(pick.name || '')} ${fig827BadgeHTML(pick.viaPro ? 'independiente' : pick.viaCode ? 'socio' : 'pool', true)}${pick.viaPro ? ` · ${esc(t('e724.byCodePro'))}` : pick.viaCode ? ` · ${esc(t('e724.byCode'))}` : ''}</p>
     <button type="button" class="btn-ghost" id="e724-changepick">${esc(t('e724.change'))}</button></div>` : `
   <label class="wiz-lab" for="e724-q">${esc(t(isT ? 'e724.searchTName' : 'e724.searchCName'))}</label>
   <input type="text" id="e724-q" class="big-input" autocomplete="off" value="${esc(q)}" placeholder="${esc(t('e724.searchPh'))}">
@@ -76606,7 +77298,11 @@ function e724SearchHTML(kind) {
 }
 function e724DirSub(x) {
   const mods = Array.isArray(x.modalities) ? x.modalities.map(m => { try { return escModLabel(m); } catch { return m; } }).join(' · ') : '';
-  return mods;
+  /* 827 (maqueta 03): en el directorio la figura de entrada es
+     Pool y el alumno ve SOLO lo que él paga — nunca lo que gana
+     el profesional. */
+  const pay = t('e724.payLine', { price: fig827Money(FIG827.POOL_CENTS) });
+  return [mods, t('fig827.pool'), pay].filter(Boolean).join(' · ');
 }
 /* ── 6 · Tu plan (alumno): precios ESTABLECIDOS incorporados
    como estructura; en modo de prueba nada se cobra y solo la
@@ -76623,7 +77319,7 @@ function e724PlanHTML() {
   <div class="e724-cards">
     ${e724Card('plan', 'prueba', t('e724.planTrial'), t('e724.planTrialSub'), { icon: '🧪', selected: E724.plan === 'prueba', check: true })}
     <div class="e724-pricecard" aria-disabled="true"><span class="e724-card-tx"><b>${esc(t('e724.planAuto'))} · ${priceLine(P.autonomo)}</b><small>${esc(t('e724.planAutoSub'))}</small><small>${esc(t('e724.planAutoAlt'))}</small></span></div>
-    <div class="e724-pricecard" aria-disabled="true"><span class="e724-card-tx"><b>${esc(t('e724.planWithPro'))} · ${priceLine(P.conPro)}</b><small>${esc(t('e724.planSplit', { pro: e724Price(P.conPro.pro), house: e724Price(P.conPro.house) }))}</small><small>${esc(t('e724.planProAlt'))}</small><small>${esc(t('e724.planSocioLine', { price: e724Price(P.socio) }))}</small></span></div>
+    <div class="e724-pricecard" aria-disabled="true"><span class="e724-card-tx"><b>${esc(t('e724.planWithPro'))} · ${priceLine(P.conPro)}</b><small>${esc(t('e724.planSplit'))}</small>${(typeof E724 !== 'undefined' && E724.trainerPick && E724.trainerPick.viaPro) ? `<small>${esc(t('e724.codePricePro'))}</small>` : (typeof E724 !== 'undefined' && E724.trainerPick && E724.trainerPick.viaCode) ? `<small>${esc(t('e724.codePriceSocio'))}</small>` : ''}<small>${esc(t('e724.planProAlt'))}</small><small>${esc(t('e724.planSocioLine', { price: e724Price(P.socio) }))}</small></span></div>
   </div>
   <p class="wiz-note">${esc(t('e724.planRetosNote'))}</p>
   ${e724NavHTML()}`;
@@ -77367,11 +78063,24 @@ function e724ApplyCode(kind) {
   const code = String(isT ? E724.socioCodeT : E724.socioCodeC).trim();
   if (!code) { E724.socioMsg = t('e724.socioCodeEmpty'); e724Paint(); return; }
   const dir = e724DirList(kind);
-  const hit = dir.find(x => x && String(x.socioCode || '').trim().toLowerCase() === code.toLowerCase());
+  const hitS = dir.find(x => x && String(x.socioCode || '').trim().toLowerCase() === code.toLowerCase());
+  /* 827: el código PRO del independiente resuelve igual que el
+     de socio — quien entra con él es cliente propio de ese
+     profesional y paga $0 en la app. */
+  const hitP = !hitS ? dir.find(x => x && String(x.proCode || '').trim().toLowerCase() === code.toLowerCase()) : null;
+  const hit = hitS || hitP;
   if (hit) {
-    const pick = { uid: hit.uid, name: hit.name || '', modality: (Array.isArray(hit.modalities) && hit.modalities[0]) || 'virtual', viaCode: true };
+    /* 827 · La guarda nunca-bajar también en el asistente: con
+       sesión viva, un código que baja lo que la persona paga
+       queda bloqueado con su explicación en una línea. */
+    if (typeof auth !== 'undefined' && auth.currentUser && !fig827GuardAllows(hitP ? 0 : FIG827.SOCIO_CENTS, true)) {
+      E724.socioMsg = t('fig827.guardBlocked', { now: fig827Money(fig827MyCurrentPayCents()), next: fig827Money(hitP ? 0 : FIG827.SOCIO_CENTS) });
+      e724Paint();
+      return;
+    }
+    const pick = { uid: hit.uid, name: hit.name || '', modality: (Array.isArray(hit.modalities) && hit.modalities[0]) || 'virtual', viaCode: !!hitS, viaPro: !!hitP };
     if (isT) { E724.trainerPick = pick; E724.trainerSuggest = false; } else { E724.coachPick = pick; E724.coachSuggest = false; }
-    E724.socioMsg = '';
+    E724.socioMsg = hitP ? t('e724.codeFoundPro', { name: hit.name || '' }) : '';
   } else if (!dir.some(x => x && x.socioCode)) {
     /* El directorio aún no publica códigos: el código queda
        registrado con la cuenta y la administración lo verifica. */
@@ -77383,6 +78092,24 @@ function e724ApplyCode(kind) {
   e724Paint();
 }
 
+/* 827 · El código que llegó en el enlace (el QR personal):
+   cuando el asistente pinta su pantalla de búsqueda, el código
+   se aplica solo, una vez — primero como entrenador y, si no
+   resuelve, como coach. Escanear no inscribe: solo lo deja
+   puesto, con su entrenador preasignado y su precio. */
+function e724LinkCodeApply() {
+  if (!E724 || E724._linkCodeDone) return;
+  let code = '';
+  try { code = sessionStorage.getItem('rf-link-codigo') || ''; } catch {}
+  if (!code) return;
+  if (!document.getElementById('e724-code')) return;
+  E724._linkCodeDone = true;
+  try { sessionStorage.removeItem('rf-link-codigo'); } catch {}
+  E724.socioCodeT = code;
+  e724ApplyCode('T');
+  if (!E724.trainerPick) { E724.socioCodeC = code; e724ApplyCode('C'); }
+  if (E724.trainerPick || E724.coachPick) { E724.socioMsg = t('e724.linkCodeUsed'); e724Paint(); }
+}
 /* ═══ El estado sombra: los escritores vivos leen el global
    E684; la 724 instala su sombra sincronizada, ejecuta y
    restaura. Así cada dato nace con la forma viva exacta. ═══ */
@@ -77609,7 +78336,7 @@ async function e724Next() {
    contrato migrado de la conciliación 2) ═══ */
 function e724ExtraBirth() {
   const prim = e724Primary();
-  return {
+  const out = {
     purposeRoles: [...E724.roles],
     purposePlan: 'prueba',
     purposePeriod: E724.period,
@@ -77621,6 +78348,10 @@ function e724ExtraBirth() {
     purposeVia: E724.via,
     purposeReto: E724.retoId || ''
   };
+  /* 827: quien entró con código PRO nace con él guardado — es
+     el campo del que la figura de independiente se deriva. */
+  if (E724.trainerPick && E724.trainerPick.viaPro) out.purposeProCode = String(E724.socioCodeT || '').trim().toUpperCase();
+  return out;
 }
 async function e724Create() {
   if (!E724 || E724.busy) return;
@@ -102030,6 +102761,8 @@ async function nutriViewConsole(body) {
     snap.forEach(d => { const x = { uid: d.id, ...d.data() }; if (x.pendingChange && x.pendingChange.toUid === me && x.pendingChange.stage === 'espera_nutricionista') changes.push(x); });
   } catch {}
   for (const c of clients) c._name = await nutriNameOf(c.studentUid || c.uid);
+  /* 827: la insignia de figura también en la consola del coach. */
+  for (const c of clients) c._fig827 = await fig827FigureForStudentUid(c.studentUid || c.uid, me);
   for (const f of follows) f._name = await nutriNameOf(f.studentUid);
   for (const c of changes) c._name = await nutriNameOf(c.studentUid || c.uid);
   body.innerHTML = `
@@ -102037,7 +102770,7 @@ async function nutriViewConsole(body) {
   <button type="button" class="nutri-tab" id="nc-tab-req">${esc(t('nutri.console.requests'))} (${follows.length + changes.length})</button>
   <button type="button" class="nutri-tab" id="nc-tab-rec">${esc(t('nutri.console.recipes'))}</button></div>
   <div id="nc-pane">
-  ${clients.length ? clients.map(c => `<div class="nutri-card"><b>${esc(c._name)}</b> <span class="muted">· ${esc(nutriCadLabel(c.followUpCadence))}</span>
+  ${clients.length ? clients.map(c => `<div class="nutri-card"><b>${esc(c._name)}</b> ${fig827BadgeHTML(c._fig827 || 'pool', true)} <span class="muted">· ${esc(nutriCadLabel(c.followUpCadence))}</span>
     <div data-mp-console="${esc(c.studentUid || c.uid)}"></div>
     <div data-mm-zone="${esc(c.studentUid || c.uid)}"></div>
     <div class="eval-actions"><button type="button" class="btn-primary btn-sm" data-nc-open="${esc(c.studentUid || c.uid)}">${esc(t('nutri.client.plan'))}</button></div></div>`).join('')
@@ -102136,7 +102869,7 @@ async function nutriViewClient(body, studentUid) {
   const cf = (consent && consent.acceptedAt && !consent.withdrawnAt && consent.fields) ? consent.fields : null;
   body.innerHTML = `
   <div class="eval-actions"><button type="button" class="btn-ghost btn-sm" id="ncl-back">← ${esc(t('nutri.console.clients'))}</button></div>
-  <h4 class="nutri-h">${esc(name)}</h4>
+  <h4 class="nutri-h">${esc(name)} ${fig827BadgeHTML(fig827FigureOf(userData, me, null), true)}</h4>
   ${cf ? `<div class="nutri-card"><b>${esc(t('nutri.consentTitle'))}</b>
     ${cf.allergies && cf.allergies.length ? `<br>${esc(t('nutri.f.allergies'))}: ${esc(cf.allergies.join(', '))}` : ''}
     ${cf.intolerances && cf.intolerances.length ? `<br>${esc(t('nutri.f.intolerances'))}: ${esc(cf.intolerances.join(', '))}` : ''}

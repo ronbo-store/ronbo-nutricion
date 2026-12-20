@@ -34,6 +34,15 @@
     try {
       var m = String(location.pathname || '').match(/^\/r\/([A-Za-z0-9-]{1,60})\/?$/);
       if (m) { location.replace('/?r=' + encodeURIComponent(m[1])); return; }
+      /* 827: la ruta del QR personal permanente —
+         /registro?codigo=<CÓDIGO> lleva el código a la app
+         (/?codigo=<CÓDIGO>), que lo captura con su mecanismo de
+         enlaces y lo aplica en el registro. Escanear no inscribe:
+         solo deja el código puesto. */
+      if (/^\/registro\/?$/.test(String(location.pathname || ''))) {
+        var qc = new URLSearchParams(location.search || '').get('codigo');
+        if (qc) { location.replace('/?codigo=' + encodeURIComponent(qc)); return; }
+      }
     } catch (e) {}
     location.replace('/');
   })();
