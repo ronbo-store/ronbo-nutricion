@@ -1241,6 +1241,12 @@ async function renderMyTrainerBox() {
   if (!box) return;
   if ((ROLE !== 'usuario' && !IS_OWNER) || !auth.currentUser) { box.style.display = 'none'; return; }
   box.style.display = '';
+  /* 827: el directorio público (con los códigos) se carga también
+     en sesión — la figura de la relación que el alumno ve en el
+     dossier y la guarda nunca-bajar resuelven el dueño de cada
+     código contra él. Es la lectura pública de siempre,
+     idempotente (REG_TRAINERS_LOADED). */
+  try { loadTrainerDirectory(); } catch {}
   if (MY_MEAL_REQ === undefined) await loadMyMealRequest();
   if (MY_MOD_REQ === undefined) await loadMyModalityRequest();
   try { foodReqSync(); } catch {} /* Paquete 707: el disco refleja la solicitud viva */
