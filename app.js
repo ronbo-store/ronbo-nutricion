@@ -13974,18 +13974,33 @@ function fig827PaintCards() {
     fig827WireCodeBlocks(el, figs);
   }
   /* El perfil de socio puede llegar tarde (la disciplina de la
-     825): si aún no se ha pedido, se pide una vez y se repinta;
-     y mientras no haya llegado, la tarjeta se repinta sola unas
-     veces (acotado) para converger en cuanto el perfil aterrice,
-     lo haya cargado quien lo haya cargado. */
+     825): si aún no se ha pedido, se pide una vez; y una vigía
+     acotada espera su llegada — venga de la carga que venga —
+     para repintar TODO de una vez (la tarjeta, las insignias de
+     la lista, la bandeja y los ingresos leen la misma
+     derivación). Sin la vigía, las superficies síncronas de la
+     primera pasada se quedaban con la foto anterior a su
+     llegada (lo cazó la batería 827). */
   if (typeof SOCIO_PROF !== 'undefined' && SOCIO_PROF === undefined && typeof socioLoadMine === 'function' && auth.currentUser) {
     if (!FIG827.socioKicked) {
       FIG827.socioKicked = true;
-      socioLoadMine().then(() => { try { fig827PaintCards(); } catch {} }).catch(() => {});
+      socioLoadMine().catch(() => {});
     }
-    if ((FIG827.socioRetries || 0) < 8) {
-      FIG827.socioRetries = (FIG827.socioRetries || 0) + 1;
-      setTimeout(() => { try { fig827PaintCards(); } catch {} }, 2500);
+    if (!FIG827.socioWatchOn) {
+      FIG827.socioWatchOn = true;
+      let tries = 0;
+      const tick = () => {
+        tries++;
+        if (SOCIO_PROF !== undefined) {
+          FIG827.socioWatchOn = false;
+          try { renderStudentsBody(); } catch {}
+          try { fig827PaintCards(); } catch {}
+          return;
+        }
+        if (tries < 40) setTimeout(tick, 3000);
+        else FIG827.socioWatchOn = false;
+      };
+      setTimeout(tick, 3000);
     }
   }
 }
