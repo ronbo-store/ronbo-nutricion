@@ -14612,7 +14612,7 @@ async function own828ApplyFigure(target, host) {
         type: 'figura', fromFigure: cur, toFigure: target, fromTrainerUid: trainerUid, toTrainerUid: trainerUid, by: auth.currentUser.uid, at: serverTimestamp()
       });
     } catch {}
-    await auditLog('figure', 'figure.changed', stuId, cur + ' → ' + target + ' · entrenador ' + trainerUid);
+    await auditLog('relation', 'figure.changed', stuId, cur + ' → ' + target + ' · entrenador ' + trainerUid);
     toast(t('own828.changedOk', { figure: t('fig827.' + target) }));
     OWN828.chooser = null;
     if (host && host.id === 'own828-chooser-ficha') {
