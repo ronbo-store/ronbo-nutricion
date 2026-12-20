@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261219-tipos">
+<link rel="stylesheet" href="styles.css?v=20261219-dueno">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -4854,7 +4854,23 @@ cuando no hay declaración legible (decisión 5). -->
     </div>
     <div id="figure-body"></div>
   </div>
-<script type="module" src="app.js?v=20261219-tipos"></script>
+  <!-- ════════════════════════════════════════════════════════════
+       828 · «ENTRENADORES» — LA PÁGINA DEL DUEÑO (solo el
+       propietario): contadores, la lista con insignias por figura,
+       las solicitudes con decisión en un toque, la línea del dueño
+       y el editor de tramos de la línea Independiente. Página
+       completa con CERRAR y VOLVER ATRÁS, como manda la casa.
+       ════════════════════════════════════════════════════════════ -->
+  <div id="page-owners" class="nav-page" role="dialog" aria-modal="true" aria-labelledby="owners-title">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm" id="btn-owners-back">‹ Volver atrás</button>
+      <b id="owners-title">Entrenadores</b>
+      <button type="button" class="btn-ghost btn-sm" id="btn-owners-x" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="nav-page-body" id="owners-body"></div>
+  </div>
+
+<script type="module" src="app.js?v=20261219-dueno"></script>
 
 </body>
 </html>
