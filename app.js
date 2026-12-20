@@ -3070,6 +3070,7 @@ function dosNormalize(uid, prof, x) {
     modalities: Array.isArray(prof.modalities) && prof.modalities.length ? prof.modalities.filter(m => ESC_MODALITIES.includes(m)) : [...ESC_MODALITIES],
     languages: dosStrList(prof.languages, 4, 30),
     places,
+    inPerson: (typeof disp829Normalize === 'function' ? disp829Normalize(prof.inPerson) : null),
     ratingAvg: (x.ratingAvg == null ? null : Math.round(Number(x.ratingAvg) * 10) / 10),
     ratingCount: Number(x.ratingCount) || 0,
     myStars: Number(x.myStars) || 0,
@@ -3175,8 +3176,7 @@ function dosRenderHTML(d, ctx) {
       ${d.notTrains ? `<p class="progress-hint" style="margin-top:7px"><b>${esc(t('esc.dos.notTrains'))}:</b> ${esc(d.notTrains)}</p>` : ''}</div>` : ''}
     <div class="dos-card"><h3 class="dos-sec">${esc(t('esc.modalitiesLabel'))}</h3>
       <div>${d.modalities.map(m => `<span class="dos-chip ${m}">${esc(escModLabel(m))}</span>`).join('')}</div></div>
-    ${d.modalities.includes('presencial') && d.places.length ? `<div class="dos-card"><h3 class="dos-sec">${esc(t('esc.dos.places'))}</h3>
-      ${d.places.map(p => `<div class="dos-place"><b>${esc(p.name)}</b>${p.kind === 'privado' ? ` <span class="dos-pill exp" style="background:#FEF3C7;color:#92400E">${esc(t('esc.dos.placePrivate'))}</span>` : ''}<br><span class="muted">${esc(p.detail || '')}</span></div>`).join('')}</div>` : ''}
+    ${disp829FichaHTML(d)}
     <div class="dos-card"><h3 class="dos-sec">${esc(t('esc.dos.languages'))} · ${esc(t('esc.membershipTitle')).replace('🎟️ ', '')}</h3>
       ${d.languages.length ? `<div>${d.languages.map(l => `<span class="dos-tag">${esc(l)}</span>`).join('')}</div>` : ''}
       <p class="progress-hint" style="margin-top:6px">🎟️ ${spotsLine}</p></div>
@@ -3205,7 +3205,7 @@ async function openDossierDirectory(uid) {
     displayName: e.name, photoUrl: e.photoUrl, headline: e.headline, about: e.about,
     experienceYears: e.experienceYears, contexts: e.contexts, clientTypes: e.clientTypes,
     topSkills: e.topSkills, certifications: e.certifications, specialties: e.specialties,
-    notTrains: e.notTrains, modalities: e.modalities, languages: e.languages, places: e.places
+    notTrains: e.notTrains, modalities: e.modalities, languages: e.languages, places: e.places, inPerson: e.inPerson
   }, {
     name: e.name, ratingAvg: (e.ratingAvg == null ? null : e.ratingAvg), ratingCount: e.ratingCount,
     used: Number(e.quotaUsed) || 0, total: (e.quotaTotal == null ? null : Number(e.quotaTotal)),
@@ -6850,6 +6850,7 @@ function dosPaintEditor(box, me, prof) {
     <p class="progress-hint">${esc(t('esc.dos.placesHint'))}</p>
     <div id="dos-places">${places.map(dosPlaceRowHTML).join('')}</div>
     <div class="eval-actions"><button type="button" class="btn-ghost btn-sm" id="dos-place-add">${esc(t('esc.dos.addRow'))}</button></div>
+    ${disp829EditorSectionHTML(prof)}
     <p class="progress-hint">${esc(t('esc.dos.adminNote'))}</p>
     <div class="eval-actions"><button type="button" class="btn-primary btn-sm" id="dos-save">${esc(t('form.save'))}</button>
     <button type="button" class="btn-ghost btn-sm" id="dos-preview">${esc(t('esc.dos.previewBtn'))}</button></div>
@@ -6871,6 +6872,7 @@ function dosPaintEditor(box, me, prof) {
     } catch {}
   };
   $('dos-preview').onclick = () => openDossierLive(me, 'preview');
+  { const db829 = $('disp829-open'); if (db829) db829.onclick = () => disp829Open(); }
   $('dos-save').onclick = async () => {
     await escEnsureTrainerScaffold(me, (UDATA && (UDATA.name || UDATA.email)) || '');
     const split = (id2, cap, itemCap) => ($(id2).value || '').split(',').map(s => s.trim().slice(0, itemCap)).filter(Boolean).slice(0, cap);
@@ -9611,7 +9613,7 @@ async function loadAdmin() {
           contexts: prof.contexts || [], clientTypes: prof.clientTypes || [],
           topSkills: prof.topSkills || [], certifications: prof.certifications || [],
           specialties: prof.specialties || [], notTrains: prof.notTrains || '',
-          languages: prof.languages || [], places: prof.places || [],
+          languages: prof.languages || [], places: prof.places || [], inPerson: prof.inPerson || null,
           ratingAvg: r.avg, ratingCount: r.count,
           socioCode: (sp731 && sp731.status === 'activo' && sp731.socioCode) ? String(sp731.socioCode) : '',
           /* 827: el código PRO viaja en el directorio para que el
@@ -14827,6 +14829,341 @@ async function vsChosenReject(uid, btn) {
     toast(t('esc.rejectedOk'));
     try { await loadStudents(); } catch {}
   } catch { toast(t('appr.error'), true); if (btn) btn.disabled = false; }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   829 · DISPONIBILIDAD PRESENCIAL — el entrenador publica dónde
+   y cuándo atiende en persona (PROPUESTA.md §6.1, maquetas 02
+   y 03 aprobadas por Ronald el 2026-12-19, con su enmienda de
+   las 17:50: el rango de duración por persona nace 45–60 min
+   y es editable, y cada lugar declara cuántas personas puede
+   entrenar a la vez en el mismo horario, o «Ilimitado»).
+
+   DÓNDE VIVE: en su mismo documento trainer_profiles, en el
+   campo `inPerson`, junto a lugares (places) y modalidades
+   (modalities) — ninguna colección nueva:
+     inPerson: {
+       durationMin: 45, durationMax: 60,
+       places: [{ name, kind, days: [0..6] (0 = lunes),
+                  slots: [{ from: '17:00', to: '21:00' }],
+                  capacity: 4 | null (null = ilimitado) }]
+     }
+   Cada entrada se ata a un lugar YA declarado por su nombre:
+   el editor construye desde `places` y fusiona lo guardado por
+   nombre; al guardar solo viajan los lugares vigentes (una
+   entrada de un lugar renombrado o retirado no sobrevive, y
+   ningún dato se pide dos veces: el nombre y el tipo salen del
+   perfil, aquí solo se ponen días, horas y capacidad).
+
+   SUPERFICIES: (1) la sección «Disponibilidad presencial» en
+   el editor de perfil (dosPaintEditor), solo si su modalidad
+   incluye presencial o híbrido, que abre la página completa
+   «Mi disponibilidad presencial» (NAV_PAGE 'disp', maqueta 02,
+   con Cerrar y Volver atrás); (2) el resumen en la ficha del
+   entrenador (dosRenderHTML, maqueta 03): lugares · días ·
+   horas. SIN botón de reserva: la reserva es el paquete 830
+   y no se pone ningún botón muerto.
+   Delta de reglas: CERO — misma rama de escritura del propio
+   entrenador sobre trainer_profiles y la lectura de siempre.
+   ═══════════════════════════════════════════════════════════════ */
+let DISP829 = null;            /* estado de la página (se crea al abrir) */
+let DISP829_PAGE_ORIGIN = null; /* NAV_PAGE de origen */
+
+function disp829OffersInPerson(prof) {
+  const mods = prof && Array.isArray(prof.modalities) && prof.modalities.length
+    ? prof.modalities.filter(m => ESC_MODALITIES.includes(m)) : [...ESC_MODALITIES];
+  return mods.includes('presencial') || mods.includes('hibrido');
+}
+function disp829TimeOk(s) { return typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s); }
+function disp829Normalize(raw) {
+  const r = (raw && typeof raw === 'object') ? raw : {};
+  let dMin = Math.round(Number(r.durationMin));
+  let dMax = Math.round(Number(r.durationMax));
+  if (!isFinite(dMin) || dMin < 15 || dMin > 240) dMin = 45;
+  if (!isFinite(dMax) || dMax < 15 || dMax > 240) dMax = 60;
+  if (dMax < dMin) dMax = dMin;
+  const places = (Array.isArray(r.places) ? r.places : []).map(p => {
+    if (!p || typeof p !== 'object') return null;
+    const name = String(p.name || '').trim().slice(0, 90);
+    if (!name) return null;
+    const days = [...new Set((Array.isArray(p.days) ? p.days : [])
+      .map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
+    const slots = (Array.isArray(p.slots) ? p.slots : [])
+      .filter(s => s && disp829TimeOk(s.from) && disp829TimeOk(s.to) && s.from < s.to)
+      .map(s => ({ from: s.from, to: s.to }))
+      .sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0).slice(0, 6);
+    let capacity = null;
+    if (p.capacity !== null && p.capacity !== undefined) {
+      const c = Math.round(Number(p.capacity));
+      capacity = (isFinite(c) && c >= 1 && c <= 99) ? c : 1;
+    }
+    return { name, kind: p.kind === 'privado' ? 'privado' : 'publico', days, slots, capacity };
+  }).filter(Boolean).slice(0, 8);
+  return { durationMin: dMin, durationMax: dMax, places };
+}
+/* Solo cuentan como disponibilidad publicada los lugares con
+   días Y tramos: un lugar a medias no se ofrece al alumno. */
+function disp829Published(raw) {
+  const n = disp829Normalize(raw);
+  return { durationMin: n.durationMin, durationMax: n.durationMax,
+           places: n.places.filter(p => p.days.length && p.slots.length) };
+}
+function disp829DayShort(d) { return t('disp829.day' + d); }
+function disp829DaysLabel(days) {
+  if (!days.length) return '';
+  /* Rango corrido Lun–Vie cuando los días son consecutivos. */
+  const corrido = days.length >= 3 && days.every((d, i) => i === 0 || d === days[i - 1] + 1);
+  if (corrido) return disp829DayShort(days[0]) + '–' + disp829DayShort(days[days.length - 1]);
+  return days.map(disp829DayShort).join(' · ');
+}
+function disp829SlotsLabel(slots) {
+  return slots.map(s => s.from + '–' + s.to).join(' ' + t('disp829.and') + ' ');
+}
+function disp829SummaryLines(raw) {
+  return disp829Published(raw).places.map(p => ({
+    name: p.name, kind: p.kind,
+    line: disp829DaysLabel(p.days) + ' · ' + disp829SlotsLabel(p.slots)
+  }));
+}
+
+/* ── La sección en el editor de perfil ── */
+function disp829EditorSectionHTML(prof) {
+  if (!disp829OffersInPerson(prof)) return '';
+  const lines = disp829SummaryLines(prof && prof.inPerson);
+  const resumen = lines.length
+    ? lines.map(l => `<p class="progress-hint"><b>${esc(l.name)}</b> · ${esc(l.line)}</p>`).join('')
+    : `<p class="progress-hint">${esc(t('disp829.noneYet'))}</p>`;
+  return `<div class="muted dos-section-title">${esc(t('disp829.sectionTitle'))}</div>
+    <p class="progress-hint">${esc(t('disp829.sectionHint'))}</p>
+    <div id="disp829-editor-summary">${resumen}</div>
+    <div class="eval-actions"><button type="button" class="btn-ghost btn-sm disp829-openbtn" id="disp829-open">${esc(t('disp829.openBtn'))}</button></div>`;
+}
+
+/* ── La página completa (maqueta 02) ── */
+function disp829CanEdit() {
+  return typeof ROLE !== 'undefined' && (ROLE === 'entrenador' || IS_OWNER)
+    && typeof auth !== 'undefined' && auth.currentUser;
+}
+function disp829Open() {
+  if (!disp829CanEdit()) return;
+  if (NAV_PAGE !== 'disp') DISP829_PAGE_ORIGIN = NAV_PAGE || null;
+  const body = $('disp-body'); if (!body) return;
+  const tt = $('disp-title'); if (tt) tt.textContent = t('disp829.pageTitle');
+  const bb = $('btn-disp-back'); if (bb) bb.textContent = '‹ ' + t('pendact.back');
+  body.innerHTML = `<div class="wempty">${esc(t('access.loading'))}</div>`;
+  if (NAV_PAGE !== 'disp') {
+    navSaveScroll();
+    NAV_PAGE = 'disp';
+    navRender();
+    navRestoreScroll('disp');
+  }
+  try { backSync(); } catch {}
+  disp829Load();
+}
+function disp829Close() {
+  if (NAV_PAGE === 'disp') {
+    navSaveScroll();
+    NAV_PAGE = DISP829_PAGE_ORIGIN || null;
+    DISP829_PAGE_ORIGIN = null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  } else {
+    const pg = $('page-disp'); if (pg) pg.style.display = 'none';
+    try { coverSync(); } catch {}
+  }
+  try { backSync(); } catch {}
+}
+{ const bx = $('btn-disp-x'); if (bx) bx.onclick = () => disp829Close(); }
+{ const bb = $('btn-disp-back'); if (bb) bb.onclick = () => disp829Close(); }
+
+async function disp829Load() {
+  if (!disp829CanEdit()) return;
+  const me = auth.currentUser.uid;
+  let prof = (typeof MY_DOSSIER !== 'undefined' && MY_DOSSIER) || {};
+  try {
+    const s = await getDoc(doc(db, 'trainer_profiles', me));
+    if (s.exists()) { prof = s.data(); MY_DOSSIER = prof; }
+  } catch {}
+  if (NAV_PAGE !== 'disp') return;
+  const saved = disp829Normalize(prof.inPerson);
+  const declared = (Array.isArray(prof.places) ? prof.places : [])
+    .map(p => ({ name: String((p && p.name) || '').trim().slice(0, 90),
+                 kind: p && p.kind === 'privado' ? 'privado' : 'publico' }))
+    .filter(p => p.name).slice(0, 8);
+  DISP829 = {
+    me, prof,
+    durationMin: saved.durationMin, durationMax: saved.durationMax,
+    places: declared.map(dp => {
+      const hit = saved.places.find(sp => sp.name === dp.name);
+      return { name: dp.name, kind: dp.kind,
+               days: hit ? [...hit.days] : [],
+               slots: hit ? hit.slots.map(s => ({ ...s })) : [],
+               capacity: hit ? hit.capacity : 1 };
+    })
+  };
+  disp829Paint();
+}
+
+function disp829StepperHTML(kind, idx, value, label, sub, off) {
+  return `<div class="disp829-step">
+    <div class="disp829-steplabel"><b>${esc(label)}</b><span>${esc(sub)}</span></div>
+    <button type="button" class="disp829-stepbtn" data-disp829-dec="${kind}:${idx}" aria-label="${esc(t('disp829.less'))}"${off ? ' disabled' : ''}>−</button>
+    <span class="disp829-stepval" id="disp829-val-${kind}-${idx}">${off ? '—' : esc(value)}</span>
+    <button type="button" class="disp829-stepbtn" data-disp829-inc="${kind}:${idx}" aria-label="${esc(t('disp829.more'))}"${off ? ' disabled' : ''}>+</button>
+  </div>`;
+}
+function disp829Paint() {
+  const body = $('disp-body'); if (!body || !DISP829) return;
+  const S = DISP829;
+  const chips = [0, 1, 2, 3, 4, 5, 6].map(d => t('disp829.chip' + d));
+  const placeCard = (p, i) => `
+  <section class="disp829-card">
+    <span class="disp829-kind ${p.kind}">${esc(t(p.kind === 'privado' ? 'disp829.placePrivate' : 'disp829.placePublic'))}</span>
+    <h3 class="disp829-placename">${esc(p.name)}</h3>
+    <div class="disp829-days" role="group" aria-label="${esc(t('disp829.daysLabel'))}">
+      ${chips.map((c, d) => `<button type="button" class="disp829-day${p.days.includes(d) ? ' on' : ''}" data-disp829-day="${i}:${d}" aria-pressed="${p.days.includes(d) ? 'true' : 'false'}" aria-label="${esc(t('disp829.dayFull' + d))}">${esc(c)}</button>`).join('')}
+    </div>
+    <div class="disp829-slots">
+      ${p.slots.map((s, j) => `<div class="disp829-slot">
+        <input type="time" class="disp829-time" data-disp829-from="${i}:${j}" value="${esc(s.from)}" aria-label="${esc(t('disp829.fromLabel'))}">
+        <span aria-hidden="true">–</span>
+        <input type="time" class="disp829-time" data-disp829-to="${i}:${j}" value="${esc(s.to)}" aria-label="${esc(t('disp829.toLabel'))}">
+        <button type="button" class="disp829-remove" data-disp829-delslot="${i}:${j}">${esc(t('disp829.removeSlot'))}</button>
+      </div>`).join('')}
+    </div>
+    <button type="button" class="disp829-addslot" data-disp829-addslot="${i}">+ ${esc(t('disp829.addSlot'))}</button>
+    ${disp829StepperHTML('cap', i, p.capacity === null ? '' : p.capacity,
+        t('disp829.capacityLabel'), t('disp829.capacitySub'), p.capacity === null)}
+    <div class="disp829-unlim">
+      <b>${esc(t('disp829.unlimitedLabel'))}</b>
+      <button type="button" class="disp829-unlimbtn${p.capacity === null ? ' on' : ''}" data-disp829-unlim="${i}" aria-pressed="${p.capacity === null ? 'true' : 'false'}">${esc(t('disp829.unlimited'))}</button>
+    </div>
+  </section>`;
+  body.innerHTML = `
+  <p class="disp829-sub">${esc(t('disp829.pageSub'))}</p>
+  <section class="disp829-card">
+    <h3 class="disp829-cardtitle">${esc(t('disp829.durationTitle'))}</h3>
+    ${disp829StepperHTML('dmin', 0, S.durationMin + ' min', t('disp829.durationMin'), t('disp829.durationMinSub'), false)}
+    ${disp829StepperHTML('dmax', 0, S.durationMax + ' min', t('disp829.durationMax'), t('disp829.durationMaxSub'), false)}
+    <p class="disp829-note">${esc(t('disp829.durationNote'))}</p>
+  </section>
+  ${S.places.length ? S.places.map(placeCard).join('') : `
+  <section class="disp829-card">
+    <h3 class="disp829-cardtitle">${esc(t('disp829.noPlacesTitle'))}</h3>
+    <p class="disp829-note">${esc(t('disp829.noPlacesNote'))}</p>
+    <div class="eval-actions"><button type="button" class="btn-ghost btn-sm disp829-openbtn" id="disp829-gotoplaces">${esc(t('disp829.gotoPlaces'))}</button></div>
+  </section>`}
+  ${S.places.length ? `<button type="button" class="btn-primary disp829-save" id="disp829-save">${esc(t('disp829.saveBtn'))}</button>` : ''}
+  <p class="disp829-foot">${esc(t('disp829.footNote'))}</p>`;
+  disp829Wire();
+}
+function disp829Wire() {
+  const body = $('disp-body'); if (!body) return;
+  body.querySelectorAll('[data-disp829-day]').forEach(b => b.onclick = () => {
+    const [i, d] = b.dataset.disp829Day.split(':').map(Number);
+    const p = DISP829.places[i]; if (!p) return;
+    p.days = p.days.includes(d) ? p.days.filter(x => x !== d) : [...p.days, d].sort((a, c) => a - c);
+    b.classList.toggle('on', p.days.includes(d));
+    b.setAttribute('aria-pressed', p.days.includes(d) ? 'true' : 'false');
+  });
+  body.querySelectorAll('[data-disp829-addslot]').forEach(b => b.onclick = () => {
+    const p = DISP829.places[Number(b.dataset.disp829Addslot)]; if (!p) return;
+    if (p.slots.length >= 6) { toast(t('disp829.slotsMax'), true); return; }
+    p.slots.push({ from: '17:00', to: '21:00' });
+    disp829Paint();
+  });
+  body.querySelectorAll('[data-disp829-delslot]').forEach(b => b.onclick = () => {
+    const [i, j] = b.dataset.disp829Delslot.split(':').map(Number);
+    const p = DISP829.places[i]; if (!p) return;
+    p.slots.splice(j, 1);
+    disp829Paint();
+  });
+  body.querySelectorAll('[data-disp829-from]').forEach(inp => inp.onchange = () => {
+    const [i, j] = inp.dataset.disp829From.split(':').map(Number);
+    if (DISP829.places[i] && DISP829.places[i].slots[j] && disp829TimeOk(inp.value)) DISP829.places[i].slots[j].from = inp.value;
+  });
+  body.querySelectorAll('[data-disp829-to]').forEach(inp => inp.onchange = () => {
+    const [i, j] = inp.dataset.disp829To.split(':').map(Number);
+    if (DISP829.places[i] && DISP829.places[i].slots[j] && disp829TimeOk(inp.value)) DISP829.places[i].slots[j].to = inp.value;
+  });
+  const step = (kind, idx, delta) => {
+    if (kind === 'dmin') {
+      DISP829.durationMin = Math.max(15, Math.min(DISP829.durationMax, DISP829.durationMin + delta * 5));
+      const v = $('disp829-val-dmin-0'); if (v) v.textContent = DISP829.durationMin + ' min';
+    } else if (kind === 'dmax') {
+      DISP829.durationMax = Math.max(DISP829.durationMin, Math.min(240, DISP829.durationMax + delta * 5));
+      const v = $('disp829-val-dmax-0'); if (v) v.textContent = DISP829.durationMax + ' min';
+    } else if (kind === 'cap') {
+      const p = DISP829.places[idx]; if (!p || p.capacity === null) return;
+      p.capacity = Math.max(1, Math.min(99, p.capacity + delta));
+      const v = $('disp829-val-cap-' + idx); if (v) v.textContent = p.capacity;
+    }
+  };
+  body.querySelectorAll('[data-disp829-inc]').forEach(b => b.onclick = () => {
+    const [kind, idx] = b.dataset.disp829Inc.split(':'); step(kind, Number(idx), 1);
+  });
+  body.querySelectorAll('[data-disp829-dec]').forEach(b => b.onclick = () => {
+    const [kind, idx] = b.dataset.disp829Dec.split(':'); step(kind, Number(idx), -1);
+  });
+  body.querySelectorAll('[data-disp829-unlim]').forEach(b => b.onclick = () => {
+    const p = DISP829.places[Number(b.dataset.disp829Unlim)]; if (!p) return;
+    p.capacity = p.capacity === null ? 1 : null;
+    disp829Paint();
+  });
+  const gotoBtn = $('disp829-gotoplaces');
+  if (gotoBtn) gotoBtn.onclick = () => {
+    disp829Close();
+    const el = $('dos-places'); if (el) el.scrollIntoView({ block: 'center' });
+  };
+  const save = $('disp829-save');
+  if (save) save.onclick = disp829Save;
+}
+async function disp829Save() {
+  if (!DISP829 || !disp829CanEdit()) return;
+  for (const p of DISP829.places) {
+    if (p.slots.length && !p.days.length) { toast(t('disp829.needDays', { place: p.name }), true); return; }
+    if (p.days.length && !p.slots.length) { toast(t('disp829.needSlots', { place: p.name }), true); return; }
+    for (const s of p.slots) {
+      if (!disp829TimeOk(s.from) || !disp829TimeOk(s.to) || s.from >= s.to) {
+        toast(t('disp829.badSlot', { place: p.name }), true); return;
+      }
+    }
+  }
+  const inPerson = disp829Normalize({
+    durationMin: DISP829.durationMin, durationMax: DISP829.durationMax,
+    places: DISP829.places.filter(p => p.days.length && p.slots.length)
+  });
+  const btn = $('disp829-save'); if (btn) btn.disabled = true;
+  try {
+    await escEnsureTrainerScaffold(DISP829.me, (UDATA && (UDATA.name || UDATA.email)) || '');
+    await setDoc(doc(db, 'trainer_profiles', DISP829.me),
+      { inPerson, updatedAt: serverTimestamp() }, { merge: true });
+    MY_DOSSIER = { ...(MY_DOSSIER || {}), inPerson };
+    await auditLog('role', 'availability.updated', DISP829.me,
+      inPerson.places.map(p => p.name).join(', '));
+    toast(t('disp829.saved'));
+    disp829Close();
+    try { renderDossierEditor(); } catch {}
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    try { failToast(e); } catch { toast(t('disp829.saveError'), true); }
+  }
+}
+
+/* ── El resumen en la ficha (maqueta 03, sin reserva) ── */
+function disp829FichaHTML(d) {
+  if (!d || !(d.modalities.includes('presencial') || d.modalities.includes('hibrido'))) return '';
+  const pub = disp829Published(d.inPerson);
+  if (pub.places.length) {
+    return `<div class="dos-card" id="dos-disp829"><h3 class="dos-sec">${esc(t('disp829.inPersonTitle'))}</h3>
+      ${pub.places.map(p => `<div class="dos-place"><b>${esc(p.name)}</b>${p.kind === 'privado' ? ` <span class="dos-pill exp" style="background:#FEF3C7;color:#92400E">${esc(t('esc.dos.placePrivate'))}</span>` : ''}<br><span class="muted">${esc(disp829DaysLabel(p.days))} · <b>${esc(disp829SlotsLabel(p.slots))}</b></span></div>`).join('')}
+      <p class="progress-hint" style="margin-top:6px">${esc(t('disp829.sessionRange', { min: pub.durationMin, max: pub.durationMax }))}</p></div>`;
+  }
+  if (d.places.length) {
+    return `<div class="dos-card"><h3 class="dos-sec">${esc(t('esc.dos.places'))}</h3>
+      ${d.places.map(p => `<div class="dos-place"><b>${esc(p.name)}</b>${p.kind === 'privado' ? ` <span class="dos-pill exp" style="background:#FEF3C7;color:#92400E">${esc(t('esc.dos.placePrivate'))}</span>` : ''}<br><span class="muted">${esc(p.detail || '')}</span></div>`).join('')}</div>`;
+  }
+  return '';
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -41557,11 +41894,11 @@ let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : page === 'dueno' ? $('page-owners') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : page === 'dueno' ? $('page-owners') : page === 'disp' ? $('page-disp') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist', 'dueno']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist', 'dueno', 'disp']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -41636,6 +41973,8 @@ function navRender() {
   /* 827: las páginas «Mi figura» y «Mis alumnos» ganan su marca, simétricas. */
   document.body.classList.toggle('figura-page', NAV_PAGE === 'figura');
   document.body.classList.toggle('stulist-page', NAV_PAGE === 'stulist');
+  /* 829: la página de disponibilidad presencial gana su marca, simétrica. */
+  document.body.classList.toggle('disp-page', NAV_PAGE === 'disp');
   /* 801: la página del Programa automático gana su marca, simétrica. */
   document.body.classList.toggle('plauto-page', NAV_PAGE === 'plauto');
 

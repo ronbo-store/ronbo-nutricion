@@ -11922,3 +11922,40 @@ button.vs821-stat.vs827-statbtn:active { transform: scale(.985); }
 .own828-qin { width: 72px; min-height: 44px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 8px; font-size: 15px; }
 .own828-catprice { margin-left: auto; font-weight: 700; color: #0f172a; font-size: 14px; }
 .own828-elite { background: #f8fafc; border-radius: 10px; padding: 10px; }
+
+/* ═══ 829 · «MI DISPONIBILIDAD PRESENCIAL» (maqueta 02
+   aprobada): tarjetas blancas por lugar, chips de días con la
+   selección visiblemente marcada, tramos de horas con
+   añadir/quitar en un toque, contadores −/+ de duración y
+   capacidad, y el interruptor «Ilimitado» que apaga el
+   contador. Toques ≥44px. ═══ */
+#page-disp.nav-page-on { z-index: 49; background: #f1f5f9; }
+#page-disp .nav-page-head { margin-bottom: 8px; }
+.disp829-sub { color: #475569; font-size: 14px; margin: 2px 2px 12px; }
+.disp829-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.disp829-cardtitle { font-size: 16px; margin: 0 0 8px; color: #0f172a; }
+.disp829-note { color: #64748b; font-size: 13px; margin: 8px 0 0; }
+.disp829-kind { display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; background: #ccfbf1; color: #0f766e; }
+.disp829-kind.privado { background: #fef3c7; color: #92400e; }
+.disp829-placename { font-size: 17px; margin: 6px 0 10px; color: #0f172a; }
+.disp829-days { display: flex; gap: 6px; margin-bottom: 10px; }
+.disp829-day { flex: 1; min-height: 48px; min-width: 44px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #f1f5f9; color: #64748b; font-size: 15px; font-weight: 700; cursor: pointer; }
+.disp829-day.on { background: #0d9488; border-color: #0d9488; color: #fff; }
+.disp829-slot { display: flex; align-items: center; gap: 8px; background: #f8fafc; border-radius: 10px; padding: 6px 10px; margin-bottom: 8px; }
+.disp829-time { min-height: 44px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 8px; font-size: 16px; font-weight: 700; color: #0f172a; background: #fff; }
+.disp829-remove { margin-left: auto; min-height: 44px; min-width: 44px; background: none; border: 0; color: #b91c1c; font-size: 14px; font-weight: 700; cursor: pointer; padding: 6px 4px; }
+.disp829-addslot { min-height: 44px; background: none; border: 0; color: #0f766e; font-size: 14.5px; font-weight: 700; cursor: pointer; padding: 6px 2px; }
+.disp829-step { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #eef2f7; }
+.disp829-steplabel { flex: 1; display: flex; flex-direction: column; }
+.disp829-steplabel b { font-size: 14.5px; color: #0f172a; }
+.disp829-steplabel span { font-size: 12.5px; color: #64748b; }
+.disp829-stepbtn { width: 48px; height: 48px; min-width: 48px; border-radius: 999px; border: 1.5px solid #0d9488; background: #fff; color: #0f766e; font-size: 22px; font-weight: 700; cursor: pointer; line-height: 1; }
+.disp829-stepbtn:disabled { border-color: #cbd5e1; color: #cbd5e1; cursor: default; }
+.disp829-stepval { min-width: 64px; text-align: center; font-size: 16px; font-weight: 800; color: #0f172a; }
+.disp829-unlim { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid #eef2f7; }
+.disp829-unlim b { font-size: 14.5px; color: #0f172a; }
+.disp829-unlimbtn { min-height: 48px; min-width: 110px; border-radius: 999px; border: 1.5px solid #cbd5e1; background: #fff; color: #475569; font-size: 14.5px; font-weight: 700; cursor: pointer; padding: 8px 16px; }
+.disp829-unlimbtn.on { background: #0d9488; border-color: #0d9488; color: #fff; }
+.disp829-save { width: 100%; min-height: 54px; font-size: 16px; margin-bottom: 10px; }
+.disp829-foot { color: #64748b; font-size: 12.5px; margin: 4px 2px 16px; }
+.disp829-openbtn { min-height: 48px; }

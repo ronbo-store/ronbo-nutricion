@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261219-dueno">
+<link rel="stylesheet" href="styles.css?v=20261220-disponibilidad">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -4870,7 +4870,23 @@ cuando no hay declaración legible (decisión 5). -->
     <div class="nav-page-body" id="owners-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261219-dueno"></script>
+  <!-- ════════════════════════════════════════════════════════════
+       829 · «MI DISPONIBILIDAD PRESENCIAL» — la página del
+       entrenador (solo si su modalidad incluye presencial o
+       híbrido): por cada lugar declarado, días, tramos de horas,
+       duración por persona y capacidad o «Ilimitado». Página
+       completa con CERRAR y VOLVER ATRÁS, como manda la casa.
+       ════════════════════════════════════════════════════════════ -->
+  <div id="page-disp" class="nav-page" role="dialog" aria-modal="true" aria-labelledby="disp-title">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm" id="btn-disp-back">‹ Volver atrás</button>
+      <b id="disp-title">Mi disponibilidad presencial</b>
+      <button type="button" class="btn-ghost btn-sm" id="btn-disp-x" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="nav-page-body" id="disp-body"></div>
+  </div>
+
+<script type="module" src="app.js?v=20261220-disponibilidad"></script>
 
 </body>
 </html>
