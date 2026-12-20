@@ -13684,7 +13684,7 @@ async function cifrasTrainSync() {
 }
 
 /* ---------- sombrero de alimentación: la derivación ---------- */
-async function cifrasFoodFetch(sid) {
+async function cifrasFoodFetch(sid, me) {
   const key = 'food|' + sid;
   const c = CIFRAS_CACHE[key];
   if (c && (Date.now() - c.at) < CIFRAS_TTL_MS) return c.d;
@@ -13709,7 +13709,11 @@ async function cifrasFoodFetch(sid) {
     for (let iso = mon; iso <= today; iso = addDaysISO(iso, 1)) elapsed++;
     let goals = null;
     try {
-      const ps = await getDocs(query(collection(db, 'nutrition_plans'), where('studentUid', '==', sid)));
+      /* La consulta va acotada también por nutritionistUid:
+         la rama de lista de nutrition_plans exige demostrar
+         la autoría (con solo studentUid las reglas vivas la
+         deniegan entera — misma lección que la consola). */
+      const ps = await getDocs(query(collection(db, 'nutrition_plans'), where('studentUid', '==', sid), where('nutritionistUid', '==', me)));
       ps.forEach(docu => { const x = docu.data(); if (x && x.status === 'activo' && x.goals) goals = x.goals; });
     } catch {}
     let pctProt = null, pctKcal = null;
@@ -13785,7 +13789,7 @@ async function cifrasFoodMount() {
     let name = '';
     try { name = await nutriNameOf(sid); } catch {}
     let d = null;
-    try { d = await cifrasFoodFetch(sid); } catch {}
+    try { d = await cifrasFoodFetch(sid, me); } catch {}
     return cifrasFoodRow(sid, name, d, reviewSet);
   }));
   if (seq !== CIFRAS_SEQ.food) return;
