@@ -13486,7 +13486,13 @@ function ingTrainPaint() {
      la guarda es la comparación directa, no el typeof. */
   if (SOCIO_PROF === undefined && !ING825.socioKicked && typeof socioLoadMine === 'function') {
     ING825.socioKicked = true;
-    socioLoadMine().then(() => { try { ingTrainPaint(); } catch {} }).catch(() => {});
+    socioLoadMine().then(() => {
+      try { ingTrainPaint(); } catch {}
+      /* 827: la llegada del perfil también repinta la lista
+         (insignias) y la tarjeta de figuras — la misma pasada
+         completa, por el camino probado de la 825. */
+      try { renderStudentsBody(); } catch {}
+    }).catch(() => {});
   }
 }
 /* ── Alimentación: la derivación sale de las relaciones
