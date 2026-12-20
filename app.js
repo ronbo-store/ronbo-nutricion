@@ -3195,6 +3195,7 @@ function dosShow(html) {
   ov.scrollTop = 0;
   const cl = $('dos-close'); if (cl) cl.onclick = closeDossier;
   const ch = $('dos-choose'); if (ch) ch.onclick = dosChoose;
+  document.querySelectorAll('[data-bk830-open]').forEach(b => b.onclick = () => bk830Open(b.dataset.bk830Open, (DOS_VIEW && DOS_VIEW.data && DOS_VIEW.data.name) || ''));
   document.querySelectorAll('[data-dos-star]').forEach(b => b.onclick = () => dosRateSet(Number(b.dataset.dosStar)));
 }
 function closeDossier() { const ov = $('dossier-overlay'); if (ov) ov.style.display = 'none'; DOS_VIEW = null; }
@@ -15234,7 +15235,7 @@ function disp829FichaHTML(d) {
   if (pub.places.length) {
     return `<div class="dos-card" id="dos-disp829"><h3 class="dos-sec">${esc(t('disp829.inPersonTitle'))}</h3>
       ${pub.places.map(p => `<div class="dos-place"><b>${esc(p.name)}</b>${p.kind === 'privado' ? ` <span class="dos-pill exp" style="background:#FEF3C7;color:#92400E">${esc(t('esc.dos.placePrivate'))}</span>` : ''}<br><span class="muted">${esc(disp829DaysLabel(p.days))} · <b>${esc(disp829SlotsLabel(p.slots))}</b></span></div>`).join('')}
-      <p class="progress-hint" style="margin-top:6px">${esc(t('disp829.sessionRange', { min: pub.durationMin, max: pub.durationMax }))}</p></div>`;
+      <p class="progress-hint" style="margin-top:6px">${esc(t('disp829.sessionRange', { min: pub.durationMin, max: pub.durationMax }))}</p>${bk830CanBook(d.uid) ? `<button type="button" class="btn-primary bk830-openbtn" data-bk830-open="${esc(d.uid)}">${esc(t('book830.openBtn'))}</button>` : ''}</div>`;
   }
   if (d.places.length) {
     return `<div class="dos-card"><h3 class="dos-sec">${esc(t('esc.dos.places'))}</h3>
@@ -15346,12 +15347,23 @@ async function cifrasTrainFetch(u) {
       if ((s === 'done' || s === 'partial') && l.date > lastDone) lastDone = l.date;
     });
     const wdates = ((typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && STUDENTS_LAST.weightDatesByUid) || {})[u.id] || [];
+    /* 830: las sesiones presenciales marcadas «Se hizo» (done)
+       cuentan como sesión completada del alumno en esta pasada:
+       suman a la semana en curso y mueven su última sesión. */
+    let bkWeekDone = 0, bkLastDone = '';
+    try {
+      if (auth.currentUser) {
+        const bs = await getDocs(query(collection(db, 'trainer_bookings'), where('trainerUid', '==', auth.currentUser.uid)));
+        const wk = weekDates(todayISO());
+        bs.forEach(x => { const v = x.data(); if (v.studentUid !== u.id || v.status !== 'done') return; if (wk.includes(v.date)) bkWeekDone++; if (v.date > bkLastDone) bkLastDone = v.date; });
+      }
+    } catch {}
     d = {
-      week: (cm && cm.week) ? { done: cm.week.done, planned: cm.week.planned } : null,
+      week: (cm && cm.week) ? { done: cm.week.done + bkWeekDone, planned: cm.week.planned } : null,
       progress: (cm && cm.progress) ? cm.progress : null,
       constM: cifrasMonthScan(logs, plans),
       peso: cifrasWeight(wdates),
-      lastDone
+      lastDone: bkLastDone > lastDone ? bkLastDone : lastDone
     };
   } catch { d = null; }
   CIFRAS_CACHE[key] = { at: Date.now(), d };
@@ -41971,11 +41983,11 @@ let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : page === 'dueno' ? $('page-owners') : page === 'disp' ? $('page-disp') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : page === 'dueno' ? $('page-owners') : page === 'disp' ? $('page-disp') : page === 'book' ? $('page-book') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist', 'dueno', 'disp']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist', 'dueno', 'disp', 'book']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -42052,6 +42064,7 @@ function navRender() {
   document.body.classList.toggle('stulist-page', NAV_PAGE === 'stulist');
   /* 829: la página de disponibilidad presencial gana su marca, simétrica. */
   document.body.classList.toggle('disp-page', NAV_PAGE === 'disp');
+  document.body.classList.toggle('book-page', NAV_PAGE === 'book');
   /* 801: la página del Programa automático gana su marca, simétrica. */
   document.body.classList.toggle('plauto-page', NAV_PAGE === 'plauto');
 
@@ -116277,3 +116290,367 @@ function fitTrainerSectionHTML(fits) {
 }
 
 /* === FIN MI PROGRESO === */
+
+
+/* ═══════════════════════════════════════════════════════════════
+   830 · RESERVA PRESENCIAL (Ruta B) — colección propia
+   trainer_bookings, sobre las reglas vivas publicadas con la
+   Liberación + Ruta B (ruleset 60fc83bf). Decisiones de Ronald
+   (2026-12-20): §9.5 el entrenador confirma cada reserva una a
+   una; §9.6 también puede reservar quien lo está eligiendo,
+   como primera sesión (en ambos casos users.trainerUid ya
+   apunta al entrenador y bkCreateOk() lo exige).
+
+   DOCUMENTO trainer_bookings/{id} (forma EXACTA de las reglas):
+     { studentUid, studentName (≤80), trainerUid, place (1–80),
+       date 'YYYY-MM-DD', time 'HH:MM', status 'sent',
+       createdAt (serverTimestamp), createdISO }
+   Estados: sent → confirmed (entrenador) ·
+   sent|confirmed → cancelled (alumno o entrenador) ·
+   confirmed|cancelled → done|no_show (entrenador; su marca
+   manda sobre una cancelación).
+
+   OCUPACIÓN SIN REGLAS NUEVAS: el cliente del entrenador, al
+   cargar su vista profesional y tras cada acción sobre una
+   reserva, recuenta sus reservas vivas (sent + confirmed) de
+   los próximos 7 días y las publica dentro de cada lugar de
+   sus places como bkOcc: { 'YYYY-MM-DD': { 'HH:MM': n } }
+   (poda fechas pasadas; misma rama de escritura que la 829).
+   El alumno calcula los cupos de ese mapa, leído con get a
+   trainer_profiles/{uid}. La confirmación una a una (§9.5) es
+   la puerta final: ninguna sesión puede quedar
+   sobreconfirmada. Modo prueba honesto: la reserva no cobra
+   nada y ningún texto dice lo contrario.
+   ═══════════════════════════════════════════════════════════════ */
+let BK830 = null;              /* estado de la página de reserva */
+let BK830_PAGE_ORIGIN = null;  /* NAV_PAGE de origen */
+let BK830_TRAY = { at: 0, list: null, loading: false };
+let BK830_STU = { at: 0, list: null, loading: false };
+let BK830_OCC_JSON = '';
+
+function bk830Dow(iso) { const d = new Date(iso + 'T12:00:00'); return isNaN(d) ? 0 : (d.getDay() + 6) % 7; }
+function bk830Min(hhmm) { const p = String(hhmm || '').split(':'); return (Number(p[0]) || 0) * 60 + (Number(p[1]) || 0); }
+function bk830HHMM(min) { const h = Math.floor(min / 60), m = min % 60; return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); }
+function bk830Dates7() {
+  const out = [];
+  for (let i = 0; i < 7; i++) { const iso = addDaysISO(todayISO(), i); out.push({ iso, dow: bk830Dow(iso) }); }
+  return out;
+}
+/* Los lugares publicados de la 829 con su mapa de ocupación
+   (bkOcc vive dentro de cada lugar crudo de places; la vista
+   normalizada de la 829 no lo trae, así que se fusiona por
+   nombre desde el documento crudo). */
+function bk830Places(prof) {
+  const pub = disp829Published(disp829FromPlaces(prof));
+  const rawByName = new Map();
+  for (const p of ((prof && prof.places) || [])) if (p && p.name) rawByName.set(String(p.name), p);
+  return {
+    durationMin: pub.durationMin, durationMax: pub.durationMax,
+    places: pub.places.map(p => ({ ...p, bkOcc: (rawByName.get(p.name) || {}).bkOcc || {} }))
+  };
+}
+/* Las franjas reservables: cada tramo se corta por la duración
+   máxima — los inicios son from, from+dur, … mientras la sesión
+   completa quepa en el tramo. */
+function bk830Slots(place, durationMax) {
+  const step = Math.max(15, Math.round(Number(durationMax) || 60));
+  const out = [];
+  for (const s of (place.slots || [])) {
+    for (let m = bk830Min(s.from); m + step <= bk830Min(s.to); m += step) out.push(bk830HHMM(m));
+  }
+  return [...new Set(out)].sort();
+}
+function bk830Left(place, date, time) {
+  if (place.capacity === null || place.capacity === undefined) return Infinity;
+  const occ = Number((((place.bkOcc || {})[date] || {})[time]) || 0);
+  return Math.max(0, place.capacity - occ);
+}
+function bk830DateLabel(iso) { return t('disp829.dayFull' + bk830Dow(iso)) + ' ' + iso; }
+
+/* ── La página completa de reserva (lugar → día → hora) ── */
+function bk830CanBook(trainerUid) {
+  return typeof ROLE !== 'undefined' && ROLE === 'usuario'
+    && typeof auth !== 'undefined' && !!auth.currentUser
+    && typeof UDATA !== 'undefined' && !!UDATA && UDATA.trainerUid === trainerUid;
+}
+function bk830Open(trainerUid, trainerName) {
+  if (!bk830CanBook(trainerUid)) return;
+  closeDossier();
+  if (NAV_PAGE !== 'book') BK830_PAGE_ORIGIN = NAV_PAGE || null;
+  BK830 = { trainerUid, trainerName: trainerName || '', pub: null, place: null, date: null, time: null };
+  const tt = $('book-title'); if (tt) tt.textContent = t('book830.pageTitle');
+  const bb = $('btn-book-back'); if (bb) bb.textContent = '‹ ' + t('pendact.back');
+  const body = $('book-body'); if (body) body.innerHTML = `<div class="wempty">${esc(t('access.loading'))}</div>`;
+  if (NAV_PAGE !== 'book') {
+    navSaveScroll();
+    NAV_PAGE = 'book';
+    navRender();
+    navRestoreScroll('book');
+  }
+  try { backSync(); } catch {}
+  bk830Load();
+}
+function bk830Close() {
+  if (NAV_PAGE === 'book') {
+    navSaveScroll();
+    NAV_PAGE = BK830_PAGE_ORIGIN || null;
+    BK830_PAGE_ORIGIN = null;
+    navRender();
+    if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  } else {
+    const pg = $('page-book'); if (pg) pg.style.display = 'none';
+    try { coverSync(); } catch {}
+  }
+  try { backSync(); } catch {}
+}
+{ const bx = $('btn-book-x'); if (bx) bx.onclick = () => bk830Close(); }
+{ const bb = $('btn-book-back'); if (bb) bb.onclick = () => bk830Close(); }
+
+async function bk830Load() {
+  if (!BK830) return;
+  let prof = null;
+  try {
+    const s = await getDoc(doc(db, 'trainer_profiles', BK830.trainerUid));
+    if (s.exists()) prof = s.data();
+  } catch {}
+  if (NAV_PAGE !== 'book' || !BK830) return;
+  BK830.prof = prof || {};
+  BK830.pub = bk830Places(prof || {});
+  if (prof && prof.displayName) BK830.trainerName = prof.displayName;
+  bk830Paint();
+}
+function bk830Paint() {
+  const body = $('book-body'); if (!body || !BK830 || !BK830.pub) return;
+  const S = BK830, pub = S.pub;
+  if (!pub.places.length) {
+    body.innerHTML = `<p class="bk830-sub">${esc(t('book830.pageSub'))}</p>
+      <section class="bk830-card"><p class="bk830-note">${esc(t('book830.noDays'))}</p></section>`;
+    return;
+  }
+  const place = S.place ? pub.places.find(p => p.name === S.place) : null;
+  const dates = place ? bk830Dates7().filter(d => place.days.includes(d.dow)) : [];
+  const times = (place && S.date) ? bk830Slots(place, pub.durationMax) : [];
+  body.innerHTML = `
+  <p class="bk830-sub">${esc(t('book830.pageSub'))}</p>
+  <section class="bk830-card">
+    <h3 class="bk830-cardtitle">${esc(t('book830.choosePlace'))}</h3>
+    ${pub.places.map(p => `<button type="button" class="bk830-opt${S.place === p.name ? ' on' : ''}" data-bk830-place="${esc(p.name)}" aria-pressed="${S.place === p.name ? 'true' : 'false'}"><span>${esc(p.name)}</span></button>`).join('')}
+  </section>
+  ${place ? `<section class="bk830-card">
+    <h3 class="bk830-cardtitle">${esc(t('book830.chooseDay'))}</h3>
+    ${dates.length ? dates.map(d => `<button type="button" class="bk830-opt${S.date === d.iso ? ' on' : ''}" data-bk830-date="${d.iso}" aria-pressed="${S.date === d.iso ? 'true' : 'false'}"><span>${esc(bk830DateLabel(d.iso))}</span></button>`).join('')
+      : `<p class="bk830-note">${esc(t('book830.noDays'))}</p>`}
+  </section>` : ''}
+  ${(place && S.date) ? `<section class="bk830-card">
+    <h3 class="bk830-cardtitle">${esc(t('book830.chooseTime'))}</h3>
+    ${times.length ? times.map(tm => {
+      const left = bk830Left(place, S.date, tm);
+      if (left === Infinity) return `<button type="button" class="bk830-opt${S.time === tm ? ' on' : ''}" data-bk830-time="${tm}" aria-pressed="${S.time === tm ? 'true' : 'false'}"><span>${tm}</span><span class="bk830-left">${esc(t('book830.unlimited'))}</span></button>`;
+      if (left <= 0) return `<button type="button" class="bk830-opt" disabled><span>${tm}</span><span class="bk830-full">${esc(t('book830.full'))}</span></button>`;
+      return `<button type="button" class="bk830-opt${S.time === tm ? ' on' : ''}" data-bk830-time="${tm}" aria-pressed="${S.time === tm ? 'true' : 'false'}"><span>${tm}</span><span class="bk830-left">${esc(t('book830.leftOf', { n: left, m: place.capacity }))}</span></button>`;
+    }).join('') : `<p class="bk830-note">${esc(t('book830.noTimes'))}</p>`}
+  </section>` : ''}
+  ${(place && S.date && S.time) ? `<section class="bk830-card">
+    <p class="bk830-note" style="margin:0 0 10px">${esc(t('book830.withLine', { trainer: S.trainerName || t('esc.currentTrainer'), place: place.name, time: S.time }))} · ${esc(S.date)}</p>
+    <button type="button" class="btn-primary bk830-confirm" id="bk830-confirm">${esc(t('book830.confirmBtn'))}</button>
+    <p class="bk830-note">${esc(t('book830.freeNote'))}</p>
+  </section>` : ''}`;
+  body.querySelectorAll('[data-bk830-place]').forEach(b => b.onclick = () => { S.place = b.dataset.bk830Place; S.date = null; S.time = null; bk830Paint(); });
+  body.querySelectorAll('[data-bk830-date]').forEach(b => b.onclick = () => { S.date = b.dataset.bk830Date; S.time = null; bk830Paint(); });
+  body.querySelectorAll('[data-bk830-time]').forEach(b => b.onclick = () => { S.time = b.dataset.bk830Time; bk830Paint(); });
+  const cf = $('bk830-confirm'); if (cf) cf.onclick = () => bk830Confirm();
+}
+async function bk830Confirm() {
+  const S = BK830; if (!S || !S.place || !S.date || !S.time) return;
+  const btn = $('bk830-confirm'); if (btn) btn.disabled = true;
+  try {
+    const me = auth.currentUser.uid;
+    const name = String((UDATA && (UDATA.name || UDATA.displayName)) || (auth.currentUser && auth.currentUser.email) || '').slice(0, 80);
+    await addDoc(collection(db, 'trainer_bookings'), {
+      studentUid: me, studentName: name, trainerUid: S.trainerUid,
+      place: String(S.place).slice(0, 80), date: S.date, time: S.time,
+      status: 'sent', createdAt: serverTimestamp(), createdISO: todayISO()
+    });
+    toast(t('book830.sentOk'));
+    BK830_STU = { at: 0, list: null, loading: false };
+    bk830Close();
+    try { bk830StudentSync(true); } catch {}
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    try { failToast(e); } catch { toast(t('book830.error'), true); }
+  }
+}
+
+/* ── Ocupación: el cliente del entrenador publica bkOcc ── */
+async function bk830FetchMine(field) {
+  const me = auth.currentUser && auth.currentUser.uid;
+  if (!me) return [];
+  const snap = await getDocs(query(collection(db, 'trainer_bookings'), where(field, '==', me)));
+  const out = [];
+  snap.forEach(d => out.push({ id: d.id, ...d.data() }));
+  return out;
+}
+async function bk830PublishOcc(force) {
+  try {
+    if (!auth.currentUser) return;
+    if (!(ROLE === 'entrenador' || IS_OWNER)) return;
+    const me = auth.currentUser.uid;
+    const list = await bk830FetchMine('trainerUid');
+    const today = todayISO(), last = addDaysISO(today, 6);
+    const occByPlace = new Map();
+    for (const b of list) {
+      if (!(b.status === 'sent' || b.status === 'confirmed')) continue;
+      if (!(b.date >= today && b.date <= last)) continue;
+      if (!occByPlace.has(b.place)) occByPlace.set(b.place, {});
+      const byDate = occByPlace.get(b.place);
+      byDate[b.date] = byDate[b.date] || {};
+      byDate[b.date][b.time] = (byDate[b.date][b.time] || 0) + 1;
+    }
+    const sig = JSON.stringify([...occByPlace.entries()].sort());
+    if (!force && sig === BK830_OCC_JSON) return;
+    let prof = (typeof MY_DOSSIER !== 'undefined' && MY_DOSSIER) || null;
+    try { const s = await getDoc(doc(db, 'trainer_profiles', me)); if (s.exists()) prof = s.data(); } catch {}
+    if (!prof || !Array.isArray(prof.places)) { BK830_OCC_JSON = sig; return; }
+    let changed = false;
+    const newPlaces = prof.places.map(p => {
+      const out = { ...p };
+      const occ = occByPlace.get(p.name);
+      const cur = out.bkOcc ? JSON.stringify(out.bkOcc) : '';
+      const nxt = occ ? JSON.stringify(occ) : '';
+      if (cur !== nxt) changed = true;
+      if (occ) out.bkOcc = occ; else delete out.bkOcc;
+      return out;
+    });
+    BK830_OCC_JSON = sig;
+    if (!changed) return;
+    await setDoc(doc(db, 'trainer_profiles', me), { places: newPlaces, updatedAt: serverTimestamp() }, { merge: true });
+    MY_DOSSIER = { ...(MY_DOSSIER || {}), places: newPlaces };
+  } catch {}
+}
+
+/* ── La bandeja del entrenador (suma a la 824): las sent por
+   confirmar con Confirmar / Cancelar en un toque, y las
+   confirmadas de hoy con «Se hizo» / «No asistió». ── */
+async function bk830SetStatus(id, status) {
+  try {
+    await updateDoc(doc(db, 'trainer_bookings', id), { status });
+    BK830_TRAY = { at: 0, list: null, loading: false };
+    await bk830PublishOcc(true);
+    bk830TraySync(true);
+  } catch (e) {
+    try { failToast(e); } catch { toast(t('book830.actionError'), true); }
+  }
+}
+function bk830TraySync(force) {
+  const anchor = $('train-pro-avisos'); if (!anchor || !anchor.parentNode) return;
+  if (typeof vsTrainCanPro === 'function' && !vsTrainCanPro()) return;
+  if (typeof VS_STATE !== 'undefined' && VS_STATE.train !== 'pro') return;
+  let host = $('bk830-tray');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'bk830-tray';
+    host.className = 'bk830-tray';
+    anchor.parentNode.insertBefore(host, anchor.nextSibling);
+  }
+  if (!force && BK830_TRAY.list && (Date.now() - BK830_TRAY.at) < 15000) { bk830TrayPaint(host); return; }
+  if (BK830_TRAY.loading) return;
+  BK830_TRAY.loading = true;
+  bk830FetchMine('trainerUid').then(list => {
+    BK830_TRAY = { at: Date.now(), list, loading: false };
+    bk830TrayPaint(host);
+  }).catch(() => { BK830_TRAY.loading = false; });
+}
+function bk830TrayPaint(host) {
+  if (!host || !BK830_TRAY.list) return;
+  const today = todayISO();
+  const sent = BK830_TRAY.list.filter(b => b.status === 'sent')
+    .sort((a, b) => (a.date + a.time) < (b.date + b.time) ? -1 : 1);
+  const todayConf = BK830_TRAY.list.filter(b => b.status === 'confirmed' && b.date === today)
+    .sort((a, b) => a.time < b.time ? -1 : 1);
+  if (!sent.length && !todayConf.length) { host.innerHTML = ''; return; }
+  const row = (b, acts) => `<div class="bk830-row" data-bk830-row="${b.id}">
+    <b>${esc(b.studentName || '')}</b>
+    <p>${esc(t('book830.whenLine', { date: b.date, time: b.time, place: b.place || '' }))}</p>
+    <div class="bk830-actions">${acts}</div></div>`;
+  host.innerHTML = `<h3>${esc(t('book830.trayTitle'))}</h3>`
+    + sent.map(b => row(b,
+        `<button type="button" class="bk830-act" data-bk830-confirm="${b.id}">${esc(t('book830.confirmBtnTr'))}</button>`
+        + `<button type="button" class="bk830-act ghost" data-bk830-cancel="${b.id}">${esc(t('book830.cancelBtn'))}</button>`)).join('')
+    + todayConf.map(b => row(b,
+        `<button type="button" class="bk830-act" data-bk830-done="${b.id}">${esc(t('book830.doneBtn'))}</button>`
+        + `<button type="button" class="bk830-act ghost" data-bk830-noshow="${b.id}">${esc(t('book830.noShowBtn'))}</button>`)).join('');
+  host.querySelectorAll('[data-bk830-confirm]').forEach(b => b.onclick = () => bk830SetStatus(b.dataset.bk830Confirm, 'confirmed'));
+  host.querySelectorAll('[data-bk830-cancel]').forEach(b => b.onclick = () => bk830SetStatus(b.dataset.bk830Cancel, 'cancelled'));
+  host.querySelectorAll('[data-bk830-done]').forEach(b => b.onclick = () => bk830SetStatus(b.dataset.bk830Done, 'done'));
+  host.querySelectorAll('[data-bk830-noshow]').forEach(b => b.onclick = () => bk830SetStatus(b.dataset.bk830Noshow, 'no_show'));
+}
+
+/* ── La tarjeta del alumno (junto a «Mi entrenador»): su
+   reserva pendiente con cancelar en un toque; confirmada, la
+   línea de su día. ── */
+async function bk830StudentSync(force) {
+  const host = $('bk830-student-box'); if (!host) return;
+  if (typeof ROLE === 'undefined' || ROLE !== 'usuario' || !auth.currentUser) { host.innerHTML = ''; return; }
+  if (!force && BK830_STU.list && (Date.now() - BK830_STU.at) < 15000) { bk830StudentPaint(host); return; }
+  if (BK830_STU.loading) return;
+  BK830_STU.loading = true;
+  try {
+    const list = await bk830FetchMine('studentUid');
+    BK830_STU = { at: Date.now(), list, loading: false };
+  } catch { BK830_STU.loading = false; return; }
+  bk830StudentPaint(host);
+}
+async function bk830StudentPaint(host) {
+  if (!host || !BK830_STU.list) return;
+  const today = todayISO();
+  const mine = BK830_STU.list
+    .filter(b => (b.status === 'sent' || b.status === 'confirmed') && b.date >= today)
+    .sort((a, b) => (a.date + a.time) < (b.date + b.time) ? -1 : 1);
+  if (!mine.length) { host.innerHTML = ''; return; }
+  const names = {};
+  for (const b of mine) {
+    if (names[b.trainerUid] === undefined) {
+      names[b.trainerUid] = '';
+      try { const s = await getDoc(doc(db, 'trainer_profiles', b.trainerUid)); if (s.exists()) names[b.trainerUid] = s.data().displayName || ''; } catch {}
+    }
+  }
+  host.innerHTML = `<div class="bk830-tray"><h3>${esc(t('book830.myTitle'))}</h3>`
+    + mine.map(b => `<div class="bk830-row" data-bk830-srow="${b.id}">
+      <b>${esc(b.status === 'sent' ? t('book830.pending') : t('book830.withLine', { trainer: names[b.trainerUid] || t('esc.currentTrainer'), place: b.place || '', time: b.time }))}</b>
+      <p>${esc(t('book830.whenLine', { date: b.date, time: b.time, place: b.place || '' }))}</p>
+      <div class="bk830-actions"><button type="button" class="bk830-act ghost" data-bk830-scancel="${b.id}">${esc(t('book830.cancelBtn'))}</button></div>
+    </div>`).join('') + `</div>`;
+  host.querySelectorAll('[data-bk830-scancel]').forEach(b => b.onclick = async () => {
+    try {
+      await updateDoc(doc(db, 'trainer_bookings', b.dataset.bk830Scancel), { status: 'cancelled' });
+      toast(t('book830.cancelledOk'));
+      BK830_STU = { at: 0, list: null, loading: false };
+      bk830StudentSync(true);
+    } catch (e) { try { failToast(e); } catch { toast(t('book830.actionError'), true); } }
+  });
+}
+
+/* Ganchos de la casa: la bandeja 824 pinta la fuente de
+   reservas y publica la ocupación; la tarjeta del alumno se
+   refresca con «Mi entrenador». */
+try {
+  if (typeof av824TrainPaint === 'function') {
+    const bk830Av824 = av824TrainPaint;
+    av824TrainPaint = function () {
+      const r = bk830Av824.apply(this, arguments);
+      try { bk830TraySync(false); } catch {}
+      try { bk830PublishOcc(false); } catch {}
+      return r;
+    };
+  }
+} catch {}
+try {
+  if (typeof renderMyTrainerBox === 'function') {
+    const bk830Rmtb = renderMyTrainerBox;
+    renderMyTrainerBox = async function () {
+      const r = await bk830Rmtb.apply(this, arguments);
+      try { await bk830StudentSync(false); } catch {}
+      return r;
+    };
+  }
+} catch {}
