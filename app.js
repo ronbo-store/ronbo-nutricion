@@ -3070,7 +3070,7 @@ function dosNormalize(uid, prof, x) {
     modalities: Array.isArray(prof.modalities) && prof.modalities.length ? prof.modalities.filter(m => ESC_MODALITIES.includes(m)) : [...ESC_MODALITIES],
     languages: dosStrList(prof.languages, 4, 30),
     places,
-    inPerson: (typeof disp829Normalize === 'function' ? disp829Normalize(prof.inPerson) : null),
+    inPerson: (typeof disp829FromPlaces === 'function' ? disp829FromPlaces(prof) : null),
     ratingAvg: (x.ratingAvg == null ? null : Math.round(Number(x.ratingAvg) * 10) / 10),
     ratingCount: Number(x.ratingCount) || 0,
     myStars: Number(x.myStars) || 0,
@@ -3307,7 +3307,7 @@ function dosCertRowHTML(c) {
 }
 function dosPlaceRowHTML(p) {
   p = p || {};
-  return `<div class="dos-place-row">
+  return `<div class="dos-place-row" data-origname="${esc(p.name || '')}">
     <select class="dp-kind"><option value="publico"${p.kind === 'privado' ? '' : ' selected'}>${esc(t('esc.dos.placePublic'))}</option><option value="privado"${p.kind === 'privado' ? ' selected' : ''}>${esc(t('esc.dos.placePrivate'))}</option></select>
     <input type="text" class="dp-name" placeholder="${esc(t('esc.dos.placeName'))}" value="${esc(p.name || '')}">
     <input type="text" class="dp-detail" placeholder="${esc(t('esc.dos.placeDetail'))}" value="${esc(p.detail || '')}">
@@ -3323,11 +3323,28 @@ function dosCollectCerts() {
   })).filter(c => c.name).slice(0, 12);
 }
 function dosCollectPlaces() {
-  return [...document.querySelectorAll('#dos-places .dos-place-row')].map(r => ({
-    kind: r.querySelector('.dp-kind').value === 'privado' ? 'privado' : 'publico',
-    name: r.querySelector('.dp-name').value.trim(),
-    detail: r.querySelector('.dp-detail').value.trim()
-  })).filter(p => p.name).slice(0, 8);
+  /* 829: la disponibilidad vive dentro de cada lugar; al
+     guardar el dossier, cada fila conserva las claves de
+     disponibilidad del lugar que era (data-origname), para
+     que editar el perfil no borre días/horas/capacidad. */
+  const prev = (typeof MY_DOSSIER !== 'undefined' && MY_DOSSIER && Array.isArray(MY_DOSSIER.places)) ? MY_DOSSIER.places : [];
+  const byName = new Map(prev.filter(p => p && p.name).map(p => [String(p.name), p]));
+  return [...document.querySelectorAll('#dos-places .dos-place-row')].map(r => {
+    const out = {
+      kind: r.querySelector('.dp-kind').value === 'privado' ? 'privado' : 'publico',
+      name: r.querySelector('.dp-name').value.trim(),
+      detail: r.querySelector('.dp-detail').value.trim()
+    };
+    const old = byName.get(r.dataset.origname || '');
+    if (old) {
+      if (Array.isArray(old.days)) out.days = old.days;
+      if (Array.isArray(old.slots)) out.slots = old.slots;
+      if ('capacity' in old) out.capacity = old.capacity;
+      if (old.durationMin !== undefined) out.durationMin = old.durationMin;
+      if (old.durationMax !== undefined) out.durationMax = old.durationMax;
+    }
+    return out;
+  }).filter(p => p.name).slice(0, 8);
 }
 /* ============ MI PERFIL — superficie propia (perfil-visible,
    2026-10-24) ============
@@ -9613,7 +9630,7 @@ async function loadAdmin() {
           contexts: prof.contexts || [], clientTypes: prof.clientTypes || [],
           topSkills: prof.topSkills || [], certifications: prof.certifications || [],
           specialties: prof.specialties || [], notTrains: prof.notTrains || '',
-          languages: prof.languages || [], places: prof.places || [], inPerson: prof.inPerson || null,
+          languages: prof.languages || [], places: prof.places || [], inPerson: (typeof disp829FromPlaces === 'function' ? disp829FromPlaces(prof) : null),
           ratingAvg: r.avg, ratingCount: r.count,
           socioCode: (sp731 && sp731.status === 'activo' && sp731.socioCode) ? String(sp731.socioCode) : '',
           /* 827: el código PRO viaja en el directorio para que el
@@ -14839,21 +14856,25 @@ async function vsChosenReject(uid, btn) {
    y es editable, y cada lugar declara cuántas personas puede
    entrenar a la vez en el mismo horario, o «Ilimitado»).
 
-   DÓNDE VIVE: en su mismo documento trainer_profiles, en el
-   campo `inPerson`, junto a lugares (places) y modalidades
-   (modalities) — ninguna colección nueva:
-     inPerson: {
-       durationMin: 45, durationMax: 60,
-       places: [{ name, kind, days: [0..6] (0 = lunes),
-                  slots: [{ from: '17:00', to: '21:00' }],
-                  capacity: 4 | null (null = ilimitado) }]
-     }
-   Cada entrada se ata a un lugar YA declarado por su nombre:
-   el editor construye desde `places` y fusiona lo guardado por
-   nombre; al guardar solo viajan los lugares vigentes (una
-   entrada de un lugar renombrado o retirado no sobrevive, y
-   ningún dato se pide dos veces: el nombre y el tipo salen del
-   perfil, aquí solo se ponen días, horas y capacidad).
+   DÓNDE VIVE: en su mismo documento trainer_profiles, DENTRO
+   de cada lugar de `places` — ninguna colección nueva y ningún
+   campo nuevo de primer nivel (corrección de la batería viva,
+   2026-12-20: las reglas vivas deniegan claves nuevas en
+   trainer_profiles; de `places` solo validan la lista):
+     places: [{ kind, name, detail,
+                days: [0..6] (0 = lunes),
+                slots: [{ from: '17:00', to: '21:00' }],
+                capacity: 4 | null (null = ilimitado),
+                durationMin: 45, durationMax: 60 }]
+   La duración es una sola para todos sus lugares: viaja en
+   cada lugar y se lee del primero que la traiga
+   (disp829FromPlaces reconstruye la vista). Cada entrada se
+   ata a un lugar YA declarado por su nombre: el editor
+   construye desde `places` y fusiona lo guardado por nombre;
+   al guardar solo viajan los lugares vigentes (una entrada de
+   un lugar renombrado o retirado no sobrevive, y ningún dato
+   se pide dos veces: el nombre y el tipo salen del perfil,
+   aquí solo se ponen días, horas y capacidad).
 
    SUPERFICIES: (1) la sección «Disponibilidad presencial» en
    el editor de perfil (dosPaintEditor), solo si su modalidad
@@ -14901,6 +14922,35 @@ function disp829Normalize(raw) {
   }).filter(Boolean).slice(0, 8);
   return { durationMin: dMin, durationMax: dMax, places };
 }
+/* La disponibilidad VIVE dentro de cada lugar de `places`
+   (corrección de la batería viva de la 829, 2026-12-20): las
+   reglas vivas solo dejan al entrenador escribir una lista
+   cerrada de claves de trainer_profiles y un campo nuevo
+   `inPerson` quedaba denegado; en cambio de `places` solo se
+   valida que sea una lista de ≤8, sin mirar las claves de
+   cada lugar. Cada lugar con disponibilidad lleva days,
+   slots y capacity, y TODOS los lugares llevan durationMin/
+   durationMax (la duración es una sola: se lee del primero
+   que la traiga). Esta función reconstruye la vista
+   { durationMin, durationMax, places } desde `places`; si un
+   documento trajera el campo `inPerson` (ninguno en
+   producción: su escritura siempre fue denegada), manda él. */
+function disp829FromPlaces(prof) {
+  const items = (prof && Array.isArray(prof.places)) ? prof.places : [];
+  let dMin, dMax;
+  const places = [];
+  for (const p of items) {
+    if (!p || typeof p !== 'object') continue;
+    if (dMin === undefined && (p.durationMin !== undefined || p.durationMax !== undefined)) {
+      dMin = p.durationMin; dMax = p.durationMax;
+    }
+    if (Array.isArray(p.days) || Array.isArray(p.slots)) {
+      places.push({ name: p.name, kind: p.kind, days: p.days, slots: p.slots, capacity: p.capacity });
+    }
+  }
+  if (!places.length && prof && prof.inPerson) return disp829Normalize(prof.inPerson);
+  return disp829Normalize({ durationMin: dMin, durationMax: dMax, places });
+}
 /* Solo cuentan como disponibilidad publicada los lugares con
    días Y tramos: un lugar a medias no se ofrece al alumno. */
 function disp829Published(raw) {
@@ -14929,7 +14979,7 @@ function disp829SummaryLines(raw) {
 /* ── La sección en el editor de perfil ── */
 function disp829EditorSectionHTML(prof) {
   if (!disp829OffersInPerson(prof)) return '';
-  const lines = disp829SummaryLines(prof && prof.inPerson);
+  const lines = disp829SummaryLines(disp829FromPlaces(prof));
   const resumen = lines.length
     ? lines.map(l => `<p class="progress-hint"><b>${esc(l.name)}</b> · ${esc(l.line)}</p>`).join('')
     : `<p class="progress-hint">${esc(t('disp829.noneYet'))}</p>`;
@@ -14985,7 +15035,7 @@ async function disp829Load() {
     if (s.exists()) { prof = s.data(); MY_DOSSIER = prof; }
   } catch {}
   if (NAV_PAGE !== 'disp') return;
-  const saved = disp829Normalize(prof.inPerson);
+  const saved = disp829FromPlaces(prof);
   const declared = (Array.isArray(prof.places) ? prof.places : [])
     .map(p => ({ name: String((p && p.name) || '').trim().slice(0, 90),
                  kind: p && p.kind === 'privado' ? 'privado' : 'publico' }))
@@ -15129,18 +15179,37 @@ async function disp829Save() {
       }
     }
   }
-  const inPerson = disp829Normalize({
-    durationMin: DISP829.durationMin, durationMax: DISP829.durationMax,
-    places: DISP829.places.filter(p => p.days.length && p.slots.length)
+  /* Se escribe DENTRO de `places` (ver disp829FromPlaces):
+     cada lugar vigente conserva kind/name/detail, TODOS llevan
+     la duración y solo los completos (días Y tramos) llevan
+     days/slots/capacity; un lugar que deja de estar completo
+     pierde sus claves de disponibilidad en el mismo guardado. */
+  const published = DISP829.places.filter(p => p.days.length && p.slots.length);
+  const declared = (Array.isArray(DISP829.prof && DISP829.prof.places) ? DISP829.prof.places : [])
+    .map(p => ({ kind: p && p.kind === 'privado' ? 'privado' : 'publico',
+                 name: String((p && p.name) || '').trim().slice(0, 90),
+                 detail: String((p && p.detail) || '').slice(0, 140) }))
+    .filter(p => p.name).slice(0, 8);
+  const stByName = new Map(DISP829.places.map(p => [p.name, p]));
+  const newPlaces = declared.map(dp => {
+    const out = { ...dp, durationMin: DISP829.durationMin, durationMax: DISP829.durationMax };
+    const st = stByName.get(dp.name);
+    if (st && st.days.length && st.slots.length) {
+      out.days = [...st.days];
+      out.slots = st.slots.map(s => ({ from: s.from, to: s.to }));
+      out.capacity = st.capacity;
+    }
+    return out;
   });
   const btn = $('disp829-save'); if (btn) btn.disabled = true;
   try {
     await escEnsureTrainerScaffold(DISP829.me, (UDATA && (UDATA.name || UDATA.email)) || '');
     await setDoc(doc(db, 'trainer_profiles', DISP829.me),
-      { inPerson, updatedAt: serverTimestamp() }, { merge: true });
-    MY_DOSSIER = { ...(MY_DOSSIER || {}), inPerson };
+      { places: newPlaces, updatedAt: serverTimestamp() }, { merge: true });
+    MY_DOSSIER = { ...(MY_DOSSIER || {}), places: newPlaces };
+    DISP829.prof = MY_DOSSIER;
     await auditLog('role', 'availability.updated', DISP829.me,
-      inPerson.places.map(p => p.name).join(', '));
+      published.map(p => p.name).join(', '));
     toast(t('disp829.saved'));
     disp829Close();
     try { renderDossierEditor(); } catch {}
