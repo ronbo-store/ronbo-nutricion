@@ -9637,7 +9637,18 @@ async function loadAdmin() {
           /* 827: el código PRO viaja en el directorio para que el
              registro lo resuelva sin sesión (es un código de
              captación, como el de socio: no es un dato privado). */
-          proCode: u.purposeProCode ? String(u.purposeProCode) : ''
+          proCode: u.purposeProCode ? String(u.purposeProCode) : '',
+          /* 833: la visibilidad INTERNACIONAL de la entrada —
+             quién puede ser ELEGIDO de la lista del registro.
+             Sí: el dueño (el entrenador de la casa), quien pidió
+             Socio Internacional al registrarse (purposeFigure,
+             paquete 833) y quien la sumó después (purposeIntl).
+             No: el socio activo sin esa marca (Socio Local: solo
+             entra por su código/QR) y el independiente solo (su
+             código PRO). Sin figura de socio ni de independiente,
+             la entrada conserva la visibilidad de siempre. */
+          intl: (u.isOwner || u.purposeFigure === 'socio-intl' || u.purposeIntl === true) ? true
+            : ((sp731 && sp731.status === 'activo') || u.purposeProCode) ? false : true
         });
       }
       await setDoc(doc(db, 'trainer_directory', 'current'), { trainers, updatedAt: serverTimestamp() });
@@ -78056,6 +78067,51 @@ const E724_PRICES = {
   }
 };
 const E724_PERIODS = ['mensual', 'trimestral', 'anual'];
+/* ── PAQUETE 833 «REGISTRO COMPLETO» (orden de Ronald,
+   2026-12-20 23:22 CST: «hay que añadir lo que falta»): el
+   registro vivo incorpora la maqueta aprobada hoy —
+   (1) lector de QR junto al campo de código en las búsquedas;
+   (2) ciudad y código postal OBLIGATORIOS en la cuenta (la
+   creación de users no es lista blanca: viajan en el lote de
+   nacimiento, delta de reglas CERO);
+   (3) el paso «Tu plan» con las tarjetas de la tabla general
+   aprobada (START $0 · TRAINER $29.99 · NUTRI $29.99 · TOTAL
+   $53.98) — fuera el «Autónomo $9.99» — y, para quien entra
+   con código de socio, su precio $4.99 con la ACEPTACIÓN del
+   compromiso de 12 meses (casilla SIN marcar; el cobro empieza
+   AL REGISTRARSE y los 12 meses cuentan desde ahí, decisión de
+   Ronald del 2026-12-20 23:18; en modo prueba no se cobra nada
+   hoy y la aceptación queda registrada en el nacimiento:
+   socioCommit {version, priceCents, months, chargeFrom, at});
+   (4) la lista de búsqueda solo ofrece como seleccionables a
+   quienes pueden ser elegidos (Socio Internacional e
+   Independiente que lo sumó, según el campo intl que publica el
+   directorio); el Socio Local NO aparece en la lista — su
+   puerta es su código/QR, que se sigue resolviendo igual;
+   (5) el paso profesional elige FIGURA (Socio Local · Socio
+   Internacional · Independiente con su selector de tramos
+   5·10·15·25·30 a los precios aprobados) y la solicitud queda
+   pendiente de Ronald por la maquinaria viva (roleRequest /
+   membresía pendiente / perfil de coach pendiente), con el
+   registro permanente de la aceptación en el nacimiento
+   (purposeFigures + purposeFigure/purposeTier). El paso «pool»
+   queda absorbido por la figura: aparecer en la lista ES la
+   figura internacional (purposePool se deriva de ella). ── */
+const REG833_TIERS = [
+  { n: 5, cents: 2499 }, { n: 10, cents: 4699 }, { n: 15, cents: 6899 },
+  { n: 25, cents: 10999 }, { n: 30, cents: 12899 }
+];
+const REG833_COMMIT_VERSION = 'v1-2026-12';
+const REG833_FIG_VERSION = 'v1-2026-12';
+/* El nivel de membresía que la maquinaria viva (828) consume
+   como vehículo de la solicitud del Independiente: la escalera
+   viva llega a «elite»; el tramo EXACTO pedido (25/30) queda
+   registrado en purposeTier y Ronald lo termina a dedo, como
+   todo lo que pasa de la escalera (declarado en el cierre). */
+function reg833MembFor(fig, tier) {
+  if (fig !== 'indep') return 'prueba';
+  return tier <= 5 ? 'basico' : tier <= 10 ? 'premium' : 'elite';
+}
 let E724 = null;
 let E724_C2_OFFERED = false;
 
@@ -78066,6 +78122,9 @@ function e724Fresh(via, retoId) {
     incTrain: false, incFood: false, modeTrain: '', modeFood: '',   /* '' | 'con' | 'solo' */
     trainerPick: null, coachPick: null,        /* {uid, name, modality, viaCode} */
     trainerSuggest: false, coachSuggest: false, socioCodeT: '', socioCodeC: '', socioMsg: '',
+    /* 833: escáner QR en curso ('' | 'T' | 'C'), aceptación del
+       compromiso de socio, ciudad/ZIP y figuras profesionales. */
+    scan: '', socioOk: false, city: '', zip: '', fig: {}, tier: {},
     plan: 'prueba', period: 'mensual',
     pool: {},                        /* {entrenador: bool, coach: bool} */
     memb: {},                        /* {entrenador: 'prueba', coach: 'prueba'} */
@@ -78114,8 +78173,11 @@ function e724StepsDirecto() {
     if (E724.modeFood === 'con') s.push('busqC');
     s.push('plan');
   }
-  if (e724Has('entrenador')) s.push('poolT', 'planT', 'trabajasT', 'empezarT');
-  if (e724Has('coach')) s.push('poolC', 'planC', 'trabajasC', 'empezarC');
+  /* 833: el paso «pool» queda absorbido por el paso de figura
+     (planT/planC): aparecer en la lista ES la figura Socio
+     Internacional; purposePool se deriva de la figura elegida. */
+  if (e724Has('entrenador')) s.push('planT', 'trabajasT', 'empezarT');
+  if (e724Has('coach')) s.push('planC', 'trabajasC', 'empezarC');
   if (e724Has('parami')) s.push('proposito', 'experiencia', 'actividad', 'cuerpo', 'cuando', 'salud');
   s.push('cuenta', 'correo');
   /* La celebración «Fin» es de la ruta de alumno (maqueta
@@ -78145,6 +78207,7 @@ function e724Show() {
   const b = $('entry724-back'); if (b) b.onclick = () => e724Back();
 }
 function e724Close() {
+  try { e724ScanStop(); } catch {}
   const f = e724Float(); if (f) f.style.display = 'none';
   const comp = $('entry724-comp'); if (comp) comp.innerHTML = '';
   E724 = null;
@@ -78164,6 +78227,8 @@ function e724StepBase() { return e724Step().split(':')[0]; }
 function e724StepRole() { const p = e724Step().split(':'); return p[1] || ''; }
 function e724Goto(i) {
   if (!E724) return;
+  /* 833: al cambiar de pantalla el escáner QR se apaga siempre. */
+  if (E724.scan) { try { e724ScanStop(); } catch {} E724.scan = ''; }
   E724.idx = Math.max(0, Math.min(i, E724.steps.length - 1));
   E724.err = '';
   e724Paint();
@@ -78356,14 +78421,31 @@ function e724DirList(kind) {
   if (kind === 'T') return (typeof REG_DIRECTORY !== 'undefined' && Array.isArray(REG_DIRECTORY)) ? REG_DIRECTORY : [];
   return (typeof NUTRI_REG_DIRECTORY !== 'undefined' && Array.isArray(NUTRI_REG_DIRECTORY)) ? NUTRI_REG_DIRECTORY : [];
 }
+/* 833: ¿esta entrada del directorio puede ser ELEGIDA de la
+   lista? Solo quien tiene visibilidad internacional (Socio
+   Internacional, o Independiente que la sumó) — el directorio lo
+   publica en su campo intl. El Socio Local trae intl === false:
+   NO aparece en la lista; su puerta es su código/QR (que se
+   resuelve contra el directorio COMPLETO, sin este filtro).
+   Las entradas legadas sin el campo conservan el comportamiento
+   de siempre hasta que el directorio se republica. */
+function e724Selectable(x) { return !!x && x.available !== false && x.intl !== false; }
 function e724SearchHTML(kind) {
   const isT = kind === 'T';
+  /* 833: la vista del escáner QR ocupa la pantalla del paso
+     (sin modales nuevos): cámara, estado y cancelar. */
+  if (E724.scan === kind) {
+    return `${e724Title(t('reg833.scanTitle'))}
+  <video id="e724-scan-video" class="e724-scanvideo" playsinline muted></video>
+  <p class="wiz-note" id="e724-scan-status">${esc(t('reg833.scanHint'))}</p>
+  <div class="wiz-nav"><button type="button" class="btn-ghost" id="e724-scancancel">${esc(t('reg833.scanCancel'))}</button></div>`;
+  }
   const pick = isT ? E724.trainerPick : E724.coachPick;
   const q = isT ? E724.qT : E724.qC;
   const code = isT ? E724.socioCodeT : E724.socioCodeC;
   const dir = e724DirList(kind).filter(x => x && x.available !== false);
   const ql = String(q || '').trim().toLowerCase();
-  const hits = ql ? dir.filter(x => String(x.name || '').toLowerCase().includes(ql)).slice(0, 6) : [];
+  const hits = ql ? dir.filter(x => e724Selectable(x) && String(x.name || '').toLowerCase().includes(ql)).slice(0, 6) : [];
   const hitCards = hits.map(x => e724Card('pick' + kind, x.uid, x.name || t(isT ? 'esc.currentTrainer' : 'nutri.boxTitle'), e724DirSub(x), { photo: x.photoUrl || '', selected: !!pick && pick.uid === x.uid })).join('');
   return `${e724Title(t(isT ? 'e724.searchTTitle' : 'e724.searchCTitle'))}
   ${pick ? `<div class="e724-pickbox"><p><b>${esc(t('e724.yourPick'))}</b> ${esc(pick.name || '')} ${fig827BadgeHTML(pick.viaPro ? 'independiente' : pick.viaCode ? 'socio' : 'pool', true)}${pick.viaPro ? ` · ${esc(t('e724.byCodePro'))}` : pick.viaCode ? ` · ${esc(t('e724.byCode'))}` : ''}</p>
@@ -78374,6 +78456,7 @@ function e724SearchHTML(kind) {
   <label class="wiz-lab" for="e724-code">${esc(t('e724.socioCodeQ'))}</label>
   <div class="e724-coderow"><input type="text" id="e724-code" class="big-input" autocomplete="off" value="${esc(code)}" placeholder="${esc(t('e724.socioCodePh'))}">
   <button type="button" class="btn-ghost" id="e724-applycode">${esc(t('e724.applyCode'))}</button></div>
+  <div class="e724-coderow"><button type="button" class="btn-ghost" id="e724-scanqr">${esc(t('reg833.scanQr'))}</button></div>
   <p class="wiz-note">${esc(t(isT ? 'e724.socioCodeNoteT' : 'e724.socioCodeNoteC'))}</p>
   ${E724.socioMsg ? `<p class="wiz-note e724-sociomsg">${esc(E724.socioMsg)}</p>` : ''}
   <div class="e724-cards">${e724Card('solo' + kind, 'solo', t(isT ? 'e724.trainSolo' : 'e724.foodSolo'), t('e724.soloSub'), { icon: '🙋', selected: (isT ? E724.modeTrain : E724.modeFood) === 'solo' })}</div>`}
@@ -78385,24 +78468,54 @@ function e724DirSub(x) {
      Pool y el alumno ve SOLO lo que él paga — nunca lo que gana
      el profesional. */
   const pay = t('e724.payLine', { price: fig827Money(FIG827.POOL_CENTS) });
-  return [mods, t('fig827.pool'), pay].filter(Boolean).join(' · ');
+  /* 833: quien aparece en la lista lo hace por su visibilidad
+     internacional — se dice con su nombre, sin tocar la
+     insignia de figura de la 827. */
+  const intl = x && x.intl === true ? t('reg833.intlBadge') : '';
+  return [mods, intl || t('fig827.pool'), pay].filter(Boolean).join(' · ');
 }
 /* ── 6 · Tu plan (alumno): precios ESTABLECIDOS incorporados
    como estructura; en modo de prueba nada se cobra y solo la
    Prueba gratuita es elegible (conciliación 6) ── */
 function e724Price(n) { return '$' + Number(n).toFixed(2); }
+/* 833: ¿entró con el código de un SOCIO (entrenador o coach)?
+   Su precio es $4.99 y su plan pide la aceptación del
+   compromiso de 12 meses. ¿Y con el código PRO de un
+   independiente? Su precio en la app es $0. */
+function e724SocioPick() {
+  if (!E724) return null;
+  if (E724.trainerPick && E724.trainerPick.viaCode) return E724.trainerPick;
+  if (E724.coachPick && E724.coachPick.viaCode) return E724.coachPick;
+  return null;
+}
+function e724ProPick() {
+  if (!E724) return null;
+  if (E724.trainerPick && E724.trainerPick.viaPro) return E724.trainerPick;
+  if (E724.coachPick && E724.coachPick.viaPro) return E724.coachPick;
+  return null;
+}
 function e724PlanHTML() {
-  const per = E724.period;
-  const chips = E724_PERIODS.map(p => `<button type="button" class="e724-modechip${per === p ? ' sel' : ''}" data-e724-period="${p}" aria-pressed="${per === p}">${esc(t('e724.period.' + p))}</button>`).join('');
   const P = E724_PRICES.student;
-  const withPro = (E724.modeTrain === 'con' || E724.modeFood === 'con');
-  const priceLine = (o) => per === 'mensual' ? `${e724Price(o.mensual)}${esc(t('e724.perMonth'))}` : per === 'trimestral' ? `${e724Price(o.trimestral)}${esc(t('e724.perQuarter'))}` : `${e724Price(o.anual)}${esc(t('e724.perYear'))}`;
+  const socioPick = e724SocioPick();
+  const proPick = e724ProPick();
+  /* 833: las tarjetas son las de la TABLA GENERAL aprobada el
+     2026-12-20 (la misma de planes.html): START $0 · TRAINER
+     $29.99 · NUTRI $29.99 · TOTAL $53.98 (los dos profesionales
+     con el 10% de descuento). El «Autónomo $9.99» SALE de esta
+     pantalla. Solo START (la prueba) se elige; las demás se
+     muestran, como manda la conciliación 6. */
+  const totalPrice = Math.round(P.conPro.mensual * 2 * 90) / 100;
+  const priceCard = (titleKey, subKey, price, chip) => `<div class="e724-pricecard" aria-disabled="true"><span class="e724-card-tx"><b>${esc(t(titleKey))} · ${e724Price(price)}${esc(t('e724.perMonth'))}</b><small>${esc(t(subKey))}</small></span>${chip ? `<span class="e724-chip e724-fav">${esc(chip)}</span>` : ''}</div>`;
   return `${e724Title(t('e724.planTitle'), t('e724.planSubTrial'))}
-  <div class="e724-moderow">${chips}</div>
   <div class="e724-cards">
-    ${e724Card('plan', 'prueba', t('e724.planTrial'), t('e724.planTrialSub'), { icon: '🧪', selected: E724.plan === 'prueba', check: true })}
-    <div class="e724-pricecard" aria-disabled="true"><span class="e724-card-tx"><b>${esc(t('e724.planAuto'))} · ${priceLine(P.autonomo)}</b><small>${esc(t('e724.planAutoSub'))}</small><small>${esc(t('e724.planAutoAlt'))}</small></span></div>
-    <div class="e724-pricecard" aria-disabled="true"><span class="e724-card-tx"><b>${esc(t('e724.planWithPro'))} · ${priceLine(P.conPro)}</b><small>${esc(t('e724.planSplit'))}</small>${(typeof E724 !== 'undefined' && E724.trainerPick && E724.trainerPick.viaPro) ? `<small>${esc(t('e724.codePricePro'))}</small>` : (typeof E724 !== 'undefined' && E724.trainerPick && E724.trainerPick.viaCode) ? `<small>${esc(t('e724.codePriceSocio'))}</small>` : ''}<small>${esc(t('e724.planProAlt'))}</small><small>${esc(t('e724.planSocioLine', { price: e724Price(P.socio) }))}</small></span></div>
+    ${e724Card('plan', 'prueba', t('reg833.planStart') + ' · $0', t('reg833.planStartSub'), { icon: '🧪', selected: E724.plan === 'prueba', check: true })}
+    ${priceCard('reg833.planTrainer', 'reg833.planTrainerSub', P.conPro.mensual)}
+    ${priceCard('reg833.planNutri', 'reg833.planNutriSub', P.conPro.mensual)}
+    ${priceCard('reg833.planTotal', 'reg833.planTotalSub', totalPrice, t('reg833.planFav'))}
+    ${socioPick ? `<div class="e724-pricecard e724-socio"><span class="e724-card-tx"><b>${esc(t('fig827.socio'))} · ${e724Price(P.socio)}${esc(t('e724.perMonth'))}</b><small>${esc(t('reg833.socioHead', { name: socioPick.name || '' }))}</small></span></div>
+  <label class="consent-check"><input type="checkbox" id="e724-socio-ok"${E724.socioOk ? ' checked' : ''}><span>${esc(t('reg833.socioAccept'))}</span></label>
+  <p class="wiz-note">${esc(t('reg833.socioTrialNote'))}</p>` : ''}
+    ${proPick ? `<p class="wiz-note">${esc(t('e724.codePricePro'))}</p>` : ''}
   </div>
   <p class="wiz-note">${esc(t('e724.planRetosNote'))}</p>
   ${e724NavHTML()}`;
@@ -78431,21 +78544,28 @@ function e724PoolHTML(role) {
   <div class="wiz-nav"><a class="btn-ghost e724-helplink" href="${E724_HELP_URL}" target="_blank" rel="noopener">${esc(t('e724.helpHow'))}</a></div>
   ${e724NavHTML()}`;
 }
-/* ── Plan profesional: se muestran TODOS con su precio y
-   «Aún no disponible»; solo la Prueba se elige; la 4ª tarjeta
-   es Socio (teal, solo por admisión, no elegible) ── */
+/* ── Plan profesional → 833: ELIGE TU FIGURA. Las figuras del
+   modelo vigente (2026-12-20): SOCIO LOCAL (pagas $0 · recibes
+   $0) · SOCIO INTERNACIONAL ($9.99) · INDEPENDIENTE (desde
+   $24.99, con su selector de tramos 5·10·15·25·30 a los precios
+   aprobados). La elección queda como SOLICITUD pendiente de
+   Ronald por la maquinaria viva y su aceptación registrada en
+   el nacimiento (purposeFigures). Los niveles legados
+   (básico/premium/élite) ya no se ofrecen aquí: viven solo como
+   vehículo interno de la solicitud (reg833MembFor). ── */
 function e724PlanProHTML(role) {
-  const per = E724.period;
-  const chips = E724_PERIODS.map(p => `<button type="button" class="e724-modechip${per === p ? ' sel' : ''}" data-e724-period="${p}" aria-pressed="${per === p}">${esc(t('e724.period.' + p))}</button>`).join('');
-  const P = E724_PRICES.pro;
-  const lvl = (k, icon) => `<div class="e724-pricecard" aria-disabled="true"><span class="e724-card-tx"><b>${esc(t('esc.level.' + k))} · ${e724Price(P[k][per])}${esc(t(per === 'mensual' ? 'e724.perMonth' : per === 'trimestral' ? 'e724.perQuarter' : 'e724.perYear'))}</b><small>${esc(t('e724.upToStudents', { n: P[k].quota }))} · ${esc(t('e724.notYet'))}</small><small>${esc(t('e724.proAlt.' + k))}</small></span></div>`;
-  return `${e724Title(t('e724.planProTitle'), t('e724.planProSub'))}
-  <div class="e724-moderow">${chips}</div>
+  const fig = E724.fig[role] || '';
+  const tier = E724.tier[role] || 5;
+  const selTier = REG833_TIERS.find(x => x.n === tier) || REG833_TIERS[0];
+  const tierRow = REG833_TIERS.map(x => `<button type="button" class="e724-modechip${tier === x.n ? ' sel' : ''}" data-e724-tier="${role}:${x.n}" aria-pressed="${tier === x.n}">${x.n} · ${esc(fig827Money(x.cents))}</button>`).join('');
+  return `${e724Title(t('reg833.figTitle'), t('reg833.figSub'))}
   <div class="e724-cards">
-    ${e724Card('memb:' + role, 'prueba', t('e724.planTrial'), t('e724.planTrialSub'), { icon: '🧪', selected: (E724.memb[role] || 'prueba') === 'prueba', check: true })}
-    ${lvl('basico')}${lvl('premium')}${lvl('elite')}
-    <div class="e724-pricecard e724-socio" aria-disabled="true"><span class="e724-card-tx"><b>${esc(t('e724.socioTitle'))}</b><small>${esc(t('e724.socioSub', { n: 10 }))}</small><small>${esc(t('e724.socioLine', { price: e724Price(E724_PRICES.student.socio) }))}</small></span></div>
+    ${e724Card('fig:' + role, 'socio-local', t('reg833.figLocal'), t('reg833.figLocalSub'), { icon: '🤝', selected: fig === 'socio-local', check: true })}
+    ${e724Card('fig:' + role, 'socio-intl', t('reg833.figIntl'), t('reg833.figIntlSub'), { icon: '🌍', selected: fig === 'socio-intl', check: true })}
+    ${e724Card('fig:' + role, 'indep', t('reg833.figIndep'), t('reg833.figIndepSub'), { icon: '💼', selected: fig === 'indep', check: true })}
   </div>
+  ${fig === 'indep' ? `<div class="e724-moderow">${tierRow}</div><p class="wiz-note">${esc(t('reg833.tierLine', { n: selTier.n, price: fig827Money(selTier.cents) }))}</p>` : ''}
+  <p class="wiz-note">${esc(t('reg833.figTrialNote'))}</p>
   ${e724NavHTML()}`;
 }
 /* ── ¿Cómo trabajas?: una o las dos modalidades (la cantidad
@@ -78585,6 +78705,11 @@ function e724CuentaHTML() {
   <input type="text" id="e724-name" class="big-input" autocomplete="name" value="${esc(E724.name)}" placeholder="${esc(t('e724.namePh'))}">
   <label class="wiz-lab" for="e724-email">${esc(t('e724.emailQ'))}</label>
   <input type="email" id="e724-email" class="big-input" autocomplete="email" value="${esc(E724.email)}" placeholder="tucorreo@ejemplo.com">
+  <label class="wiz-lab" for="e724-city">${esc(t('reg833.city'))} *</label>
+  <input type="text" id="e724-city" class="big-input" autocomplete="address-level2" value="${esc(E724.city)}" placeholder="${esc(t('reg833.cityPh'))}">
+  <label class="wiz-lab" for="e724-zip">${esc(t('reg833.zip'))} *</label>
+  <input type="text" id="e724-zip" class="big-input" autocomplete="postal-code" value="${esc(E724.zip)}" placeholder="${esc(t('reg833.zipPh'))}">
+  <p class="wiz-note">${esc(t('reg833.cityNote'))}</p>
   <label class="wiz-lab" for="e724-pw">${esc(t('form.password'))}</label>
   <input type="password" id="e724-pw" class="big-input" autocomplete="new-password" placeholder="••••••••••">
   <label class="wiz-lab" for="e724-pw2">${esc(t('e724.pw2'))}</label>
@@ -78989,6 +79114,10 @@ function e724Harvest() {
   if (scr === 'cuenta') {
     const n = g('e724-name'), e = g('e724-email');
     if (n != null) E724.name = n.trim(); if (e != null) E724.email = e.trim();
+    /* 833: ciudad y código postal (obligatorios) se cosechan
+       con el resto de los datos de la cuenta. */
+    const ci = g('e724-city'), zi = g('e724-zip');
+    if (ci != null) E724.city = ci.trim(); if (zi != null) E724.zip = zi.trim();
   }
   if (scr === 'correo' || scr === 'recordatorioInt') { const rt = g('e724-remtime'); if (rt) E724.remTime = rt; }
   if (scr === 'busqT') { const q = g('e724-q'), c = g('e724-code'); if (q != null) E724.qT = q; if (c != null) E724.socioCodeT = c; }
@@ -79048,7 +79177,8 @@ function e724Bind(body) {
     /* Solo se repinta la lista de sugerencias: el campo conserva el foco. */
     const dir = e724DirList(kind).filter(x => x && x.available !== false);
     const ql = qinp.value.trim().toLowerCase();
-    const found = ql ? dir.filter(x => String(x.name || '').toLowerCase().includes(ql)).slice(0, 6) : [];
+    /* 833: la lista en vivo ofrece solo seleccionables (sin Socio Local). */
+    const found = ql ? dir.filter(x => e724Selectable(x) && String(x.name || '').toLowerCase().includes(ql)).slice(0, 6) : [];
     const pick = kind === 'T' ? E724.trainerPick : E724.coachPick;
     if (hits) {
       hits.innerHTML = found.map(x => e724Card('pick' + kind, x.uid, x.name || '', e724DirSub(x), { photo: x.photoUrl || '', selected: !!pick && pick.uid === x.uid })).join('') || (ql ? `<p class="wiz-note">${esc(t('e724.searchNone'))}</p>` : '');
@@ -79056,6 +79186,16 @@ function e724Bind(body) {
     }
   };
   const ac = q('#e724-applycode'); if (ac) ac.onclick = () => e724ApplyCode(e724StepBase() === 'busqT' ? 'T' : 'C');
+  /* 833: el lector de QR y la casilla del compromiso de socio. */
+  const sq = q('#e724-scanqr'); if (sq) sq.onclick = () => e724ScanStart(e724StepBase() === 'busqT' ? 'T' : 'C');
+  const scx = q('#e724-scancancel'); if (scx) scx.onclick = () => { e724ScanStop(); if (E724) { E724.scan = ''; e724Paint(); } };
+  const so = q('#e724-socio-ok'); if (so) so.onchange = () => { E724.socioOk = !!so.checked; };
+  qa('[data-e724-tier]').forEach(b => b.onclick = () => {
+    const [role, n] = b.dataset.e724Tier.split(':');
+    E724.tier[role] = Number(n);
+    E724.memb[role] = reg833MembFor(E724.fig[role] || '', Number(n));
+    e724Paint();
+  });
   const cp = q('#e724-changepick'); if (cp) cp.onclick = () => { if (e724StepBase() === 'busqT') { E724.trainerPick = null; E724.trainerSuggest = false; } else { E724.coachPick = null; E724.coachSuggest = false; } e724Paint(); };
   const rsw = q('#e724-remsw'); if (rsw) rsw.onclick = () => { e724Harvest(); E724.remOn = !E724.remOn; e724Paint(); };
   const mo = q('#e724-more'); if (mo) mo.onclick = () => { E724.moreOpen = !E724.moreOpen; e724Paint(); };
@@ -79123,6 +79263,14 @@ function e724CardTap(kind, val) {
   }
   if (kind === 'plan') { E724.plan = 'prueba'; e724Paint(); return; }
   if (kind === 'pool') { const [role, v] = val.split(':'); E724.pool[role] = (v === 'si'); e724Paint(); return; }
+  /* 833: la figura profesional elegida (+ su nivel vehículo). */
+  if (kind.startsWith('fig:')) {
+    const role = kind.slice(4);
+    E724.fig[role] = val;
+    if (!E724.tier[role]) E724.tier[role] = 5;
+    E724.memb[role] = reg833MembFor(val, E724.tier[role]);
+    e724Paint(); return;
+  }
   if (kind.startsWith('memb:')) { E724.memb[kind.slice(5)] = 'prueba'; e724Paint(); return; }
   if (kind.startsWith('mod:')) { const role = kind.slice(4); const set = E724.modalities[role]; if (set.has(val)) set.delete(val); else set.add(val); e724Paint(); return; }
   if (kind.startsWith('start:')) { E724.start[kind.slice(6)] = val; e724Paint(); return; }
@@ -79192,6 +79340,83 @@ function e724LinkCodeApply() {
   e724ApplyCode('T');
   if (!E724.trainerPick) { E724.socioCodeC = code; e724ApplyCode('C'); }
   if (E724.trainerPick || E724.coachPick) { E724.socioMsg = t('e724.linkCodeUsed'); e724Paint(); }
+}
+
+/* ═══ 833 · El lector de QR del registro: la misma cámara y el
+   mismo decodificador de la casa (BarcodeDetector con formato
+   qr_code donde el navegador lo trae; si no, el ZXing vendado
+   que carga scanLoadZxing). El QR personal trae la URL
+   https://fit.ronbo.store/registro?codigo=XXXX — de ahí sale el
+   código y se aplica con e724ApplyCode, la vía de siempre:
+   escanear NO inscribe; solo deja el código puesto, con su
+   entrenador preasignado y su precio de figura. ═══ */
+let E724SCAN = null;
+function e724ScanStatus(txt) { const s = $('e724-scan-status'); if (s) s.textContent = txt; }
+function e724ScanStop() {
+  const S = E724SCAN; E724SCAN = null;
+  if (!S) return;
+  S.on = false;
+  if (S.reader) { try { S.reader.reset(); } catch {} }
+  if (S.stream) { try { S.stream.getTracks().forEach(tr => tr.stop()); } catch {} }
+  const v = $('e724-scan-video'); if (v) { try { v.srcObject = null; } catch {} }
+}
+function e724CodeFromScan(text) {
+  const s = String(text || '').trim();
+  if (!s) return '';
+  try { const c = new URL(s).searchParams.get('codigo'); if (c) return String(c).trim().toUpperCase(); } catch {}
+  return /^[A-Za-z0-9-]{4,40}$/.test(s) ? s.toUpperCase() : '';
+}
+function e724ScanGot(text) {
+  const S = E724SCAN; if (!S) return;
+  const kind = S.kind;
+  const code = e724CodeFromScan(text);
+  e724ScanStop();
+  if (!E724) return;
+  E724.scan = '';
+  if (!code) { E724.socioMsg = t('reg833.scanBad'); e724Paint(); return; }
+  if (kind === 'T') E724.socioCodeT = code; else E724.socioCodeC = code;
+  e724ApplyCode(kind);
+}
+function e724ScanStart(kind) {
+  if (!E724) return;
+  E724.scan = kind;
+  e724Paint();
+  e724ScanRun(kind);
+}
+async function e724ScanRun(kind) {
+  const video = $('e724-scan-video');
+  if (!video) return;
+  const S = E724SCAN = { kind, on: true, reader: null, stream: null, detector: null, busy: false };
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { e724ScanStatus(t('reg833.scanNoCam')); return; }
+  if ('BarcodeDetector' in window) {
+    try { S.detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch { S.detector = null; }
+  }
+  if (S.detector) {
+    try { S.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); }
+    catch { if (E724SCAN === S) e724ScanStatus(t('reg833.scanNoCam')); return; }
+    if (E724SCAN !== S) return;
+    video.srcObject = S.stream;
+    try { await video.play(); } catch {}
+    const tick = async () => {
+      if (!E724SCAN || E724SCAN !== S || !S.on) return;
+      if (!S.busy && video.readyState >= 2) {
+        S.busy = true;
+        try { const codes = await S.detector.detect(video); if (codes && codes.length && codes[0].rawValue) { e724ScanGot(codes[0].rawValue); return; } } catch {}
+        S.busy = false;
+      }
+      if (E724SCAN === S && S.on) setTimeout(tick, 250);
+    };
+    tick();
+    return;
+  }
+  const okLib = await scanLoadZxing();
+  if (E724SCAN !== S) return;
+  const R = okLib && window.ZXingBrowser && window.ZXingBrowser.BrowserMultiFormatReader;
+  if (!R) { e724ScanStatus(t('reg833.scanNoCam')); return; }
+  try {
+    S.reader = new R();
+    S.reader.decodeFromVideoDevice(undefined, video, res => { if (res) e724ScanGot(res.getText()); });
+  } catch { e724ScanStatus(t('reg833.scanNoCam')); }
 }
 /* ═══ El estado sombra: los escritores vivos leen el global
    E684; la 724 instala su sombra sincronizada, ejecuta y
@@ -79304,6 +79529,13 @@ async function e724Next() {
     if (E724.pool[role] == null) return fail('e724.poolNeed');
     return e724Goto(E724.idx + 1);
   }
+  if (scr === 'planT' || scr === 'planC') {
+    /* 833: sin figura elegida no se avanza — la solicitud del
+       profesional nace con su figura y su aceptación. */
+    const role = scr === 'planT' ? 'entrenador' : 'coach';
+    if (!E724.fig[role]) return fail('reg833.figNeed');
+    return e724Goto(E724.idx + 1);
+  }
   if (scr === 'trabajasT' || scr === 'trabajasC') {
     const role = scr === 'trabajasT' ? 'entrenador' : 'coach';
     if (!E724.modalities[role].size) return fail('e724.workNeed');
@@ -79398,6 +79630,10 @@ async function e724Next() {
       E724.planFrom = '';
       return e724Goto(E724.idx);
     }
+    /* 833: quien entró con código de socio no avanza sin
+       aceptar el compromiso de 12 meses (casilla sin marcar:
+       la marca la persona, y queda registrada al nacer). */
+    if (e724SocioPick() && !E724.socioOk) return fail('reg833.socioNeed');
     return e724Goto(E724.idx + 1);
   }
   if (scr === 'c2fotos') {
@@ -79419,12 +79655,17 @@ async function e724Next() {
    contrato migrado de la conciliación 2) ═══ */
 function e724ExtraBirth() {
   const prim = e724Primary();
+  /* 833: aparecer en la lista se deriva de la FIGURA elegida
+     (Socio Internacional = sí; Socio Local e Independiente
+     solos = no). Sin figura elegida manda la declaración
+     legada del paso pool, como hasta la 831. */
+  const poolFor = r => E724.fig[r] ? (E724.fig[r] === 'socio-intl') : (E724.pool[r] == null ? null : !!E724.pool[r]);
   const out = {
     purposeRoles: [...E724.roles],
     purposePlan: 'prueba',
     purposePeriod: E724.period,
     purposeStart: (prim === 'entrenador' || prim === 'coach') ? (E724.start[prim] || '') : '',
-    purposePool: { entrenador: E724.pool.entrenador == null ? null : !!E724.pool.entrenador, coach: E724.pool.coach == null ? null : !!E724.pool.coach },
+    purposePool: { entrenador: poolFor('entrenador'), coach: poolFor('coach') },
     purposeFocus: E724.focus || '',
     purposeExp: E724.exp || '',
     purposeSocioCode: (E724.trainerPick && E724.trainerPick.viaCode) ? String(E724.socioCodeT || '').trim() : ((E724.coachPick && E724.coachPick.viaCode) ? String(E724.socioCodeC || '').trim() : ''),
@@ -79434,6 +79675,30 @@ function e724ExtraBirth() {
   /* 827: quien entró con código PRO nace con él guardado — es
      el campo del que la figura de independiente se deriva. */
   if (E724.trainerPick && E724.trainerPick.viaPro) out.purposeProCode = String(E724.socioCodeT || '').trim().toUpperCase();
+  /* 833: ciudad y código postal obligatorios — viajan en el
+     lote de nacimiento (la creación de users no es lista
+     blanca de campos; delta de reglas CERO). */
+  if (String(E724.city || '').trim()) out.city = String(E724.city).trim();
+  if (String(E724.zip || '').trim()) out.zip = String(E724.zip).trim();
+  /* 833: la aceptación del compromiso de socio queda REGISTRADA
+     en el nacimiento — quién (la propia cuenta), qué versión y
+     cuándo (la hora del servidor del lote). El cobro empieza
+     al registrarse (decisión de Ronald, 2026-12-20 23:18); en
+     modo prueba no se cobra nada hoy. */
+  if (e724SocioPick() && E724.socioOk) {
+    out.socioCommit = { version: REG833_COMMIT_VERSION, priceCents: FIG827.SOCIO_CENTS, months: 12, chargeFrom: 'registration', at: serverTimestamp() };
+  }
+  /* 833: las figuras pedidas por los roles profesionales, con
+     su aceptación registrada con la misma disciplina. La del
+     rol primario viaja además en purposeFigure/purposeTier. */
+  const figs = {};
+  for (const r of ['entrenador', 'coach']) {
+    if (E724.fig[r]) figs[r] = { figure: E724.fig[r], tier: E724.fig[r] === 'indep' ? (E724.tier[r] || 5) : null, version: REG833_FIG_VERSION, at: serverTimestamp() };
+  }
+  if (Object.keys(figs).length) {
+    out.purposeFigures = figs;
+    if (figs[prim]) { out.purposeFigure = figs[prim].figure; out.purposeTier = figs[prim].tier; }
+  }
   return out;
 }
 async function e724Create() {
@@ -79443,6 +79708,10 @@ async function e724Create() {
   const fail = key => { E724.err = t(key); e724Paint(); };
   if (!E724.name) return fail('e684.nameReq');
   if (!/.+@.+\..+/.test(E724.email)) return fail('err.badEmail');
+  /* 833: ciudad y código postal son OBLIGATORIOS para todos
+     (alumnos y trabajadores): sin ellos la cuenta no nace. */
+  if (!String(E724.city || '').trim()) return fail('reg833.cityNeed');
+  if (String(E724.zip || '').trim().length < 3) return fail('reg833.zipNeed');
   if (pw.length < 6) return fail('err.weakPw');
   if (pw !== pw2) return fail('err.pwmatch');
   if (!E724.consent) return fail('e724.termsNeed');
@@ -104500,11 +104769,23 @@ async function nutriAdminPaint(body) {
         let memb = null;
         try { const ms = await getDoc(doc(db, 'nutritionist_memberships', p.uid)); if (ms.exists()) memb = ms.data(); } catch {}
         if (!memb || memb.status !== 'activa' || !memb.level) continue;
+        /* 833: la entrada del coach publica lo mismo que la del
+           entrenador — sus códigos de captación (socio y PRO,
+           para que el registro los resuelva sin sesión) y su
+           visibilidad internacional (intl), con la misma
+           derivación de la 833. */
+        let uDoc = {}, spDoc = null;
+        try { const us = await getDoc(doc(db, 'users', p.uid)); if (us.exists()) uDoc = us.data(); } catch {}
+        try { spDoc = await socioProfOf(p.uid); } catch {}
         list.push({
           uid: p.uid, name: p.displayName || '', modalities: p.modalities || ['virtual'],
           specialties: p.specialties || [], languages: p.languages || [],
           quotaTotal: membershipQuotaOf(memb.level),
-          quotaUsed: Number(p.activeClients) || 0, available: true
+          quotaUsed: Number(p.activeClients) || 0, available: true,
+          socioCode: (spDoc && spDoc.status === 'activo' && spDoc.socioCode) ? String(spDoc.socioCode) : '',
+          proCode: uDoc.purposeProCode ? String(uDoc.purposeProCode) : '',
+          intl: (uDoc.isOwner || uDoc.purposeFigure === 'socio-intl' || uDoc.purposeIntl === true) ? true
+            : ((spDoc && spDoc.status === 'activo') || uDoc.purposeProCode) ? false : true
         });
       }
       await setDoc(doc(db, 'nutritionist_directory', 'current'), { nutritionists: list, updatedAt: serverTimestamp() });
