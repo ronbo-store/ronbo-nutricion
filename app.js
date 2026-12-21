@@ -13369,6 +13369,22 @@ try {
     };
   }
 } catch {}
+/* 835 · LA PUERTA SE MOVIÓ: el selector de vistas de Comida
+   ya no es foodVselSet (esa función no existe en la app viva:
+   la envoltura de arriba nunca se instala y la bandeja del
+   coach no se pintaba al entrar en su vista profesional).
+   La puerta viva es vsFoodSet (la pastilla de la 821): la
+   misma envoltura, sobre la función que sí se llama. */
+try {
+  if (typeof vsFoodSet === 'function') {
+    const av835VsFoodSet = vsFoodSet;
+    vsFoodSet = function (v) {
+      const r = av835VsFoodSet.apply(this, arguments);
+      if (v === 'pro') { try { av824CoachPaint(); } catch {} }
+      return r;
+    };
+  }
+} catch {}
 
 /* ═══════════════════════════════════════════════════════════════
    825 · INGRESOS DEL PROFESIONAL — VISIBLE DESDE YA, EN MODO
