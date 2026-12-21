@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261221-biblioteca">
+<link rel="stylesheet" href="styles.css?v=20261221-acceso-biblioteca">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -956,6 +956,20 @@
     </div>
     <button type="button" class="back-row" id="prof595-midia-back">‹ <span data-i18n="pendact.back">Back</span></button>
     <div id="prof595-midia-body"></div>
+  </div>
+  <!-- PAQUETE 838: la pantalla propia del acceso a la Biblioteca
+       pública (paquete 837). Su bloque (#publib838-box) vive en su
+       almacén de #tab-profile y VIAJA aquí al abrir su puerta
+       (PROF595.publib en app.js); la puerta SOLO la pinta el rol
+       administrador en prof595DoorsSync. Página completa de la
+       casa: cabecera con ✕ y «‹ Volver» siempre visibles. -->
+  <div class="pend-float prof595-sheet" id="prof595-publib-float" style="display:none" role="dialog">
+    <div class="pend-head">
+      <h2><span id="prof595-publib-title"></span></h2>
+      <button type="button" class="pend-close" id="prof595-publib-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <button type="button" class="back-row" id="prof595-publib-back">‹ <span data-i18n="pendact.back">Back</span></button>
+    <div id="prof595-publib-body"></div>
   </div>
 
   <!-- AUTH-597 (pliegues nº 15): las pantallas propias de
@@ -3265,6 +3279,21 @@ cuando no hay declaración legible (decisión 5). -->
       <span id="pwa-profile-installed" class="pwa-installed" style="display:none" data-i18n="pwa.installed">✓ App installed</span>
     </div></div>
     <div id="prof595-store-dossier" style="display:none"><div id="dossier-editor-box" style="display:none"></div></div>
+    <!-- PAQUETE 838: el almacén del bloque «Biblioteca pública»
+         (solo administrador; su puerta la pinta prof595DoorsSync
+         únicamente con ROLE === 'administrador'). El QR lo dibuja
+         publib838Paint (app.js) con el patrón QR de la casa. -->
+    <div id="prof595-store-publib" style="display:none"><div id="publib838-box" class="publib838-box">
+      <p class="publib838-intro" data-i18n="publib838.intro">This page is public and read-only. Share it with anyone: they see the full exercise library without signing in.</p>
+      <p class="publib838-linkrow"><a class="publib838-link" href="https://fit.ronbo.store/biblioteca.html" target="_blank" rel="noopener">https://fit.ronbo.store/biblioteca.html</a></p>
+      <canvas id="publib838-qr" class="publib838-qr" role="img" aria-label="QR code for the public Library page" data-i18n-aria="publib838.qrAlt"></canvas>
+      <p class="publib838-hint" data-i18n="publib838.hint">Whoever scans it lands straight on the public Library.</p>
+      <div class="publib838-actions">
+        <button type="button" class="btn-primary" id="publib838-copy" data-i18n="publib838.copy">📋 Copy link</button>
+        <button type="button" class="btn-secondary" id="publib838-share" data-i18n="publib838.share">Share</button>
+        <a class="btn-ghost publib838-open" href="https://fit.ronbo.store/biblioteca.html" target="_blank" rel="noopener" data-i18n="publib838.open">Open</a>
+      </div>
+    </div></div>
     <!-- NOVEDADES · MUY PRONTO (2026-10-31): panel recogido de
          «Mi perfil» al patrón de la casa (#perms-panel): cabecera
          tocable con chevron y cuerpo oculto al nacer. Lo muestra
@@ -4924,7 +4953,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div class="nav-page-body" id="book-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261221-biblioteca"></script>
+<script type="module" src="app.js?v=20261221-acceso-biblioteca"></script>
 
 </body>
 </html>
