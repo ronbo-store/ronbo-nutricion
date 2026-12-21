@@ -9046,6 +9046,17 @@ button.rcard-head.reco-fold-head { width: 100%; box-sizing: border-box; backgrou
 .prof595-mlh .eval-more-btn { margin-top: 2px; }
 /* — la línea de la membresía dentro de «Mi consulta» — */
 .prof595-membfold { margin: 10px 0 4px; }
+/* — PAQUETE 838: el bloque «Biblioteca pública» del administrador:
+   una sola pantalla de celular, sin página larga: intro breve, el
+   enlace completo, el QR grande y las tres acciones en una fila — */
+.publib838-box { max-width: 520px; margin: 0 auto; text-align: center; }
+.publib838-intro { font-size: 15px; line-height: 1.45; color: #334155; }
+.publib838-linkrow { margin-top: 10px; }
+.publib838-link { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; font-size: 15px; font-weight: 700; color: #0b7c72; word-break: break-all; }
+.publib838-qr { display: block; width: min(300px, 74vw); height: auto; margin: 10px auto 0; background: #fff; padding: 10px; border: 1px solid #d7e3df; border-radius: 16px; box-sizing: border-box; }
+.publib838-hint { margin-top: 10px; font-size: 14px; font-weight: 600; color: #47605a; }
+.publib838-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+.publib838-actions .btn-primary, .publib838-actions .btn-secondary, .publib838-actions .btn-ghost { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; padding: 0 18px; box-sizing: border-box; text-decoration: none; }
 
 /* ============ AUTH-597 · PLIEGUES Nº15 — Administración y comunicaciones =====   El molde de la 595 aplicado a la zona de administración: cada
    bloque vive en su almacén oculto dentro de su pestaña y VIAJA a

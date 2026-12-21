@@ -3402,7 +3402,8 @@ const PROF595 = {
   dossier:   { float: 'prof595-dossier-float',   title: 'prof595-dossier-title',   body: 'prof595-dossier-body',   block: 'dossier-editor-box',  store: 'prof595-store-dossier',   titleFn: () => t('prof595.dossier') },
   pwa:       { float: 'prof595-pwa-float',       title: 'prof595-pwa-title',       body: 'prof595-pwa-body',       block: 'pwa595-block',        store: 'pwa595-store',            titleFn: () => t('pwa.rowLabel') },
   geo:       { float: 'prof595-geo-float',       title: 'prof595-geo-title',       body: 'prof595-geo-body',       block: 'mkd-geo-box',         store: 'prof595-store-geo',       titleFn: () => t('mkd.whereTitle') },
-  midia:     { float: 'prof595-midia-float',     title: 'prof595-midia-title',     body: 'prof595-midia-body',     block: 'midia-box',           store: 'prof595-store-midia',     titleFn: () => '🌙 ' + t('midia.title') }
+  midia:     { float: 'prof595-midia-float',     title: 'prof595-midia-title',     body: 'prof595-midia-body',     block: 'midia-box',           store: 'prof595-store-midia',     titleFn: () => '🌙 ' + t('midia.title') },
+  publib:    { float: 'prof595-publib-float',    title: 'prof595-publib-title',    body: 'prof595-publib-body',    block: 'publib838-box',       store: 'prof595-store-publib',    titleFn: () => '📚 ' + t('publib838.title') }
 };
 function prof595Open(which) {
   const c = PROF595[which]; if (!c) return;
@@ -3410,6 +3411,7 @@ function prof595Open(which) {
   if (!f || !body || !block) return;
   const ttl = $(c.title); if (ttl) ttl.textContent = c.titleFn();
   if (block.parentElement !== body) body.appendChild(block);
+  if (which === 'publib') { try { publib838Paint(); } catch {} }
   f.style.display = '';
   try { coverSync(); } catch {}
 }
@@ -3466,7 +3468,63 @@ function prof595DoorsSync() {
   }
   const db = $('dossier-editor-box');
   if (db && db.style.display !== 'none' && db.innerHTML.trim()) h += door('dossier', t('prof595.dossier'), '');
+  /* PAQUETE 838: la puerta «Biblioteca pública» vive SOLO en el
+     perfil del administrador (ROLE === 'administrador', el mismo
+     patrón de rol de las demás funciones solo-admin de la app);
+     ningún otro rol la pinta ni la ve. */
+  if (ROLE === 'administrador') h += door('publib', '📚 ' + t('publib838.title'), t('publib838.doorSub'));
   host.innerHTML = h;
+}
+
+/* ============ PAQUETE 838 · BIBLIOTECA PÚBLICA — ACCESO DEL ADMINISTRADOR ============
+   La página pública de la Biblioteca (paquete 837,
+   https://fit.ronbo.store/biblioteca.html) gana su acceso directo
+   en «Mi perfil», solo para el administrador: enlace completo con
+   «Copiar enlace» de un toque, «Compartir» con navigator.share y
+   copia como respaldo, «Abrir» y el código QR de la dirección,
+   dibujado con el MISMO patrón de la casa desde el paquete 833
+   (qr827Encode + lienzo con zona de silencio de 4 módulos, escala
+   8 y tinta #10222c, como fig827DrawQR). Sin escrituras, sin
+   reglas, sin datos de nadie: la dirección es una constante. */
+const PUBLIB838_URL = 'https://fit.ronbo.store/biblioteca.html';
+let PUBLIB838_WIRED = false;
+function publib838DrawQR() {
+  const canvas = $('publib838-qr'); if (!canvas) return;
+  const enc = qr827Encode(PUBLIB838_URL); if (!enc) return;
+  const q = 4, scale = 8, px = (enc.size + q * 2) * scale;
+  canvas.width = px; canvas.height = px;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, px, px);
+  ctx.fillStyle = '#10222c';
+  for (let y = 0; y < enc.size; y++) for (let x = 0; x < enc.size; x++) if (enc.matrix[y][x]) ctx.fillRect((x + q) * scale, (y + q) * scale, scale, scale);
+  canvas.dataset.qrText = PUBLIB838_URL;
+}
+async function publib838Copy() {
+  try { await navigator.clipboard.writeText(PUBLIB838_URL); toast(t('publib838.copied')); return true; }
+  catch {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = PUBLIB838_URL; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand && document.execCommand('copy');
+    ta.remove();
+    if (ok) { toast(t('publib838.copied')); return true; }
+  } catch {}
+  return false;
+}
+async function publib838Share() {
+  if (navigator.share) {
+    try { await navigator.share({ title: t('publib838.title'), text: t('publib838.shareText'), url: PUBLIB838_URL }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  await publib838Copy();
+}
+function publib838Paint() {
+  publib838DrawQR();
+  if (PUBLIB838_WIRED) return;
+  PUBLIB838_WIRED = true;
+  const cp = $('publib838-copy'); if (cp) cp.onclick = () => { publib838Copy(); };
+  const sh = $('publib838-share'); if (sh) sh.onclick = () => { publib838Share(); };
 }
 
 /* ============ AUTH-597 · PLIEGUES Nº15 — Administración y comunicaciones ============
