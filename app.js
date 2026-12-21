@@ -809,7 +809,16 @@ const ESC_MODALITIES = ['presencial', 'hibrido', 'virtual'];
    un nivel (hoy solo define «prueba»); el dueño ajusta los cupos
    desde la propia app (editor de tramos de la 828), nunca por
    detrás. */
-const ESC_QUOTA = { basico: 5, premium: 10, elite: 15, maximo: 20 };
+/* 834 · RECALIBRACIÓN (2026-12-20): la escala aprobada del
+   Independiente es 5 · 10 · 15 · 25 · 30 — el respaldo de
+   código sube el tope: «maximo» pasa de 20 a 30 y el tramo de
+   20 desaparece (el 25 vive en la tabla de precios FIG827 y en
+   el registro de la 833; la escalera de niveles es el vehículo
+   y el tramo exacto manda en purposeTier). ÉLITE deja de
+   existir como figura: más de 30 lo asigna Ronald a dedo. El
+   documento vivo sigue mandando donde define un nivel y el
+   dueño ajusta los cupos desde la app, nunca por detrás. */
+const ESC_QUOTA = { basico: 5, premium: 10, elite: 15, maximo: 30 };
 const ESC_AI_BY_LEVEL = { basico: 10, premium: 20, elite: 50, maximo: 50 };
 const ESC_FEATURE_DEFAULTS = { training: true, activity: true, photos: true, metrics: true, meals: true, somatotype: true };
 const ESC_FLAG_KEYS = ['meals', 'activity', 'training', 'photos', 'metrics', 'somatotype'];
@@ -13832,7 +13841,12 @@ const FIG827 = {
   SOCIO_MAX: 10,
   SOCIO_CENTS: 499, POOL_CENTS: 2999, AUTO_CENTS: 999,
   SHARE_CENTS: 2099,
-  TIER_PRICE: { 5: 2499, 10: 4699, 15: 6899, 20: 8999 },
+  /* 834 · RECALIBRACIÓN (decisión de Ronald, 2026-12-20): la
+     escala del Independiente es 5 · 10 · 15 · 25 · 30 con los
+     precios aprobados ($24,99 · $46,99 · $68,99 · $109,99 ·
+     $128,99). Fuera el tramo de 20 y fuera ÉLITE de la tabla:
+     más de 30 lo asigna Ronald a dedo, caso por caso. */
+  TIER_PRICE: { 5: 2499, 10: 4699, 15: 6899, 25: 10999, 30: 12899 },
   QR_BASE: 'https://fit.ronbo.store/registro?codigo='
 };
 let FIG827_PAGE_FIG = null;    /* figura abierta en «Mi figura» */
@@ -14472,27 +14486,33 @@ function own828RequestCardHTML(r) {
 /* ── El catálogo de la línea Independiente (scope 5): los tramos
    son un DATO (app_settings/membership_catalog) y el dueño los
    ajusta aquí, por la interfaz — el mismo setDoc de
-   renderTrialConfigBox. ÉLITE no es un tramo: sin precio y no
-   vendible; nadie pasa de 20. ── */
+   renderTrialConfigBox. 834: la escala decidida es
+   5 · 10 · 15 · 25 · 30 (FIG827.TIER_PRICE); el tramo de 20 y
+   la fila de ÉLITE salen del editor — más de 30 lo asigna
+   Ronald a dedo, sin figura ni precio publicado. ── */
 const OWN828_LEVELS = ['basico', 'premium', 'elite', 'maximo'];
+/* 834: el editor NACE con la escala decidida vigente — su
+   precarga es la decisión de Ronald, no el documento vivo: el
+   documento app_settings/membership_catalog conserva los
+   valores guardados (5 · 10 · 15 · 20, la escala anterior) y
+   sigue mandando en la app hasta que Ronald toque «Guardar»
+   aquí; ese toque — solo ese — escribe la escala nueva. La
+   batería de la 834 NO escribió el documento. */
+const OWN828_DECIDED = { basico: 5, premium: 10, elite: 15, maximo: 30 };
 function own828CatalogHTML() {
   const rows = OWN828_LEVELS.map(l => {
-    const q = membershipQuotaOf(l);
+    const q = OWN828_DECIDED[l];
     const price = FIG827.TIER_PRICE[q];
     return `<div class="own828-catrow">
       <span class="own828-catname">${esc(escLevelLabel(l))}</span>
       <span class="muted">${esc(t('own828.catQuota'))}</span>
-      <input type="number" class="own828-qin" id="own828-q-${l}" min="1" max="20" step="1" value="${q}">
+      <input type="number" class="own828-qin" id="own828-q-${l}" min="1" max="30" step="1" value="${q}">
       <span class="own828-catprice">${price ? esc(fig827Money(price)) + esc(t('fig827.perMonth')) : esc(t('own828.catNoPrice'))}</span>
     </div>`;
   }).join('');
   return `<div class="own828-sec"><h2>${esc(t('own828.catTitle'))}</h2></div>
   <div class="own828-card">
     ${rows}
-    <div class="own828-catrow own828-elite">
-      <span class="own828-catname">${esc(t('own828.catEliteName'))}</span>
-      <span class="muted">${esc(t('own828.catEliteLine'))}</span>
-    </div>
     <p class="own828-note">${esc(t('own828.catNote'))}</p>
     <div class="own828-rowbtns">
       <button type="button" class="btn-ghost btn-sm" id="own828-cat-decided">${esc(t('own828.catDecided'))}</button>
@@ -14504,7 +14524,7 @@ async function own828CatSave() {
   const want = {};
   for (const l of OWN828_LEVELS) {
     const v = Math.floor(Number((($('own828-q-' + l) || {}).value)));
-    if (!(v >= 1 && v <= 20)) { toast(t('own828.catInvalid'), true); return; }
+    if (!(v >= 1 && v <= 30)) { toast(t('own828.catInvalid'), true); return; }
     want[l] = v;
   }
   /* La guarda de siempre (§8.3) también al recalibrar: ningún
@@ -14715,7 +14735,7 @@ function own828Wire(root) {
   q('[data-own828-memb-approve]', b => own828MembApprove(b.dataset.own828MembApprove));
   q('[data-own828-memb-reject]', b => own828MembReject(b.dataset.own828MembReject));
   const dec = $('own828-cat-decided');
-  if (dec) dec.onclick = () => { const d = { basico: 5, premium: 10, elite: 15, maximo: 20 }; for (const l of OWN828_LEVELS) { const inp = $('own828-q-' + l); if (inp) inp.value = d[l]; } };
+  if (dec) dec.onclick = () => { for (const l of OWN828_LEVELS) { const inp = $('own828-q-' + l); if (inp) inp.value = OWN828_DECIDED[l]; } };
   const sav = $('own828-cat-save');
   if (sav) sav.onclick = () => own828CatSave();
 }
