@@ -192,7 +192,9 @@
     return (LIB || []).filter(function (ex) {
       if (group && ex.grupo_muscular_en !== group) return false;
       if (!q) return true;
-      var hay = [ex.nombre_en, ex.nombre_es, ex.equipo_en, ex.equipo_es, ex.grupo_muscular_en, ex.grupo_muscular_es, ex.id].join(' ').toLowerCase();
+      var hay = [ex.nombre_en, ex.nombre_es, ex.equipo_en, ex.equipo_es, ex.grupo_muscular_en, ex.grupo_muscular_es, ex.id]
+        .concat((ex.variantes || []).map(function (v) { return (v.nombre_en || '') + ' ' + (v.nombre_es || ''); }))
+        .join(' ').toLowerCase();
       return hay.indexOf(q) >= 0;
     });
   }
