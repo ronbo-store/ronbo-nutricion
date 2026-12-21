@@ -103923,6 +103923,10 @@ function nutriBoxReset() { nutriBoxClose(); }
 { const bk = document.getElementById('nutribox-sheet-back'); if (bk) bk.onclick = () => nutriBoxClose(); }
 async function renderNutriMyBox() {
   const box = $('nutri-my-box'); if (!box) return;
+  /* 835: la línea del chat se sincroniza con cada repintado
+     de esta caja (también cuando el arranque termina de leer
+     la relación y la pastilla ya estaba abierta). */
+  try { nchatCardSync(); } catch {}
   /* AUTH-570: todo repintado rescata el bloque a su almacén y
      cierra su hoja antes de reconstruir la caja. */
   nutriBoxReset();
