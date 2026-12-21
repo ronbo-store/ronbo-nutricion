@@ -79388,13 +79388,20 @@ async function e724ScanRun(kind) {
   if (!video) return;
   const S = E724SCAN = { kind, on: true, reader: null, stream: null, detector: null, busy: false };
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { e724ScanStatus(t('reg833.scanNoCam')); return; }
+  /* La cámara se sondea UNA vez y con captura propia: si el
+     aparato no tiene cámara (o la niega), la vista lo dice con
+     la honestidad de la casa y el decodificador nunca llega a
+     prometer lo que no puede (su rechazo interno quedaría sin
+     capturar). */
+  let probe = null;
+  try { probe = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); }
+  catch { if (E724SCAN === S) e724ScanStatus(t('reg833.scanNoCam')); return; }
+  if (E724SCAN !== S) { if (probe) { try { probe.getTracks().forEach(tr => tr.stop()); } catch {} } return; }
   if ('BarcodeDetector' in window) {
     try { S.detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch { S.detector = null; }
   }
   if (S.detector) {
-    try { S.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); }
-    catch { if (E724SCAN === S) e724ScanStatus(t('reg833.scanNoCam')); return; }
-    if (E724SCAN !== S) return;
+    S.stream = probe;
     video.srcObject = S.stream;
     try { await video.play(); } catch {}
     const tick = async () => {
@@ -79409,6 +79416,9 @@ async function e724ScanRun(kind) {
     tick();
     return;
   }
+  /* Sin BarcodeDetector: el sondeo se suelta y ZXing abre su
+     propia cámara (ya se sabe que el aparato la tiene). */
+  if (probe) { try { probe.getTracks().forEach(tr => tr.stop()); } catch {} }
   const okLib = await scanLoadZxing();
   if (E724SCAN !== S) return;
   const R = okLib && window.ZXingBrowser && window.ZXingBrowser.BrowserMultiFormatReader;
