@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261221-simulador">
+<link rel="stylesheet" href="styles.css?v=20261221-chatcoach">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -3353,6 +3353,10 @@ cuando no hay declaración legible (decisión 5). -->
   <div class="tab-pane" id="tab-coach" style="display:none">
   <div class="people-backbar" style="display:none"><button type="button" class="back-row people-backchip" data-people-back>‹ <span data-i18n="pendact.back">Back</span></button></div>
     <div id="nutri-my-box"></div>
+    <!-- 835: línea plegada del chat con el coach de alimentación
+         (gemela de #chat-slot de Inicio, patrón AUTH-567): la
+         pinta nchatCardSyncPaint y su toque abre #tab-nchat. -->
+    <div id="nchat-slot"></div>
   </div>
   <!-- /tab-coach -->
 
@@ -3388,6 +3392,16 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="chat-body"></div>
   </div>
   <!-- /tab-chat -->
+
+  <!-- CHAT 1:1 COACH DE ALIMENTACIÓN↔ALUMNO (835): pantalla propia
+       gemela de #tab-chat — la abre la línea de #nchat-slot en la
+       pastilla del coach y vuelve a ella con su botón de volver. -->
+  <div class="tab-pane" id="tab-nchat" style="display:none">
+    <button type="button" class="btn-ghost prog-back" id="nchat-back" data-i18n="chat.back">← Back</button>
+    <h2 style="margin:6px 0 10px"><span data-i18n="nchat.title">💬 Your food coach</span></h2>
+    <div id="nchat-body"></div>
+  </div>
+  <!-- /tab-nchat -->
   <!-- EDITAR METAS (656): pantalla propia gemela de #tab-chat —
        el panel de metas completo (objetivo, fechas, enfoque, cómo
        se calculó y el editor de números) a un toque, para el
@@ -4910,7 +4924,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div class="nav-page-body" id="book-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261221-simulador"></script>
+<script type="module" src="app.js?v=20261221-chatcoach"></script>
 
 </body>
 </html>
