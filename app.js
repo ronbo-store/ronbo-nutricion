@@ -13030,7 +13030,19 @@ function vsTrainOnOpen() {
      chips con conteo por tipo, orden plano por espera (lo que
      más espera, primero), «Ver más» de 8 en 8 y la cola «Por
      revisar» AGRUPADA POR TIPO DE TAREA (decisión expresa de
-     Ronald del 2026-12-19). ═══════════════════════════════ */
+     Ronald del 2026-12-19).
+   ─ 835 · EL COACH YA TIENE SU CHAT Y SU A5: la bandeja del
+     coach suma la fuente que le faltaba — los mensajes sin
+     leer de su chat con cada alumno (nutri_chat_threads, la
+     categoría «chat» con su chip, como la del entrenador) — y
+     la A5 nace por fin: av824CoachAlertsFor lee pendconfig/
+     pendstate del alumno con la rama del coach que las reglas
+     de la 835 añaden al get de nutrition_progress
+     (isMyNutritionist sobre ownerUid), con la misma
+     degradación del entrenador (cfg fallido → null → sin A5;
+     marcas fallidas → {}). Sin esa rama viva, ambas fuentes
+     degradan en silencio y la bandeja queda como la de la 824.
+     ══════════════════════════════════════════════════════════ */
 const AV824_PAGE = 8;
 let AV824_TRAIN = { chip: 'todos', q: '', shown: AV824_PAGE, view: [] };
 let AV824_COACH = { chip: 'todos', q: '', shown: AV824_PAGE, view: [], events: null, builtAt: 0, building: false };
@@ -13149,6 +13161,9 @@ function av824Open(scope, ev) {
     }, 150);
     return;
   }
+  /* 835: el aviso de chat abre la ficha del alumno con la
+     orden de traer su bloque de chat a la vista. */
+  if (d.type === 'nchat') { NCHAT_OPEN_FOR = ev.uid; try { nutriOpenFloat('client', ev.uid); } catch {} return; }
   try { nutriOpenFloat('client', ev.uid); } catch {}
 }
 /* ── La bandeja del ENTRENADOR: nace de STUDENTS_LAST, la
@@ -13213,19 +13228,26 @@ async function av824CoachAlertsFor(uid, goals) {
       (mealsByDate[v.date] = mealsByDate[v.date] || []).push(v.meal);
     });
   } catch {}
-  /* cfg y plan en null A PROPÓSITO (ver la cabecera del bloque):
-     sin pendconfig no nace la A5 y sin plan no nacen A4/A6 —
-     el filtro de abajo deja solo las de comida, A1/A2/A3/A3L.
-     LAS METAS son las de SU plan activo para ese alumno (las
+  /* LAS METAS son las de SU plan activo para ese alumno (las
      que el propio coach fijó): el documento users del alumno
      NO es legible por el coach en las reglas vivas (su get no
      tiene rama de coach — verificado contra el ruleset de la
-     820 y en vivo en la batería de este paquete), así que sin
-     plan activo suyo no hay metas contra las que derivar y
-     A1/A2 no nacen para ese alumno (la racha sí). */
-  const ctx = { goals: goals || {}, prov: null, overrides: null, plan: null, plans: null, cfg: null };
+     820 y en vivo en la batería de la 824), así que sin plan
+     activo suyo no hay metas contra las que derivar y A1/A2
+     no nacen para ese alumno (la racha sí).
+     835 · LA A5 DEL COACH: pendconfig y pendstate se leen YA
+     (la rama del coach en el get de nutrition_progress —
+     isMyNutritionist — que las reglas de la 835 añaden) y el
+     filtro la admite; el plan sigue en null a propósito: sin
+     plan no nacen A4/A6, que son del entrenador. La
+     degradación es la del entrenador: cfg fallido → null →
+     sin A5; marcas fallidas → {}. */
+  let cfg = null, marks = {};
+  try { const cs = await getDoc(doc(db, 'nutrition_progress', uid + '_pendconfig')); cfg = cs.exists() ? Object.assign(pendDefaults(), cs.data()) : { activated: false }; } catch { cfg = null; }
+  try { const ss = await getDoc(doc(db, 'nutrition_progress', uid + '_pendstate')); if (ss.exists()) marks = (ss.data() && ss.data().marks) || {}; } catch {}
+  const ctx = { goals: goals || {}, prov: null, overrides: null, plan: null, plans: null, cfg };
   let alerts = [];
-  try { alerts = trainerAlertsCompute(ctx, { totals, mealsByDate, marks: {}, logDates: new Set() }).filter(a => ['A1', 'A2', 'A3', 'A3L'].includes(a.kind)); } catch {}
+  try { alerts = trainerAlertsCompute(ctx, { totals, mealsByDate, marks, logDates: new Set() }).filter(a => ['A1', 'A2', 'A3', 'A3L', 'A5'].includes(a.kind)); } catch {}
   let racha = 0;
   try {
     if (Object.keys(totals).length) {
@@ -13266,6 +13288,15 @@ async function av824CoachBuild() {
         evs.push({ cat: 'alerta', uid: sid, name, title: talertText(a), detail: t('av824.alertKind', { kind: a.kind }) + ' · ' + talertDateTag(a.date), at: av824DayMs(a.date), dest: { type: 'client' } });
       if (r.racha >= 3)
         evs.push({ cat: 'alerta', uid: sid, name, title: t('av824.streak', { n: r.racha }), detail: t('av824.streakSub'), at: Date.now() - r.racha * 864e5, dest: { type: 'client' } });
+    } catch {}
+    /* 835: su fuente de chat — los mensajes sin leer del hilo
+       con ese alumno (nutri_chat_threads), con su categoría y
+       su chip como los del entrenador. Sin hilo o sin acceso,
+       el aviso no nace. */
+    try {
+      const s = await getDoc(doc(db, 'nutri_chat_threads', sid));
+      if (s.exists()) { const th = s.data(); if ((th.unreadCoach || 0) > 0)
+        evs.push({ cat: 'chat', uid: sid, name, title: t(th.unreadCoach === 1 ? 'av824.chatText1' : 'av824.chatText', { n: th.unreadCoach }), detail: th.lastText || '', at: av824Ts(th.lastAt), dest: { type: 'nchat' } }); }
     } catch {}
     /* «Tu propuesta fue decidida»: el estado vive en el plan
        (la lectura de arriba); la ventana honesta sin «visto»
@@ -13313,8 +13344,8 @@ function av824CoachPaint() {
     if (band && band.parentNode === fp) fp.insertBefore(host, band); else fp.appendChild(host);
   }
   const st = AV824_COACH;
-  if (st.events && (Date.now() - st.builtAt) < 30000) { av824Paint(host, 'food', st, st.events, ['alerta', 'solicitud', 'decidida'], {}); return; }
-  av824Paint(host, 'food', st, null, ['alerta', 'solicitud', 'decidida'], {});
+  if (st.events && (Date.now() - st.builtAt) < 30000) { av824Paint(host, 'food', st, st.events, ['alerta', 'solicitud', 'decidida', 'chat'], {}); return; }
+  av824Paint(host, 'food', st, null, ['alerta', 'solicitud', 'decidida', 'chat'], {});
   if (st.building) return;
   st.building = true;
   av824CoachBuild().then(evs => {
@@ -32136,6 +32167,260 @@ function chatsRender() {
      solo chatFichaLoad al aterrizar la ficha (ver la tarjeta
      «Chat» de la ficha en renderStudentsBody). */
   body.querySelectorAll('[data-chats-row]').forEach(b => b.onclick = () => { const uid = b.dataset.chatsRow; CHAT_OPEN_FOR = uid; studentsGoFicha(uid); });
+}
+
+/* ════════════════════════════════════════════════════════════════
+   835 · CHAT 1:1 COACH DE ALIMENTACIÓN↔ALUMNO — el espejo del
+   chat del entrenador (647) para el coach de alimentación, que
+   en la tabla de colaboradores quedó «Pronto». Misma forma de
+   hilo y de mensaje, en su colección propia
+   nutri_chat_threads/{studentUid} + messages/: las reglas la
+   habilitan con las funciones nchat*, gemelas de las chat*,
+   donde el coach vivo sale de nutritionist_relations (relación
+   activa) y no de users.trainerUid. Formas de escritura EXACTAS
+   a las del 647 cambiando trainerUid→coachUid y
+   unreadTrainer→unreadCoach: (1) el hilo nace con la forma
+   VACÍA exacta y el mensaje va en un paso posterior; (2) envío
+   sin coachUid; (3) marcar leído = solo 3 claves; (4) status
+   active/frozen; (5) reporte = solo flagged false→true del
+   destinatario; (6) propietario: status+updatedAt, sync
+   coachUid+updatedAt (SOLO propietario) y delete del hilo.
+   Alumno: línea plegada en su pastilla del coach (#nchat-slot,
+   patrón AUTH-567) y pantalla propia #tab-nchat. Coach: bloque
+   en la ficha de su alumno (#nutri-client-chat dentro de
+   nutriViewClient), chip de sin leer en su consola y su fuente
+   en la bandeja de Avisos (824). ════════════════════════════ */
+let NCHAT = { loaded: false, err: false, thread: null, msgs: [], unsub: null, lastSync: 0 };
+let NCHAT_FICHA = { uid: null, thread: null, msgs: [] };
+let NCHAT_OPEN_FOR = null;
+function nchatMyCoachUid() {
+  return (typeof NUTRI !== 'undefined' && NUTRI && NUTRI.myRel && NUTRI.myRel.status === 'activa' && NUTRI.myRel.nutritionistUid) ? NUTRI.myRel.nutritionistUid : null;
+}
+function nchatThreadRef(sid) { return doc(db, 'nutri_chat_threads', sid); }
+function nchatMsgsCol(sid) { return collection(db, 'nutri_chat_threads', sid, 'messages'); }
+function nchatBuildEmptyThread(sid, coachUid) {
+  return { studentUid: sid, coachUid: coachUid, lastText: '', lastAt: serverTimestamp(), lastFrom: null, unreadStudent: 0, unreadCoach: 0, studentReadAt: null, coachReadAt: null, status: 'active', createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+}
+function nchatBuildSendUpdate(thread, text, me, isStudent) {
+  const prev = String(text).slice(0, 140);
+  if (isStudent) return { lastText: prev, lastAt: serverTimestamp(), lastFrom: me, unreadCoach: (thread && thread.unreadCoach < 999 ? thread.unreadCoach + 1 : 999), studentReadAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  return { lastText: prev, lastAt: serverTimestamp(), lastFrom: me, unreadStudent: (thread && thread.unreadStudent < 999 ? thread.unreadStudent + 1 : 999), coachReadAt: serverTimestamp(), updatedAt: serverTimestamp() };
+}
+function nchatBuildMarkRead(isStudent) {
+  return isStudent
+    ? { unreadStudent: 0, studentReadAt: serverTimestamp(), updatedAt: serverTimestamp() }
+    : { unreadCoach: 0, coachReadAt: serverTimestamp(), updatedAt: serverTimestamp() };
+}
+async function nchatMarkRead(sid, isStudent, thread) {
+  if (!thread) return;
+  const mine = isStudent ? (thread.unreadStudent || 0) : (thread.unreadCoach || 0);
+  if (!mine) return;
+  await updateDoc(nchatThreadRef(sid), nchatBuildMarkRead(isStudent));
+  if (isStudent) thread.unreadStudent = 0; else thread.unreadCoach = 0;
+}
+async function nchatSendCore(sid, coachUid, thread, rawText, isStudent) {
+  const me = auth.currentUser.uid;
+  const text = String(rawText || '').trim().slice(0, 1000);
+  if (!text) return false;
+  let th = thread;
+  if (!th) {
+    const s = await getDoc(nchatThreadRef(sid));
+    if (s.exists()) th = { id: s.id, ...s.data() };
+  }
+  if (!th) {
+    /* Paso 1 (regla nº 1): el hilo nace con la forma VACÍA exacta;
+       nchatOpen() de las reglas lo lee con get() en estado previo,
+       por eso el mensaje va en un paso posterior, nunca en el mismo lote. */
+    const empty = nchatBuildEmptyThread(sid, coachUid);
+    await setDoc(nchatThreadRef(sid), empty);
+    th = { ...empty, lastAt: 0, createdAt: 0, updatedAt: 0 };
+  }
+  if (th.status === 'frozen') { toast(t('chat.frozen'), true); return false; }
+  /* Paso 2: lote mensaje + update de envío (sin coachUid). */
+  const b = writeBatch(db);
+  const mref = doc(nchatMsgsCol(sid));
+  b.set(mref, chatBuildMsg(text, me));
+  b.update(nchatThreadRef(sid), nchatBuildSendUpdate(th, text, me, isStudent));
+  await b.commit();
+  return true;
+}
+function nchatGuideHTML() {
+  return `<div class="chat-guide"><h3>${esc(t('chat.guideTitle'))}</h3><ul><li>${esc(t('chat.guide1'))}</li><li>${esc(t('chat.guide2'))}</li><li>${esc(t('nchat.guide3'))}</li><li>${esc(t('chat.guide4'))}</li><li>${esc(t('chat.guide5'))}</li></ul><button type="button" class="btn-primary chat-guide-close" id="chat-guide-close">${esc(t('chat.guideClose'))}</button></div>`;
+}
+function nchatOpenGuide() {
+  const fl = $('chat-guide-float'); if (!fl) return;
+  const bd = $('chat-guide-body'); if (bd) { bd.innerHTML = nchatGuideHTML(); const c = $('chat-guide-close'); if (c) c.onclick = () => chatCloseGuide(); }
+  fl.style.display = '';
+  const x = $('chat-guide-x'); if (x) x.onclick = () => chatCloseGuide();
+}
+/* ── Alumno: línea plegada en su pastilla del coach ── */
+function nchatCardSyncPaint() {
+  const slot = $('nchat-slot'); if (!slot) return;
+  if (!auth.currentUser || !nchatMyCoachUid()) { slot.innerHTML = ''; slot.style.display = 'none'; return; }
+  slot.style.display = '';
+  const th = NCHAT.thread;
+  const line = !NCHAT.loaded ? t('train.loading')
+    : th && (th.unreadStudent || 0) > 0 ? t('chat.cardUnread', { n: th.unreadStudent })
+    : th && th.lastText ? th.lastText
+    : t('nchat.cardNone');
+  homeLinePaint('nchat-slot', 'chat', t('nchat.title'), line, () => switchTab('nchat'));
+}
+function nchatCardSync() {
+  nchatCardSyncPaint();
+  if (!auth.currentUser || !nchatMyCoachUid()) return;
+  if (!NCHAT.loaded) { nchatLoadOwn().then(() => nchatCardSyncPaint()).catch(() => {}); return; }
+  if (Date.now() - (NCHAT.lastSync || 0) > 30000) { NCHAT.lastSync = Date.now(); nchatLoadOwn().then(() => nchatCardSyncPaint()).catch(() => {}); }
+}
+async function nchatLoadOwn() {
+  if (!auth.currentUser) { NCHAT.loaded = true; return; }
+  const me = auth.currentUser.uid;
+  try { const s = await getDoc(nchatThreadRef(me)); NCHAT.thread = s.exists() ? { id: s.id, ...s.data() } : null; }
+  catch { NCHAT.err = true; }
+  NCHAT.loaded = true; NCHAT.lastSync = Date.now();
+}
+/* ── Alumno: vista #tab-nchat ── */
+function nchatUnsub() { if (NCHAT.unsub) { try { NCHAT.unsub(); } catch {} NCHAT.unsub = null; } }
+async function nchatRender() {
+  const body = $('nchat-body'); if (!body) return;
+  const back = $('nchat-back'); if (back && !back.dataset.wired) { back.dataset.wired = '1'; back.onclick = () => { nchatUnsub(); switchTab('coach'); }; }
+  let waitH = null;
+  if (!NCHAT.loaded) { try { waitH = waitBegin(body, { ctx: 'general', textKey: 'wait.chat' }); } catch {} }
+  if (!NCHAT.loaded) await nchatLoadOwn().catch(() => {});
+  if (waitH) { try { waitH.end(); } catch {} }
+  nchatPaint();
+  nchatUnsub();
+  if (!auth.currentUser) return;
+  const me = auth.currentUser.uid;
+  try {
+    const q = query(nchatMsgsCol(me), limit(100));
+    NCHAT.unsub = onSnapshot(q, snap => {
+      const arr = []; snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
+      NCHAT.msgs = arr;
+      nchatPaint();
+      if (NCHAT.thread && (NCHAT.thread.unreadStudent || 0) > 0) nchatMarkRead(me, true, NCHAT.thread).then(() => nchatCardSyncPaint()).catch(() => {});
+    }, () => {});
+  } catch {}
+  if (NCHAT.thread) nchatMarkRead(me, true, NCHAT.thread).then(() => nchatCardSyncPaint()).catch(() => {});
+}
+function nchatPaint() {
+  const body = $('nchat-body'); if (!body || !auth.currentUser) return;
+  const me = auth.currentUser.uid;
+  const coachUid = nchatMyCoachUid();
+  const th = NCHAT.thread;
+  const frozen = !!(th && th.status === 'frozen');
+  const readOnly = !coachUid;
+  let h = `<div class="chat-notice">${esc(t('chat.healthNotice'))}</div>`;
+  h += `<div class="chat-headrow"><button type="button" class="btn-ghost btn-sm chat-guide-btn" id="nchat-guide-btn">📜 ${esc(t('chat.guideBtn'))}</button></div>`;
+  if (frozen) h += `<p class="chat-frozen-note">🧊 ${esc(t('chat.frozenNote'))}</p>`;
+  if (readOnly && th) h += `<p class="chat-frozen-note">${esc(t('nchat.readOnlyNoCoach'))}</p>`;
+  h += `<div class="chat-thread">${chatMsgsHTML(NCHAT.msgs, me, th ? th.studentReadAt : null, th ? th.coachReadAt : null, {})}</div>`;
+  if (!frozen && !readOnly) h += chatComposerHTML('nchat-input', 'nchat-send-btn', 'chat.writePh');
+  body.innerHTML = h;
+  const gb = $('nchat-guide-btn'); if (gb) gb.onclick = () => nchatOpenGuide();
+  nchatWireThread(body, me, () => nchatSendFromView());
+  const inp = $('nchat-input'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') nchatSendFromView(); });
+}
+function nchatWireThread(root, sidForReport, onSend) {
+  root.querySelectorAll('[data-chat-report]').forEach(b => b.onclick = () => nchatReport(sidForReport, b.dataset.chatReport, b));
+  const sb = root.querySelector('.chat-send'); if (sb && onSend) sb.onclick = onSend;
+}
+async function nchatReport(sid, msgId, btn) {
+  if (!msgId) return;
+  if (btn) btn.disabled = true;
+  try { await updateDoc(doc(db, 'nutri_chat_threads', sid, 'messages', msgId), { flagged: true }); toast(t('chat.reportOk')); }
+  catch { if (btn) btn.disabled = false; toast(t('chat.errSend'), true); }
+}
+async function nchatSendFromView() {
+  const inp = $('nchat-input'); if (!inp) return;
+  const text = inp.value; if (!String(text || '').trim()) return;
+  const btn = $('nchat-send-btn'); if (btn) btn.disabled = true;
+  try {
+    const ok = await nchatSendCore(auth.currentUser.uid, nchatMyCoachUid(), NCHAT.thread, text, true);
+    if (ok) { inp.value = ''; await nchatLoadOwn(); nchatPaint(); nchatCardSyncPaint(); }
+  } catch { toast(t('chat.errSend'), true); }
+  if (btn) btn.disabled = false;
+}
+/* ── Coach: bloque en la ficha de su alumno (nutriViewClient) ── */
+async function nchatSyncCoachIfOwner(sid, thread) {
+  if (!(typeof IS_OWNER !== 'undefined' && IS_OWNER)) return thread;
+  if (!thread) return thread;
+  let live;
+  try { const s = await getDoc(doc(db, 'nutritionist_relations', sid)); live = (s.exists() && s.data().status === 'activa') ? (s.data().nutritionistUid || null) : null; } catch { return thread; }
+  if ((thread.coachUid || null) === live) return thread;
+  await updateDoc(nchatThreadRef(sid), { coachUid: live, updatedAt: serverTimestamp() });
+  return { ...thread, coachUid: live };
+}
+async function nchatClientLoad(uid) {
+  const host = $('nutri-client-chat'); if (!host || !auth.currentUser) return;
+  const me = auth.currentUser.uid;
+  const owner = (typeof IS_OWNER !== 'undefined' && IS_OWNER) || (typeof ROLE !== 'undefined' && ROLE === 'administrador');
+  let assigned = false;
+  try { const s = await getDoc(doc(db, 'nutritionist_relations', uid)); assigned = !!(s.exists() && s.data().status === 'activa' && s.data().nutritionistUid === me); } catch {}
+  if (!owner && !assigned) { host.innerHTML = ''; return; }
+  let thread = null, msgs = [];
+  try { const s = await getDoc(nchatThreadRef(uid)); if (s.exists()) thread = { id: s.id, ...s.data() }; } catch {}
+  try { thread = await nchatSyncCoachIfOwner(uid, thread); } catch {}
+  if (thread) {
+    try { const qs = await getDocs(query(nchatMsgsCol(uid), limit(100))); qs.forEach(d => msgs.push({ id: d.id, ...d.data() })); } catch {}
+    if (assigned && (thread.unreadCoach || 0) > 0) { try { await nchatMarkRead(uid, false, thread); } catch {} }
+  }
+  NCHAT_FICHA = { uid, thread, msgs };
+  host.innerHTML = nchatClientHTML(uid, assigned, owner);
+  nchatClientWire(host, uid);
+  /* La orden de la bandeja (824): al aterrizar la ficha pedida
+     por un aviso de chat, el bloque se trae a la vista. */
+  if (NCHAT_OPEN_FOR === uid) { NCHAT_OPEN_FOR = null; try { host.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {} }
+}
+function nchatClientHTML(uid, canWrite, owner) {
+  const th = (NCHAT_FICHA && NCHAT_FICHA.uid === uid) ? NCHAT_FICHA.thread : null;
+  const msgs = (NCHAT_FICHA && NCHAT_FICHA.uid === uid) ? NCHAT_FICHA.msgs : [];
+  if (!th && !canWrite) return '';
+  const me = auth.currentUser ? auth.currentUser.uid : '';
+  const frozen = !!(th && th.status === 'frozen');
+  let h = `<div class="chat-ficha-block"><div class="chat-ficha-head"><b>${esc(t('chat.fichaTitle'))}</b>${th && (th.unreadCoach || 0) ? ` <span class="chat-badge">${th.unreadCoach}</span>` : ''}</div>`;
+  h += `<div class="chat-notice">${esc(t('chat.healthNotice'))}</div>`;
+  if (frozen) h += `<p class="chat-frozen-note">🧊 ${esc(t('chat.frozenNote'))}</p>`;
+  h += `<div class="chat-thread">${chatMsgsHTML(msgs, me, th ? th.coachReadAt : null, th ? th.studentReadAt : null, {})}</div>`;
+  if (canWrite && !frozen) h += chatComposerHTML('nchat-ficha-input', 'nchat-ficha-send', 'chat.replyPh');
+  if (owner && th) {
+    h += `<div class="chat-owner-row"><button type="button" class="btn-ghost btn-sm" id="nchat-owner-freeze">${esc(t(frozen ? 'chat.unfreeze' : 'chat.freeze'))}</button><button type="button" class="btn-ghost btn-sm" id="nchat-owner-delete">${esc(t('chat.deleteThread'))}</button></div>`;
+  }
+  h += '</div>';
+  return h;
+}
+function nchatClientWire(host, uid) {
+  host.querySelectorAll('[data-chat-report]').forEach(b => b.onclick = () => nchatReport(uid, b.dataset.chatReport, b));
+  const sb = $('nchat-ficha-send'); if (sb) sb.onclick = () => nchatClientSend(uid);
+  const inp = $('nchat-ficha-input'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') nchatClientSend(uid); });
+  const fz = $('nchat-owner-freeze'); if (fz) fz.onclick = () => nchatOwnerFreeze(uid);
+  const del = $('nchat-owner-delete'); if (del) del.onclick = () => nchatOwnerDelete(uid);
+}
+async function nchatClientSend(uid) {
+  const inp = $('nchat-ficha-input'); if (!inp) return;
+  const text = inp.value; if (!String(text || '').trim()) return;
+  const btn = $('nchat-ficha-send'); if (btn) btn.disabled = true;
+  try {
+    const th = (NCHAT_FICHA && NCHAT_FICHA.uid === uid) ? NCHAT_FICHA.thread : null;
+    const ok = await nchatSendCore(uid, auth.currentUser.uid, th, text, false);
+    if (ok) { inp.value = ''; await nchatClientLoad(uid); }
+  } catch { toast(t('chat.errSend'), true); }
+  if (btn) btn.disabled = false;
+}
+async function nchatOwnerFreeze(uid) {
+  const th = (NCHAT_FICHA && NCHAT_FICHA.uid === uid) ? NCHAT_FICHA.thread : null; if (!th) return;
+  try { await updateDoc(nchatThreadRef(uid), { status: th.status === 'frozen' ? 'active' : 'frozen', updatedAt: serverTimestamp() }); await nchatClientLoad(uid); }
+  catch { toast(t('chat.errSend'), true); }
+}
+async function nchatOwnerDelete(uid) {
+  if (typeof confirm === 'function' && !confirm(t('chat.deleteConfirm'))) return;
+  try { await deleteDoc(nchatThreadRef(uid)); NCHAT_FICHA = { uid, thread: null, msgs: [] }; const host = $('nutri-client-chat'); if (host) host.innerHTML = ''; }
+  catch { toast(t('chat.errSend'), true); }
+}
+/* ── Señal en la consola del coach ── */
+function nchatChipHTML(c) {
+  const w = c && c._nchat;
+  if (!w || !(w.unreadCoach > 0)) return '';
+  return `<span class="chat-chip" title="${esc(t('chat.listChip'))}">💬 ${w.unreadCoach}</span>`;
 }
 
 function chkCardSyncPaint() {
@@ -90417,11 +90702,13 @@ function switchTab(name) {
      pastilla se repinta su caja, la de siempre — renderNutriMyBox,
      que además sincroniza la visibilidad de la pastilla con su
      `show`. */
-  if (name === 'coach') { try { renderNutriMyBox(); } catch {} }
+  if (name === 'coach') { try { renderNutriMyBox(); } catch {} try { nchatCardSync(); } catch {} }
   if (name === 'challenges') { try { chalRender(); } catch {} }
   if (name === 'checkin') { try { chkRender(); } catch {} }
   if (name !== 'chat') { try { chatUnsub(); } catch {} }
   if (name === 'chat') { try { chatRender(); } catch {} }
+  if (name !== 'nchat') { try { nchatUnsub(); } catch {} }
+  if (name === 'nchat') { try { nchatRender(); } catch {} }
   if (name === 'chats') { try { chatsRender(); } catch {} }
   /* «Mi entrenador» (orden de Ronald, chat RONBO.NUTRI 2026-11-04
      07:27 CST): al abrir su pastilla se repintan su caja de
@@ -103974,7 +104261,7 @@ async function nutriRenderFloat() {
     else if (v === 'plan') await nutriViewPlan(body);
     else if (v === 'menu') await mmViewStudent(body);
     else if (v === 'menucoach') await mmViewCoach(body, NUTRI.viewArg);
-    else if (v === 'client') { await nutriViewClient(body, NUTRI.viewArg); try { await mmClientZoneFill(); } catch {} }
+    else if (v === 'client') { await nutriViewClient(body, NUTRI.viewArg); try { await mmClientZoneFill(); } catch {} try { await nchatClientLoad(NUTRI.viewArg); } catch {} }
   } catch { body.innerHTML = `<div class="wempty">${esc(t('err.createFail'))}</div>`; }
 }
 /* POOL: elegir (primera vez → relación activa directa, como la
@@ -104145,6 +104432,10 @@ async function nutriViewConsole(body) {
   for (const c of clients) c._name = await nutriNameOf(c.studentUid || c.uid);
   /* 827: la insignia de figura también en la consola del coach. */
   for (const c of clients) c._fig827 = await fig827FigureForStudentUid(c.studentUid || c.uid, me);
+  /* 835: la señal de chat sin leer de cada alumno (su hilo en
+     nutri_chat_threads; si las reglas aún no lo admiten, la
+     lectura degrada a null y la señal no nace). */
+  for (const c of clients) { try { const s = await getDoc(doc(db, 'nutri_chat_threads', c.studentUid || c.uid)); c._nchat = s.exists() ? s.data() : null; } catch { c._nchat = null; } }
   for (const f of follows) f._name = await nutriNameOf(f.studentUid);
   for (const c of changes) c._name = await nutriNameOf(c.studentUid || c.uid);
   body.innerHTML = `
@@ -104152,7 +104443,7 @@ async function nutriViewConsole(body) {
   <button type="button" class="nutri-tab" id="nc-tab-req">${esc(t('nutri.console.requests'))} (${follows.length + changes.length})</button>
   <button type="button" class="nutri-tab" id="nc-tab-rec">${esc(t('nutri.console.recipes'))}</button></div>
   <div id="nc-pane">
-  ${clients.length ? clients.map(c => `<div class="nutri-card"><b>${esc(c._name)}</b> ${fig827BadgeHTML(c._fig827 || 'pool', true)} <span class="muted">· ${esc(nutriCadLabel(c.followUpCadence))}</span>
+  ${clients.length ? clients.map(c => `<div class="nutri-card"><b>${esc(c._name)}</b> ${fig827BadgeHTML(c._fig827 || 'pool', true)} ${nchatChipHTML(c)} <span class="muted">· ${esc(nutriCadLabel(c.followUpCadence))}</span>
     <div data-mp-console="${esc(c.studentUid || c.uid)}"></div>
     <div data-mm-zone="${esc(c.studentUid || c.uid)}"></div>
     <div class="eval-actions"><button type="button" class="btn-primary btn-sm" data-nc-open="${esc(c.studentUid || c.uid)}">${esc(t('nutri.client.plan'))}</button></div></div>`).join('')
@@ -104259,6 +104550,7 @@ async function nutriViewClient(body, studentUid) {
     ${cf.medications && cf.medications.length ? `<br>${esc(t('nutri.f.medications'))}: ${esc(cf.medications.join(', '))}` : ''}
     ${cf.culturalReligious ? `<br>${esc(t('nutri.f.cultural'))}: ${esc(cf.culturalReligious)}` : ''}
     ${cf.vegetarian ? `<br>${esc(t('nutri.f.vegetarian'))}: ✓` : ''}</div>` : ''}
+  <div id="nutri-client-chat"></div>
   <div class="nutri-sub"><b>${esc(t('nutri.client.plan'))}</b></div>
   ${plan ? `<div class="nutri-card"><b>${esc(plan.startsOn || '')} → ${esc(plan.endsOn || '')}</b> · ${esc(nutriPresetLabel(plan.cadence))}
     ${plan.goals ? nutriGoalsChips(plan.goals) : ''}${plan.notes ? `<br><span class="muted">${esc(plan.notes)}</span>` : ''}</div>`
