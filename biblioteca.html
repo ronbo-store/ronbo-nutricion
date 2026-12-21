@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RONBO FIT — Library · Biblioteca</title>
+<meta name="description" content="The RONBO FIT exercise library: every exercise with its photo, instructions and variations. La biblioteca de ejercicios de RONBO FIT: cada ejercicio con su foto, instrucciones y variantes.">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #0a0f0c; color: #e8f0ea; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 14px 14px 28px; }
+  .phead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+  .phead .ttl { font-weight: 800; font-size: 15px; color: #fff; text-align: center; flex: 1; }
+  .hbtn { min-height: 44px; min-width: 44px; padding: 9px 12px; border-radius: 10px; border: 1px solid #2ee06f; background: transparent; color: #2ee06f; font-weight: 800; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+  .brand { text-align: center; padding: 8px 0 12px; }
+  .brand .logo { font-weight: 900; font-size: 27px; letter-spacing: 1px; color: #fff; }
+  .brand .logo span { color: #2ee06f; }
+  .brand .slogan { font-size: 11px; color: #9db8a6; letter-spacing: 1.5px; margin-top: 3px; text-transform: uppercase; }
+  .langrow { text-align: center; margin: 2px 0 10px; }
+  .langrow button { min-height: 36px; padding: 7px 16px; border-radius: 20px; border: 1px solid #2c4a37; background: transparent; color: #9db8a6; font-weight: 800; font-size: 12px; cursor: pointer; }
+  .langrow button.on { background: #14532d; color: #fff; border-color: #2ee06f; }
+  .search { width: 100%; min-height: 48px; padding: 12px 14px; border-radius: 12px; border: 1px solid #2c4a37; background: #101713; color: #fff; font-size: 15px; margin-bottom: 10px; }
+  .search::placeholder { color: #9db8a6; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .chips button { min-height: 44px; padding: 9px 13px; border-radius: 20px; border: 1px solid #2c4a37; background: transparent; color: #9db8a6; font-weight: 800; font-size: 12px; cursor: pointer; }
+  .chips button.on { border-color: #2ee06f; background: #14532d; color: #fff; }
+  .count { font-size: 12px; color: #9db8a6; margin: 8px 0 12px; }
+  .count b { color: #fff; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .excard { background: #101713; border: 1px solid #1d2b21; border-radius: 12px; overflow: hidden; cursor: pointer; text-align: left; padding: 0; width: 100%; font: inherit; color: inherit; }
+  .excard img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: #0e1511; }
+  .excard .cb { padding: 9px 10px 11px; }
+  .excard .nm { font-size: 13.5px; font-weight: 800; color: #fff; line-height: 1.3; }
+  .excard .ns { font-size: 11.5px; color: #9db8a6; line-height: 1.3; margin-top: 2px; }
+  .excard .meta { font-size: 10.5px; color: #2ee06f; font-weight: 700; margin-top: 6px; text-transform: uppercase; letter-spacing: .5px; }
+  .excard .nv { font-size: 10.5px; color: #cfe6d6; margin-top: 2px; }
+  .state { text-align: center; padding: 34px 12px; font-size: 14px; color: #9db8a6; line-height: 1.6; }
+  .state .retry { margin-top: 14px; min-height: 46px; padding: 12px 22px; border-radius: 10px; border: none; background: #1f7a3d; color: #fff; font-weight: 900; font-size: 14px; cursor: pointer; }
+  .dimg { width: 100%; border-radius: 12px; display: block; background: #0e1511; }
+  .dname { font-size: 21px; font-weight: 900; color: #fff; line-height: 1.25; margin: 14px 0 2px; }
+  .dsub { font-size: 14px; color: #9db8a6; line-height: 1.35; }
+  .dmeta { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 4px; }
+  .dmeta span { background: #101713; border: 1px solid #2c4a37; color: #cfe6d6; border-radius: 16px; padding: 6px 11px; font-size: 11.5px; font-weight: 700; }
+  .dmeta span b { color: #2ee06f; }
+  .sect { font-size: 13px; font-weight: 900; color: #fff; letter-spacing: .6px; text-transform: uppercase; margin: 18px 0 6px; }
+  .txt { font-size: 14px; line-height: 1.65; color: #e8f0ea; white-space: pre-line; }
+  .yt { display: block; text-align: center; padding: 13px; min-height: 46px; border-radius: 10px; background: #1f7a3d; color: #fff; font-weight: 900; font-size: 14px; text-decoration: none; margin-top: 16px; }
+  .var { background: #101713; border: 1px solid #1d2b21; border-radius: 12px; overflow: hidden; margin-bottom: 10px; }
+  .var img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #0e1511; }
+  .var .vb { padding: 10px 12px 12px; }
+  .var .vn { font-size: 14.5px; font-weight: 800; color: #fff; line-height: 1.3; }
+  .var .vs { font-size: 12px; color: #9db8a6; line-height: 1.3; margin-top: 2px; }
+  .var .vt { font-size: 12.5px; line-height: 1.55; color: #e8f0ea; margin-top: 7px; }
+  .var .vt b { color: #2ee06f; }
+  .backbtn { width: 100%; padding: 12px; min-height: 46px; border-radius: 10px; border: 1px solid #2ee06f; background: transparent; color: #2ee06f; font-weight: 800; font-size: 13px; cursor: pointer; margin-top: 16px; }
+  footer { text-align: center; margin-top: 26px; font-size: 12px; color: #9db8a6; }
+  footer a { color: #2ee06f; font-weight: 700; text-decoration: none; }
+</style>
+</head>
+<body>
+<!-- ════════════════════════════════════════════════════════════
+     837 · «BIBLIOTECA PÚBLICA» — la biblioteca de ejercicios de
+     RONBO FIT en página pública de SOLO LECTURA, sin sesión,
+     hermana de planes.html: lee EN VIVO la misma fuente que la
+     app (el manifiesto partido app_settings/library_manifest_p*
+     con su documento de versión, abierto a lectura pública por
+     la regla de este mismo paquete) y muestra el catálogo
+     completo con foto/GIF y variantes. Sin escrituras, sin
+     gestión: quien quiera entrenar con ella entra a la app.
+     ════════════════════════════════════════════════════════════ -->
+<div class="wrap">
+  <div class="phead">
+    <button type="button" class="hbtn" id="btn-back">‹</button>
+    <div class="ttl" id="head-title">Library</div>
+    <a class="hbtn" href="./" id="btn-close" aria-label="Close">✕</a>
+  </div>
+  <div class="brand">
+    <div class="logo">RONBO<span>.FIT</span></div>
+    <div class="slogan" id="brand-slogan">Eat well · Train strong · Live present</div>
+  </div>
+  <div class="langrow">
+    <button type="button" id="lang-en">EN</button>
+    <button type="button" id="lang-es">ES</button>
+  </div>
+  <div id="view"></div>
+  <footer>
+    <div><a href="./" id="foot-open">Open RONBO FIT</a> · <a href="privacidad.html" id="foot-priv">Privacy notice</a></div>
+    <div style="margin-top:8px">RONBO.FIT</div>
+  </footer>
+</div>
+<script>
+(function () {
+  'use strict';
+  /* Idioma: la misma cadena de mando de la app (guardado →
+     cookie → idioma del aparato; inglés por defecto en público). */
+  function resolveLang() {
+    var l = '';
+    try { l = localStorage.getItem('ronbo-nutri-lang') || ''; } catch (e) {}
+    if (l !== 'es' && l !== 'en') { var m = String(document.cookie || '').match(/(?:^|;\s*)ronbofit-lang=(es|en)/); l = m ? m[1] : ''; }
+    if (l !== 'es' && l !== 'en') { l = (navigator.language || 'en').toLowerCase().indexOf('es') === 0 ? 'es' : 'en'; }
+    return l;
+  }
+  var LANG = resolveLang();
+  function setLang(l) {
+    LANG = l;
+    try { localStorage.setItem('ronbo-nutri-lang', l); } catch (e) {}
+    try { document.cookie = 'ronbofit-lang=' + l + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
+    document.documentElement.lang = l;
+    paintChrome(); render();
+  }
+  var T = {
+    en: { title: 'Library', slogan: 'Eat well · Train strong · Live present', searchPh: 'Search an exercise…', all: 'All',
+      exercises: 'exercises', shown: 'shown', loading: 'Loading the library…', loadErr: 'The library could not be loaded right now.',
+      retry: 'Try again', open: 'Open RONBO FIT', priv: 'Privacy notice', group: 'Muscle group', equip: 'Equipment', level: 'Level',
+      muscles: 'Main muscles', how: 'How to do it', grip: 'Grip', avoid: 'Mistakes to avoid', watch: '▶ Watch the video on YouTube',
+      variations: 'Variations', whatChanges: 'What changes', emphasis: 'Feel it in', back: '‹ Back to the library', none: 'No exercises match your search.' },
+    es: { title: 'Biblioteca', slogan: 'Come bien · Entrena fuerte · Vive el presente', searchPh: 'Busca un ejercicio…', all: 'Todos',
+      exercises: 'ejercicios', shown: 'en pantalla', loading: 'Cargando la biblioteca…', loadErr: 'La biblioteca no pudo cargarse ahora.',
+      retry: 'Intentar de nuevo', open: 'Abrir RONBO FIT', priv: 'Aviso de privacidad', group: 'Grupo muscular', equip: 'Equipo', level: 'Nivel',
+      muscles: 'Músculos principales', how: 'Cómo se hace', grip: 'Agarre', avoid: 'Errores a evitar', watch: '▶ Ver el video en YouTube',
+      variations: 'Variantes', whatChanges: 'Qué cambia', emphasis: 'Se busca sentir en', back: '‹ Volver a la biblioteca', none: 'Ningún ejercicio coincide con tu búsqueda.' }
+  };
+  var MUSCLE = {
+    'abdominals': ['Abdominals', 'Abdominales'], 'abductors': ['Abductors', 'Abductores'], 'adductors': ['Adductors', 'Aductores'],
+    'biceps': ['Biceps', 'Bíceps'], 'calves': ['Calves', 'Pantorrillas'], 'chest': ['Chest', 'Pecho'], 'forearms': ['Forearms', 'Antebrazos'],
+    'glutes': ['Glutes', 'Glúteos'], 'hamstrings': ['Hamstrings', 'Isquiotibiales'], 'lats': ['Lats', 'Dorsales'],
+    'lower back': ['Lower back', 'Espalda baja'], 'middle back': ['Middle back', 'Espalda media'], 'quadriceps': ['Quadriceps', 'Cuádriceps'],
+    'shoulders': ['Shoulders', 'Hombros'], 'traps': ['Traps', 'Trapecios'], 'triceps': ['Triceps', 'Tríceps']
+  };
+  function t() { return T[LANG]; }
+  function f(ex, base) { return ex[base + '_' + LANG] || ex[base + (LANG === 'es' ? '_en' : '_es')] || ''; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  /* ── Lectura pública del manifiesto (la misma fuente que la app) ── */
+  var API = 'https://firestore.googleapis.com/v1/projects/ronbo-nutri/databases/(default)/documents/app_settings/';
+  var KEY = 'AIzaSyAhXRsW2tl0wPxXMuD9_074_ZaS-BaPbno';
+  function dec(v) {
+    if (v == null || typeof v !== 'object') return v;
+    if ('stringValue' in v) return v.stringValue;
+    if ('integerValue' in v) return Number(v.integerValue);
+    if ('doubleValue' in v) return v.doubleValue;
+    if ('booleanValue' in v) return v.booleanValue;
+    if ('nullValue' in v) return null;
+    if ('timestampValue' in v) return v.timestampValue;
+    if ('arrayValue' in v) return (v.arrayValue.values || []).map(dec);
+    if ('mapValue' in v) { var o = {}; var fs = v.mapValue.fields || {}; Object.keys(fs).forEach(function (k) { o[k] = dec(fs[k]); }); return o; }
+    return null;
+  }
+  function getDoc(name) {
+    return fetch(API + name + '?key=' + KEY).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (j) { return dec({ mapValue: { fields: j.fields || {} } }); });
+  }
+  var LIB = null, LOAD_ERR = false;
+  function load() {
+    LOAD_ERR = false; LIB = null; render();
+    getDoc('library_manifest_version').then(function (ver) {
+      var n = Number(ver.parts) || 0, want = Number(ver.count) || 0;
+      if (!n) throw new Error('sin partes');
+      var jobs = [];
+      for (var i = 1; i <= n; i++) jobs.push(getDoc('library_manifest_p' + i));
+      return Promise.all(jobs).then(function (parts) {
+        var all = [];
+        parts.forEach(function (p) {
+          var docs = (p && p.docs) || {};
+          Object.keys(docs).sort().forEach(function (id) { var ex = docs[id]; ex.id = ex.id || id; all.push(ex); });
+        });
+        /* Como la app: un catálogo parcial no se sirve como si
+           estuviera completo — si el conteo no cuadra, error honesto. */
+        if (want && all.length !== want) throw new Error('conteo');
+        all.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
+        LIB = all; render();
+      });
+    }).catch(function () { LOAD_ERR = true; render(); });
+  }
+
+  /* ── Estado de la vista ── */
+  var query = '', group = '', detailId = null;
+  var view = document.getElementById('view');
+  function groups() {
+    var seen = {}, out = [];
+    (LIB || []).forEach(function (ex) {
+      var g = ex.grupo_muscular_en || '';
+      if (g && !seen[g]) { seen[g] = ex.grupo_muscular_es || g; out.push([g, seen[g]]); }
+    });
+    out.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+    return out;
+  }
+  function filtered() {
+    var q = query.trim().toLowerCase();
+    return (LIB || []).filter(function (ex) {
+      if (group && ex.grupo_muscular_en !== group) return false;
+      if (!q) return true;
+      var hay = [ex.nombre_en, ex.nombre_es, ex.equipo_en, ex.equipo_es, ex.grupo_muscular_en, ex.grupo_muscular_es, ex.id].join(' ').toLowerCase();
+      return hay.indexOf(q) >= 0;
+    });
+  }
+  function render() {
+    if (detailId && LIB) { renderDetail(); return; }
+    if (LOAD_ERR) {
+      view.innerHTML = '<div class="state">' + esc(t().loadErr) + '<br><button type="button" class="retry" id="btn-retry">' + esc(t().retry) + '</button></div>';
+      document.getElementById('btn-retry').addEventListener('click', load);
+      return;
+    }
+    if (!LIB) { view.innerHTML = '<div class="state">' + esc(t().loading) + '</div>'; return; }
+    var list = filtered();
+    var h = '<input class="search" id="q" type="search" autocomplete="off" placeholder="' + esc(t().searchPh) + '" value="' + esc(query) + '">';
+    h += '<div class="chips"><button type="button" data-g="" class="' + (group === '' ? 'on' : '') + '">' + esc(t().all) + '</button>';
+    groups().forEach(function (g) {
+      h += '<button type="button" data-g="' + esc(g[0]) + '" class="' + (group === g[0] ? 'on' : '') + '">' + esc(LANG === 'es' ? g[1] : g[0]) + '</button>';
+    });
+    h += '</div><div class="count"><b>' + list.length + '</b> ' + esc(t().shown) + ' · ' + LIB.length + ' ' + esc(t().exercises) + '</div>';
+    if (!list.length) h += '<div class="state">' + esc(t().none) + '</div>';
+    h += '<div class="grid">';
+    list.forEach(function (ex) {
+      var nv = (ex.variantes || []).length;
+      h += '<button type="button" class="excard" data-id="' + esc(ex.id) + '">'
+        + (ex.foto_url ? '<img loading="lazy" src="' + esc(ex.foto_url) + '" alt="' + esc(f(ex, 'nombre')) + '">' : '')
+        + '<span class="cb"><span class="nm">' + esc(f(ex, 'nombre')) + '</span>'
+        + '<span class="ns" style="display:block">' + esc(LANG === 'es' ? (ex.nombre_en || '') : (ex.nombre_es || '')) + '</span>'
+        + '<span class="meta" style="display:block">' + esc(f(ex, 'grupo_muscular')) + '</span>'
+        + (nv ? '<span class="nv" style="display:block">' + nv + ' ' + esc(t().variations.toLowerCase()) + '</span>' : '')
+        + '</span></button>';
+    });
+    h += '</div>';
+    view.innerHTML = h;
+    var q = document.getElementById('q');
+    q.addEventListener('input', function () { query = q.value; var pos = q.selectionStart; render(); var q2 = document.getElementById('q'); q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (e) {} });
+    Array.prototype.forEach.call(view.querySelectorAll('.chips button'), function (b) {
+      b.addEventListener('click', function () { group = b.getAttribute('data-g') || ''; render(); });
+    });
+    Array.prototype.forEach.call(view.querySelectorAll('.excard'), function (c) {
+      c.addEventListener('click', function () { detailId = c.getAttribute('data-id'); render(); window.scrollTo(0, 0); });
+    });
+  }
+  function renderDetail() {
+    var ex = null;
+    LIB.forEach(function (x) { if (x.id === detailId) ex = x; });
+    if (!ex) { detailId = null; render(); return; }
+    var h = '';
+    if (ex.foto_url) h += '<img class="dimg" src="' + esc(ex.foto_url) + '" alt="' + esc(f(ex, 'nombre')) + '">';
+    h += '<div class="dname">' + esc(f(ex, 'nombre')) + '</div><div class="dsub">' + esc(LANG === 'es' ? (ex.nombre_en || '') : (ex.nombre_es || '')) + '</div>';
+    h += '<div class="dmeta">'
+      + '<span>' + esc(t().group) + ': <b>' + esc(f(ex, 'grupo_muscular')) + '</b></span>'
+      + '<span>' + esc(t().equip) + ': <b>' + esc(f(ex, 'equipo')) + '</b></span>'
+      + '<span>' + esc(t().level) + ': <b>' + esc(f(ex, 'nivel')) + '</b></span></div>';
+    var mp = (ex.musculos_principales || []).map(function (m) { var p = MUSCLE[m]; return p ? (LANG === 'es' ? p[1] : p[0]) : m; }).join(' · ');
+    if (mp) h += '<div class="sect">' + esc(t().muscles) + '</div><div class="txt">' + esc(mp) + '</div>';
+    if (f(ex, 'como_se_hace')) h += '<div class="sect">' + esc(t().how) + '</div><div class="txt">' + esc(f(ex, 'como_se_hace')) + '</div>';
+    if (f(ex, 'agarre')) h += '<div class="sect">' + esc(t().grip) + '</div><div class="txt">' + esc(f(ex, 'agarre')) + '</div>';
+    if (f(ex, 'errores_a_evitar')) h += '<div class="sect">' + esc(t().avoid) + '</div><div class="txt">' + esc(f(ex, 'errores_a_evitar')) + '</div>';
+    if (ex.video_youtube_url) h += '<a class="yt" href="' + esc(ex.video_youtube_url) + '" target="_blank" rel="noopener">' + esc(t().watch) + '</a>';
+    var vs = ex.variantes || [];
+    if (vs.length) {
+      h += '<div class="sect">' + esc(t().variations) + ' (' + vs.length + ')</div>';
+      vs.forEach(function (v) {
+        /* La media de la variante: la suya si la trae; si no, la
+           de la ficha base — la misma herencia que resuelve la app. */
+        var foto = v.foto_url || ex.foto_url || '';
+        h += '<div class="var">' + (foto ? '<img loading="lazy" src="' + esc(foto) + '" alt="' + esc(f(v, 'nombre')) + '">' : '')
+          + '<div class="vb"><div class="vn">' + esc(f(v, 'nombre')) + '</div>'
+          + '<div class="vs">' + esc(LANG === 'es' ? (v.nombre_en || '') : (v.nombre_es || '')) + '</div>'
+          + (f(v, 'cambio') ? '<div class="vt"><b>' + esc(t().whatChanges) + ':</b> ' + esc(f(v, 'cambio')) + '</div>' : '')
+          + (f(v, 'enfasis') ? '<div class="vt"><b>' + esc(t().emphasis) + ':</b> ' + esc(f(v, 'enfasis')) + '</div>' : '')
+          + '</div></div>';
+      });
+    }
+    h += '<button type="button" class="backbtn" id="btn-backlist">' + esc(t().back) + '</button>';
+    view.innerHTML = h;
+    document.getElementById('btn-backlist').addEventListener('click', function () { detailId = null; render(); });
+  }
+  function paintChrome() {
+    document.getElementById('head-title').textContent = t().title;
+    document.getElementById('brand-slogan').textContent = t().slogan;
+    document.getElementById('foot-open').textContent = t().open;
+    document.getElementById('foot-priv').textContent = t().priv;
+    document.getElementById('lang-en').className = LANG === 'en' ? 'on' : '';
+    document.getElementById('lang-es').className = LANG === 'es' ? 'on' : '';
+  }
+  document.getElementById('lang-en').addEventListener('click', function () { setLang('en'); });
+  document.getElementById('lang-es').addEventListener('click', function () { setLang('es'); });
+  document.getElementById('btn-back').addEventListener('click', function () {
+    if (detailId) { detailId = null; render(); } else { window.location.href = './'; }
+  });
+  paintChrome();
+  load();
+})();
+</script>
+</body>
+</html>
