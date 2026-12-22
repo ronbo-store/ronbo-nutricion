@@ -49331,25 +49331,41 @@ const ADDROW_ICONS = {
   tpl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6"/><path d="M9 16h4"/></svg>',
   grp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>'
 };
-function addRowCellHTML(kind, labelKey, state, attr) {
+function addRowCellHTML(kind, labelKey, state, attr, extra) {
   const cls = state === 'off' ? ' is-off' : (state === 'on' ? ' is-on' : '');
-  return `<button type="button" class="addrow-cell${cls}" ${attr}="${kind}"${state === 'off' ? ' aria-disabled="true"' : ''}><span class="addrow-disc">${ADDROW_ICONS[kind]}</span><span class="addrow-lab">${esc(t(labelKey))}</span></button>`;
+  return `<button type="button" class="addrow-cell${cls}" ${attr}="${kind}"${extra || ''}${state === 'off' ? ' aria-disabled="true"' : ''}><span class="addrow-disc">${ADDROW_ICONS[kind]}</span><span class="addrow-lab">${esc(t(labelKey))}</span></button>`;
 }
 function trainAddRowHTML(plan, di, iso) {
   if (!plan || di == null) return '';
   const picking = !!(GRP_DAY_PICK && GRP_DAY_PICK.planId === plan.id && GRP_DAY_PICK.di === di);
   let grpState = 'off';
+  /* PAQUETE 845 (reporte de Ronald, 2026-12-22: «el botón de
+     combinaciones no me responde»): la guarda NO cambia — el
+     grupo se sigue creando solo antes de empezar la sesión
+     (747, ajuste 5) — pero el motivo de ir atenuado ahora
+     VIAJA EN EL BOTÓN (data-grp-why) y su toque lo dice en
+     voz alta (el manejador de trainTodayWire): atenuado ya
+     nunca es mudo. Los motivos: 'loose' (día suelto, sin día
+     del plan), 'trainer' (el orden del día no es tuyo:
+     entrenador asignado), 'started' (la sesión de este plan
+     ya empezó: cronómetro, flujo abierto o series marcadas)
+     y 'few' (menos de 2 ejercicios sueltos en el día). */
+  let grpWhy = '';
   if (picking) grpState = 'on';
-  else if (di >= 0 && typeof trainReorderAllowed === 'function' && trainReorderAllowed() && grpDayGuard(plan, di)) {
+  else if (di < 0) grpWhy = 'loose';
+  else if (typeof trainReorderAllowed !== 'function' || !trainReorderAllowed()) grpWhy = 'trainer';
+  else if (!grpDayGuard(plan, di)) grpWhy = 'started';
+  else {
     const effR = trainEffectiveList(plan, di, iso);
     if (effR.filter(it => it.kind === 'plan' && it.slot >= 0 && !it.grp).length >= 2) grpState = 'ok';
+    else grpWhy = 'few';
   }
   return `<div class="addrow addrow-day" data-addrow-di="${di}" data-addrow-iso="${esc(iso || '')}">`
     + addRowCellHTML('dict', 'addrow.dict', '', 'data-addrow')
     + addRowCellHTML('photo', 'addrow.scan', '', 'data-addrow')
     + addRowCellHTML('lib', 'addrow.lib', '', 'data-addrow')
     + addRowCellHTML('tpl', 'addrow.tpl', '', 'data-addrow')
-    + addRowCellHTML('grp', 'addrow.grp', grpState, 'data-addrow')
+    + addRowCellHTML('grp', 'addrow.grp', grpState, 'data-addrow', grpWhy ? ` data-grp-why="${grpWhy}"` : '')
     + `</div>`;
 }
 /* La hoja de «Cambiar ejercicio» lleva la misma fila con 4
@@ -69646,14 +69662,20 @@ function trainTodayWire(box, W) {
        siempre) con el contexto de ESTA tarjeta — su día y su
        fecha, sellados en la fila —; Combinaciones entra en la
        elección de grupo de la 747 o la cancela si ya se
-       estaba eligiendo; atenuado, no hace nada. */
+       estaba eligiendo; atenuado, dice su motivo (845). */
     const rowEl = b.closest('[data-addrow-di]');
     if (!rowEl) return;
     const diR = Number(rowEl.dataset.addrowDi);
     const isoR = rowEl.dataset.addrowIso || todayISO();
     const kindR = b.dataset.addrow;
     if (kindR === 'grp') {
-      if (b.classList.contains('is-off')) return;
+      if (b.classList.contains('is-off')) {
+        /* PAQUETE 845: atenuado ya no es mudo — el toque dice
+           el motivo que el pintor selló en el botón. */
+        const wk = { started: 'addrow.grpWhyStarted', few: 'addrow.grpWhyFew', trainer: 'addrow.grpWhyTrainer', loose: 'addrow.grpWhyLoose' }[b.dataset.grpWhy];
+        if (wk) toast(t(wk));
+        return;
+      }
       if (GRP_DAY_PICK && GRP_DAY_PICK.planId === plan.id && GRP_DAY_PICK.di === diR) { GRP_DAY_PICK = null; trainDayRepaint(); return; }
       GRP_DAY_PICK = { planId: plan.id, di: diR, sel: [] };
       trainDayRepaint();
