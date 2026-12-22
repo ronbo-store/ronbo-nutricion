@@ -4234,6 +4234,7 @@ export default {
   'rlink.copyBtn': '📋 Copiar link',
   'rlink.shareBtn': '↗ Compartir',
   'rlink.copied': 'Link copiado',
+  'rlink840.body': 'Quien abra este link ve la explicación del reto y puede apuntarse.',
   'exshare.btn': '↗ Compartir este ejercicio',
   'foodreq.btn': 'Solicitar ayuda en temas de alimentación',
   'foodreq.aria': 'Comida — solicitar ayuda en temas de alimentación',

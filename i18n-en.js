@@ -4237,6 +4237,7 @@ export default {
   'rlink.copyBtn': '📋 Copy link',
   'rlink.shareBtn': '↗ Share',
   'rlink.copied': 'Link copied',
+  'rlink840.body': 'Anyone who opens this link sees the challenge explained and can join.',
   'exshare.btn': '↗ Share this exercise',
   'foodreq.btn': 'Request help with food topics',
   'foodreq.aria': 'Food — request help with food topics',
