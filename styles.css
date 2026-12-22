@@ -12087,3 +12087,64 @@ button.vs821-stat.vs827-statbtn:active { transform: scale(.985); }
 .gm843-dayrow select { flex: 1; font-size: 15px; font-weight: 800; border: 2px solid #d8e2dd; border-radius: 11px; padding: 10px 12px; background: #fff; color: #122e28; min-height: 44px; }
 .gm843-note { font-size: 13px; color: #5a6f6a; line-height: 1.35; margin-top: 7px; }
 .gm843-foot { text-align: center; font-size: 12.5px; color: #8aa39b; font-weight: 700; margin: 2px 0 8px; }
+
+/* ════════════════════════════════════════════════════════════════
+   PAQUETE 842 · LA BARRA INFERIOR PERMANENTE (orden de Ronald,
+   2026-12-21 23:01 CST, con su captura de la barra: «Quiero que
+   esta barra esté permanente en la app excepto cuando está
+   abierto el panel azul principal de entrenamiento»).
+
+   EL DEFECTO, MEDIDO (sonda-842 sobre lo vivo, 390×844): el dock
+   (#actions-dock, z-index 47) nace visible con la sesión y ningún
+   código lo apaga dentro de la app — pero TODAS las páginas del
+   navegador de páginas nacían a pantalla completa (top:0,
+   bottom:0) y casi todas con z-index 49, así que su fondo opaco
+   TAPABA la barra: en Comida, el Planificador, la Biblioteca de
+   recetas, Mi figura, el Cuerpo 3D, las páginas del alumno y del
+   dueño, la encuesta, el cierre y los resultados la barra no se
+   veía. Las dos páginas a z-index 38 (Progreso y Entrenamiento)
+   no la tapaban, pero su caja también corría bajo la barra.
+
+   EL MECANISMO (global, una sola regla): ninguna página llega ya
+   hasta el borde inferior — su caja termina donde empieza la
+   barra. La altura de la barra se MIDIÓ en la sonda (58,06 px
+   sin área segura; su propio relleno inferior ya suma el
+   safe-area, y esta regla lo suma igual): 59 px + safe-area.
+   No se toca el z-index de nadie, ni el aspecto, el orden, los
+   iconos ni el comportamiento de la barra, ni su insignia: la
+   barra era y sigue siendo la misma; lo que cambia es que las
+   páginas dejan de pintarle encima. El relleno inferior de
+   128 px de las páginas queda dentro de su caja (ahora más
+   corta): el contenido sigue sin quedar bajo la barra, con el
+   mismo aire de siempre al final del scroll.
+
+   LA ÚNICA EXCEPCIÓN QUEDA INTACTA: el panel azul principal de
+   entrenamiento (#sess-full, z-index 48, inset:0, fondo opaco)
+   no es una página del navegador — no lleva .nav-page-on — y
+   sigue cubriendo la barra mientras está abierto, como hoy; al
+   minimizarse a la píldora o a la barra de sesión, la barra
+   inferior vuelve, como hoy. Las láminas y modales de paso
+   (hojas inferiores, .modal-backdrop, .swap-sheet y demás
+   superficies transitorias con su propio cierre) tampoco son
+   páginas: siguen como hoy y la barra vuelve al cerrarse.
+   #page-book y #waadm-content se incluyen en la lista por
+   uniformidad del mecanismo: hoy se pintan en el flujo (sin
+   regla de posición fija), así que para ellos la declaración
+   no cambia nada hoy y el día que ganen su capa fija nacerán
+   ya sobre la barra.
+   SEGUNDO TRASPLANTE (sobre la 844): al ir a promover, la
+   punta viva ya era la 844 «Pendientes, página completa»
+   (78928af1), que sumó una página más a la familia —
+   #pend-float, con su regla propia a z-index 38 y bottom:0 —.
+   El paquete se trasplantó íntegro sobre esa punta,
+   conservando la 841 y la 844 completas, y la regla cubre
+   también la página nueva: su caja termina donde empieza la
+   barra, como las demás, y su z-index 38 queda intacto.
+   TERCER TRASPLANTE (sobre la 843): la 843 «Editar metas
+   por pasos» promovió a su vez (52255099) antes de la
+   promoción de este paquete; trasplante íntegro sobre su
+   punta, conservándola completa — la 843 no sumó páginas
+   nuevas al navegador (sus pasos viven en la pestaña de
+   metas), así que la familia de la regla queda como quedó
+   sobre la 844. ═══ */
+#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #plauto-float.nav-page-on, #body3d-content.nav-page-on, #waadm-content.nav-page-on, #food-recipes.nav-page-on, #page-figure.nav-page-on, #page-students.nav-page-on, #page-owners.nav-page-on, #page-disp.nav-page-on, #page-book.nav-page-on, #pend-float.nav-page-on, .faq-panel { bottom: calc(59px + env(safe-area-inset-bottom, 0px)); }
