@@ -72822,6 +72822,7 @@ function p22pubCoverHTML() {
         <button type="button" class="p22pub-x" id="p22pub-x" aria-label="${esc(t('p22pub.close'))}">✕</button>
       </span>
     </div>
+    ${chalShort840HTML('prog22', t('prog22.name'))}
     <img class="p22pub-photo" src="${P22PUB_BASE}portada.webp" alt="" loading="lazy" onerror="this.remove()">
     <h1 class="p22pub-title">${p22pubTitleHTML()}</h1>
     <p class="p22pub-sub">${esc(t('p22pub.days42'))}</p>
@@ -72833,7 +72834,6 @@ function p22pubCoverHTML() {
     </div>
     <button type="button" class="p22pub-prog" id="p22pub-goprog"><span class="p22pub-prog-l">${p22pubIco('cal', 22)}${esc(t('p22pub.viewProgram'))}</span><span class="p22pub-prog-c" aria-hidden="true">›</span></button>
     <button type="button" class="p22pub-join" id="p22pub-join">${esc(t(part ? 'p22pub.viewPlan' : 'p22pub.join'))} ${p22pubIco('arrow', 20)}</button>
-    ${chalShort840HTML('prog22', t('prog22.name'))}
   </div>`;
 }
 function p22pubProgramHTML() {
@@ -73566,6 +73566,7 @@ function cpubCoverHTML() {
         <button type="button" class="cpub-x" id="cpub-x" aria-label="${esc(t('cpub.close'))}">✕</button>
       </span>
     </div>
+    ${chalShort840HTML(cfg.id, t(cfg.nameKey))}
     <img class="cpub-photo" src="${esc(cfg.photo)}" alt="" loading="lazy" onerror="this.remove()">
     <h1 class="cpub-title${cfg.titleFit ? ' cpub-title-fit' : ''}">${cpubTitleHTML()}</h1>
     <p class="cpub-sub">${esc(t(cfg.daysKey))}</p>
@@ -73578,7 +73579,6 @@ function cpubCoverHTML() {
     </div>
     <button type="button" class="cpub-prog" id="cpub-goprog"><span class="cpub-prog-l">${cpubIco('cal', 22)}${esc(t('cpub.viewProgram'))}</span><span class="cpub-prog-c" aria-hidden="true">›</span></button>
     <button type="button" class="cpub-join" id="cpub-join">${esc(cpubJoinLabel())} ${cpubIco('arrow', 20)}</button>
-    ${chalShort840HTML(cfg.id, t(cfg.nameKey))}
   </div>`;
 }
 function cpubProgramHTML() {
@@ -79224,6 +79224,7 @@ function r21PubCoverHTML(interno) {
   const showLogin = !interno && !logged;
   return `<div class="r21pub">
   <div class="r21pub-top"><span class="r21pub-logo">RONBO<span class="r21pub-fit">.FIT</span></span>${showLogin ? `<button type="button" class="r21pub-login" id="e724-haveacct">${R21PUB_ICO.login}<span>${esc(t('r21pub.login'))}</span></button>` : ''}</div>
+  ${chalShort840HTML('plan-21', t('plan21.title'))}
   <img class="r21pub-photo" src="assets/reto-plan21.webp" alt="" loading="lazy" onerror="this.remove()">
   <h3 class="r21pub-title"><span class="r21pub-t1">${esc(t('r21pub.titleA'))} <em>${esc(t('r21pub.titleB'))}</em></span><span class="r21pub-t2">${esc(t('r21pub.titleC'))}</span></h3>
   <p class="r21pub-tagline">${esc(t('r21pub.tagline'))}</p>
@@ -79233,7 +79234,6 @@ function r21PubCoverHTML(interno) {
   <button type="button" class="r21pub-progbtn" id="r21pub-prog">${R21PUB_ICO.calendar}<span>${esc(t('r21pub.viewProg'))}</span><span class="r21pub-chev" aria-hidden="true">⌄</span></button>
   <div class="wiz-nav"><button type="button" class="btn-primary r21-big r21pub-join" id="e724-go">${esc(t('r21pub.join'))} <span aria-hidden="true">→</span></button></div>
   <div class="r21pub-long"><p>${esc(t('r21pub.long1'))}</p><p>${esc(t('r21pub.long2'))}</p><p>${esc(t('r21pub.long3'))}</p></div>
-  ${chalShort840HTML('plan-21', t('plan21.title'))}
   </div>`;
 }
 let R21PUBPROG = null; /* {week} — qué semana del ejemplo está abierta */
@@ -107167,7 +107167,11 @@ function chalQrOpen(chalxKey) {
   const url = retoShortURL(q.retoId);
   const tt = $('chalqr-title'); if (tt) tt.textContent = chalxNameOf(chalxKey);
   const body = $('chalqr-body');
-  if (body) body.innerHTML = `<img class="chalqr-big" src="${esc(q.img)}" alt="${esc(t('qrreg.chalAlt'))}"><p class="chalqr-hint">${esc(t('qrreg.chalHint'))}</p><p class="chalqr-url">${esc(url.replace('https://', ''))}</p>`;
+  /* PAQUETE 841: junto al QR, el bloque de compartir de la 840
+     (chalShort840HTML + retoShareWire): el pintor devuelve '' para
+     los retos sin enlace corto, así que solo Reto 21 y Progresión
+     22 enseñan bloque en esta pantalla. */
+  if (body) { body.innerHTML = `<img class="chalqr-big" src="${esc(q.img)}" alt="${esc(t('qrreg.chalAlt'))}"><p class="chalqr-hint">${esc(t('qrreg.chalHint'))}</p><p class="chalqr-url">${esc(url.replace('https://', ''))}</p>${chalShort840HTML(q.retoId, chalxNameOf(chalxKey))}`; try { retoShareWire(body); } catch {} }
   const bk = $('chalqr-back'); if (bk) bk.onclick = () => chalQrClose();
   fl.style.display = '';
 }
