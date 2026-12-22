@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261221-compartir-qr">
+<link rel="stylesheet" href="styles.css?v=20261221-pendientes-pagina">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -731,29 +731,39 @@
        Claves de acceso» — se MUDÓ de aquí a la vista
        «Administración» (#tab-admin), su nueva casa para todos
        los roles. Aquí no queda ninguna copia. -->
-  <!-- Tarjeta flotante de Pendientes (REC-D): vive junto al dock,
-       dentro de #tab-track (al cambiar de pestaña no se renderiza),
-       y FLOTA sobre la página justo encima de la pastilla — la
-       página principal no crece. Aloja TODO lo del antiguo panel en
-       línea: cabecera (título, contador, «Configurar») con cierre ✕
-       y #pend-body (lista y acciones, editor de configuración,
-       activación y aviso de error de carga). El botón del dock se
-       pinta rojo (#7f1d1d, el rojo de peligro de la casa) solo
-       cuando hay ≥1 pendiente vigente; el error de carga y la
-       falta de activación quedan teal, sin disfrazarse. -->
-  <div class="pend-float" id="pend-float" style="display:none" role="dialog" aria-label="Pendings" data-i18n-aria="main.pendings">
-    <div class="pend-head">
-      <h2><span data-i18n="pend.title">🔔 Pendings</span> <span class="pend-count" id="pend-count" style="display:none"></span></h2>
-      <button type="button" class="btn-secondary meal-manual-pill" id="btn-pend-config" style="display:none" data-i18n="pend.configBtn">⚙️ Set up reminders</button>
-      <button type="button" class="pend-close" id="btn-pend-close" aria-label="Close" data-i18n-aria="client.close">✕</button>
+  <!-- PAQUETE 844: Pendientes DEJA de ser una tarjeta flotante y
+       pasa a ser la página 'pend' del navegador de páginas (el
+       molde de la 797): página completa con la banda de la casa,
+       Volver atrás y Cerrar visibles, el título con su contador
+       y «Configurar avisos» en la cabecera. Su visibilidad la
+       manda navRender; pendSetFloat sigue siendo su puerta única.
+       Aloja lo de siempre: #pend-body (lista y acciones, aviso de
+       error de carga) y las líneas de grupo — comidas dentro del
+       cuerpo, alertas en #talerts-slot y la de configuración en
+       #pend844-cfg, en el orden de la maqueta aprobada. El botón
+       del dock se pinta rojo (#7f1d1d, el rojo de peligro de la
+       casa) solo cuando hay ≥1 pendiente vigente; el error de
+       carga y la falta de activación quedan teal, sin disfrazarse. -->
+  <div class="pend-float" id="pend-float" style="display:none" aria-label="Pendings" data-i18n-aria="main.pendings">
+    <div class="pend844-band">
+      <div class="pend844-bandrow">
+        <button type="button" class="pend844-pill" id="btn-pend-back">‹ <span data-i18n="pendact.back">Back</span></button>
+        <span class="pend844-brand">RONBO.FIT</span>
+        <button type="button" class="pend844-pill" id="btn-pend-close" aria-label="Close" data-i18n-aria="client.close"><span data-i18n="client.close">Close</span> ✕</button>
+      </div>
+      <h2 class="pend844-title"><span data-i18n="pend.title">🔔 Pendings</span> <span class="pend-count" id="pend-count" style="display:none"></span></h2>
+      <p class="pend844-sub" data-i18n="pend844.sub">What is left to log, all in one place.</p>
+      <button type="button" class="pend844-cfgb" id="btn-pend-config" style="display:none" data-i18n="pend.configBtn">⚙️ Set up reminders</button>
     </div>
     <div id="pend-body"><div class="wempty" data-i18n="train.loading">Loading…</div></div>
-    <!-- AUTH-570: las alertas de alumnos ya no se despliegan al final
-         del flotante: en superficie vive solo su línea plegada
-         (#talerts-slot, la sincroniza trainerAlertsRender) y el
-         bloque #trainer-alerts VIAJA desde su almacén a su hoja
-         propia (#talerts-float) al tocarla. -->
+    <!-- AUTH-570: las alertas de alumnos no se despliegan aquí: en
+         superficie vive solo su línea plegada (#talerts-slot, la
+         sincroniza trainerAlertsRender) y el bloque #trainer-alerts
+         VIAJA desde su almacén a su hoja propia (#talerts-float)
+         al tocarla. -->
     <div id="talerts-slot"></div>
+    <div id="pend844-cfg"></div>
+    <p class="pend844-note" data-i18n="pend844.note">These notices only talk about logging: never about what you did or did not do. They live inside the app; nothing is sent anywhere.</p>
     <div id="talerts-store" style="display:none"><div id="trainer-alerts"></div></div>
   </div>
 
@@ -4953,7 +4963,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div class="nav-page-body" id="book-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261221-compartir-qr"></script>
+<script type="module" src="app.js?v=20261221-pendientes-pagina"></script>
 
 </body>
 </html>

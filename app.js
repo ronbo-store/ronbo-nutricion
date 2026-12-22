@@ -42107,7 +42107,7 @@ function navGoHome() {
    tabindex=-1 sobre los controles del fondo, guardando el valor
    original de cada uno para restaurarlo al cerrar. */
 
-const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #body3d-content.nav-page-on, #plauto-float.nav-page-on, #waadm-content.nav-page-on, #food-recipes.nav-page-on, #signup-card';
+const COVER_SEL = '.modal-backdrop, .dos-backdrop, .install-overlay, #sw-overlay, .lightbox, .swap-sheet, .tf-wheel, .ex-media-pop, [role="dialog"], #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #body3d-content.nav-page-on, #plauto-float.nav-page-on, #waadm-content.nav-page-on, #food-recipes.nav-page-on, #pend-float.nav-page-on, #signup-card';
 
 const COVER_INERT_OK = typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
 let COVER_NOW = null;         // la tapa vigente (o null)
@@ -42140,7 +42140,7 @@ function coverFind() {
 }
 function coverIsSoft(cover) { // página o lámina: el dock sigue vivo
 
-  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'food-ai' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.id === 'mp-quick' || cover.id === 'mp-hist' || cover.id === 'mp-report' || cover.id === 'stu-ficha-float' || cover.id === 'stu-planhub-float' || cover.id === 'stu-tray-float' || cover.id === 'stu-prog-float' || cover.id === 'stu-qprog-float' || cover.id === 'stu-qdays-float' || cover.id === 'stu-qday-float' || cover.id === 'body3d-content' || cover.id === 'plauto-float' || cover.id === 'waadm-content' || cover.getAttribute('role') === 'dialog');
+  return !!cover && (cover.id === 'progress-content' || cover.id === 'train-content' || cover.id === 'survey-content' || cover.id === 'close-content' || cover.id === 'results-content' || cover.id === 'food-float' || cover.id === 'plan-float' || cover.id === 'plancook-float' || cover.id === 'food-ai' || cover.id === 'acts-float' || cover.id === 'appr-float' || cover.id === 'nutri-float' || cover.id === 'mp-quick' || cover.id === 'mp-hist' || cover.id === 'mp-report' || cover.id === 'stu-ficha-float' || cover.id === 'stu-planhub-float' || cover.id === 'stu-tray-float' || cover.id === 'stu-prog-float' || cover.id === 'stu-qprog-float' || cover.id === 'stu-qdays-float' || cover.id === 'stu-qday-float' || cover.id === 'body3d-content' || cover.id === 'plauto-float' || cover.id === 'waadm-content' || cover.id === 'pend-float' || cover.getAttribute('role') === 'dialog');
 
 }
 function coverSetInert(root, on) {
@@ -42370,18 +42370,18 @@ let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0, waadm: 0, foodlib: 0, figura: 0, stulist: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0, waadm: 0, foodlib: 0, figura: 0, stulist: 0, pend: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : page === 'dueno' ? $('page-owners') : page === 'disp' ? $('page-disp') : page === 'book' ? $('page-book') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : page === 'dueno' ? $('page-owners') : page === 'disp' ? $('page-disp') : page === 'book' ? $('page-book') : page === 'pend' ? $('pend-float') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist', 'dueno', 'disp', 'book']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist', 'dueno', 'disp', 'book', 'pend']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -42459,6 +42459,8 @@ function navRender() {
   /* 829: la página de disponibilidad presencial gana su marca, simétrica. */
   document.body.classList.toggle('disp-page', NAV_PAGE === 'disp');
   document.body.classList.toggle('book-page', NAV_PAGE === 'book');
+  /* 844: la página de Pendientes gana su marca, simétrica a las demás. */
+  document.body.classList.toggle('pend-page', NAV_PAGE === 'pend');
   /* 801: la página del Programa automático gana su marca, simétrica. */
   document.body.classList.toggle('plauto-page', NAV_PAGE === 'plauto');
 
@@ -42510,6 +42512,9 @@ function navClosePagesForce() {
   /* 797: el cierre forzado de la casa también cierra la página
      de Aprobaciones (la gobierna el navegador). */
   try { apprFloatClose(); } catch {}
+  /* 844: el cierre forzado de la casa también cierra la página
+     de Pendientes (la gobierna el navegador). */
+  try { pendSetFloat(false); } catch {}
   /* 798: el cierre forzado de la casa también cierra la página
      del nutricionista (la gobierna el navegador). */
   try { nutriCloseFloat(); } catch {}
@@ -97064,7 +97069,12 @@ applyI18n();
    línea SALE de «Mi registro» (D2 queda histórico en ese punto). Los
    pendientes viven SOLO en el cuarto botón del dock flotante
    (PENDIENTES, idéntico a los otros tres) y en su tarjeta flotante
-   #pend-float, que la página no aloja en su flujo. El botón se
+   #pend-float, que la página no aloja en su flujo.
+   PRESENTACIÓN 844 (2026-12-21, pedido expreso de Ronald): la
+   tarjeta flotante SALE — Pendientes es la página 'pend' del
+   navegador de páginas, con la banda de la casa, Volver y Cerrar;
+   pendSetFloat queda como su puerta única y su semántica no
+   cambia. El botón se
    pinta ROJO (#7f1d1d, el rojo de peligro de la casa: fondo del
    toast de error) cuando pendCompute() lista ≥1 pendiente vigente,
    y vuelve a teal al resolverse; el error de carga y la falta de
@@ -97525,30 +97535,60 @@ function pendRefreshAfterSave() {
   try { pendSyncDock(); } catch {}
   try { if (PEND_UI.floatOpen && !PEND_UI.cfgDirty) renderPendings(); } catch {}
 }
+/* 844: la página de Pendientes en el navegador de páginas — la
+   página que había abierta (o null = Inicio) cuando Pendientes se
+   abrió desde cerrado; al cerrarse se vuelve a ella, como hacen
+   Aprobaciones (797) y las demás páginas de la casa. */
+let PEND_PAGE_ORIGIN = null;
 function pendSetFloat(open) {
   PEND_UI.floatOpen = !!open;
-  /* AUTH-570: al cerrar el flotante se cierran también sus hojas
+  /* AUTH-570: al cerrar la página se cierran también sus hojas
      hijas (alertas y configuración), devolviendo cada bloque a
      su almacén — ninguna queda abierta sobre otra superficie. */
   if (!open) { try { talertsSheetClose(); } catch {} try { pendCfgSheetClose(); } catch {} }
-  const f = $('pend-float'), b = $('btn-toggle-pend');
-  if (f) f.style.display = open ? '' : 'none';
+  const b = $('btn-toggle-pend');
   if (b) b.setAttribute('aria-expanded', String(!!open));
-  /* Al abrir se refresca el contenido; la única excepción es un
-     formulario de configuración con edición sin guardar (cfgDirty):
-     un re-render perdería lo tecleado. La guarda anterior (bastaba
-     que #pc-cutoff existiera) congelaba la lista para siempre en
-     las cuentas sin recordatorios activados — el formulario nace
-     pintado en el cuerpo — y la ventana mostraba la foto del primer
-     render aunque el pendiente ya estuviera guardado. */
-  if (open && (!document.getElementById('pc-cutoff') || !PEND_UI.cfgDirty)) renderPendings();
-  if (open) { try { trainerAlertsRender(); } catch {} }
+  if (open) {
+    /* 844: la visibilidad la manda navRender (página 'pend'). Al
+       abrirse desde otra página se captura el origen y se vuelve
+       a ella al cerrar; si la página ya era la vigente, solo se
+       refresca el contenido. */
+    if (NAV_PAGE !== 'pend') {
+      PEND_PAGE_ORIGIN = NAV_PAGE || null;
+      navSaveScroll();
+      NAV_PAGE = 'pend';
+      navRender();
+      navRestoreScroll('pend');
+    }
+    /* Al abrir se refresca el contenido; la única excepción es un
+       formulario de configuración con edición sin guardar (cfgDirty):
+       un re-render perdería lo tecleado. La guarda anterior (bastaba
+       que #pc-cutoff existiera) congelaba la lista para siempre en
+       las cuentas sin recordatorios activados — el formulario nace
+       pintado en el cuerpo — y la ventana mostraba la foto del primer
+       render aunque el pendiente ya estuviera guardado. */
+    if (!document.getElementById('pc-cutoff') || !PEND_UI.cfgDirty) renderPendings();
+    try { trainerAlertsRender(); } catch {}
+  } else {
+    /* 844: al cerrarse la página 'pend', el navegador vuelve a su
+       página de origen; si no es la vigente (cierre forzado de la
+       casa o una puerta que ya la sustituyó), solo se apaga. */
+    if (NAV_PAGE === 'pend') {
+      navSaveScroll();
+      NAV_PAGE = PEND_PAGE_ORIGIN || null;
+      PEND_PAGE_ORIGIN = null;
+      navRender();
+      if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+    } else {
+      const f = $('pend-float'); if (f) f.style.display = 'none';
+      try { coverSync(); } catch {} // A-N2
+    }
+  }
   pendSyncDock();
-  try { coverSync(); } catch {} // A-N2
   /* Botón «← atrás»: llegar a Pendientes por cualquier vía liquida
      el origen pendiente de devolución, y el pintado de los
-     controles de regreso sigue al flotante (la pastilla se oculta
-     mientras el flotante está abierto). */
+     controles de regreso sigue a la página (la pastilla se oculta
+     mientras la página está abierta). */
   if (open) BACK_ORIGIN = null;
   try { backSync(); } catch {}
 }
@@ -97813,15 +97853,26 @@ document.addEventListener('click', e => {
 });
 { const x = document.getElementById('pendcfg-sheet-x'); if (x) x.onclick = () => pendCfgSheetClose(); }
 { const bk = document.getElementById('pendcfg-sheet-back'); if (bk) bk.onclick = () => pendCfgSheetClose(); }
+/* 844: los encabezados de sección de la página de Pendientes
+   («Requiere tu atención» · «Tus grupos», de la maqueta aprobada)
+   y el pintor de la línea de configuración en su contenedor
+   propio (#pend844-cfg, tras la línea de alertas: el orden de
+   grupos de la maqueta — comidas, alertas, configuración). */
+function pend844SecHTML(key) { return `<div class="pend844-sec">${esc(t(key))}</div>`; }
+function pend844CfgLinePaint() {
+  const box = $('pend844-cfg'); if (!box) return;
+  box.innerHTML = pendCfgLineHTML();
+}
 function renderPendings() {
   const body = $('pend-body'); if (!body) return;
   /* Todo render reconstruye el formulario de configuración desde la
      configuración guardada: nace limpio, sin edición pendiente. */
   PEND_UI.cfgDirty = false;
   const count = $('pend-count'), cfgBtn = $('btn-pend-config');
+  const cfgBox = $('pend844-cfg');
   const cfg = PEND_CFG;
-  if (!cfg) { body.innerHTML = `<div class="wempty">${esc(t('train.loading'))}</div>`; pendCfgSheetSync(); pendSyncDock(); return; }
-  if (cfg.__error) { body.innerHTML = `<p class="progress-hint">${esc(t('pend.loadError'))}</p>`; if (count) count.style.display = 'none'; if (cfgBtn) cfgBtn.style.display = 'none'; pendCfgSheetSync(); pendSyncDock(); return; }
+  if (!cfg) { body.innerHTML = `<div class="wempty">${esc(t('train.loading'))}</div>`; if (cfgBox) cfgBox.innerHTML = ''; pendCfgSheetSync(); pendSyncDock(); return; }
+  if (cfg.__error) { body.innerHTML = `<p class="progress-hint">${esc(t('pend.loadError'))}</p>`; if (count) count.style.display = 'none'; if (cfgBtn) cfgBtn.style.display = 'none'; if (cfgBox) cfgBox.innerHTML = ''; pendCfgSheetSync(); pendSyncDock(); return; }
   if (!cfg.activated) {
     if (cfgBtn) cfgBtn.style.display = 'none';
     /* Sin activar: el formulario trae los valores SUGERIDOS — o los
@@ -97849,8 +97900,11 @@ function renderPendings() {
     } catch {}
     /* AUTH-570: sin activar, el cuerpo cierra con la línea que
        abre el formulario de activación en su pantalla propia;
-       el formulario ya no se pinta aquí. */
-    body.innerHTML = pre + pendCfgLineHTML();
+       el formulario ya no se pinta aquí. 844: la línea vive en
+       su contenedor (#pend844-cfg) y las secciones de la página
+       llevan sus encabezados. */
+    body.innerHTML = (pre ? pend844SecHTML('pend844.attn') + pre : '') + pend844SecHTML('pend844.groups');
+    pend844CfgLinePaint();
     pendCfgSheetSync();
     pendSyncDock();
     return;
@@ -97864,7 +97918,11 @@ function renderPendings() {
     if (items.length) { count.textContent = items.length; count.style.display = ''; }
     else count.style.display = 'none';
   }
-  let html = `<p class="progress-hint">${esc(t('pend.intro'))}</p>`;
+  /* 844: el texto largo de la antigua ventana (pend.intro) sale de
+     la página: su versión corta vive en el subtítulo de la banda
+     y en la nota honesta al pie de la página. La sección de
+     atención abre con su encabezado. */
+  let html = pend844SecHTML('pend844.attn');
   try { html += (typeof pendTopCardHTML === 'function') ? pendTopCardHTML() : ''; } catch {}
   const draft = pendDraftGet();
   if (draft) {
@@ -97879,9 +97937,14 @@ function renderPendings() {
   /* AUTH-2026-11-01-133: bandas por responsable (solo rol usuario;
      para los demás roles, la misma lista plana de siempre). */
   html += pendItemsGroupedHTML(items, regDay);
+  /* 844: los grupos de la página (comidas · alertas · configuración)
+     abren con su encabezado; la línea de comidas cierra el cuerpo,
+     la de alertas vive en #talerts-slot y la de configuración se
+     pinta en #pend844-cfg, tras las alertas. */
+  html += pend844SecHTML('pend844.groups');
   html += pendMealsChecklistHTML(regDay, new Date());
-  html += pendCfgLineHTML();
   body.innerHTML = html;
+  pend844CfgLinePaint();
   pendCfgSheetSync();
   pendSyncDock();
 }
@@ -98023,9 +98086,18 @@ function pendGoWaitingTray() {
 { const b = document.getElementById('btn-pend-config');
   if (b) b.onclick = () => { PEND_UI.configOpen = !PEND_UI.configOpen; renderPendings(); }; }
 { const b = document.getElementById('btn-toggle-pend');
-  if (b) b.onclick = () => { navDockLeave(() => { dockHome($('pend-float')); pendSetFloat(!PEND_UI.floatOpen); }); }; }
+  /* 844: la pestaña Pendientes del dock abre y cierra la PÁGINA
+     (ya no alterna un flotante): abierta la página, el toque la
+     cierra por la guarda de la casa, como los discos de página;
+     cerrada, el gesto sale por navDockLeave, como siempre. */
+  if (b) b.onclick = () => {
+    if (NAV_PAGE === 'pend') { navGuarded(() => pendSetFloat(false)); return; }
+    navDockLeave(() => { dockHome($('pend-float')); pendSetFloat(true); });
+  }; }
 { const c = document.getElementById('btn-pend-close');
   if (c) c.onclick = () => pendSetFloat(false); }
+{ const bk = document.getElementById('btn-pend-back');
+  if (bk) bk.onclick = () => pendSetFloat(false); }
 /* Edición sin guardar SOLO dentro del formulario de configuración
    (.pend-cfg): marca cfgDirty para que las guardas de refresco lo
    protejan; cualquier otro control del flotante (posponer, omitir,
@@ -98037,39 +98109,10 @@ function pendGoWaitingTray() {
        marca de edición sin guardar protege lo tecleado allí. */
     const csb = document.getElementById('pendcfg-sheet-body');
     if (csb) { csb.addEventListener('input', mark); csb.addEventListener('change', mark); } } }
-/* Cierre tocando fuera de la tarjeta (el botón del dock se excluye:
-   su propio onclick ya alterna). */
-document.addEventListener('click', e => {
-  if (!PEND_UI.floatOpen) return;
-  /* AUTH-570: el «dentro» se juzga por el camino del evento al
-     despacharse (composedPath): un toque sobre un botón de la
-     lista que se repinta a sí misma al pulsarlo (la línea de
-     configuración, que abre su hoja repintando la lista) deja
-     su nodo fuera del documento cuando este listener corre, y
-     un contains() tardío lo leería como «toque fuera» y
-     cerraría la superficie que el toque acababa de abrir. Con
-     el camino original, el criterio es el de siempre: dónde
-     ocurrió el toque. */
-  const path = (typeof e.composedPath === 'function') ? e.composedPath() : null;
-  const dentro = el => !!el && (path ? path.includes(el) : el.contains(e.target));
-  const f = $('pend-float'), b = $('btn-toggle-pend');
-  if (dentro(f)) return;
-  if (dentro(b)) return;
-  /* El botón «Ver pendientes» del aviso TAMBIÉN abre la tarjeta: un
-     toque sobre él nunca es un «toque fuera» (segunda guarda de la
-     corrección 2026-10-26, por si un repintado re-cablea el botón). */
-  const rb = document.getElementById('btn-role-pend-open');
-  if (dentro(rb)) return;
-  /* AUTH-570: las hojas hijas del flotante (las alertas de
-     alumnos y el formulario de configuración, que desde este
-     paquete viven en sus pantallas propias sobre el flotante)
-     son continuación de esta superficie: un toque dentro de
-     ellas no es un «toque fuera». */
-  const tf = $('talerts-float'), cf = $('pendcfg-float');
-  if (dentro(tf)) return;
-  if (dentro(cf)) return;
-  pendSetFloat(false);
-});
+/* 844: el cierre «tocando fuera» de la antigua tarjeta flotante
+   SE RETIRA: Pendientes es una página, y las páginas de la casa
+   no se cierran tocando fuera — se sale por su Volver, su Cerrar,
+   la pestaña del dock o la navegación, como en las demás. */
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && PEND_UI.floatOpen) pendSetFloat(false); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { try { pendDockTick(); } catch {} } });
 setInterval(() => { try { pendDockTick(); } catch {} }, 60000);

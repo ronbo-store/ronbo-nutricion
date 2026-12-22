@@ -8410,6 +8410,28 @@ textarea.gest-in { resize: none; }
 #talerts-slot:empty { display: none; }
 .pend-meals-fold-body { margin-top: 2px; }
 
+/* ═══ PAQUETE 844 · PENDIENTES, PÁGINA COMPLETA ═══
+   #pend-float deja de flotar: como página 'pend' del navegador
+   ocupa la pantalla entera (el molde .nav-page-on de la casa)
+   con z 38 — bajo el dock (47), que queda PRESENTE sobre la
+   página como en Progreso y Entrenamiento; sus hojas hijas
+   (alertas y configuración, z 49) y los modales de la casa
+   (z 50) siguen abriendo por encima. La banda lleva el
+   degradado verde de la casa de la maqueta aprobada, con
+   Volver, la marca, Cerrar, el título con su contador, el
+   subtítulo corto y «Configurar avisos». */
+#pend-float.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; transform: none; width: auto; z-index: 38; background: #f4f8f6; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 calc(112px + env(safe-area-inset-bottom, 0px)); margin: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+.pend844-band { background: linear-gradient(120deg, #052e2b 0%, #0a5c46 60%, #17b978 135%); color: #fff; padding: 14px 16px 16px; }
+.pend844-bandrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pend844-pill { background: rgba(255,255,255,.16); color: #fff; border: 0; font: inherit; font-size: 14px; font-weight: 700; padding: 9px 14px; border-radius: 999px; min-height: 44px; cursor: pointer; }
+.pend844-brand { font-size: 13px; font-weight: 900; letter-spacing: 2px; color: #9ff0c8; }
+.pend844-title { font-size: 26px; font-weight: 900; margin: 12px 0 0; color: #fff; }
+.pend844-sub { font-size: 14px; color: #d9f5e6; margin: 3px 0 0; }
+.pend844-cfgb { display: inline-block; background: rgba(255,255,255,.16); color: #fff; border: 0; font: inherit; font-size: 13.5px; font-weight: 800; padding: 9px 14px; border-radius: 999px; min-height: 44px; margin-top: 12px; cursor: pointer; }
+#pend-float.nav-page-on #pend-body, #pend-float.nav-page-on #talerts-slot, #pend-float.nav-page-on #pend844-cfg { padding-left: 14px; padding-right: 14px; }
+.pend844-sec { font-size: 11px; font-weight: 900; letter-spacing: 2px; color: #0a9e66; margin: 16px 2px 2px; }
+.pend844-note { font-size: 13.5px; color: #5a6f6a; line-height: 1.45; padding: 10px 16px 0; margin: 0; }
+
 /* ============ AUTH-2026-11-23-562 · PENDIENTES ACTIVOS =====   La puerta única «Pendientes activos · N» (ficha y editor) y su
    pantalla propia: la lista pelada reusa las filas .stu-pend-item
    y los encabezados .pend-cat de siempre; la sección de salud
