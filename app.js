@@ -27775,7 +27775,15 @@ async function gmFocusSaveDate(ctx) {
   catch (e) { failToast(e); }
   if (ctx && (ctx.screen || !ctx.mine)) gmEditPaint(); else renderGoalsEngine();
 }
-function gmFocusSectionHTML(ud) {
+/* 843: la antigua sección de enfoque (gmFocusSectionHTML) se
+   parte en dos pintores — las OPCIONES viven en la página de
+   edición del grupo (gm843FocusEditHTML, con data-gm-focus y el
+   cableado de siempre gmFocusWire) y aquí queda el resto de la
+   sección: la explicación de la selección en curso y todos los
+   bloques de estado y de confirmación, con sus ids y textos
+   intactos. gm843FocusStateHTML pinta solo las líneas de estado
+   (sin controles) para la tarjeta del paso 1. */
+function gmFocusExtraHTML(ud) {
   const fx = gmFocusEffective(ud || UDATA);
   const cur = fx.focus;
   /* AUTH-377 (punto 1 del diagnóstico 2026-11-01): mientras una
@@ -27786,8 +27794,7 @@ function gmFocusSectionHTML(ud) {
      enfoque guardado ya cancelaba el estado en curso
      (gmFocusTap, intacta); ahora también se VE la selección. */
   const shown = (GMFOCUS_PENDING && GMFOCUS_PENDING !== cur) ? GMFOCUS_PENDING : cur;
-  const btns = ['general', 'recomposicion', 'competencia'].map(f => `<button type="button" class="btn-ghost btn-sm" data-gm-focus="${f}"${shown === f ? ' style="border-color:#0d9488;font-weight:700"' : ''}>${esc(t('gfocus.opt.' + f))}</button>`).join(' ');
-  let h = `<div id="gm-focus"><p class="pend-cfg-h">${esc(t('gfocus.title'))}</p><p class="progress-hint">${esc(t('gfocus.hint'))}</p><div class="eval-actions" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">${btns}</div>`;
+  let h = `<div id="gm-focus">`;
   h += `<p class="progress-hint">${esc(t('gfocus.expl.' + shown))}</p>`;
   if (!fx.assigned) h += `<p class="progress-hint">${esc(t('gfocus.compNeedTrainer'))}</p>`;
   if (cur === 'recomposicion') h += `<div class="gfocus-note">${esc(t('gfocus.recompNote'))}</div>`;
@@ -27807,6 +27814,21 @@ function gmFocusSectionHTML(ud) {
     if (fx.guardNoTrainer) h += `<div class="health-alert">${esc(t('gfocus.guardNote'))}</div>`;
   }
   h += `</div>`;
+  return h;
+}
+/* 843: solo las líneas de ESTADO del enfoque (sin controles ni
+   confirmaciones: viven en la página de edición del grupo) para
+   la tarjeta del paso 1 — el estado de competencia en curso se
+   sigue viendo sin abrir la edición. */
+function gm843FocusStateHTML(ud) {
+  const fx = gmFocusEffective(ud || UDATA);
+  let h = '';
+  if (fx.focus === 'competencia') {
+    if (fx.pending) h += `<p class="progress-hint">${esc(t('gfocus.compPending'))}</p>`;
+    if (fx.competition && fx.competition.date && fx.status === 'active' && fx.phase) h += `<p class="progress-hint">${esc(t('gfocus.compActiveLine', { date: fx.competition.date, days: gmFocusDaysLeft(fx.competition.date), phase: t('gfocus.phase.' + fx.phase), obj: t('gm.obj.' + fx.objective) }))}</p>`;
+    if (fx.source === 'competition-phase') h += `<p class="progress-hint">${esc(t('gfocus.objFromPhase', { phase: t('gfocus.phase.' + fx.phase) }))}</p>`;
+    if (fx.guardNoTrainer) h += `<div class="health-alert">${esc(t('gfocus.guardNote'))}</div>`;
+  }
   return h;
 }
 function gmFocusWire(ctx) {
@@ -29811,18 +29833,31 @@ function gm3ProvWithLog(entry, ud) {
   const log = [...((prov.changeLog) || []), entry].slice(-50);
   return { ...prov, changeLog: log };
 }
-function gmEditSectionHTML(prov, ctx) {
+/* 843: la antigua sección de edición (gmEditSectionHTML) se
+   parte en tres pintores con los mismos ids, textos y guardas:
+   gmEditNumbersHTML (las cinco metas del paso 2, en filas de la
+   maqueta), gmEditDayHTML (el tipo de día del paso 3) y
+   gm843AgreeHTML (el acuerdo fuera de banda, que se pinta en el
+   paso del cambio que lo espera: números o tipo de día). */
+/* Acuerdo (sin entrenador): ACTIVO — texto aprobado v2-2026-11-03 (la v1-2026-10-26 rigió hasta el 2026-11-03). Solo contexto propio (656): el acuerdo lo firma el dueño de las metas, no su entrenador. */
+function gm843AgreeHTML() {
+  let h = `<div id="gm-agree"><p class="pend-cfg-h">${esc(t('gm.agreeTitle'))}</p><p class="progress-hint" id="gm-agree-text">${esc(t('gm.agreementText'))}</p>`;
+  if (!goalsAgreementActive()) h += `<div class="health-alert" id="gm-agree-draft">⚠ ${esc(t('gm.agreementDraftNotice'))}</div>`;
+  h += `<label class="consent-check"><input type="checkbox" id="gm-agree-ok"> <span>${esc(t('gm.agreeAccept'))}</span></label><div class="eval-actions" style="justify-content:flex-start;gap:8px"><button type="button" class="btn-primary btn-sm" id="gm-agree-accept">${esc(t('gm.agreeAccept'))}</button><button type="button" class="btn-ghost btn-sm" id="gm-agree-cancel">${esc(t('gm.agreeCancel'))}</button></div></div>`;
+  return h;
+}
+function gmEditNumbersHTML(prov, ctx) {
   /* 656: ctx de entrenador — las metas que se pintan y editan son
      las del ALUMNO (ctx.udata.goals), no las del espectador. Sin
-     ctx (o propio), GGOALS es el GOALS de siempre: salida idéntica. */
+     ctx (o propio), GGOALS es el GOALS de siempre. */
   const GMUD = (ctx && !ctx.mine) ? (ctx.udata || {}) : UDATA;
   const GGOALS = (ctx && !ctx.mine) ? (GMUD.goals || {}) : GOALS;
   if (!prov || !(typeof GGOALS !== 'undefined' && GGOALS && GGOALS.kcal > 0)) return '';
   const founded = (prov && prov.engineGoals) || GGOALS;
   const units = { kcal: ' kcal', prot: ' g', carb: ' g', azuc: ' g', gras: ' g' };
-  let h = `<div id="gm-edit"><p class="pend-cfg-h">${esc(t('gm.editTitle'))}</p><p class="progress-hint">${esc(t('gm.editHint'))}</p>`;
+  let h = `<div id="gm-edit">`;
   for (const k of ['kcal', 'prot', 'carb', 'azuc', 'gras']) {
-    h += `<label class="pend-sel"><span>${esc(t('gm.param.' + k))} · ${esc(t('gm.founded', { v: founded[k] != null ? fmt(founded[k]) + units[k] : '—' }))}</span><input type="number" id="gm-edit-${k}" value="${esc(GGOALS[k] != null ? GGOALS[k] : '')}"></label> <button type="button" class="btn-ghost btn-sm" data-gm-set="${k}">${esc(t('gm.setBtn'))}</button><br>`;
+    h += `<div class="gm843-mrow"><div class="gm843-mn"><div class="gm843-mt">${esc(t('gm.param.' + k))}</div><div class="gm843-mf">${esc(t('gm.founded', { v: founded[k] != null ? fmt(founded[k]) + units[k] : '—' }))}</div></div><span class="gm843-mval"><input type="number" id="gm-edit-${k}" value="${esc(GGOALS[k] != null ? GGOALS[k] : '')}"><small>${esc(units[k].trim())}</small></span><button type="button" class="gm843-ap" data-gm-set="${k}">${esc(t('gm.setBtn'))}</button></div>`;
   }
   h += `<div id="gm-edit-warn">${((ctx && !ctx.mine) ? GM_EDIT_TWARN : GM3_LAST_WARN) || ''}</div>`;
   const prop = GMUD.goalsProposal || null;
@@ -29833,25 +29868,29 @@ function gmEditSectionHTML(prov, ctx) {
       ? `<p class="progress-hint" id="gm-myproposal">${esc(t('gm.myProposalPending', { param: pName, chosen: cVal }))}</p>`
       : `<p class="progress-hint" id="gm-myproposal">${esc(t('gm.myProposalDecided', { param: pName, chosen: cVal, status: t('gm.status.' + prop.status) }))}</p>`;
   }
+  if ((!ctx || ctx.mine) && GM3_PENDING && !(GM3_PENDING[0] && GM3_PENDING[0].kind === 'daytype')) h += gm843AgreeHTML();
+  h += `</div>`;
+  return h;
+}
+function gmEditDayHTML(prov, ctx) {
+  const GMUD = (ctx && !ctx.mine) ? (ctx.udata || {}) : UDATA;
+  const GGOALS = (ctx && !ctx.mine) ? (GMUD.goals || {}) : GOALS;
+  if (!prov || !(typeof GGOALS !== 'undefined' && GGOALS && GGOALS.kcal > 0)) return '';
   /* Tipo de día del día visualizado — solo contexto propio: es el
      día que el ESPECTADOR está viendo en su Inicio (GM_VIEW), no
      un dato del alumno en contexto de entrenador (656). */
-  if (!ctx || ctx.mine) try {
+  if (ctx && !ctx.mine) return '';
+  let h = '';
+  try {
     const viewIso = GM_VIEW.date || (typeof todayISO === 'function' ? todayISO() : '');
     if (viewIso) {
       const det = goalsDayLevelForDate(viewIso, (typeof MY_PLAN !== 'undefined' ? MY_PLAN : null), (typeof PEND_CFG !== 'undefined' && PEND_CFG && !PEND_CFG.__error) ? PEND_CFG : null, (typeof LIB_BY_ID !== 'undefined' ? LIB_BY_ID : {}));
       const cur = (UDATA.goalsDayOverrides && UDATA.goalsDayOverrides[viewIso]) || det.dayLevel;
       const opts = ['base', 'exigente', 'descanso'].map(l => `<option value="${l}"${cur === l ? ' selected' : ''}>${esc(t('gm.day.' + l))}</option>`).join('');
-      h += `<p class="pend-cfg-h">${esc(t('gm.dayTypeTitle'))}</p><p class="progress-hint">${esc(t('gm.dayTypeDetected', { date: viewIso, level: t('gm.day.' + det.dayLevel) }))}</p><label class="pend-sel"><span>${esc(viewIso)}</span><select id="gm-daytype-sel">${opts}</select></label> <button type="button" class="btn-ghost btn-sm" id="gm-daytype-apply">${esc(t('gm.dayTypeApply'))}</button>`;
+      h += `<p class="progress-hint">${esc(t('gm.dayTypeDetected', { date: viewIso, level: t('gm.day.' + det.dayLevel) }))}</p><div class="gm843-dayrow"><span class="gm843-daydate">${esc(viewIso)}</span><select id="gm-daytype-sel">${opts}</select></div><button type="button" class="btn-primary gm843-bigbtn" id="gm-daytype-apply">${esc(t('gm.dayTypeApply'))}</button>`;
     }
   } catch {}
-  /* Acuerdo (sin entrenador): ACTIVO — texto aprobado v2-2026-11-03 (la v1-2026-10-26 rigió hasta el 2026-11-03). Solo contexto propio (656): el acuerdo lo firma el dueño de las metas, no su entrenador. */
-  if ((!ctx || ctx.mine) && GM3_PENDING) {
-    h += `<div id="gm-agree"><p class="pend-cfg-h">${esc(t('gm.agreeTitle'))}</p><p class="progress-hint" id="gm-agree-text">${esc(t('gm.agreementText'))}</p>`;
-    if (!goalsAgreementActive()) h += `<div class="health-alert" id="gm-agree-draft">⚠ ${esc(t('gm.agreementDraftNotice'))}</div>`;
-    h += `<label class="consent-check"><input type="checkbox" id="gm-agree-ok"> <span>${esc(t('gm.agreeAccept'))}</span></label><div class="eval-actions" style="justify-content:flex-start;gap:8px"><button type="button" class="btn-primary btn-sm" id="gm-agree-accept">${esc(t('gm.agreeAccept'))}</button><button type="button" class="btn-ghost btn-sm" id="gm-agree-cancel">${esc(t('gm.agreeCancel'))}</button></div></div>`;
-  }
-  h += `</div>`;
+  if (GM3_PENDING && GM3_PENDING[0] && GM3_PENDING[0].kind === 'daytype') h += gm843AgreeHTML();
   return h;
 }
 function gmWireEditor(ctx) {
@@ -30072,13 +30111,18 @@ function gmEditDoorHTML() {
   return `<button type="button" class="gm-edit-btn" id="gm-edit-open">${esc(t('gm.editBtn'))}</button>` + gmPeriodLineHTML(UDATA, 'gm-period-line');
 }
 function gmPeriodSectionHTML(ctx) {
+  /* 843: la tarjeta de fechas de la maqueta — rótulo y pregunta
+     propios, las dos fechas lado a lado y «Guardar fechas» a todo
+     ancho; mismos ids (gm-period-start/end/msg/save), misma nota
+     y el mismo guardado de siempre (gmPeriodSave). */
   const ud = (ctx && !ctx.mine) ? ctx.udata : UDATA;
   const per = gmPeriodOf(ud);
-  return `<div class="gm-period" id="gm-period"><p class="pend-cfg-h">${esc(t('gm.periodTitle'))}</p>`
-    + `<label class="pend-sel"><span>${esc(t('gm.periodStart'))}</span><input type="date" id="gm-period-start" value="${esc(per.start || '')}"></label> `
-    + `<label class="pend-sel"><span>${esc(t('gm.periodEnd'))}</span><input type="date" id="gm-period-end" value="${esc(per.end || '')}"></label>`
-    + `<p class="progress-hint">${esc(t('gm.periodNote'))}</p><div id="gm-period-msg"></div>`
-    + `<button type="button" class="btn-primary btn-sm" id="gm-period-save">${esc(t('gm.periodSave'))}</button></div>`;
+  return `<div class="gm-period" id="gm-period"><div class="gm843-kicker">${esc(t('gm843.kickDates'))}</div><h3 class="gm843-h">${esc(t('gm843.datesTitle'))}</h3>`
+    + `<div class="gm843-fechas"><label class="gm843-fecha"><span>${esc(t('gm.periodStart'))}</span><input type="date" id="gm-period-start" value="${esc(per.start || '')}"></label>`
+    + `<label class="gm843-fecha"><span>${esc(t('gm.periodEnd'))}</span><input type="date" id="gm-period-end" value="${esc(per.end || '')}"></label></div>`
+    + `<div id="gm-period-msg"></div>`
+    + `<button type="button" class="btn-primary gm843-bigbtn" id="gm-period-save">${esc(t('gm.periodSave'))}</button>`
+    + `<p class="gm843-significa">${esc(t('gm.periodNote'))}</p></div>`;
 }
 async function gmPeriodSave(ctx) {
   const root = (ctx && ctx.root) || document;
@@ -30135,6 +30179,7 @@ function gmEditOpen(ctx) {
   GM_EDIT_CTX = ctx || { uid: auth.currentUser.uid, udata: UDATA, mine: true, screen: true };
   if (!GM_EDIT_CTX.mine && GM_EDIT_CTX.uid === auth.currentUser.uid) GM_EDIT_CTX = { uid: auth.currentUser.uid, udata: UDATA, mine: true, screen: true };
   GM_EDIT_TWARN = ''; GMFOCUS_PENDING = null;
+  GM843_STEP = 1; GM843_VIEW = null;   /* 843: la pantalla nace siempre en el paso 1 */
   if (!GM_EDIT_CTX.mine) { try { stuFichaHide(); } catch {} }
   switchTab('goals-edit');
   gmEditPaint();
@@ -30144,40 +30189,175 @@ function gmEditBack() {
   GM_EDIT_CTX = null;
   switchTab(wasTrainer ? 'students' : 'track');
 }
-/* El pintor de la pantalla: el contenido de siempre, en el orden
-   de la maqueta 02 — Tu objetivo · 📅 Fechas · Enfoque · Cómo se
-   calculó · (ritmo, solo propio) · Cambia tus metas tú mismo.
-   Sin botón único «Guardar metas» (diferencia declarada
-   maqueta↔vivo, D-656-B): cada número se aplica con su «Aplicar»
-   y las fechas guardan con su propio botón. El bloque de ritmo
-   y el tipo de día/acuerdo son del contexto propio: sugerir el
-   ritmo o firmar el acuerdo son actos del dueño de las metas. */
+/* ═══ 843 «EDITAR METAS POR PASOS» (maqueta aprobada por Ronald
+   el 2026-12-21): la pantalla deja de ser una página larga y se
+   reparte en TRES PASOS, cada uno en una pantalla sin bajar —
+   1: objetivo + enfoque + fechas · 2: el ritmo y tus números ·
+   3: tipo de día y el fundamento en corto, con el fundamento
+   completo íntegro en su propia página. Regla de oro de Ronald
+   para los grupos de selección (objetivo y enfoque): en el paso
+   se ve SOLO lo seleccionado, con el mensaje sincero «Esto es lo
+   que has seleccionado.», debajo —muy sutil— el significado de
+   esa elección, y UN botón «Editar» AL LADO de lo seleccionado;
+   al tocarlo se abre la página completa del grupo con TODAS las
+   opciones (la suya marcada) y «Listo» vuelve. Todo el
+   comportamiento es el de siempre: los mismos pintores de datos
+   (gmPaceHTML, gmCalcProseHTML, gmEditNumbersHTML,
+   gmEditDayHTML, gmFocusExtraHTML), los mismos ids y los mismos
+   caminos de guardado; solo cambia la presentación. ═══ */
+let GM843_STEP = 1;      // paso visible (1..3)
+let GM843_VIEW = null;   // null | 'obj' | 'focus' | 'fund' — página abierta sobre el paso
+const gm843Low = s => { s = String(s || ''); return s ? s.charAt(0).toLowerCase() + s.slice(1) : s; };
+function gm843DotsHTML() {
+  return `<div class="gm843-dots">${[1, 2, 3].map(n => `<button type="button" class="gm843-dot${GM843_STEP === n ? ' on' : ''}" data-gm843-step="${n}" aria-label="${esc(t('gm843.stepN', { n }))}"><i></i></button>`).join('')}</div>`;
+}
+/* La fila de la selección de un grupo: ✓, el nombre, su Editar al
+   lado; debajo, el mensaje sincero y —sutil— el significado. */
+function gm843SelHTML(kind, name, meanKey, tail) {
+  return `<div class="gm843-sel"><span class="gm843-ck">✓</span><span class="gm843-selname">${esc(name)}</span><button type="button" class="gm843-editar" data-gm843-edit="${kind}">${esc(t('gm843.edit'))}</button></div>`
+    + `<p class="gm843-sincero"><b>${esc(t('gm843.selected'))}</b>${tail ? ' ' + esc(tail) : ''}</p>`
+    + `<p class="gm843-significa">${esc(t('gm843.means'))} ${esc(gm843Low(t(meanKey)))}</p>`;
+}
+function gm843Step1HTML(ctx, ud) {
+  const obj = ud.goalObjective || '';
+  const fx = gmFocusEffective(ud);
+  let h = gm843DotsHTML();
+  h += `<div class="gm843-card"><div class="gm843-kicker">${esc(t('gm843.kickObj'))}</div><h3 class="gm843-h">${esc(t('gm843.objCard'))}</h3>`;
+  if (['mantener', 'bajar', 'ganar'].includes(obj)) h += gm843SelHTML('obj', t('gm.obj.' + obj), 'gm843.mean.obj.' + obj, t('gm843.selectedObjTail'));
+  else h += `<div class="gm843-sel"><span class="gm843-selname">${esc(t('gm843.noObj'))}</span><button type="button" class="gm843-editar" data-gm843-edit="obj">${esc(t('gm843.edit'))}</button></div>`;
+  h += `</div>`;
+  h += `<div class="gm843-card"><div class="gm843-kicker">${esc(t('gm843.kickFocus'))}</div><h3 class="gm843-h">${esc(t('gm843.focusCard'))}</h3>`;
+  h += gm843SelHTML('focus', t('gfocus.opt.' + fx.focus), 'gm843.mean.focus.' + fx.focus, '');
+  h += gm843FocusStateHTML(ud);
+  h += `</div>`;
+  h += `<div class="gm843-card">` + gmPeriodSectionHTML(ctx) + `</div>`;
+  return h;
+}
+function gm843Step2HTML(ctx, ud, prov) {
+  const obj = ud.goalObjective || '';
+  const fx = gmFocusEffective(ud);
+  let h = gm843DotsHTML();
+  /* El ritmo, arriba (solo contexto propio, como siempre): el
+     bloque de siempre de gmPaceHTML en la banda de la maqueta. */
+  if (ctx.mine) { const pace = gmPaceHTML(fx, obj, UDATA, prov, gmHasTrainer()); if (pace) h += `<div class="gm843-ritmo">${pace}</div>`; }
+  const nums = prov ? gmEditNumbersHTML(prov, ctx) : '';
+  if (nums) h += `<div class="gm843-card"><div class="gm843-kicker">${esc(t('gm843.kickStep2'))}</div><h3 class="gm843-h">${esc(t('gm843.numbersTitle'))}</h3><p class="progress-hint">${esc(t('gm843.numbersHint'))}</p>${nums}</div>`;
+  else if (!prov) h += `<div class="gm843-card"><p class="progress-hint">${esc(t('gm.needData'))}</p></div>`;
+  return h;
+}
+function gm843Step3HTML(ctx, ud, prov) {
+  let h = gm843DotsHTML();
+  if (ctx.mine) {
+    const viewIso = GM_VIEW.date || (typeof todayISO === 'function' ? todayISO() : '');
+    let dayTitle = '';
+    try {
+      if (viewIso) {
+        const long = new Intl.DateTimeFormat(LANG === 'es' ? 'es' : 'en', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(viewIso + 'T12:00:00'));
+        dayTitle = (viewIso === (typeof todayISO === 'function' ? todayISO() : '')) ? t('gm843.todayIs', { date: long }) : long;
+      }
+    } catch {}
+    const day = prov ? gmEditDayHTML(prov, ctx) : '';
+    h += `<div class="gm843-card"><div class="gm843-kicker">${esc(t('gm843.kickDay'))}</div><h3 class="gm843-h">${esc(dayTitle)}</h3>${day || `<p class="progress-hint">${esc(t('gm.needData'))}</p>`}</div>`;
+  }
+  h += `<div class="gm843-card"><div class="gm843-kicker">${esc(t('gm843.kickCalc'))}</div><h3 class="gm843-h">${esc(t('gm843.calcShortTitle'))}</h3>`;
+  if (!prov) h += `<p class="progress-hint">${esc(t('gm.needData'))}</p>`;
+  else {
+    const fx = gmFocusEffective(ud);
+    if (fx.focus === 'recomposicion') h += `<p class="gm843-note">${esc(t('gfocus.recompPaceNote'))}</p><p class="gm843-note">${esc(t('gm843.calcShortRecomp'))}</p>`;
+    else if (['mantener', 'bajar', 'ganar'].includes(ud.goalObjective || '')) h += `<p class="gm843-note">${esc(t('gm.objExpl.' + ud.goalObjective))}</p>`;
+    h += `<button type="button" class="btn-ghost gm843-bigbtn" data-gm843-view="fund">${esc(t('gm843.seeFull'))}</button>`;
+  }
+  h += `</div>`;
+  h += `<p class="gm843-foot">RONBO.FIT ${esc(t('foot'))}</p>`;
+  return h;
+}
+/* La página de edición del grupo OBJETIVO: todas las opciones,
+   la suya marcada; tocar una la aplica al momento (el camino de
+   siempre, gmSetObjectiveFor) y «Listo» vuelve al paso 1. */
+function gm843ObjEditHTML(ctx, ud) {
+  const obj = ud.goalObjective || '';
+  let h = `<div class="gm843-card"><div class="gm843-kicker">${esc(t('gm843.allOptions'))}</div><h3 class="gm843-h">${esc(t('gm843.chooseObj'))}</h3>`;
+  for (const o of ['mantener', 'bajar', 'ganar']) {
+    const on = obj === o;
+    h += `<button type="button" class="gm843-opt${on ? ' on' : ''}" data-gm-obj="${o}"><span class="gm843-optt"><span class="gm843-optn">${esc(t('gm.obj.' + o))}</span><span class="gm843-optd">${esc(t('gm843.mean.obj.' + o))}</span></span>${on ? '<span class="gm843-ck">✓</span>' : '<span class="gm843-rd"></span>'}</button>`;
+  }
+  h += `<button type="button" class="btn-primary gm843-bigbtn" data-gm843-done="1">${esc(t('gm843.done'))}</button><p class="progress-hint">${esc(t('gm843.optNote'))}</p></div>`;
+  return h;
+}
+/* La página de edición del grupo ENFOQUE: todas las opciones
+   (data-gm-focus, el cableado de siempre gmFocusWire y los
+   flujos de confirmación intactos en gmFocusExtraHTML). */
+function gm843FocusEditHTML(ctx, ud) {
+  const fx = gmFocusEffective(ud);
+  const cur = fx.focus;
+  const shown = (GMFOCUS_PENDING && GMFOCUS_PENDING !== cur) ? GMFOCUS_PENDING : cur;
+  let h = `<div class="gm843-card"><div class="gm843-kicker">${esc(t('gm843.allOptions'))}</div><h3 class="gm843-h">${esc(t('gm843.chooseFocus'))}</h3>`;
+  for (const f of ['general', 'recomposicion', 'competencia']) {
+    const on = shown === f;
+    h += `<button type="button" class="gm843-opt${on ? ' on' : ''}" data-gm-focus="${f}"><span class="gm843-optt"><span class="gm843-optn">${esc(t('gfocus.opt.' + f))}</span><span class="gm843-optd">${esc(t('gm843.mean.focus.' + f))}</span></span>${on ? '<span class="gm843-ck">✓</span>' : '<span class="gm843-rd"></span>'}</button>`;
+  }
+  h += gmFocusExtraHTML(ud);
+  h += `<button type="button" class="btn-primary gm843-bigbtn" data-gm843-done="1">${esc(t('gm843.done'))}</button><p class="progress-hint">${esc(t('gm843.optNote'))}</p></div>`;
+  return h;
+}
+/* La página del fundamento COMPLETO: la prosa fundada íntegra de
+   siempre (gmCalcProseHTML con los argumentos de siempre) y la
+   nota educativa — nada se pierde, vive aquí entera. */
+function gm843FundHTML(ctx, ud, prov) {
+  let h = `<div class="gm843-card"><div class="gm843-kicker">${esc(t('gm843.kickCalc'))}</div><h3 class="gm843-h">${esc(t('gm843.fullTitle'))}</h3>`;
+  if (!prov) h += `<p class="progress-hint">${esc(t('gm.needData'))}</p>`;
+  else h += gmCalcProseHTML(prov, ctx.mine ? GOALS : (ud.goals || {}), !!ctx.mine, ctx.mine ? gmHasTrainer() : true) + `<p class="progress-hint">${esc(t('gm.eduNote'))}</p>`;
+  h += `</div>`;
+  return h;
+}
+/* El pintor de la pantalla (843): banda con título y subtítulo
+   según la vista, y el cuerpo del paso o de la página abierta.
+   Sin botón único «Guardar metas» (D-656-B, intacta): cada
+   número se aplica con su «Aplicar» y las fechas guardan con su
+   propio botón. Volver desciende un nivel (página → paso → paso
+   anterior → salir); Cerrar sale siempre. */
 function gmEditPaint() {
   const body = $('gmedit-body'); if (!body) return;
   const ctx = GM_EDIT_CTX || (GM_EDIT_CTX = { uid: auth.currentUser.uid, udata: UDATA, mine: true, screen: true });
   ctx.root = body; ctx.screen = true;
   const ud = ctx.udata || {};
   const prov = ud.goalsProvenance || null;
-  const obj = ud.goalObjective || '';
-  const fx = gmFocusEffective(ud);
-  const sub = $('gmedit-sub'); if (sub) sub.textContent = ctx.mine ? t('gm.editScreenSub') : (ctx.name || '');
-  const objBtns = ['mantener', 'bajar', 'ganar'].map(o => `<button type="button" class="btn-ghost btn-sm" data-gm-obj="${o}"${obj === o ? ' style="border-color:#0d9488;font-weight:700"' : ''}>${esc(t('gm.obj.' + o))}</button>`).join(' ');
-  let h = `<div class="fb3-card">`;
-  h += `<p class="progress-hint">${esc(t('gm.objective'))}</p><div class="eval-actions" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">${objBtns}</div>`;
-  if (['mantener', 'bajar', 'ganar'].includes(obj)) h += `<p class="progress-hint">${esc(t('gm.objExpl.' + obj))}</p>`;
-  h += gmPeriodSectionHTML(ctx);
-  h += gmFocusSectionHTML(ud);
-  if (!prov) h += `<p class="progress-hint">${esc(t('gm.needData'))}</p>`;
-  if (prov) h += fichaFoldHead('gmcalc', 'gm.howCalc') + `<div id="ffold-body-gmcalc"${fichaFoldBodyAttr('gmcalc')}>` + gmCalcProseHTML(prov, ctx.mine ? GOALS : (ud.goals || {}), !!ctx.mine, ctx.mine ? gmHasTrainer() : true) + `<p class="progress-hint">${esc(t('gm.eduNote'))}</p></div>`;
-  if (ctx.mine) h += gmPaceHTML(fx, obj, UDATA, prov, gmHasTrainer());
-  h += gmEditSectionHTML(prov, ctx);
-  h += `</div>`;
+  const title = $('gmedit-title'), sub = $('gmedit-sub');
+  let ttl, sbt;
+  if (GM843_VIEW === 'obj') { ttl = t('gm843.editObjTitle'); sbt = t('gm843.editSub'); }
+  else if (GM843_VIEW === 'focus') { ttl = t('gm843.editFocusTitle'); sbt = t('gm843.editSub'); }
+  else if (GM843_VIEW === 'fund') { ttl = t('gm843.fullTitle'); sbt = t('gm843.fullSub'); }
+  else if (GM843_STEP === 2) { ttl = t('gm843.step2Title'); sbt = t('gm843.step2Sub'); }
+  else if (GM843_STEP === 3) { ttl = t('gm843.step3Title'); sbt = t('gm843.step3Sub'); }
+  else { ttl = t('gm843.title1'); sbt = t('gm843.step1Sub'); }
+  if (title) title.textContent = ttl;
+  if (sub) sub.textContent = ctx.mine ? sbt : (ctx.name || sbt);
+  let h;
+  if (GM843_VIEW === 'obj') h = gm843ObjEditHTML(ctx, ud);
+  else if (GM843_VIEW === 'focus') h = gm843FocusEditHTML(ctx, ud);
+  else if (GM843_VIEW === 'fund') h = gm843FundHTML(ctx, ud, prov);
+  else if (GM843_STEP === 2) h = gm843Step2HTML(ctx, ud, prov);
+  else if (GM843_STEP === 3) h = gm843Step3HTML(ctx, ud, prov);
+  else h = gm843Step1HTML(ctx, ud);
   body.innerHTML = h;
-  const back = $('gmedit-back'); if (back) back.onclick = () => gmEditBack();
+  const back = $('gmedit-back'); if (back) back.onclick = () => { if (GM843_VIEW) { GM843_VIEW = null; gmEditPaint(); } else if (GM843_STEP > 1) { GM843_STEP--; gmEditPaint(); } else gmEditBack(); };
+  const cls = $('gmedit-close'); if (cls) cls.onclick = () => gmEditBack();
+  body.querySelectorAll('[data-gm843-step]').forEach(b => b.onclick = () => { GM843_STEP = Number(b.dataset.gm843Step); GM843_VIEW = null; gmEditPaint(); try { window.scrollTo(0, 0); } catch {} });
+  body.querySelectorAll('[data-gm843-edit]').forEach(b => b.onclick = () => { GM843_VIEW = b.dataset.gm843Edit; gmEditPaint(); try { window.scrollTo(0, 0); } catch {} });
+  body.querySelectorAll('[data-gm843-view]').forEach(b => b.onclick = () => { GM843_VIEW = b.dataset.gm843View; gmEditPaint(); try { window.scrollTo(0, 0); } catch {} });
+  body.querySelectorAll('[data-gm843-done]').forEach(b => b.onclick = () => { GM843_VIEW = null; gmEditPaint(); });
   body.querySelectorAll('[data-gm-obj]').forEach(b => b.onclick = () => gmSetObjectiveFor(ctx, b.dataset.gmObj));
   const psv = body.querySelector('#gm-period-save'); if (psv) psv.onclick = () => gmPeriodSave(ctx);
   try { gmFocusWire(ctx); } catch {}
-  try { fichaFoldWire('gmcalc'); } catch {}
+  /* La liberación de metas retenidas vive en la prosa fundada:
+     en esta página sus botones se cablean como en la ventana de
+     metas (openGmiDetail), repintando esta pantalla. */
+  if (GM843_VIEW === 'fund') {
+    const hr = body.querySelector('#gm-held-release'); if (hr) hr.onclick = () => { gmHeldReleaseOpen(); gmEditPaint(); };
+    const hu = body.querySelector('#gm-held-undo'); if (hu) hu.onclick = async () => { await gmHeldReleaseUndo(); gmEditPaint(); };
+    const ha = body.querySelector('#gm-held-accept'); if (ha) ha.onclick = async () => { await gmHeldReleaseAccept(); gmEditPaint(); };
+    const hc = body.querySelector('#gm-held-cancel'); if (hc) hc.onclick = () => { GM_HELD_PENDING = null; gmEditPaint(); renderGoalsEngine(); };
+  }
   if (ctx.mine) {
     const send = body.querySelector('#gm-pace-send'); if (send) send.onclick = async () => { await gmSuggestPace(); gmEditPaint(); };
     const acc = body.querySelector('#gm-terms-accept'); if (acc) acc.onclick = async () => { await gmAcceptTerms(); gmEditPaint(); };

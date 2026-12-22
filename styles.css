@@ -12028,3 +12028,62 @@ button.vs821-stat.vs827-statbtn:active { transform: scale(.985); }
    la tarjeta de compartir de la casa (.rlink-card) con el borde
    punteado verde de la maqueta aprobada del 2026-11-23. */
 .chal840-box { border: 2px dashed #0d7a78; border-radius: 18px; margin-top: 16px; box-shadow: none; }
+
+/* PAQUETE 843 · «Editar metas» por pasos (maqueta aprobada por
+   Ronald el 2026-12-21): banda superior verde de la casa, tarjetas
+   blancas, la selección en verde lleno con su ✓ y su Editar al
+   lado, el significado en letra pequeña y suave, los puntos de
+   paso y las filas de números. Todo con prefijo gm843-. Las
+   medidas van apretadas a propósito: cada paso cabe en la zona
+   visible de una pantalla común (390×844) entre la cabecera de
+   la app y el dock, sin bajar. */
+.gm843-band { background: linear-gradient(120deg, #052e2b 0%, #0a5c46 60%, #17b978 135%); color: #fff; border-radius: 18px; padding: 8px 14px 10px; margin-bottom: 6px; }
+.gm843-band-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.gm843-band-btn { background: rgba(255,255,255,.16); color: #fff; font-size: 14px; font-weight: 700; padding: 8px 13px; border: none; border-radius: 999px; cursor: pointer; min-height: 44px; }
+.gm843-brand { font-size: 13px; font-weight: 900; letter-spacing: 2px; color: #9ff0c8; }
+.gm843-band-h { font-size: 22px; font-weight: 900; margin: 6px 0 0; color: #fff; }
+.gm843-band-sub { font-size: 13px; color: #d9f5e6; margin: 2px 0 0; }
+.gm843-dots { display: flex; gap: 5px; justify-content: center; margin: 0; }
+.gm843-dot { background: none; border: none; padding: 0 4px; min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.gm843-dot i { width: 22px; height: 5px; border-radius: 99px; background: #cfded8; display: block; }
+.gm843-dot.on i { background: #0ea968; }
+.gm843-card { background: #fff; border-radius: 18px; padding: 9px 14px; margin-bottom: 8px; box-shadow: 0 2px 10px rgba(6,48,43,.07); }
+.gm843-card .progress-hint { margin-bottom: 6px; }
+.gm843-kicker { font-size: 11px; font-weight: 900; letter-spacing: 2px; color: #0a9e66; text-transform: uppercase; }
+.gm843-h { font-size: 17px; font-weight: 900; margin: 2px 0 6px; color: #122e28; }
+.gm843-sel { display: flex; align-items: center; gap: 10px; background: #e8f8f0; border: 2px solid #0ea968; border-radius: 14px; padding: 7px 12px; }
+.gm843-ck { background: #0ea968; color: #fff; font-weight: 900; border-radius: 50%; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; flex: none; }
+.gm843-selname { font-size: 18px; font-weight: 900; color: #0a5c46; flex: 1; }
+.gm843-editar { background: #0ea968; color: #fff; font-size: 14px; font-weight: 900; padding: 10px 16px; border: none; border-radius: 11px; flex: none; min-height: 44px; cursor: pointer; }
+.gm843-sincero { font-size: 13px; color: #5a6f6a; margin-top: 6px; line-height: 1.35; }
+.gm843-sincero b { color: #0a7a4e; }
+.gm843-significa { font-size: 12px; color: #9db4ac; margin-top: 2px; line-height: 1.3; }
+.gm843-opt { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 2px solid #d8e2dd; border-radius: 14px; padding: 11px 14px; margin-bottom: 8px; background: #fff; cursor: pointer; min-height: 44px; }
+.gm843-opt.on { background: #e8f8f0; border-color: #0ea968; }
+.gm843-optt { flex: 1; display: block; }
+.gm843-optn { font-size: 16px; font-weight: 900; color: #122e28; display: block; }
+.gm843-optd { font-size: 12.5px; color: #5a6f6a; margin-top: 1px; line-height: 1.3; display: block; }
+.gm843-rd { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #c4d4cd; flex: none; }
+.gm843-bigbtn { display: block; width: 100%; text-align: center; font-size: 15px; font-weight: 900; padding: 11px; border-radius: 13px; margin-top: 8px; min-height: 44px; cursor: pointer; }
+.gm843-ritmo { background: #e8f8f0; border: 2px solid #bfe9d4; border-radius: 14px; padding: 10px 12px; margin-bottom: 9px; }
+.gm843-ritmo .pend-cfg-h { margin-top: 0; }
+.gm843-ritmo .progress-hint { margin-bottom: 6px; }
+.gm843-mrow { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid #edf2f0; }
+.gm843-mrow:last-of-type { border-bottom: none; }
+.gm843-mn { flex: 1; min-width: 0; }
+.gm843-mt { font-size: 15px; font-weight: 800; color: #122e28; }
+.gm843-mf { font-size: 11.5px; color: #0a9e66; font-weight: 800; text-transform: uppercase; }
+.gm843-mval { display: inline-flex; align-items: baseline; gap: 4px; background: #f4f8f6; border: 2px solid #d8e2dd; border-radius: 11px; padding: 5px 10px; }
+.gm843-mval input { width: 74px; font-size: 19px; font-weight: 900; color: #0a5c46; background: none; border: none; text-align: center; padding: 2px 0; }
+.gm843-mval small { font-size: 12px; color: #5a6f6a; font-weight: 700; }
+.gm843-ap { background: #0ea968; color: #fff; font-size: 13.5px; font-weight: 900; padding: 11px 13px; border: none; border-radius: 11px; min-height: 44px; cursor: pointer; }
+.gm843-fechas { display: flex; gap: 8px; }
+.gm843-fecha { flex: 1; border: 2px solid #d8e2dd; border-radius: 13px; padding: 6px 10px; display: block; }
+.gm843-fecha span { font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #0a9e66; text-transform: uppercase; display: block; }
+.gm843-fecha input { width: 100%; font-size: 14px; font-weight: 800; margin-top: 2px; border: none; background: none; color: #122e28; }
+.gm843-fecha input[type="date"] { min-height: 30px; height: 30px; }
+.gm843-dayrow { display: flex; gap: 8px; align-items: stretch; }
+.gm843-daydate { font-size: 14px; font-weight: 800; color: #41555a; align-self: center; }
+.gm843-dayrow select { flex: 1; font-size: 15px; font-weight: 800; border: 2px solid #d8e2dd; border-radius: 11px; padding: 10px 12px; background: #fff; color: #122e28; min-height: 44px; }
+.gm843-note { font-size: 13px; color: #5a6f6a; line-height: 1.35; margin-top: 7px; }
+.gm843-foot { text-align: center; font-size: 12.5px; color: #8aa39b; font-weight: 700; margin: 2px 0 8px; }
