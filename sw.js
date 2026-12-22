@@ -55,7 +55,7 @@
  * app.js). La caché de imágenes NO se borra entre versiones: guarda
  * contenido ya visto, con su tope.
  */
-const SW_VERSION = '20261221-cajita-enlaces';
+const SW_VERSION = '20261221-compartir-qr';
 
 const CACHE_NAME = 'ronbofit-shell-' + SW_VERSION;
 const IMG_CACHE_NAME = 'ronbofit-img-v1';
@@ -63,12 +63,12 @@ const IMG_CACHE_MAX = 300;
 const SHELL_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261221-cajita-enlaces',
-  './app.js?v=20261221-cajita-enlaces',
-  './i18n-en.js?v=20261221-cajita-enlaces',
-  './i18n-es.js?v=20261221-cajita-enlaces',
-  './view-comms.js?v=20261221-cajita-enlaces',
-  './view-library.js?v=20261221-cajita-enlaces',
+  './styles.css?v=20261221-compartir-qr',
+  './app.js?v=20261221-compartir-qr',
+  './i18n-en.js?v=20261221-compartir-qr',
+  './i18n-es.js?v=20261221-compartir-qr',
+  './view-comms.js?v=20261221-compartir-qr',
+  './view-library.js?v=20261221-compartir-qr',
 
   './manifest.json',
   './icons/icon-192.png',
