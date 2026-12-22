@@ -72833,6 +72833,7 @@ function p22pubCoverHTML() {
     </div>
     <button type="button" class="p22pub-prog" id="p22pub-goprog"><span class="p22pub-prog-l">${p22pubIco('cal', 22)}${esc(t('p22pub.viewProgram'))}</span><span class="p22pub-prog-c" aria-hidden="true">›</span></button>
     <button type="button" class="p22pub-join" id="p22pub-join">${esc(t(part ? 'p22pub.viewPlan' : 'p22pub.join'))} ${p22pubIco('arrow', 20)}</button>
+    ${chalShort840HTML('prog22', t('prog22.name'))}
   </div>`;
 }
 function p22pubProgramHTML() {
@@ -72931,6 +72932,8 @@ function p22pubWire() {
   const j2 = b.querySelector('#p22pub-join2'); if (j2) j2.onclick = () => { if (P22PUB.mode === 'real') p22pubPlanGo(); else p22pubJoin(); };
   b.querySelectorAll('[data-p22w]').forEach(el => { el.onclick = () => { const w = Number(el.dataset.p22w); if (P22PUB.openW.has(w)) P22PUB.openW.delete(w); else P22PUB.openW = new Set([w]); P22PUB.keepY = true; p22pubPaint(); }; });
   b.querySelectorAll('[data-p22d]').forEach(el => { el.onclick = () => { const k = el.dataset.p22d; if (P22PUB.openD.has(k)) P22PUB.openD.delete(k); else P22PUB.openD = new Set([k]); P22PUB.keepY = true; p22pubPaint(); }; });
+  /* 840: los botones de la cajita del enlace corto de la portada. */
+  try { retoShareWire(b); } catch {}
 }
 async function p22pubJoin() {
   if (!P22PUB) return;
@@ -73575,6 +73578,7 @@ function cpubCoverHTML() {
     </div>
     <button type="button" class="cpub-prog" id="cpub-goprog"><span class="cpub-prog-l">${cpubIco('cal', 22)}${esc(t('cpub.viewProgram'))}</span><span class="cpub-prog-c" aria-hidden="true">›</span></button>
     <button type="button" class="cpub-join" id="cpub-join">${esc(cpubJoinLabel())} ${cpubIco('arrow', 20)}</button>
+    ${chalShort840HTML(cfg.id, t(cfg.nameKey))}
   </div>`;
 }
 function cpubProgramHTML() {
@@ -73716,6 +73720,8 @@ function cpubWire() {
   const j2 = b.querySelector('#cpub-join2'); if (j2) j2.onclick = () => { if (CPUB.mode === 'real') cpubPlanGo(); else cpubJoin(); };
   b.querySelectorAll('[data-cpubw]').forEach(el => { el.onclick = () => { const w = Number(el.dataset.cpubw); if (CPUB.openW.has(w)) CPUB.openW.delete(w); else CPUB.openW = new Set([w]); CPUB.keepY = true; cpubPaint(); }; });
   b.querySelectorAll('[data-cpubd]').forEach(el => { el.onclick = () => { const k = el.dataset.cpubd; if (CPUB.openD.has(k)) CPUB.openD.delete(k); else CPUB.openD = new Set([k]); CPUB.keepY = true; cpubPaint(); }; });
+  /* 840: los botones de la cajita del enlace corto de la portada. */
+  try { retoShareWire(b); } catch {}
 }
 async function cpubJoin() {
   if (!CPUB) return;
@@ -76878,6 +76884,39 @@ function retoShareWire(root) {
     };
   });
 }
+/* ═══ PAQUETE 840 · LA CAJITA DEL ENLACE CORTO EN LA PORTADA ═══
+   El mapa reto → enlace corto con tarjeta (los /r/<n> del
+   paquete 839). SOLO los retos con entrada en el mapa enseñan
+   la cajita en su portada; un reto sin entrada no enseña nada
+   (ningún enlace inventado ni roto). El enlace del mapa es el
+   corto CANÓNICO del reto, sin alias: la tarjeta interna de
+   siempre (retoShareCardHTML, solo gestores) sigue siendo la
+   del alias de cada entrenador. La cajita es la de la maqueta
+   aprobada del 2026-11-23 (borde punteado verde de la casa,
+   título «Comparte este reto», el enlace a la vista y los dos
+   botones) y la ve quien vea la portada: alumno, entrenador y
+   dueño, con o sin sesión — es para invitar a otros. Sus
+   botones son los de la casa (data-rlink-copy / data-rlink-
+   share) y los cablea retoShareWire desde el Wire de cada
+   portada (cpubWire, p22pubWire y el Wire del carrusel e724).
+   El texto del cuerpo NO promete atribución (rlink840.body):
+   el enlace canónico no la lleva; esa promesa es solo de la
+   tarjeta del alias. Para dar la cajita a un reto nuevo: crear
+   primero su /r/<n> con la receta del CIERRE-839 y añadir
+   aquí su línea del mapa. */
+const CHAL_SHORT840 = { 'plan-21': 'https://fit.ronbo.store/r/21', 'prog22': 'https://fit.ronbo.store/r/22' };
+function chalShort840HTML(retoId, titleText) {
+  const url = CHAL_SHORT840[retoId]; if (!url) return '';
+  return `<div class="rlink-card chal840-box">
+    <div class="rlink-card-t">${esc(t('rlink.shareTitle'))}</div>
+    <p class="rlink-card-b">${esc(t('rlink840.body'))}</p>
+    <div class="rlink-url">${esc(url.replace('https://', ''))}</div>
+    <div class="rlink-btns">
+      <button type="button" class="btn-ghost rlink-btn" data-rlink-copy="${esc(url)}">${esc(t('rlink.copyBtn'))}</button>
+      <button type="button" class="btn-primary rlink-btn" data-rlink-share="${esc(url)}" data-rlink-title="${esc(titleText || '')}">${esc(t('rlink.shareBtn'))}</button>
+    </div>
+  </div>`;
+}
 /* PAQUETE 705: compartir UN ejercicio de la Biblioteca. El
    enlace es la dirección canónica de la app con ?ej=<id de la
    ficha> — lleva SOLO el identificador del ejercicio, ningún
@@ -79194,6 +79233,7 @@ function r21PubCoverHTML(interno) {
   <button type="button" class="r21pub-progbtn" id="r21pub-prog">${R21PUB_ICO.calendar}<span>${esc(t('r21pub.viewProg'))}</span><span class="r21pub-chev" aria-hidden="true">⌄</span></button>
   <div class="wiz-nav"><button type="button" class="btn-primary r21-big r21pub-join" id="e724-go">${esc(t('r21pub.join'))} <span aria-hidden="true">→</span></button></div>
   <div class="r21pub-long"><p>${esc(t('r21pub.long1'))}</p><p>${esc(t('r21pub.long2'))}</p><p>${esc(t('r21pub.long3'))}</p></div>
+  ${chalShort840HTML('plan-21', t('plan21.title'))}
   </div>`;
 }
 let R21PUBPROG = null; /* {week} — qué semana del ejemplo está abierta */
@@ -79580,6 +79620,8 @@ function e724Bind(body) {
   const mo = q('#e724-more'); if (mo) mo.onclick = () => { E724.moreOpen = !E724.moreOpen; e724Paint(); };
   const pg = q('#e724-prog'); if (pg) pg.onclick = () => { E724.progOpen = !E724.progOpen; e724Paint(); };
   const pp = q('#r21pub-prog'); if (pp) pp.onclick = () => r21PubProgOpen();
+  /* 840: los botones de la cajita del enlace corto de la portada del reto. */
+  try { retoShareWire(body); } catch {}
   const st = q('#e724-start'); if (st) st.onclick = () => { e724Leave(); try { navOpenPage('challenges'); } catch {} try { r21ProgramOpen({}); } catch {} };
   const gh = q('#e724-gohome'); if (gh) gh.onclick = () => e724Leave();
   const rs = q('#e724-results'); if (rs) rs.onclick = () => e724Goto(E724.idx + 1);

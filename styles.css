@@ -12000,3 +12000,8 @@ button.vs821-stat.vs827-statbtn:active { transform: scale(.985); }
 .bk830-act.ghost { background: #fff; color: #b91c1c; border-color: #fca5a5; }
 .bk830-tray { margin-top: 12px; }
 .bk830-tray h3 { font-size: 16px; color: #0f172a; margin: 0 0 8px; }
+
+/* PAQUETE 840 · La cajita del enlace corto en la portada del reto:
+   la tarjeta de compartir de la casa (.rlink-card) con el borde
+   punteado verde de la maqueta aprobada del 2026-11-23. */
+.chal840-box { border: 2px dashed #0d7a78; border-radius: 18px; margin-top: 16px; box-shadow: none; }
