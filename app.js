@@ -13278,7 +13278,7 @@ function av824Paint(host, scope, st, events, cats, opts) {
   } else body = slice.map((ev, i) => av824RowHTML(ev, i)).join('');
   const chipsHTML = ['todos', ...cats].map(c => `<button type="button" class="av824-chip${st.chip === c ? ' on' : ''}" data-av824-chip="${c}">${esc(t('av824.chip.' + c))} · ${counts[c] || 0}</button>`).join('');
   host.innerHTML = `<div class="av824"><div class="av824-head"><h3>${esc(t('av824.title'))}</h3><span class="av824-count">${counts.todos}</span></div>`
-    + `<p class="av824-sub">${esc(t('av824.sub'))}</p>`
+    + `<p class="av824-sub">${esc(t(scope === 'train' ? 'pro848.avisosSub' : 'av824.sub'))}</p>`
     + `<input type="search" class="av824-search" data-av824-q placeholder="${esc(t('av824.searchPh'))}" value="${esc(st.q || '')}">`
     + `<div class="av824-chips">${chipsHTML}</div>${body}`
     + (display.length > st.shown
@@ -13302,6 +13302,7 @@ function av824Open(scope, ev) {
   if (!ev) return;
   const d = ev.dest || {};
   if (scope === 'train') {
+    if (d.type === 'booking') { /* 848: la tarjeta de reserva baja a la bandeja de la 830, que vive bajo la lista en esta misma página. */ const tr = $('bk830-tray'); if (tr) { try { tr.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {} } return; }
     if (d.type === 'chosen') { /* 847: la bandeja vive en su página completa. */ try { pro847Open('chosen'); } catch {} return; }
     if (d.type === 'record') { studentsOpenRecord(ev.uid, d.kind, d.reqKey || ''); return; }
     if (d.type === 'chat') { CHAT_OPEN_FOR = ev.uid; studentsGoFicha(ev.uid); return; }
@@ -13378,12 +13379,22 @@ function av824TrainEvents() {
   const chosen = (typeof STUDENTS_CHOSEN !== 'undefined') ? STUDENTS_CHOSEN : [];
   if (ROLE !== 'administrador' && chosen.some(u => { try { return fig827EntrantBlocked(u); } catch { return false; } }))
     evs.push({ cat: 'peticion', group: 'trainreq', uid: '', name: '', title: t('fig827.trayFullTitle'), detail: t('fig827.trayFullSub'), at: Date.now(), dest: { type: 'chosen' } });
+  /* 848: las reservas presenciales de la 830 nacen también como
+     tarjetas de esta bandeja (categoría «reserva», con su chip y
+     su conteo): la MISMA lista que pinta la bandeja de la 830
+     bajo la lista (BK830_TRAY) — una sola fuente; su toque baja
+     hasta esa bandeja, donde se confirma o se cancela. */
+  const bk848 = (typeof BK830_TRAY !== 'undefined' && BK830_TRAY && BK830_TRAY.list) || [];
+  for (const b of bk848) {
+    if (!b || (b.status !== 'sent' && b.status !== 'confirmed')) continue;
+    evs.push({ cat: 'reserva', uid: b.studentUid || '', name: b.studentName || '', title: t('pro848.bookingTitle'), detail: t('book830.whenLine', { date: b.date || '', time: b.time || '', place: b.place || '' }), at: av824DayMs(b.date), dest: { type: 'booking' } });
+  }
   return evs;
 }
 function av824TrainPaint() {
   const host = $('train-pro-avisos'); if (!host) return;
   if (VS_STATE.train !== 'pro' || !VS_STU_IN_TRAIN) { host.innerHTML = ''; return; }
-  av824Paint(host, 'train', AV824_TRAIN, av824TrainEvents(), ['alerta', 'revisar', 'peticion', 'chat'], { reviewPlus: true });
+  av824Paint(host, 'train', AV824_TRAIN, av824TrainEvents(), ['alerta', 'revisar', 'peticion', 'chat', 'reserva'], { reviewPlus: true });
 }
 /* ── La bandeja del COACH DE ALIMENTACIÓN ── */
 async function av824CoachAlertsFor(uid, goals) {
@@ -13674,7 +13685,11 @@ function ingAreaHTML(o) {
   const socioGen = socio.length * ING825.SOCIO_CENTS;
   const socioHero = !pool.length && socio.length && !!o.socioInfo;
   let h = `<div class="ing825-head"><h2>${esc(t('ing825.title'))}</h2><span class="ing825-tag">${esc(t('ing825.testTag'))}</span></div>`;
-  h += `<div class="ing825-warn"><b>${esc(t('ing825.testTitle'))}.</b> ${esc(t('ing825.testBody'))}</div>`;
+  /* 848 (solo Entrenamiento): el aviso de prueba pasa a UNA línea
+     con su sello; Alimentación conserva el bloque de siempre. */
+  h += o.section === 'train'
+    ? `<p class="ing848-testline"><span class="ing825-tag">${esc(t('ing825.testTag'))}</span> ${esc(t('pro848.ingTestOne'))}</p>`
+    : `<div class="ing825-warn"><b>${esc(t('ing825.testTitle'))}.</b> ${esc(t('ing825.testBody'))}</div>`;
   if (socioHero) {
     h += `<div class="ing825-grid">
       <div class="ing825-kpi hero"><b>${ingMoney(socioGen)}</b><span>${esc(t('ing825.heroSocio'))}</span></div>
@@ -13689,7 +13704,7 @@ function ingAreaHTML(o) {
       <div class="ing825-kpi"><b>${ingMoney(released)}</b><span>${esc(t('ing825.kpiReleased'))}</span></div>
       <div class="ing825-kpi"><b>${ingDate(ingNextPayMs(now))}</b><span>${esc(t('ing825.kpiNextPay'))}</span></div>
     </div>
-    <p class="ing825-model">${esc(t('ing825.modelLine'))}</p>`;
+    <p class="ing825-model">${esc(t(o.section === 'train' ? 'pro848.ingModelShort' : 'ing825.modelLine'))}</p>`;
   }
   if (!pool.length && !socio.length) {
     h += `<p class="ing825-note" style="margin-top:12px">${esc(t('ing825.empty'))}</p>`;
@@ -13710,7 +13725,15 @@ function ingAreaHTML(o) {
       + `<div style="margin-top:4px">${indep.map(r => `<div class="ing825-row"><div class="ing825-who"><b>${esc(r.name)}</b><p>${esc(t('fig827.ingIndepRow'))}</p></div><div class="ing825-amt"><b>${ingMoney(0)}</b></div></div>`).join('')}</div>`
       + `</div>`;
   }
-  if (socio.length || o.socioInfo) {
+  if (o.section === 'train') {
+    /* 848: la tarjeta «Tu grupo de socio» SALE de Ingresos (su
+       código vive en Tus figuras); las filas de sus alumnos se
+       quedan, en la lista alumno por alumno. */
+    if (socio.length) {
+      h += (pool.length ? '' : `<h3 class="ing825-sub">${esc(t('ing825.perStudent'))}</h3>`)
+        + `<div class="ing825-card"><div style="margin-top:4px">${ingSocioRowsHTML(socio)}</div></div>`;
+    }
+  } else if (socio.length || o.socioInfo) {
     h += `<h3 class="ing825-sub">${esc(t('ing825.socioTitle'))}</h3><div class="ing825-card" style="padding:12px 14px">`
       + `<p class="ing825-note" style="margin:0">${esc(t('ing825.socioRule'))}</p>`
       + (o.socioInfo ? `<p class="ing825-note" style="margin:8px 0 0">${esc(t('ing825.socioGroup', { n: o.socioInfo.groupN }))} · <span class="ing825-code">${esc(t('ing825.socioCodeLine', { code: o.socioInfo.code }))}</span></p>` : '')
@@ -14220,8 +14243,13 @@ function fig827FigureNumsHTML(f) {
       + `<p class="fig827-note">${esc(t('fig827.ownerNote'))}</p>`;
   return `<div class="fig827-nums"><span>${esc(t('fig827.youPay'))} <b>$0</b></span><span>${esc(t('fig827.theyPay'))} <b>${fig827Money(FIG827.POOL_CENTS)}${esc(t('fig827.perMonth'))}</b></span><span>${esc(t('fig827.youGet'))} <b>${fig827Money(FIG827.SHARE_CENTS)} ${esc(t('fig827.perStudent'))}</b></span></div>`;
 }
-function fig827CodeBlockHTML(f, big) {
+function fig827CodeBlockHTML(f, big, compact) {
   if (!f.code) return `<p class="fig827-note">${esc(t('fig827.noCodeYet'))}</p>`;
+  /* 848: en la página «Tus figuras» el bloque es compacto —
+     código y Copiar; el QR grande vive solo en el detalle
+     «Mi figura», con su Compartir. */
+  if (compact) return `<div class="fig827-codebox fig848-codebox">${esc(f.code)}</div>
+  <div class="fig827-qrbtns"><button type="button" class="btn-ghost btn-sm" data-fig827-copy="${esc(f.figure)}">${esc(t('fig827.copyCode'))}</button></div>`;
   const cid = 'fig827-qr-' + f.figure + (big ? '-page' : '');
   return `<div class="fig827-codebox">${esc(f.code)}</div>
   <div class="fig827-qrrow">
@@ -14261,8 +14289,8 @@ function fig827PaintCards() {
       + `<p class="fig827-sub">${esc(t('fig827.cardSub'))}</p>`
       + figs.map(f => `<div class="fig827-fig">
           <div class="fig827-head"><b>${esc(t(f.figure === 'socio' ? 'fig827.socio' : f.figure === 'independiente' ? 'fig827.independiente' : 'fig827.pool'))}</b>${fig827BadgeHTML(f.figure)}</div>
-          ${fig827FigureNumsHTML(f)}
-          ${fig827CodeBlockHTML(f, false)}
+          ${hostId === 'train-pro-figures' && f.figure === 'pool' && !f.isOwner ? `<p class="fig827-note fig848-poolnote">${esc(t('pro848.poolCompact'))}</p>` : fig827FigureNumsHTML(f)}
+          ${fig827CodeBlockHTML(f, false, hostId === 'train-pro-figures')}
           <button type="button" class="btn-ghost btn-sm fig827-see" data-fig827-open="${esc(f.figure)}">${esc(t('fig827.seeFigure'))} ›</button>
         </div>`).join('')
       + (figs.some(f => f.figure === 'socio') ? `<p class="fig827-note">${esc(t('fig827.socioOnly'))}</p>` : '')
@@ -14582,20 +14610,20 @@ function own828Paint() {
   const reqs = own828Requests();
   const nSocios = S.trainers.filter(tr => { const sp = S.socioProfs[tr.id]; return sp && sp.status === 'activo'; }).length;
   const nInd = S.trainers.filter(tr => { const mb = S.membs[tr.id]; return mb && mb.status === 'activa'; }).length;
+  /* 848: tres secciones en el orden de la maqueta — primero las
+     aprobaciones en espera, luego la lista y al final los
+     precios de Independiente en UNA línea con su «Editar
+     precios ›». Los conteos viajan plegados en los encabezados;
+     la fila de pastillas de conteos sale. */
   let h = `<p class="own828-sub">${esc(t('own828.sub'))}</p>
-  <div class="own828-sumrow">
-    <span class="own828-sum">${esc(t('own828.cSocios', { n: nSocios }))}</span>
-    <span class="own828-sum">${esc(t('own828.cPool', { n: S.trainers.length }))}</span>
-    <span class="own828-sum">${esc(t('own828.cInd', { n: nInd }))}</span>
-    <span class="own828-sum">${esc(t('own828.cReq', { n: reqs.length }))}</span>
-  </div>
-  <div class="own828-sec"><h2>${esc(t('own828.activos'))}</h2></div>`;
-  if (!S.trainers.length) h += `<div class="wempty">${esc(t('own828.empty'))}</div>`;
-  for (const tr of S.trainers) h += own828TrainerCardHTML(tr);
-  h += `<div class="own828-sec"><h2>${esc(t('own828.solicitudes'))}</h2></div>`;
+  <div class="own828-sec"><h2>${esc(t('own828.solicitudes'))} (${reqs.length})</h2></div>`;
   if (!reqs.length) h += `<p class="own828-note">${esc(t('own828.noRequests'))}</p>`;
   for (const r of reqs) h += own828RequestCardHTML(r);
-  h += own828CatalogHTML();
+  h += `<div class="own828-sec"><h2>${esc(t('own828.activos'))} (${S.trainers.length})</h2></div>
+  <p class="own828-note">${esc(t('own828.cSocios', { n: nSocios }))} · ${esc(t('own828.cPool', { n: S.trainers.length }))} · ${esc(t('own828.cInd', { n: nInd }))}</p>`;
+  if (!S.trainers.length) h += `<div class="wempty">${esc(t('own828.empty'))}</div>`;
+  for (const tr of S.trainers) h += own828TrainerCardHTML(tr);
+  h += own848PriceLineHTML();
   h += `<div class="own828-sec"><h2>${esc(t('own828.howTitle'))}</h2></div>
   <div class="own828-card"><p class="own828-vals" style="margin-top:0">${t('own828.howBody')}</p></div>`;
   body.innerHTML = h;
@@ -14720,6 +14748,21 @@ const OWN828_LEVELS = ['basico', 'premium', 'elite', 'maximo'];
    aquí; ese toque — solo ese — escribe la escala nueva. La
    batería de la 834 NO escribió el documento. */
 const OWN828_DECIDED = { basico: 5, premium: 10, elite: 15, maximo: 30 };
+/* 848 · La línea de precios de Independiente: lee la MISMA
+   fuente que precarga el editor (OWN828_DECIDED →
+   FIG827.TIER_PRICE, la escala decidida de la 834) y su
+   «Editar precios ›» despliega el editor de siempre, intacto —
+   este paquete no escribe precios ni altera ese editor: el
+   «Guardar» de Ronald sigue siendo el único que escribe. */
+function own848PriceLineHTML() {
+  const line = [5, 10, 15, 25, 30].map(q => `${q} → ${esc(fig827Money(FIG827.TIER_PRICE[q]))}`).join(' · ');
+  return `<div class="own828-sec"><h2>${esc(t('pro848.pricesTitle'))}</h2></div>
+  <div class="own828-card">
+    <p class="own828-vals" style="margin:0">${line}${esc(t('fig827.perMonth'))}</p>
+    <div class="own828-rowbtns"><button type="button" class="btn-ghost btn-sm" data-own848-editprices="1">${esc(t('pro848.editPrices'))} ›</button></div>
+    <div id="own848-editor" hidden>${own828CatalogHTML()}</div>
+  </div>`;
+}
 function own828CatalogHTML() {
   const rows = OWN828_LEVELS.map(l => {
     const q = OWN828_DECIDED[l];
@@ -14950,6 +14993,7 @@ function own828Wire(root) {
   q('[data-own828-change]', b => { const id = b.dataset.own828Change; OWN828.expanded.add(id); OWN828.changeMode.add(id); own828Paint(); const host = $('own828-stu-' + id); if (host) { try { host.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch {} } });
   q('[data-own828-badge]', b => { const host = $('own828-ch-' + b.dataset.own828Badge); own828OpenChooser(b.dataset.own828Badge, b.dataset.trainer, host); });
   q('[data-own828-ingresos]', () => own828GotoIngresos());
+  q('[data-own848-editprices]', () => { const w = $('own848-editor'); if (w) { w.hidden = !w.hidden; if (!w.hidden) { try { w.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch {} } } });
   q('[data-own828-socio-activate]', async b => { await socioAdminActivate(b.dataset.own828SocioActivate); own828Load(true); });
   q('[data-own828-socio-admit]', async b => { await socioAdminAdmit(b.dataset.own828SocioAdmit); own828Load(true); });
   q('[data-own828-socio-suspend]', async b => { await socioAdminSetStatus(b.dataset.own828SocioSuspend, 'suspendido'); own828Load(true); });
@@ -15060,9 +15104,12 @@ async function vsTrainChosenPaint() {
   }
   const canApprove = ROLE === 'administrador' || (limit !== null && myUsed < limit);
   el.style.display = '';
-  const rows = mine.map(u => { const figBlocked = fig827EntrantBlocked(u); return `
+  const rows = mine.map(u => { const figBlocked = fig827EntrantBlocked(u); const fig = fig827FigureOfMine(u);
+    const planC = fig827PriceCents(fig);
+    const getC = fig === 'pool' ? FIG827.SHARE_CENTS : 0;
+    return `
     <div class="user-row">
-      <div><b>${esc(u.name || '—')}</b> ${fig827BadgeHTML(fig827FigureOfMine(u), true)}<br><span class="muted">${esc(u.email || '')}</span><br><span class="muted">${esc(escModLabel(u.modality))}</span>${figBlocked ? `<br><span class="fig827-full">${esc(t('fig827.trayFullRow'))}</span>` : ''}</div>
+      <div><b>${esc(u.name || '—')}</b> ${fig827BadgeHTML(fig, true)}<br><span class="muted">${esc(u.email || '')}</span><br><span class="muted">${esc(escModLabel(u.modality))}</span><br><span class="pro848-nums">${esc(t('pro848.chosenNums', { plan: fig827Money(planC) + t('fig827.perMonth'), get: fig827Money(getC) }))}${ROLE === 'administrador' || limit === null ? '' : ' · ' + esc(t('pro848.chosenQuota', { used: myUsed, limit }))}</span>${figBlocked ? `<br><span class="fig827-full">${esc(t('fig827.trayFullRow'))}</span>` : ''}</div>
       <div class="user-actions">
         <button type="button" class="btn-primary btn-sm" data-chosen-approve="${u.id}"${canApprove && !figBlocked ? '' : ' disabled'}>${esc(t('admin.approve'))}</button>
         <button type="button" class="btn-ghost btn-sm" data-chosen-reject="${u.id}">${esc(t('esc.rejectBtn'))}</button>
@@ -15070,9 +15117,9 @@ async function vsTrainChosenPaint() {
     </div>`; }).join('');
   el.innerHTML = `<div class="vs826-tray">
     <h3 class="history-title">${esc(t('elig826.title'))} (${mine.length})</h3>
-    <p class="progress-hint">${esc(t('elig826.hint'))}</p>
+    <p class="progress-hint">${esc(t('pro848.chosenSub'))}</p>
     ${ROLE === 'administrador' ? '' : `<p class="progress-hint">${esc(limit === null ? t('appr.noLimit') : (canApprove ? t('appr.usedOf', { used: myUsed, limit }) : t('appr.exhausted')))}</p>`}
-    ${mine.length ? rows : `<div class="wempty">${esc(t('elig826.empty'))}</div>`}
+    ${mine.length ? rows : `<div class="wempty">${esc(t('pro848.chosenEmpty'))}</div>`}
   </div>`;
   el.querySelectorAll('[data-chosen-approve]').forEach(b => b.onclick = () => vsChosenApprove(b.dataset.chosenApprove, b));
   el.querySelectorAll('[data-chosen-reject]').forEach(b => b.onclick = () => vsChosenReject(b.dataset.chosenReject, b));
@@ -15860,7 +15907,7 @@ function cifrasShellPaint(hat, box) {
      interna. El sombrero de Alimentación conserva su forma. */
   box.innerHTML = `
   <div class="cf823">
-    ${hat === 'train' ? '' : `<h3 class="cf823-title">${esc(t('cifras823.title'))}</h3>
+    ${hat === 'train' ? `<p class="cf823-sub">${esc(t('pro848.cifrasSub'))}</p>` : `<h3 class="cf823-title">${esc(t('cifras823.title'))}</h3>
     <p class="cf823-sub">${esc(t('cifras823.sub'))}</p>
     <div class="vs821-sum cf823-sum">${M.summary.map(s => `<div class="vs821-stat"><b>${esc(s.v)}</b><span>${esc(s.label)}</span></div>`).join('')}</div>`}
     <input type="search" class="cf823-search" id="cifras-q-${hat}" placeholder="${esc(t('cifras823.searchPh'))}" value="${esc(ui.q)}" autocomplete="off">
@@ -15962,6 +16009,7 @@ function studentsFiltered() {
   const L = STUDENTS_LAST;
   let list = L.clients.slice();
   if (STUDENTS_SEL === 'pendientes') list = list.filter(u => ((L.pendByUid[u.id] || {}).items || []).length > 0);
+  else if (STUDENTS_SEL === 'aldia') list = list.filter(u => !L.pendErrByUid[u.id] && !(((L.pendByUid[u.id] || {}).items || []).length > 0));
   else if (STUDENTS_SEL !== 'asignados') list = list.filter(u => clientCategories(u, L).includes(STUDENTS_SEL));
   const q = STUDENTS_QUERY.trim().toLowerCase();
   if (q) list = list.filter(u => (u.name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q));
@@ -15986,17 +16034,21 @@ function studentsListSectionHTML() {
   if (!list.length) {
     const msg = STUDENTS_QUERY.trim() ? t('students.noResults')
       : STUDENTS_SEL === 'pendientes' ? t('students.nonePending')
+      : STUDENTS_SEL === 'aldia' ? t('students.nonePending')
       : STUDENTS_SEL === 'asignados' ? t('students.empty') : t('clients.catEmpty');
     return `<div class="wempty">${esc(msg)}</div>`;
   }
   /* AUTH-586 (punto 3): bajo la cabecera de cada alumno MÍO va
      su acción «Dejar de ser su entrenador», en la lista y en la
      rejilla — sin buscarla en otras pantallas. */
-  return STUDENTS_VIEW === 'grid'
+  return (STUDENTS_VIEW === 'grid' && !(typeof FIG827_STU_PAGE !== 'undefined' && FIG827_STU_PAGE))
     ? `<div class="cgrid">${list.map(u => `<div class="cgrid-cellwrap">${studentsGridCellHTML(u)}${studentsUntrainRowHTML(u)}</div>`).join('')}</div>`
     : `<div class="students-rows">${list.map(u => studentsRowCardHTML(u)).join('')}</div>`;
 }
 function studentsUntrainRowHTML(u) {
+  /* 848: en la página «Mis alumnos» la acción sale de las filas;
+     vive dentro de la ficha del alumno (studentsDetailHTML). */
+  if (typeof FIG827_STU_PAGE !== 'undefined' && FIG827_STU_PAGE) return '';
   const me = auth.currentUser && auth.currentUser.uid;
   if (!me || !u || String(u.trainerUid || '') !== me) return '';
   return `<div class="stu-untrain-row"><button type="button" class="btn-untrain" data-stu-untrain="${u.id}">${esc(t('r10.untrainBtn'))}</button></div>`;
@@ -16011,7 +16063,26 @@ function studentsUntrainRowHTML(u) {
    y su toque de siempre, y el botón su [data-stu-untrain] con
    su stopPropagation de siempre. */
 function studentsRowCardHTML(u) {
+  if (typeof FIG827_STU_PAGE !== 'undefined' && FIG827_STU_PAGE) return `<div class="srow-card">${studentsRowCompact848HTML(u)}</div>`;
   return `<div class="srow-card">${studentsRowHTML(u)}${studentsUntrainRowHTML(u)}</div>`;
+}
+/* 848 · La fila compacta de la página «Mis alumnos»: avatar de
+   iniciales, nombre COMPLETO (nunca truncado), una sola línea
+   de estado (lo que falta, en rojo; si no falta nada, «Al día»)
+   y la insignia de pendientes solo cuando los hay. Sin la fila
+   de «Dejar de ser su entrenador» (vive en la ficha) y sin la
+   línea de asignación ni los chips de la fila de la casa. */
+function studentsRowCompact848HTML(u) {
+  const name = stuName(u);
+  const L = STUDENTS_LAST;
+  const err = !!(L && L.pendErrByUid && L.pendErrByUid[u.id]);
+  const pend = (L && L.pendByUid && L.pendByUid[u.id]) || { items: [] };
+  const n = (pend.items || []).length;
+  let line, cls;
+  if (err) { line = t('students.pendLoadError'); cls = 'bad'; }
+  else if (n) { const f = pend.items[0]; line = studentsItemTitle(f) + (n > 1 ? ' · ' + t('students.moreN', { n: n - 1 }) : ''); cls = 'bad'; }
+  else { line = t('pro848.stuOk'); cls = 'ok'; }
+  return `<button type="button" class="srow srow848" data-stu="${u.id}"><span class="mt-initials srow848-av" style="background:${stuTint(u.id)};color:#134e4a">${esc(stuInitials(name).toUpperCase() || '·')}</span><span class="srow-main"><span class="srow-name srow848-name">${esc(name)}</span><span class="srow-sub srow848-line ${cls}">${esc(line)}</span></span>${n ? `<span class="pend-n">${n}</span>` : ''}<span class="srow-chev">›</span></button>`;
 }
 /* AUTH-341 (orden de Ronald, 2026-11-09 10:44 CST): el plan de
    entrenamiento del alumno vive TAMBIÉN en la primera pantalla de
@@ -22152,8 +22223,18 @@ function studentsDetailHTML(u) {
      alumno ya está al alcance antes (Conversaciones) y aquí se
      repetía. smsgDoorHTML queda intacta para sus otras
      superficies. */
-  h += `<button type="button" class="btn-ficha" data-stu-ficha="${u.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>${esc(t('students.viewFull'))}</button>
-  </div>`;
+  h += `<button type="button" class="btn-ficha" data-stu-ficha="${u.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>${esc(t('students.viewFull'))}</button>`;
+  /* 848: en la página «Mis alumnos», «Dejar de ser su
+     entrenador» vive AQUÍ, dentro de la ficha, con su
+     confirmación de siempre (untrainOpen) — fuera de las
+     filas de la lista. Solo para su entrenador y solo en
+     ese modo página; en la casa de siempre no se duplica. */
+  if (typeof FIG827_STU_PAGE !== 'undefined' && FIG827_STU_PAGE) {
+    const me848 = auth.currentUser && auth.currentUser.uid;
+    if (me848 && String(u.trainerUid || '') === me848)
+      h += `<div class="stu848-untrain"><button type="button" class="btn-untrain" data-stu-untrain-ficha="${u.id}">${esc(t('r10.untrainBtn'))}</button></div>`;
+  }
+  h += `  </div>`;
   return h;
 }
 /* ═══ LA FICHA COMO PANTALLA PROPIA (orden de Ronald, 2026-11-25
@@ -22329,6 +22410,9 @@ function renderStudentsBody() {
   const dHead = fb ? fb.querySelector('.detail-head') : null;
   if (dHead) dHead.onclick = () => studentsCloseDetail();
   fbq('[data-stu-ficha]').forEach(b => b.onclick = () => studentsGoFicha(b.dataset.stuFicha));
+  /* 848: el botón de dejar de ser su entrenador DENTRO de la
+     ficha (modo página) abre la misma confirmación de siempre. */
+  fbq('[data-stu-untrain-ficha]').forEach(b => b.onclick = e => { e.stopPropagation(); untrainOpen(b.dataset.stuUntrainFicha); });
   /* COMUNICACIÓN DE UN TOQUE (2026-11-25): el botón de la
      tarjeta abre su pantalla propia. */
   fbq('[data-stu-smsg]').forEach(b => b.onclick = () => smsgOpen(b.dataset.stuSmsg));
@@ -22463,6 +22547,31 @@ function renderStudentsViewbar() {
   const L = STUDENTS_LAST;
   const total = L ? L.clients.length : 0;
   const withPend = L ? L.clients.filter(u => ((L.pendByUid[u.id] || {}).items || []).length > 0).length : 0;
+  /* 848: en la página «Mis alumnos» la barra es la de la maqueta:
+     buscador y tres filtros (Todos · Con pendientes · Al día) —
+     sin conmutador Lista/Rejilla, sin pastilla «En espera» y sin
+     «Más filtros». Fuera de la página, la barra de siempre. */
+  if (typeof FIG827_STU_PAGE !== 'undefined' && FIG827_STU_PAGE) {
+    const okN = L ? total - withPend : 0;
+    bar.innerHTML = `<div class="search-row">
+      <label class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="sv-q" placeholder="${esc(t('students.searchPh'))}" value="${esc(STUDENTS_QUERY)}" autocomplete="off"></label>
+    </div>`
+    + (L ? `<div class="libcat-chips" role="group">
+      <button type="button" class="libcat-chip${STUDENTS_SEL === 'asignados' ? ' on' : ''}" data-stu-pill="asignados">${esc(t('pro848.stuAll'))}<span class="libcat-n">${total}</span></button>
+      <button type="button" class="libcat-chip${STUDENTS_SEL === 'pendientes' ? ' on' : ''}" data-stu-pill="pendientes">${esc(t('pro848.stuPend'))}<span class="libcat-n">${withPend}</span></button>
+      <button type="button" class="libcat-chip${STUDENTS_SEL === 'aldia' ? ' on' : ''}" data-stu-pill="aldia">${esc(t('pro848.stuOk'))}<span class="libcat-n">${okN}</span></button>
+    </div>` : '');
+    if (L) { const totChat = chatTotalUnread(); const bChat = document.createElement('button'); bChat.type = 'button'; bChat.id = 'sv-chats'; bChat.className = 'chat-convs-btn'; bChat.textContent = t('chat.conversations') + (totChat ? ' (' + totChat + ')' : ''); bChat.onclick = () => switchTab('chats'); bar.appendChild(bChat); }
+    const q848 = $('sv-q');
+    if (q848) q848.oninput = () => { STUDENTS_QUERY = q848.value; if (STUDENTS_DETAIL) STUDENTS_DETAIL = null; renderStudentsBody(); };
+    bar.querySelectorAll('[data-stu-pill]').forEach(b => b.onclick = () => {
+      STUDENTS_DETAIL = null;
+      STUDENTS_SEL = b.dataset.stuPill; STUDENTS_FILTERS = false;
+      renderStudentsViewbar(); renderStudentsBody();
+    });
+    stuPlanBarPaint();
+    return;
+  }
   const filtersOn = STUDENTS_FILTERS || (STUDENTS_SEL !== 'asignados' && STUDENTS_SEL !== 'pendientes');
   bar.innerHTML = `<div class="search-row">
       <label class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="sv-q" placeholder="${esc(t('students.searchPh'))}" value="${esc(STUDENTS_QUERY)}" autocomplete="off"></label>
@@ -117778,6 +117887,9 @@ function bk830TrayPaint(host) {
   host.querySelectorAll('[data-bk830-cancel]').forEach(b => b.onclick = () => bk830SetStatus(b.dataset.bk830Cancel, 'cancelled'));
   host.querySelectorAll('[data-bk830-done]').forEach(b => b.onclick = () => bk830SetStatus(b.dataset.bk830Done, 'done'));
   host.querySelectorAll('[data-bk830-noshow]').forEach(b => b.onclick = () => bk830SetStatus(b.dataset.bk830Noshow, 'no_show'));
+  /* 848: al aterrizar la lista, la bandeja de Avisos se repinta
+     para que sus tarjetas de reserva nazcan con la misma fuente. */
+  try { av824TrainPaint(); } catch {}
 }
 
 /* ── La tarjeta del alumno (junto a «Mi entrenador»): su

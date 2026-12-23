@@ -11896,6 +11896,24 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 #page-profiguras .fig827-card > .history-title, #page-profiguras .fig827-card > .fig827-sub { display: none; }
 #page-students #students-section { background: #fff; border-color: #e2e8f0; margin-top: 0; }
 #page-students .stu756-title { display: none; }
+/* ═══ 848 · PROFESIONAL POR DENTRO ═══
+   Las páginas interiores de la portada 847 con la forma de las
+   maquetas aprobadas: Avisos con su categoría de reserva, Mis
+   alumnos en la cáscara de la casa, Ingresos en una línea,
+   figuras compactas y la ficha con su acción dentro. */
+.av824-tag.reserva { background: #e0e7ff; color: #3730a3; }
+#page-students .stu-planbar { display: none !important; }
+.srow848 { align-items: center; }
+.srow848-av { flex: none; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; }
+.srow848-name { white-space: normal; overflow: visible; text-overflow: clip; }
+.srow848-line { white-space: normal; overflow: visible; text-overflow: clip; }
+.srow848-line.bad { color: #b3261e; font-weight: 700; }
+.srow848-line.ok { color: #0a7a5c; font-weight: 700; }
+.stu848-untrain { margin-top: 16px; border-top: 1px solid #f3e2e2; padding-top: 14px; }
+.ing848-testline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; font-weight: 600; color: #7c2d12; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px; padding: 9px 12px; margin: 10px 0 0; }
+.fig848-codebox { font-size: 19px; padding: 8px; }
+.fig848-poolnote { margin-top: 7px; font-size: 13.5px; color: #42565f; }
+.pro848-nums { font-weight: 700; color: #0b5f4d; }
 /* ═══ 823 · CIFRAS — RESULTADOS DE TUS ALUMNOS ═══
    El panel agregado de cada vista profesional y su capa de
    organización (buscador, chips con conteo, órdenes, «Ver
