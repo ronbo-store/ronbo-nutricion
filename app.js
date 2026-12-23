@@ -1578,8 +1578,8 @@ function untrainPaint() {
   body.innerHTML = `<p class="r10-prog-note">${esc(t('r10.untrainBody', { name: UNTRAIN.name }))}</p>
     ${UNTRAIN.err ? `<p class="br-err">${esc(UNTRAIN.err)}</p>` : ''}
     <div class="r21-nav">
-      <button type="button" class="btn-ghost" id="untrain-no">${esc(t('r10.keepBtn'))}</button>
-      <button type="button" class="btn-primary" id="untrain-yes" ${UNTRAIN.busy ? 'disabled' : ''}>${esc(t('r10.untrainConfirm'))}</button>
+      <button type="button" class="btn-primary" id="untrain-no">${esc(t('r10.keepBtn'))}</button>
+      <button type="button" class="btn-untrain" id="untrain-yes" ${UNTRAIN.busy ? 'disabled' : ''}>${esc(t('r10.untrainConfirm'))}</button>
     </div>`;
   const no = $('untrain-no'); if (no) no.onclick = () => untrainClose();
   const yes = $('untrain-yes'); if (yes) yes.onclick = () => untrainApply();
@@ -13317,8 +13317,13 @@ function av824Open(scope, ev) {
       }, 150);
       return;
     }
-    /* alerta (y la racha): la vía de AUTH-045, la de las líneas
-       de alerta de Pendientes. */
+    /* 849: la alerta gana SU pantalla (era el único aviso sin
+       foco: abría el expediente arriba de todo y la alerta
+       quedaba dos toques adentro). Su botón lleva al destino
+       de siempre, con la hoja de alertas abierta. */
+    if (d.type === 'alert') { av849AlertOpen(ev); return; }
+    /* Otro destino sin ruta propia: la vía de AUTH-045, la de
+       las líneas de alerta de Pendientes. */
     (async () => { try { pendSetFloat(false); } catch {} switchTab('clients'); try { await loadClients(); } catch {} openClient(ev.uid); })();
     return;
   }
@@ -13338,6 +13343,74 @@ function av824Open(scope, ev) {
   if (d.type === 'nchat') { NCHAT_OPEN_FOR = ev.uid; try { nutriOpenFloat('client', ev.uid); } catch {} return; }
   try { nutriOpenFloat('client', ev.uid); } catch {}
 }
+
+/* ═══ 849 · LA ALERTA EN SU PROPIA PANTALLA (maqueta aprobada
+   por Ronald el 2026-12-23): tocar una alerta en Avisos abre
+   su página — tipo, alumno, qué pasa y desde cuándo — y su
+   botón «Ir a su ficha» aterriza en el destino de siempre
+   (el expediente del alumno) con la hoja «Alertas» abierta:
+   la alerta por fin lleva a la alerta. Las demás rutas de
+   aviso no cambian. ═══ */
+let AV849_ALERT = null;         /* el evento abierto en la página */
+let AV849_ALERT_ORIGIN = null;  /* NAV_PAGE de origen */
+function av849AlertOpen(ev) {
+  if (!ev || !ev.uid) return;
+  AV849_ALERT = ev;
+  if (NAV_PAGE !== 'proalerta') AV849_ALERT_ORIGIN = NAV_PAGE || null;
+  const pg = $('page-proalerta');
+  if (pg) {
+    const tt = pg.querySelector('.nav-page-title'); if (tt) tt.textContent = t('pro849.alertTitle');
+    const bb = pg.querySelector('.nav-page-back'); if (bb) bb.textContent = '‹ ' + t('pendact.back');
+  }
+  av849AlertPaint();
+  if (NAV_PAGE !== 'proalerta') {
+    navSaveScroll();
+    NAV_PAGE = 'proalerta';
+    navRender();
+    navRestoreScroll('proalerta');
+  }
+  try { backSync(); } catch {}
+}
+function av849AlertPaint() {
+  const body = $('proalerta-body'); if (!body || !AV849_ALERT) return;
+  const ev = AV849_ALERT;
+  const when = [ev.detail || '', av824Wait(ev)].filter(Boolean).join(' · ');
+  body.innerHTML = `<div class="av849-card">
+    <div class="av849-tag">⚠️ ${esc(t('av824.tag.alerta'))}</div>
+    <div class="av849-top"><span class="av849-ava" aria-hidden="true">👤</span><b class="av849-name">${esc(ev.name || '')}</b></div>
+    <p class="av849-what">${esc(ev.title || '')}</p>
+    ${when ? `<p class="av849-when">${esc(when)}</p>` : ''}
+    <button type="button" class="btn-primary av849-go" id="av849-go">${esc(t('pro849.goFicha'))}</button>
+  </div>`;
+  const go = $('av849-go'); if (go) go.onclick = () => av849AlertGo();
+}
+function av849AlertClose() {
+  if (NAV_PAGE !== 'proalerta') return;
+  navSaveScroll();
+  NAV_PAGE = AV849_ALERT_ORIGIN || null;
+  AV849_ALERT_ORIGIN = null;
+  navRender();
+  if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  try { backSync(); } catch {}
+}
+function av849AlertGo() {
+  const ev = AV849_ALERT; if (!ev || !ev.uid) return;
+  const uid = ev.uid;
+  AV849_ALERT = null;
+  /* El salto de siempre (studentsGoFicha → openStudent →
+     switchTab('clients'), que cierra las páginas del dock)
+     y la hoja de alertas abierta al aterrizar — el mismo
+     patrón de sondeo que el check-in usa con su hoja. */
+  studentsGoFicha(uid);
+  let n = 0;
+  const iv = setInterval(() => {
+    n++;
+    const host = $('client-alerts');
+    if (host && host.firstElementChild) { clearInterval(iv); try { fichaSheetOpen('alertas'); } catch {} }
+    if (n >= 40) clearInterval(iv);
+  }, 150);
+}
+{ const pg849a = $('page-proalerta'); if (pg849a) { const bx = pg849a.querySelector('.nav-page-x'); if (bx) bx.onclick = () => av849AlertClose(); const bb = pg849a.querySelector('.nav-page-back'); if (bb) bb.onclick = () => av849AlertClose(); } }
 /* ── La bandeja del ENTRENADOR: nace de STUDENTS_LAST, la
    pasada de siempre de «Mis alumnos» (alertas TALERTS, la
    unión AUTH-110, el check-in y el chat ya viajan en ella:
@@ -13387,7 +13460,7 @@ function av824TrainEvents() {
   const bk848 = (typeof BK830_TRAY !== 'undefined' && BK830_TRAY && BK830_TRAY.list) || [];
   for (const b of bk848) {
     if (!b || (b.status !== 'sent' && b.status !== 'confirmed')) continue;
-    evs.push({ cat: 'reserva', uid: b.studentUid || '', name: b.studentName || '', title: t('pro848.bookingTitle'), detail: t('book830.whenLine', { date: b.date || '', time: b.time || '', place: b.place || '' }), at: av824DayMs(b.date), dest: { type: 'booking' } });
+    evs.push({ cat: 'reserva', uid: b.studentUid || '', name: b.studentName || '', title: t('pro848.bookingTitle'), detail: t('book830.whenLine', bk849When(b)), at: av824DayMs(b.date), dest: { type: 'booking' } });
   }
   return evs;
 }
@@ -14471,6 +14544,9 @@ function fig827CloseStudentsPage() {
    ═══════════════════════════════════════════════════════════════ */
 let OWN828 = null;             /* estado de la pantalla (se crea al abrir) */
 let OWN828_PAGE_ORIGIN = null; /* NAV_PAGE de origen */
+let PRO849_TRAINER = null;     /* 849: uid abierto en su página propia */
+let PRO849_TRAINER_ORIGIN = null;
+let PRO849_PRICES_ORIGIN = null;
 
 /* La insignia de la ficha: para el propietario es un BOTÓN que
    abre el selector de figura de esa relación (828); para todos
@@ -14615,19 +14691,31 @@ function own828Paint() {
      precios de Independiente en UNA línea con su «Editar
      precios ›». Los conteos viajan plegados en los encabezados;
      la fila de pastillas de conteos sale. */
+  /* 849: cada persona aparece UNA sola vez en esta página —
+     quien tiene una solicitud pendiente vive SOLO en la
+     sección de aprobaciones; la lista lo pinta cuando su
+     solicitud ya está decidida (la revisión de segundo nivel
+     vio a dos personas en «Activos» Y en «Solicitudes» a la
+     vez, con la misma decisión ofrecida dos veces). */
+  const reqUids849 = new Set(reqs.map(r => r.uid));
+  const list849 = S.trainers.filter(tr => !reqUids849.has(tr.id));
   let h = `<p class="own828-sub">${esc(t('own828.sub'))}</p>
   <div class="own828-sec"><h2>${esc(t('own828.solicitudes'))} (${reqs.length})</h2></div>`;
   if (!reqs.length) h += `<p class="own828-note">${esc(t('own828.noRequests'))}</p>`;
   for (const r of reqs) h += own828RequestCardHTML(r);
-  h += `<div class="own828-sec"><h2>${esc(t('own828.activos'))} (${S.trainers.length})</h2></div>
+  h += `<div class="own828-sec"><h2>${esc(t('own828.activos'))} (${list849.length})</h2></div>
   <p class="own828-note">${esc(t('own828.cSocios', { n: nSocios }))} · ${esc(t('own828.cPool', { n: S.trainers.length }))} · ${esc(t('own828.cInd', { n: nInd }))}</p>`;
-  if (!S.trainers.length) h += `<div class="wempty">${esc(t('own828.empty'))}</div>`;
-  for (const tr of S.trainers) h += own828TrainerCardHTML(tr);
+  if (!list849.length) h += `<div class="wempty">${esc(t('own828.empty'))}</div>`;
+  for (const tr of list849) h += own828TrainerCardHTML(tr);
   h += own848PriceLineHTML();
   h += `<div class="own828-sec"><h2>${esc(t('own828.howTitle'))}</h2></div>
   <div class="own828-card"><p class="own828-vals" style="margin-top:0">${t('own828.howBody')}</p></div>`;
   body.innerHTML = h;
   own828Wire(body);
+  /* 849: si la página de un entrenador está abierta, se
+     repinta con los datos frescos: sus acciones (figura de
+     socio, insignias, alumnos) comparten esta pasada. */
+  if (PRO849_TRAINER && NAV_PAGE === 'protrainer') { try { pro849TrainerPaint(); } catch {} }
 }
 
 function own828TrainerCardHTML(tr) {
@@ -14651,7 +14739,7 @@ function own828TrainerCardHTML(tr) {
     rec = `<br><span class="muted">${esc(t('own828.decidedLine', { who: own828NameOf(mb.decidedBy), date: socioDate(dosMs(mb.decidedAt)) }))}</span>`;
   const expanded = S.expanded.has(tr.id);
   return `<div class="own828-card">
-    <div class="own828-fighead"><b>${esc(tr.name || tr.email || '—')}</b><span>${own828BadgesHTML(f)}</span></div>
+    <div class="own828-fighead own849-door" data-own849-detail="${tr.id}" role="button" tabindex="0" aria-label="${esc(tr.name || tr.email || '')}"><b>${esc(tr.name || tr.email || '—')}</b><span>${own828BadgesHTML(f)}</span></div>
     <p class="own828-vals">${lines.join(' · ')}${rec}</p>
     ${own828SocioStateHTML(tr, sp)}
     <div class="own828-rowbtns">
@@ -14760,7 +14848,6 @@ function own848PriceLineHTML() {
   <div class="own828-card">
     <p class="own828-vals" style="margin:0">${line}${esc(t('fig827.perMonth'))}</p>
     <div class="own828-rowbtns"><button type="button" class="btn-ghost btn-sm" data-own848-editprices="1">${esc(t('pro848.editPrices'))} ›</button></div>
-    <div id="own848-editor" hidden>${own828CatalogHTML()}</div>
   </div>`;
 }
 function own828CatalogHTML() {
@@ -14993,7 +15080,12 @@ function own828Wire(root) {
   q('[data-own828-change]', b => { const id = b.dataset.own828Change; OWN828.expanded.add(id); OWN828.changeMode.add(id); own828Paint(); const host = $('own828-stu-' + id); if (host) { try { host.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch {} } });
   q('[data-own828-badge]', b => { const host = $('own828-ch-' + b.dataset.own828Badge); own828OpenChooser(b.dataset.own828Badge, b.dataset.trainer, host); });
   q('[data-own828-ingresos]', () => own828GotoIngresos());
-  q('[data-own848-editprices]', () => { const w = $('own848-editor'); if (w) { w.hidden = !w.hidden; if (!w.hidden) { try { w.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch {} } } });
+  /* 849: «Editar precios ›» abre la página propia del editor
+     (antes lo desplegaba al fondo de esta página). */
+  q('[data-own848-editprices]', () => pro849PricesOpen());
+  /* 849: tocar la cabecera de una tarjeta abre la página
+     propia de ese entrenador. */
+  q('[data-own849-detail]', b => pro849TrainerOpen(b.dataset.own849Detail));
   q('[data-own828-socio-activate]', async b => { await socioAdminActivate(b.dataset.own828SocioActivate); own828Load(true); });
   q('[data-own828-socio-admit]', async b => { await socioAdminAdmit(b.dataset.own828SocioAdmit); own828Load(true); });
   q('[data-own828-socio-suspend]', async b => { await socioAdminSetStatus(b.dataset.own828SocioSuspend, 'suspendido'); own828Load(true); });
@@ -15002,10 +15094,160 @@ function own828Wire(root) {
   q('[data-own828-memb-approve]', b => own828MembApprove(b.dataset.own828MembApprove));
   q('[data-own828-memb-reject]', b => own828MembReject(b.dataset.own828MembReject));
   const dec = $('own828-cat-decided');
-  if (dec) dec.onclick = () => { for (const l of OWN828_LEVELS) { const inp = $('own828-q-' + l); if (inp) inp.value = OWN828_DECIDED[l]; } };
+  if (dec) dec.onclick = () => { for (const l of OWN828_LEVELS) { const inp = $('own828-q-' + l); if (inp) { inp.value = OWN828_DECIDED[l]; const sp = $('own849-price-' + l); if (sp) sp.textContent = own849PriceText(OWN828_DECIDED[l]); } } };
   const sav = $('own828-cat-save');
   if (sav) sav.onclick = () => own828CatSave();
 }
+
+/* ═══ 849 · DOS PÁGINAS PROPIAS DEL SEGUNDO NIVEL (maquetas
+   aprobadas por Ronald el 2026-12-23): el editor de precios
+   de Independiente sale del fondo de la página del dueño y
+   vive en su página, y cada entrenador gana la suya. Ninguna
+   escribe precios: el editor nace precargado con la escala
+   decidida y el «Guardar» de Ronald sigue siendo el único
+   que escribe (own828CatSave, intacto). ═══ */
+function own849PriceText(q) { const p = FIG827.TIER_PRICE[q]; return p ? fig827Money(p) + t('fig827.perMonth') : t('own828.catNoPrice'); }
+function pro849PricesOpen() {
+  if (!own828IsOwnerNow()) return;
+  if (NAV_PAGE !== 'proprecios') PRO849_PRICES_ORIGIN = NAV_PAGE || null;
+  const pg = $('page-proprecios');
+  if (pg) {
+    const tt = pg.querySelector('.nav-page-title'); if (tt) tt.textContent = t('pro849.pricesTitle');
+    const bb = pg.querySelector('.nav-page-back'); if (bb) bb.textContent = '‹ ' + t('pendact.back');
+  }
+  pro849PricesPaint();
+  if (NAV_PAGE !== 'proprecios') {
+    navSaveScroll();
+    NAV_PAGE = 'proprecios';
+    navRender();
+    navRestoreScroll('proprecios');
+  }
+  try { backSync(); } catch {}
+}
+function pro849PricesClose() {
+  if (NAV_PAGE !== 'proprecios') return;
+  navSaveScroll();
+  NAV_PAGE = PRO849_PRICES_ORIGIN || null;
+  PRO849_PRICES_ORIGIN = null;
+  navRender();
+  if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  try { backSync(); } catch {}
+}
+function pro849PricesPaint() {
+  const body = $('proprecios-body'); if (!body) return;
+  /* Cinco renglones: los cuatro cupos por nivel de siempre
+     (los mismos inputs own828-q-{nivel} que lee
+     own828CatSave, precargados con la escala decidida)
+     ocupan los renglones de su tramo (5 · 10 · 15 · 30) y
+     el renglón del 25 es de la escala: su precio sale de
+     FIG827.TIER_PRICE, como el de los demás. El precio de
+     cada renglón sigue al cupo al teclear, como hoy sigue
+     al repintar. */
+  const rowFor = l => { const q = OWN828_DECIDED[l]; return `<div class="own849-trow">
+      <span class="own849-cupo"><input type="number" class="own828-qin" id="own828-q-${l}" min="1" max="30" step="1" value="${q}"><small>${esc(t('pro849.quotaWord'))}</small></span>
+      <span class="own849-lbl">${esc(t('pro849.tierPrice'))}</span>
+      <span class="own849-price" id="own849-price-${l}">${esc(own849PriceText(q))}</span>
+    </div>`; };
+  const row25 = `<div class="own849-trow">
+      <span class="own849-cupo"><b class="own849-qnum">25</b><small>${esc(t('pro849.quotaWord'))}</small></span>
+      <span class="own849-lbl">${esc(t('pro849.tierPrice'))}</span>
+      <span class="own849-price">${esc(own849PriceText(25))}</span>
+    </div>`;
+  body.innerHTML = `<p class="own828-sub">${esc(t('pro849.pricesSub'))}</p>
+  <div class="own828-card">
+    ${rowFor('basico')}${rowFor('premium')}${rowFor('elite')}${row25}${rowFor('maximo')}
+    <p class="own849-nota">${esc(t('pro849.pricesNote'))}</p>
+    <div class="own828-rowbtns">
+      <button type="button" class="btn-ghost" id="own828-cat-decided">${esc(t('own828.catDecided'))}</button>
+      <button type="button" class="btn-primary" id="own828-cat-save">${esc(t('form.save'))}</button>
+    </div>
+  </div>`;
+  for (const l of OWN828_LEVELS) {
+    const inp = $('own828-q-' + l);
+    if (inp) inp.oninput = () => { const sp = $('own849-price-' + l); if (sp) sp.textContent = own849PriceText(Math.floor(Number(inp.value))); };
+  }
+  const dec = $('own828-cat-decided');
+  if (dec) dec.onclick = () => { for (const l of OWN828_LEVELS) { const inp = $('own828-q-' + l); if (inp) { inp.value = OWN828_DECIDED[l]; const sp = $('own849-price-' + l); if (sp) sp.textContent = own849PriceText(OWN828_DECIDED[l]); } } };
+  const sav = $('own828-cat-save');
+  if (sav) sav.onclick = () => own828CatSave();
+}
+{ const pg849p = $('page-proprecios'); if (pg849p) { const bx = pg849p.querySelector('.nav-page-x'); if (bx) bx.onclick = () => pro849PricesClose(); const bb = pg849p.querySelector('.nav-page-back'); if (bb) bb.onclick = () => pro849PricesClose(); } }
+
+function pro849TrainerOpen(uid) {
+  if (!own828IsOwnerNow() || !OWN828) return;
+  const tr = OWN828.trainers.find(x => x.id === uid);
+  if (!tr || tr.isOwner) return;
+  PRO849_TRAINER = uid;
+  if (NAV_PAGE !== 'protrainer') PRO849_TRAINER_ORIGIN = NAV_PAGE || null;
+  const pg = $('page-protrainer');
+  if (pg) {
+    const tt = pg.querySelector('.nav-page-title'); if (tt) tt.textContent = t('pro849.trainerTitle');
+    const bb = pg.querySelector('.nav-page-back'); if (bb) bb.textContent = '‹ ' + t('pendact.back');
+  }
+  pro849TrainerPaint();
+  if (NAV_PAGE !== 'protrainer') {
+    navSaveScroll();
+    NAV_PAGE = 'protrainer';
+    navRender();
+    navRestoreScroll('protrainer');
+  }
+  try { backSync(); } catch {}
+}
+function pro849TrainerClose() {
+  if (NAV_PAGE !== 'protrainer') return;
+  navSaveScroll();
+  NAV_PAGE = PRO849_TRAINER_ORIGIN || null;
+  PRO849_TRAINER_ORIGIN = null;
+  navRender();
+  if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  try { backSync(); } catch {}
+}
+function pro849TrainerState(tr, sp) {
+  if (tr.isOwner) return t('own828.ownerTag');
+  if (!sp) return t('pro849.stNone');
+  if (sp.status === 'activo') return t('pro849.stActive');
+  if (sp.status === 'suspendido') return t('pro849.stSuspended');
+  if (sp.status === 'invitado') return t('pro849.stInvited');
+  return t('pro849.stEnded');
+}
+function pro849TrainerPaint() {
+  const body = $('protrainer-body'); if (!body || !OWN828 || !PRO849_TRAINER) return;
+  const S = OWN828;
+  const tr = S.trainers.find(x => x.id === PRO849_TRAINER);
+  if (!tr) { body.innerHTML = `<div class="wempty">${esc(t('own828.empty'))}</div>`; return; }
+  const f = own828TrainerFigures(tr);
+  const sp = S.socioProfs[tr.id];
+  const mb = S.membs[tr.id] || {};
+  const stu = own828StudentsOf(tr.id);
+  const ini = String(tr.name || tr.email || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?';
+  const lines = [];
+  if (f.socio) lines.push(esc(t('own828.socioLine', { n: f.socio.n })) + (f.socio.code ? ` · ${esc(f.socio.code)}` : ''));
+  if (f.ind) lines.push(esc(t('own828.indLine', { level: escLevelLabel(f.ind.level), q: f.ind.quota, used: f.ind.used })));
+  lines.push(esc(t('own828.poolLine', { n: f.pool.n })));
+  let rec = '';
+  if (mb.decidedAt && mb.status === 'activa')
+    rec = `<p class="own828-vals"><span class="muted">${esc(t('own828.decidedLine', { who: own828NameOf(mb.decidedBy), date: socioDate(dosMs(mb.decidedAt)) }))}</span></p>`;
+  body.innerHTML = `<div class="own828-card">
+    <div class="own849-thead"><span class="own849-ini" aria-hidden="true">${esc(ini)}</span><div class="own849-tmain"><b class="own849-tname">${esc(tr.name || tr.email || '—')}</b><div class="own849-pills">${own828BadgesHTML(f)}<span class="own849-state">${esc(pro849TrainerState(tr, sp))}</span></div></div></div>
+    <div class="own849-stats">
+      <div class="own849-stat"><b>${stu.length}</b><small>${esc(t('pro849.statStudents'))}</small></div>
+      <div class="own849-stat"><b>${f.socio ? f.socio.n : 0}</b><small>${esc(t('pro849.statByCode'))}</small></div>
+      <div class="own849-stat"><b>${f.pool.n}</b><small>${esc(t('pro849.statChosen'))}</small></div>
+    </div>
+    <p class="own828-vals">${lines.join(' · ')}</p>
+    ${rec}
+    ${own828SocioStateHTML(tr, sp)}
+    <div class="own828-rowbtns">
+      <button type="button" class="btn-ghost btn-sm" data-own849-change="${tr.id}">${esc(t('own828.changeFigure'))}</button>
+    </div>
+    <div class="own828-sec"><h2>${esc(t('pro849.hisStudents'))}</h2></div>
+    <div>${own828StudentRowsHTML(tr)}</div>
+  </div>`;
+  own828Wire(body);
+  const ch = body.querySelector('[data-own849-change]');
+  if (ch) ch.onclick = () => { S.expanded.add(tr.id); S.changeMode.add(tr.id); pro849TrainerPaint(); };
+}
+{ const pg849t = $('page-protrainer'); if (pg849t) { const bx = pg849t.querySelector('.nav-page-x'); if (bx) bx.onclick = () => pro849TrainerClose(); const bb = pg849t.querySelector('.nav-page-back'); if (bb) bb.onclick = () => pro849TrainerClose(); } }
 /* La insignia de la ficha abre el mismo selector (delegado, como
    el cableado de los días de la ficha: vale en cada repintado). */
 document.addEventListener('click', e => {
@@ -26169,7 +26411,7 @@ async function openClient(uid) {
      («Ver y editar Métricas»). 24 líneas → 22. */
   const FICHA_LINE_KEYS = ['salud', 'entrenamiento', 'pendientes', 'peticiones', 'checkin', 'chat', 'metas', 'asignaciones', 'anillos', 'alertas', 'fotos', 'pesos', 'metricas', 'tipocorp', 'adherencia', 'constancia', 'retos', 'composicion', 'progreso', 'semana', 'hitos', 'evaluaciones'];
   box.innerHTML = `
-    <h3 class="history-title" id="client-weight-block">${t('client.weightLog', { name: esc(uname) })}</h3>
+    <h3 class="history-title" id="client-weight-block">${t('pro849.recordTitle', { name: esc(uname) })}</h3>
     <div class="ficha-head-btns"><button class="btn-primary btn-sm" id="btn-client-add">${t('client.addWeight')}</button>
     <button class="btn-ghost btn-sm" id="btn-client-air">${t('air.doorShort')}</button>
     <button class="btn-ghost btn-sm" id="btn-client-close">${t('client.close')}</button></div>
@@ -42872,18 +43114,18 @@ let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0, waadm: 0, foodlib: 0, figura: 0, stulist: 0, pend: 0, proavisos: 0, prochosen: 0, procifras: 0, proingresos: 0, profiguras: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0, waadm: 0, foodlib: 0, figura: 0, stulist: 0, pend: 0, proavisos: 0, prochosen: 0, procifras: 0, proingresos: 0, profiguras: 0, proalerta: 0, proprecios: 0, protrainer: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : page === 'dueno' ? $('page-owners') : page === 'disp' ? $('page-disp') : page === 'book' ? $('page-book') : page === 'pend' ? $('pend-float') : page === 'proavisos' ? $('page-proavisos') : page === 'prochosen' ? $('page-prochosen') : page === 'procifras' ? $('page-procifras') : page === 'proingresos' ? $('page-proingresos') : page === 'profiguras' ? $('page-profiguras') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : page === 'dueno' ? $('page-owners') : page === 'disp' ? $('page-disp') : page === 'book' ? $('page-book') : page === 'pend' ? $('pend-float') : page === 'proavisos' ? $('page-proavisos') : page === 'prochosen' ? $('page-prochosen') : page === 'procifras' ? $('page-procifras') : page === 'proingresos' ? $('page-proingresos') : page === 'profiguras' ? $('page-profiguras') : page === 'proalerta' ? $('page-proalerta') : page === 'proprecios' ? $('page-proprecios') : page === 'protrainer' ? $('page-protrainer') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist', 'dueno', 'disp', 'book', 'pend', 'proavisos', 'prochosen', 'procifras', 'proingresos', 'profiguras']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist', 'dueno', 'disp', 'book', 'pend', 'proavisos', 'prochosen', 'procifras', 'proingresos', 'profiguras', 'proalerta', 'proprecios', 'protrainer']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -42969,6 +43211,10 @@ function navRender() {
   document.body.classList.toggle('procifras-page', NAV_PAGE === 'procifras');
   document.body.classList.toggle('proingresos-page', NAV_PAGE === 'proingresos');
   document.body.classList.toggle('profiguras-page', NAV_PAGE === 'profiguras');
+  /* 849: las páginas del segundo nivel ganan su marca, simétricas. */
+  document.body.classList.toggle('proalerta-page', NAV_PAGE === 'proalerta');
+  document.body.classList.toggle('proprecios-page', NAV_PAGE === 'proprecios');
+  document.body.classList.toggle('protrainer-page', NAV_PAGE === 'protrainer');
   /* 801: la página del Programa automático gana su marca, simétrica. */
   document.body.classList.toggle('plauto-page', NAV_PAGE === 'plauto');
 
@@ -117845,6 +118091,27 @@ async function bk830SetStatus(id, status) {
     try { failToast(e); } catch { toast(t('book830.actionError'), true); }
   }
 }
+/* 849: la fecha y la hora de una reserva en forma humana
+   («martes 23 de diciembre · 10:00 a. m.») en vez del ISO
+   crudo — en su bandeja, en la tarjeta de Avisos y en la
+   tarjeta del alumno, que comparten book830.whenLine. */
+function bk849HumanDate(iso) {
+  const m = String(iso || '').match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return String(iso || '');
+  const wd = weekdayName(iso);
+  const cap = wd ? wd.charAt(0).toUpperCase() + wd.slice(1) : '';
+  const d = parseInt(m[3], 10), mi = parseInt(m[2], 10) - 1;
+  return LANG === 'es' ? `${cap ? cap + ' ' : ''}${d} de ${MESES_ES[mi]}` : `${cap ? cap + ', ' : ''}${MESES_EN[mi]} ${d}`;
+}
+function bk849HumanTime(hhmm) {
+  const m = String(hhmm || '').match(/(\d{1,2}):(\d{2})/);
+  if (!m) return String(hhmm || '');
+  let h = parseInt(m[1], 10);
+  const suf = LANG === 'es' ? (h < 12 ? 'a. m.' : 'p. m.') : (h < 12 ? 'AM' : 'PM');
+  h = h % 12; if (h === 0) h = 12;
+  return `${h}:${m[2]} ${suf}`;
+}
+function bk849When(b) { return { date: bk849HumanDate(b && b.date), time: bk849HumanTime(b && b.time), place: (b && b.place) || '' }; }
 function bk830TraySync(force) {
   const anchor = $('train-pro-avisos'); if (!anchor || !anchor.parentNode) return;
   if (typeof vsTrainCanPro === 'function' && !vsTrainCanPro()) return;
@@ -117874,7 +118141,7 @@ function bk830TrayPaint(host) {
   if (!sent.length && !todayConf.length) { host.innerHTML = ''; return; }
   const row = (b, acts) => `<div class="bk830-row" data-bk830-row="${b.id}">
     <b>${esc(b.studentName || '')}</b>
-    <p>${esc(t('book830.whenLine', { date: b.date, time: b.time, place: b.place || '' }))}</p>
+    <p>${esc(t('book830.whenLine', bk849When(b)))}</p>
     <div class="bk830-actions">${acts}</div></div>`;
   host.innerHTML = `<h3>${esc(t('book830.trayTitle'))}</h3>`
     + sent.map(b => row(b,
@@ -117924,7 +118191,7 @@ async function bk830StudentPaint(host) {
   host.innerHTML = `<div class="bk830-tray"><h3>${esc(t('book830.myTitle'))}</h3>`
     + mine.map(b => `<div class="bk830-row" data-bk830-srow="${b.id}">
       <b>${esc(b.status === 'sent' ? t('book830.pending') : t('book830.withLine', { trainer: names[b.trainerUid] || t('esc.currentTrainer'), place: b.place || '', time: b.time }))}</b>
-      <p>${esc(t('book830.whenLine', { date: b.date, time: b.time, place: b.place || '' }))}</p>
+      <p>${esc(t('book830.whenLine', bk849When(b)))}</p>
       <div class="bk830-actions"><button type="button" class="bk830-act ghost" data-bk830-scancel="${b.id}">${esc(t('book830.cancelBtn'))}</button></div>
     </div>`).join('') + `</div>`;
   host.querySelectorAll('[data-bk830-scancel]').forEach(b => b.onclick = async () => {

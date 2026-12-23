@@ -12211,3 +12211,62 @@ button.vs821-stat.vs827-statbtn:active { transform: scale(.985); }
    metas), así que la familia de la regla queda como quedó
    sobre la 844. ═══ */
 #progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #plauto-float.nav-page-on, #body3d-content.nav-page-on, #waadm-content.nav-page-on, #food-recipes.nav-page-on, #page-figure.nav-page-on, #page-students.nav-page-on, #page-owners.nav-page-on, #page-disp.nav-page-on, #page-book.nav-page-on, #pend-float.nav-page-on, #page-proavisos.nav-page-on, #page-prochosen.nav-page-on, #page-procifras.nav-page-on, #page-proingresos.nav-page-on, #page-profiguras.nav-page-on, .faq-panel { bottom: calc(59px + env(safe-area-inset-bottom, 0px)); }
+
+/* ═══ 849 · PROFESIONAL, SEGUNDO NIVEL (maquetas aprobadas
+   por Ronald el 2026-12-23): las tres páginas nuevas con la
+   forma de las de la 847 (fijas, sobre la pila, y la barra
+   inferior presente encima por la regla de la 842), la
+   cabecera de la ficha con «‹ Volver» en una línea, el
+   expediente en la familia visual de la casa y la tabla de
+   pesos sin corte, y las piezas de la alerta, el editor y el
+   detalle de entrenador. ═══ */
+#page-proalerta.nav-page-on, #page-proprecios.nav-page-on, #page-protrainer.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: calc(59px + env(safe-area-inset-bottom, 0px)); z-index: 49; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
+#page-proalerta .nav-page-head, #page-proprecios .nav-page-head, #page-protrainer .nav-page-head { margin-bottom: 8px; }
+#page-proalerta .nav-page-title, #page-proprecios .nav-page-title, #page-protrainer .nav-page-title { margin-bottom: 0; }
+/* La cabecera de la ficha: «‹ Volver» íntegro en una línea
+   (la rejilla deja la columna del título en el centro). */
+#stu-ficha-float .pend-head { grid-template-columns: auto minmax(0, 1fr) auto; }
+#stu-ficha-float .pend-back { white-space: nowrap; }
+/* El expediente en modo ficha: fuera el borde ámbar y su
+   título en la tipografía de la casa. */
+#clients-section.ficha-solo #client-detail { border-top: 0; padding-top: 2px; }
+#clients-section.ficha-solo #client-weight-block { font-size: 19px; color: #0f172a; margin: 6px 0 10px; }
+/* La tabla de pesos sin corte a la derecha dentro del
+   expediente y de su hoja: fuera el mínimo de 640 px y la
+   tabla se reparte el ancho que hay (fija, con las palabras
+   largas envolviendo) en vez de desbordar. */
+#client-detail table.whist, #ficha-sheet-body table.whist { min-width: 0; width: 100%; table-layout: fixed; }
+#client-detail table.whist td, #client-detail table.whist th, #ficha-sheet-body table.whist td, #ficha-sheet-body table.whist th { padding: 5px 3px; font-size: 11.5px; overflow-wrap: anywhere; }
+#client-detail table.whist th:first-child, #client-detail table.whist td:first-child, #ficha-sheet-body table.whist th:first-child, #ficha-sheet-body table.whist td:first-child { width: 20%; }
+#client-detail table.whist th:last-child, #client-detail table.whist td:last-child, #ficha-sheet-body table.whist th:last-child, #ficha-sheet-body table.whist td:last-child { width: 12%; }
+#client-detail table.whist td:last-child button, #ficha-sheet-body table.whist td:last-child button { max-width: 100%; padding: 3px 4px; font-size: 11.5px; }
+/* La alerta en su pantalla. */
+.av849-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; }
+.av849-tag { display: inline-block; background: #fee2e2; color: #991b1b; border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 800; letter-spacing: .4px; }
+.av849-top { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.av849-ava { width: 38px; height: 38px; border-radius: 50%; background: #f1f5f9; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.av849-name { font-size: 17px; color: #0f172a; }
+.av849-what { font-size: 16px; font-weight: 700; color: #0f172a; margin: 6px 0 2px; }
+.av849-when { color: #64748b; font-size: 13.5px; margin: 2px 0 0; }
+.av849-go { width: 100%; min-height: 48px; margin-top: 14px; font-size: 15.5px; }
+/* El editor de precios en su página: cinco renglones. */
+.own849-trow { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #e2e8f0; }
+.own849-trow:first-child { border-top: 0; }
+.own849-cupo { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 74px; }
+.own849-cupo small { color: #64748b; font-size: 11.5px; }
+.own849-qnum { font-size: 17px; color: #0f172a; padding: 6px 2px; }
+.own849-lbl { color: #64748b; font-size: 13px; flex: 1; }
+.own849-price { font-weight: 800; color: #0f172a; font-size: 15px; white-space: nowrap; }
+.own849-nota { color: #64748b; font-size: 13px; margin: 10px 2px 2px; }
+/* El detalle de entrenador en su página. */
+.own849-door { cursor: pointer; }
+.own849-thead { display: flex; align-items: center; gap: 12px; }
+.own849-ini { width: 46px; height: 46px; border-radius: 50%; background: #0f766e; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; flex-shrink: 0; }
+.own849-tmain { min-width: 0; }
+.own849-tname { font-size: 17px; color: #0f172a; }
+.own849-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.own849-state { background: #dcfce7; color: #166534; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+.own849-stats { display: flex; gap: 8px; margin: 12px 0 4px; }
+.own849-stat { flex: 1; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 6px; text-align: center; }
+.own849-stat b { display: block; font-size: 20px; color: #0f172a; }
+.own849-stat small { color: #64748b; font-size: 12px; }
