@@ -14909,13 +14909,21 @@ function own828ChooserOptions(stu, trainerUid) {
   const mk = (fig) => {
     const price = fig827PriceCents(fig);
     let blocked = '';
+    /* 850: la rebaja NO se explica en pantalla. La explicación
+       de la guarda nunca-bajar es información de administración
+       y ya no se pinta como texto permanente del selector: la
+       opción queda visible y normal (botón, como las permitidas)
+       y la explicación sale SOLO al intentarla, en el toast de
+       own828ApplyFigure, que re-lee en fresco y se niega a
+       guardar. La guarda misma no cambia. */
+    let guard850 = false;
     if (fig === cur) blocked = t('own828.current');
-    else if (price < curPrice) blocked = t('own828.guardBlocked', { now: fig827Money(curPrice), next: fig827Money(price) });
+    else if (price < curPrice) guard850 = true;
     else if (fig === 'socio' && !(sp && sp.status === 'activo')) blocked = t('own828.notSocio');
     else if (fig === 'socio' && socioN >= FIG827.SOCIO_MAX) blocked = t('own828.socioFull');
     else if (fig === 'independiente' && !(mb && mb.status === 'activa')) blocked = t('own828.notMember');
     else if (fig === 'independiente' && indUsed >= indQuota) blocked = t('own828.indFull', { used: indUsed, q: indQuota });
-    return { fig, price, blocked };
+    return { fig, price, blocked, guard850 };
   };
   return { cur, opts: ['socio', 'pool', 'independiente'].map(mk) };
 }
