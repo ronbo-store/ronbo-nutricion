@@ -12270,3 +12270,50 @@ button.vs821-stat.vs827-statbtn:active { transform: scale(.985); }
 .own849-stat { flex: 1; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 6px; text-align: center; }
 .own849-stat b { display: block; font-size: 20px; color: #0f172a; }
 .own849-stat small { color: #64748b; font-size: 12px; }
+
+/* ═══ 852 · LA RUTA DE LA ALERTA EN LA LÍNEA GRÁFICA DE LA CASA
+   (orden de Ronald, 2026-12-23): la página «Renovar el plan»,
+   la ficha fuera del Gestor crema, las hojas de la ficha como
+   páginas, la hoja de acciones del plan como página y el
+   editor de planes como página completa con la barra visible.
+   Solo ropa: ningún dato ni función cambia. ═══ */
+#page-prorenew.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: calc(59px + env(safe-area-inset-bottom, 0px)); z-index: 49; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
+#page-prorenew .nav-page-head { margin: 0 0 10px; }
+.rn852-who { display: flex; align-items: center; gap: 10px; margin: 2px 2px 10px; }
+.rn852-k { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #64748b; }
+.rn852-plan { font-size: 19px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+.rn852-ended { margin: 6px 0 0; font-size: 14.5px; color: #475569; }
+.rn852-ended b { color: #dc2626; }
+.rn852-lbl { font-size: 14px; font-weight: 700; color: #0f172a; margin: 14px 2px 6px; }
+.rn852-date { width: 100%; box-sizing: border-box; min-height: 48px; font-size: 16px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #0f172a; }
+.rn852-hold { margin-top: 12px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; color: #475569; }
+.rn852-note { margin-top: 12px; font-size: 13.5px; color: #64748b; line-height: 1.45; }
+.rn852-save { width: 100%; min-height: 50px; margin-top: 14px; font-size: 16px; }
+.av849-go2 { width: 100%; min-height: 46px; margin-top: 8px; }
+/* La ficha deja de vivir dentro del Gestor crema: en modo ficha
+   la sección pierde su fondo #fffdf5 y su borde ámbar, y el
+   detalle pierde la línea ámbar superior en todo modo. La lista
+   del Gestor, fuera de la ficha, queda como estaba. */
+#clients-section.ficha-solo, #clients-section.ficha-solo-meal { background: transparent; border-color: transparent; box-shadow: none; }
+#clients-section #client-detail { border-top: 0; }
+/* Las hojas de la ficha (#ficha-sheet) pasan a página completa
+   de la casa: ancho entero, fondo de la casa y la barra
+   inferior visible debajo (su z-48 queda sobre el contenido y
+   bajo el editor de planes, como hoy). */
+#ficha-sheet { left: 0; right: 0; transform: none; width: auto; bottom: calc(59px + env(safe-area-inset-bottom, 0px)); background: #f1f5f9; border: 0; border-radius: 0; box-shadow: none; padding: 14px 12px calc(24px + env(safe-area-inset-bottom, 0px)); }
+/* La hoja de acciones del plan como página (cuando nace fuera
+   de «Mis planes»): las opciones van dentro de su tarjeta. */
+.plan-sheet.plan-sheet-page { position: fixed; left: 0; right: 0; top: 0; bottom: calc(59px + env(safe-area-inset-bottom, 0px)); z-index: 49; margin: 0; background: #f1f5f9; border: 0; border-radius: 0; box-shadow: none; padding: 18px 12px; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+.plan-sheet-back { display: inline-flex; align-items: center; min-height: 40px; margin: 0 0 10px; padding: 6px 14px 6px 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 999px; color: #0f172a; font-size: 14px; font-weight: 600; cursor: pointer; }
+.plan-sheet-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(15, 23, 42, .06); }
+/* El editor de planes pasa a página completa de la casa: el
+   velo termina donde empieza la barra inferior permanente y
+   su hoja ocupa ese alto (su pie Guardar/Cancelar, sticky,
+   queda dentro de la página). */
+#plan-modal { bottom: calc(59px + env(safe-area-inset-bottom, 0px)); }
+#plan-modal .modal { height: 100%; }
+/* Notas de fondo crema dentro de las superficies de la ruta:
+   pasan a tarjeta blanca de la casa (el texto se conserva). */
+#client-detail .stu-burn-line, #ficha-sheet-body .stu-burn-line, #client-detail .admuse-note, #ficha-sheet-body .admuse-note, #client-detail .act-est-note, #ficha-sheet-body .act-est-note, #client-detail .upend-card, #ficha-sheet-body .upend-card, #client-detail .fa-athwarn, #ficha-sheet-body .fa-athwarn, #client-detail .assign-note, #ficha-sheet-body .assign-note, #client-detail .tfvar-note, #ficha-sheet-body .tfvar-note, #client-detail .sel-note, #ficha-sheet-body .sel-note, #client-detail .rtn-split, #ficha-sheet-body .rtn-split { background: #fff; border-color: #e2e8f0; }
+/* La caja de aviso de la puerta PAR-Q dentro del editor (.pl-gate.warn, fondo #fffbeb) pasa también a tarjeta blanca. */
+#plan-modal .pl-gate.warn { background: #fff; border-color: #e2e8f0; }

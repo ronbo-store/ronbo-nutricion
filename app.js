@@ -11250,7 +11250,10 @@ async function loadClients() {
   CLIENTS_LAST = { clients, chkByUid, alertsByUid, planByUid, lastByUid, lastWByUid, pendingFood, tpendByUid, tpendErrByUid, reqByUid: latestReqByUid, coachByUid, allUsers: users, plansAdmByUid, plansAdmOk, chalAdmByUid };
   renderClientsViewbar();
   renderClientsBody();
-  $('client-detail').style.display = 'none'; $('client-detail').innerHTML = '';
+  /* 852: con la ficha abierta en modo ficha, la pasada ya no la
+     vacía al terminar (antes era el motivo de la espera de
+     openStudent). Sin modo ficha, el vaciado de siempre. */
+  if (!FICHA_MODE) { $('client-detail').style.display = 'none'; $('client-detail').innerHTML = ''; }
   /* Roles+Escalabilidad: caché de nombres para las bandejas nuevas y
      los paneles del entrenador (membresía y solicitudes de comidas). */
   users.forEach(u => { ADMIN_NAME_CACHE[u.id] = u.name || u.email || ''; });
@@ -13381,14 +13384,23 @@ function av849AlertPaint() {
   const body = $('proalerta-body'); if (!body || !AV849_ALERT) return;
   const ev = AV849_ALERT;
   const when = [ev.detail || '', av824Wait(ev)].filter(Boolean).join(' · ');
+  /* 852: la alerta de plan vencido (A6) es la única cuya
+     resolución está en manos del entrenador: su botón principal
+     pasa a ser la acción misma, «Renovar su plan», y «Ir a su
+     ficha» queda como camino secundario. Las demás alertas
+     conservan su único botón de siempre. */
+  const isPlanEnd = ev.aKind === 'A6';
   body.innerHTML = `<div class="av849-card">
     <div class="av849-tag">⚠️ ${esc(t('av824.tag.alerta'))}</div>
     <div class="av849-top"><span class="av849-ava" aria-hidden="true">👤</span><b class="av849-name">${esc(ev.name || '')}</b></div>
     <p class="av849-what">${esc(ev.title || '')}</p>
     ${when ? `<p class="av849-when">${esc(when)}</p>` : ''}
-    <button type="button" class="btn-primary av849-go" id="av849-go">${esc(t('pro849.goFicha'))}</button>
+    ${isPlanEnd ? `<button type="button" class="btn-primary av849-go" id="av852-renew">${esc(t('pro852.renewBtn'))}</button>
+    <button type="button" class="btn-ghost av849-go2" id="av849-go">${esc(t('pro849.goFicha'))}</button>`
+    : `<button type="button" class="btn-primary av849-go" id="av849-go">${esc(t('pro849.goFicha'))}</button>`}
   </div>`;
   const go = $('av849-go'); if (go) go.onclick = () => av849AlertGo();
+  const rn = $('av852-renew'); if (rn) rn.onclick = () => pro852RenewOpen();
 }
 function av849AlertClose() {
   if (NAV_PAGE !== 'proalerta') return;
@@ -13417,6 +13429,190 @@ function av849AlertGo() {
   }, 150);
 }
 { const pg849a = $('page-proalerta'); if (pg849a) { const bx = pg849a.querySelector('.nav-page-x'); if (bx) bx.onclick = () => av849AlertClose(); const bb = pg849a.querySelector('.nav-page-back'); if (bb) bb.onclick = () => av849AlertClose(); } }
+
+/* ═══ 852 · RENOVAR EL PLAN DESDE LA ALERTA (maqueta aprobada
+   por Ronald el 2026-12-23): la alerta A6 gana su acción. La
+   página «Renovar el plan» (página del navegador de la casa)
+   muestra la alumna, su plan con su fin y el campo «Nueva
+   fecha de fin»; Guardar escribe sobre EL MISMO plan el mismo
+   cambio que hoy hace el editor al mover «Termina» — misma
+   instantánea §6.4 antes de sobrescribir, misma puerta PAR-Q
+   (sin declaración vigente el plan nace en espera, y la página
+   lo dice antes y después de guardar), misma desactivación de
+   los demás planes si este queda activo — y al guardar se
+   vuelve a Avisos con la alerta ya apagada: es derivada, y la
+   pasada de ESA alumna se refresca en el acto para que la
+   bandeja pinte la verdad sin esperar a la siguiente pasada
+   completa. La ruta queda en 4 toques: Avisos → la alerta →
+   Renovar su plan → Guardar. ═══ */
+let PRO852 = null;   /* { uid, name, plan, info, gate, busy } */
+async function pro852RenewOpen() {
+  const ev = AV849_ALERT; if (!ev || !ev.uid) return;
+  const uid = ev.uid;
+  PRO852 = { uid, name: ev.name || '', plan: null, info: null, gate: null, busy: false };
+  const pg = $('page-prorenew');
+  if (pg) {
+    const tt = pg.querySelector('.nav-page-title'); if (tt) tt.textContent = t('pro852.title');
+    const bb = pg.querySelector('.nav-page-back'); if (bb) bb.textContent = '‹ ' + t('pendact.back');
+  }
+  pro852RenewPaint();
+  if (NAV_PAGE !== 'prorenew') {
+    navSaveScroll();
+    NAV_PAGE = 'prorenew';
+    navRender();
+    navRestoreScroll('prorenew');
+  }
+  try { backSync(); } catch {}
+  /* La verdad de la página sale de lecturas frescas: los planes
+     de la alumna (su plan activo y su fin, con la definición
+     única planEndInfo) y su puerta PAR-Q. */
+  let plans = [];
+  try { plans = await fetchPlans(uid); } catch {}
+  if (!PRO852 || PRO852.uid !== uid) return;
+  const plan = plans.find(p => p && p.active === true) || null;
+  const info = plan ? planEndInfo(plan, plans, todayISO()) : null;
+  PRO852.plan = plan; PRO852.info = info;
+  if (plan && info) { try { PRO852.gate = await planGateState(uid); } catch { PRO852.gate = 'missing'; } }
+  if (!PRO852 || PRO852.uid !== uid) return;
+  pro852RenewPaint();
+}
+function pro852RenewDefaultEnd() {
+  const S = PRO852; if (!S || !S.plan) return todayISO();
+  const plan = S.plan;
+  const end = plan.endsAt ? String(plan.endsAt).slice(0, 10) : '';
+  const start = plan.startsAt ? String(plan.startsAt).slice(0, 10) : '';
+  let dur = 28;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(end) && /^\d{4}-\d{2}-\d{2}$/.test(start)) {
+    const d = Math.round((new Date(end + 'T12:00:00') - new Date(start + 'T12:00:00')) / 86400000);
+    if (d >= 1) dur = d;
+  }
+  /* Vencido: la duración de su bloque contada desde hoy.
+     Por vencer: su bloque se prolonga otro tanto desde su fin. */
+  const base = (S.info && S.info.state === 'ending' && /^\d{4}-\d{2}-\d{2}$/.test(end)) ? end : todayISO();
+  return addDaysISO(base, dur);
+}
+function pro852RenewPaint() {
+  const body = $('prorenew-body'); if (!body || !PRO852) return;
+  const S = PRO852;
+  const head = `<div class="rn852-who"><span class="av849-ava" aria-hidden="true">👤</span><b class="av849-name">${esc(S.name || '')}</b></div>`;
+  if (!S.plan && !S.info) {
+    body.innerHTML = head + `<div class="av849-card"><p class="av849-what">${esc(t('access.loading'))}</p></div>`;
+    return;
+  }
+  if (!S.plan || !S.info) {
+    body.innerHTML = head + `<div class="av849-card"><p class="av849-what">${esc(t('pro852.notExpired'))}</p>
+    <button type="button" class="btn-primary av849-go" id="rn852-back">${esc(t('pro852.backAvisos'))}</button></div>`;
+    const bk = $('rn852-back'); if (bk) bk.onclick = () => pro852RenewToAvisos();
+    return;
+  }
+  const plan = S.plan, info = S.info;
+  const ended = info.state === 'ended';
+  const holdNote = S.gate && S.gate !== 'valid'
+    ? `<div class="rn852-hold">${esc(t('pro852.holdNote'))}</div>` : '';
+  body.innerHTML = head + `<div class="av849-card">
+    <div class="rn852-k">${esc(t('pro852.planHead'))}</div>
+    <div class="rn852-plan">${esc(plan.title || '')}</div>
+    <p class="rn852-ended">${esc(t(ended ? 'pro852.ended' : 'pro852.ends', { date: dateName(info.endsAt) }))}${ended ? ` · <b>${esc(t('pro852.expired'))}</b>` : ''}</p>
+  </div>
+  <div class="rn852-lbl">${esc(t('pro852.newEnd'))}</div>
+  <input type="date" class="rn852-date" id="rn852-end" value="${esc(pro852RenewDefaultEnd())}">
+  ${holdNote}
+  <div class="rn852-note">${esc(t('pro852.note'))}</div>
+  <button type="button" class="btn-primary rn852-save" id="rn852-save">${esc(t('pro852.save'))}</button>`;
+  const sv = $('rn852-save'); if (sv) sv.onclick = () => pro852RenewSave();
+}
+async function pro852RenewSave() {
+  const S = PRO852; if (!S || !S.plan || S.busy) return;
+  const plan = S.plan;
+  const inp = $('rn852-end');
+  const val = inp ? inp.value : '';
+  const curEnd = plan.endsAt ? String(plan.endsAt).slice(0, 10) : '';
+  if (!val || val <= todayISO() || (curEnd && val <= curEnd)) { toast(t('pro852.dateError'), true); return; }
+  S.busy = true;
+  const sv = $('rn852-save'); if (sv) { sv.disabled = true; sv.textContent = t('train.saving'); }
+  try {
+    /* EL MISMO GUARDADO DEL EDITOR para este plan, con solo la
+       fecha «Termina» nueva: la puerta se juzga en este instante
+       y manda sobre la activación, como en el envío del
+       formulario (wantActive = la casilla con el estado del
+       plan; wantAuto = la intención guardada si el plan estaba
+       en espera, y si no, el camino natural de siempre). */
+    const gateState = await planGateState(S.uid);
+    const wantActive = plan.active === true;
+    const wantAuto = (plan.healthHold === true && plan.holdAuto === false) ? false : true;
+    const onHold = gateState !== 'valid' && (wantActive || wantAuto);
+    const active = gateState === 'valid' ? wantActive : false;
+    const data = { clientUid: S.uid, title: plan.title || '', notes: plan.notes || '', days: plan.days || [], active, updatedAt: serverTimestamp() };
+    data.healthHold = onHold;
+    data.holdAuto = onHold ? wantAuto : false;
+    if (onHold) data.holdSince = serverTimestamp();
+    data.startsAt = plan.startsAt || null;
+    data.endsAt = val;
+    data.durationPreset = plan.durationPreset || null;
+    /* Instantánea §6.4: la versión anterior queda conservada
+       antes de sobrescribir, como en todo guardado del editor. */
+    const prevSnap = await getDoc(doc(db, 'training_plans', plan.id));
+    if (prevSnap.exists()) {
+      await addDoc(collection(db, 'training_plans'), { ...prevSnap.data(), isSnapshot: true, sourcePlanId: plan.id, snapshotAt: serverTimestamp(), active: false });
+    }
+    await setDoc(doc(db, 'training_plans', plan.id), data, { merge: true });
+    if (active) {
+      const others = await fetchPlans(S.uid);
+      for (const o of others) if (o.id !== plan.id && o.active === true)
+        await setDoc(doc(db, 'training_plans', o.id), { active: false, updatedAt: serverTimestamp() }, { merge: true });
+    }
+    /* La alerta es derivada: refrescada la pasada de ESTA
+       alumna, la bandeja pinta sin ella al volver a Avisos. */
+    try {
+      delete TALERTS_CACHE[S.uid];
+      let udata = null;
+      try { const us = await getDoc(doc(db, 'users', S.uid)); if (us.exists()) udata = us.data(); } catch {}
+      const fresh = await trainerAlertsFor(S.uid, udata);
+      if (typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && STUDENTS_LAST.alertsByUid) STUDENTS_LAST.alertsByUid[S.uid] = fresh;
+      if (typeof CLIENTS_LAST !== 'undefined' && CLIENTS_LAST && CLIENTS_LAST.alertsByUid) CLIENTS_LAST.alertsByUid[S.uid] = fresh;
+    } catch {}
+    if ($('client-training')) { try { loadClientTraining(S.uid); } catch {} }
+    S.busy = false;
+    if (onHold) {
+      toast(t('train.gate.savedHold'), true);
+      pro852RenewPaintHoldSaved();
+    } else {
+      toast(t('train.saved'));
+      pro852RenewToAvisos();
+    }
+  } catch (saveErr) {
+    /* Honestidad del guardado visible, como en el editor: si un
+       paso falla, se dice que NO se guardó y la página queda
+       abierta con la fecha elegida intacta. */
+    toast(t('train.saveError'), true);
+    S.busy = false;
+    const sv2 = $('rn852-save'); if (sv2) { sv2.disabled = false; sv2.textContent = t('pro852.save'); }
+  }
+}
+function pro852RenewPaintHoldSaved() {
+  const body = $('prorenew-body'); if (!body || !PRO852) return;
+  body.innerHTML = `<div class="rn852-who"><span class="av849-ava" aria-hidden="true">👤</span><b class="av849-name">${esc(PRO852.name || '')}</b></div>
+  <div class="av849-card"><p class="av849-what">${esc(t('pro852.holdSaved'))}</p>
+  <button type="button" class="btn-primary av849-go" id="rn852-back">${esc(t('pro852.backAvisos'))}</button></div>`;
+  const bk = $('rn852-back'); if (bk) bk.onclick = () => pro852RenewToAvisos();
+}
+function pro852RenewToAvisos() {
+  PRO852 = null;
+  AV849_ALERT = null;
+  try { pro847Open('avisos'); } catch {}
+  if (typeof PRO847_ORIGIN !== 'undefined') PRO847_ORIGIN = AV849_ALERT_ORIGIN || null;
+  AV849_ALERT_ORIGIN = null;
+}
+function pro852RenewClose() {
+  if (NAV_PAGE !== 'prorenew') return;
+  PRO852 = null;
+  navSaveScroll();
+  NAV_PAGE = 'proalerta';
+  navRender();
+  navRestoreScroll('proalerta');
+  try { backSync(); } catch {}
+}
+{ const pg852 = $('page-prorenew'); if (pg852) { const bx = pg852.querySelector('.nav-page-x'); if (bx) bx.onclick = () => pro852RenewClose(); const bb = pg852.querySelector('.nav-page-back'); if (bb) bb.onclick = () => pro852RenewClose(); } }
 /* ── La bandeja del ENTRENADOR: nace de STUDENTS_LAST, la
    pasada de siempre de «Mis alumnos» (alertas TALERTS, la
    unión AUTH-110, el check-in y el chat ya viajan en ella:
@@ -13441,7 +13637,7 @@ function av824TrainEvents() {
       }
     }
     for (const a of ((L.alertsByUid || {})[u.id] || []))
-      evs.push({ cat: 'alerta', uid: u.id, name, title: talertText(a), detail: t('av824.alertKind', { kind: a.kind }) + ' · ' + talertDateTag(a.date), at: av824DayMs(a.date), dest: { type: 'alert' } });
+      evs.push({ cat: 'alerta', uid: u.id, name, title: talertText(a), detail: t('av824.alertKind', { kind: a.kind }) + ' · ' + talertDateTag(a.date), at: av824DayMs(a.date), aKind: a.kind, aState: a.state || '', dest: { type: 'alert' } });
     const racha = (typeof TALERTS_CACHE !== 'undefined' && TALERTS_CACHE[u.id] && TALERTS_CACHE[u.id].racha) || 0;
     if (racha >= 3)
       evs.push({ cat: 'alerta', uid: u.id, name, title: t('av824.streak', { n: racha }), detail: t('av824.streakSub'), at: Date.now() - racha * 864e5, dest: { type: 'alert' } });
@@ -23763,19 +23959,18 @@ function stuPlanBarPaint() {
 }
 /* La ficha del cliente vive en «Clientes» (#client-detail y sus
    ids únicos de documento): desde «Mis alumnos» se salta a esa
-   pestaña y la ficha se abre allí, esperando a que la pasada
-   fresca de loadClients asiente — CLIENTS_LAST cambia de objeto
-   al final de cada pasada y el vaciado de la ficha ocurre en el
-   mismo pulso (patrón de espera acotada de AUTH-100). */
+   pestaña y la ficha se abre allí.
+   852: la ficha se abre DIRECTA, sin la espera acotada de
+   AUTH-100. openClient lee todo lo de ESE alumno por su cuenta,
+   así que la pasada fresca ya no hace falta para abrir; y el
+   vaciado de la ficha al cierre de la pasada (el motivo de la
+   espera) ya no ocurre con la ficha en modo ficha (ver
+   loadClients). El usuario ya no pasea por la página del
+   Gestor con su «Cargando...» mientras tanto. */
 function openStudent(uid) {
   if (NAV_TAB === 'clients') { openClient(uid); return; }
-  const beforePass = CLIENTS_LAST;
   switchTab('clients');
-  let tries = 0;
-  const iv = setInterval(() => {
-    tries++;
-    if (CLIENTS_LAST !== beforePass || tries >= 50) { clearInterval(iv); openClient(uid); }
-  }, 100);
+  openClient(uid);
 }
 /* Bandeja de espera (SOLO administrador): clientes aprobados con
    assignmentStatus 'waiting'. Asignar escribe trainerUid +
@@ -43133,18 +43328,18 @@ let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0, waadm: 0, foodlib: 0, figura: 0, stulist: 0, pend: 0, proavisos: 0, prochosen: 0, procifras: 0, proingresos: 0, profiguras: 0, proalerta: 0, proprecios: 0, protrainer: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0, waadm: 0, foodlib: 0, figura: 0, stulist: 0, pend: 0, proavisos: 0, prochosen: 0, procifras: 0, proingresos: 0, profiguras: 0, proalerta: 0, proprecios: 0, protrainer: 0, prorenew: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : page === 'dueno' ? $('page-owners') : page === 'disp' ? $('page-disp') : page === 'book' ? $('page-book') : page === 'pend' ? $('pend-float') : page === 'proavisos' ? $('page-proavisos') : page === 'prochosen' ? $('page-prochosen') : page === 'procifras' ? $('page-procifras') : page === 'proingresos' ? $('page-proingresos') : page === 'profiguras' ? $('page-profiguras') : page === 'proalerta' ? $('page-proalerta') : page === 'proprecios' ? $('page-proprecios') : page === 'protrainer' ? $('page-protrainer') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : page === 'dueno' ? $('page-owners') : page === 'disp' ? $('page-disp') : page === 'book' ? $('page-book') : page === 'pend' ? $('pend-float') : page === 'proavisos' ? $('page-proavisos') : page === 'prochosen' ? $('page-prochosen') : page === 'procifras' ? $('page-procifras') : page === 'proingresos' ? $('page-proingresos') : page === 'profiguras' ? $('page-profiguras') : page === 'proalerta' ? $('page-proalerta') : page === 'proprecios' ? $('page-proprecios') : page === 'protrainer' ? $('page-protrainer') : page === 'prorenew' ? $('page-prorenew') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist', 'dueno', 'disp', 'book', 'pend', 'proavisos', 'prochosen', 'procifras', 'proingresos', 'profiguras', 'proalerta', 'proprecios', 'protrainer']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist', 'dueno', 'disp', 'book', 'pend', 'proavisos', 'prochosen', 'procifras', 'proingresos', 'profiguras', 'proalerta', 'proprecios', 'protrainer', 'prorenew']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -43234,6 +43429,7 @@ function navRender() {
   document.body.classList.toggle('proalerta-page', NAV_PAGE === 'proalerta');
   document.body.classList.toggle('proprecios-page', NAV_PAGE === 'proprecios');
   document.body.classList.toggle('protrainer-page', NAV_PAGE === 'protrainer');
+  document.body.classList.toggle('prorenew-page', NAV_PAGE === 'prorenew');
   /* 801: la página del Programa automático gana su marca, simétrica. */
   document.body.classList.toggle('plauto-page', NAV_PAGE === 'plauto');
 
@@ -71212,6 +71408,21 @@ function planRowsHTML(plans, selfView) {
    día, con sus guardas: día sin ejercicios → aviso; guarda de modo;
    la copia nace en el editor y nada se guarda hasta guardar ahí).
    Sin días no hay nada que repetir: el mismo aviso de siempre. */
+/* 852: la hoja de acciones de un plan pasa a PÁGINA completa de
+   la casa (Volver arriba, fondo y barra de la casa) en vez de la
+   tarjeta que nacía al final del bloque, fuera de la vista.
+   Dentro de «Mis planes» — que ya es una página del navegador —
+   la hoja sigue naciendo en su flujo, como hasta hoy. El
+   montaje devuelve true si la hoja quedó como página. */
+function planSheetMount852(box, sh) {
+  if (box && box.closest && box.closest('#myplans-float')) { box.appendChild(sh); return false; }
+  const oldPage = document.querySelector('.plan-sheet-page'); if (oldPage) oldPage.remove();
+  sh.classList.add('plan-sheet-page');
+  sh.innerHTML = `<button type="button" class="plan-sheet-back" data-plan-sheet-close="1">‹ ${esc(t('pendact.back'))}</button><div class="plan-sheet-card">` + sh.innerHTML + `</div>`;
+  document.body.appendChild(sh);
+  sh.querySelectorAll('[data-plan-sheet-close]').forEach(b => { b.onclick = () => sh.remove(); });
+  return true;
+}
 function planRepeatDaySheet(box, uid, p) {
   const days = (p && p.days) || [];
   if (!days.length) { toast(t('train.repeat.noSource'), true); return; }
@@ -71223,8 +71434,7 @@ function planRepeatDaySheet(box, uid, p) {
   sh.innerHTML = `<div class="plan-sheet-t"><b>${esc(p.title || '')}</b><button type="button" class="plan-sheet-x" data-plan-sheet-close="1" aria-label="✕">✕</button></div>`
     + `<div class="muted" style="margin-bottom:4px">${t('train.repeat.dayBtn')}</div>`
     + days.map((d, di) => `<button type="button" class="plan-sheet-opt" data-plan-repeat-day-pick="${di}">${esc(trainDayLabelOf(p, di) || '—')} · ${t('train.exCount', { n: (d.exercises || []).length })}</button>`).join('');
-  box.appendChild(sh);
-  sh.querySelector('[data-plan-sheet-close]').onclick = () => sh.remove();
+  if (!planSheetMount852(box, sh)) sh.querySelector('[data-plan-sheet-close]').onclick = () => sh.remove();
   sh.querySelectorAll('[data-plan-repeat-day-pick]').forEach(b => b.onclick = () => {
     const day = days[Number(b.dataset.planRepeatDayPick)]; if (!day) return;
     sh.remove();
@@ -71267,8 +71477,7 @@ function wirePlanActions(box, uid, plans, reload) {
       + `<button type="button" class="plan-sheet-opt" data-plan-repeat-day="${p.id}">${t('train.repeat.dayBtn')}</button>`)
       + `<button type="button" class="plan-sheet-opt" data-plan-history="${p.id}">🕘 ${t('train.snap.btn')}</button>`
       + (locked773 ? '' : `<button type="button" class="plan-sheet-opt del" data-plan-del="${p.id}">🗑 ${t('train.delete')}</button>`);
-    box.appendChild(sh);
-    sh.querySelector('[data-plan-sheet-close]').onclick = () => sh.remove();
+    if (!planSheetMount852(box, sh)) sh.querySelector('[data-plan-sheet-close]').onclick = () => sh.remove();
     wirePlanActionButtons(box, sh, uid, plans, reload);
     sh.querySelectorAll('.plan-sheet-opt').forEach(o => o.addEventListener('click', () => setTimeout(() => { if (sh.parentNode) sh.remove(); }, 0)));
   });
