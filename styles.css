@@ -3074,7 +3074,7 @@ div.cgrid-cell { cursor: default; }
    El dock, sus discos y su comportamiento no se tocan. */
 .nav-veil { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 37; }
 
-#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #plauto-float.nav-page-on, #body3d-content.nav-page-on, #food-recipes.nav-page-on, #page-figure.nav-page-on, #page-students.nav-page-on, #page-owners.nav-page-on, #page-disp.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
+#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #plauto-float.nav-page-on, #body3d-content.nav-page-on, #food-recipes.nav-page-on, #page-figure.nav-page-on, #page-students.nav-page-on, #page-owners.nav-page-on, #page-disp.nav-page-on, #page-proavisos.nav-page-on, #page-prochosen.nav-page-on, #page-procifras.nav-page-on, #page-proingresos.nav-page-on, #page-profiguras.nav-page-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 38; background: #f1f5f9; border-radius: 0; box-shadow: 0 -10px 30px rgba(15, 23, 42, .35); padding: 18px 12px 128px; overflow-y: auto; overscroll-behavior: contain; margin: 0; box-sizing: border-box; }
 
 body.nav-lock { overflow: hidden; }
 /* EL SCROLL SE QUEDA EN LA VENTANA (orden de Ronald, 2026-11-06):
@@ -11863,6 +11863,39 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
    N-07 de Mis clientes), entre el resumen y la superficie. */
 .vs826-tray { background: #fff; border: 1px solid rgba(13, 148, 136, .30); border-radius: 14px; padding: 12px 14px; margin-top: 12px; }
 .vs826-tray .history-title { margin-top: 0; }
+/* ═══ 847 · LA PORTADA «PROFESIONAL» (maqueta aprobada el
+   2026-12-23): la franja de conteos con los números en verde
+   y las etiquetas cortas en mayúsculas, la tarjeta ámbar de
+   «Te eligieron» y las seis entradas grandes — tarjetas
+   blancas de radio 16 con su icono en pastilla verde suave,
+   su título, su subtítulo de una línea y su ›; toques ≥44px.
+   Dentro de sus páginas, cada bloque deja de repetir su
+   título (lo lleva la banda de la página) y «Mis alumnos»
+   se presenta en la cáscara de la casa, sin su cabecera
+   crema propia. ═══ */
+#train-pro-sum .vs821-stat b { color: #0a5c46; }
+#train-pro-sum .vs821-stat span { text-transform: uppercase; letter-spacing: .04em; font-size: 11.5px; }
+.pro847-chosen { display: flex; align-items: center; gap: 11px; background: #fff8e6; border: 2px solid #f2c94c; border-radius: 16px; padding: 12px 14px; margin-top: 12px; }
+.pro847-chosen-ic { font-size: 24px; flex: none; }
+.pro847-chosen .pro847-tx span { color: #6b5a1e; }
+.pro847-see { background: #0a5c46; color: #fff; border: 0; font: inherit; font-weight: 900; font-size: 14px; padding: 10px 15px; border-radius: 11px; cursor: pointer; min-height: 44px; flex: none; }
+.pro847-entries { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
+.pro847-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #fff; border: 1px solid rgba(13, 148, 136, .18); border-radius: 16px; padding: 11px 14px; cursor: pointer; font: inherit; box-shadow: 0 2px 10px rgba(10, 50, 45, .05); min-height: 64px; box-sizing: border-box; }
+.pro847-row:active { transform: scale(.99); }
+.pro847-ic { width: 44px; height: 44px; flex: none; border-radius: 13px; background: #e6f5f1; display: flex; align-items: center; justify-content: center; font-size: 21px; }
+.pro847-tx { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pro847-tx b { font-size: 16.5px; color: #10222c; }
+.pro847-tx span { font-size: 13px; color: #5a7a72; }
+.pro847-go { font-size: 22px; font-weight: 900; color: #9db0b8; flex: none; }
+.pro847-badge { background: #e5484d; color: #fff; font-size: 12px; font-weight: 900; min-width: 23px; height: 23px; border-radius: 999px; display: flex; align-items: center; justify-content: center; padding: 0 6px; flex: none; }
+#page-proavisos .av824-head { display: none; }
+#page-prochosen .vs826-tray { margin-top: 0; }
+#page-prochosen .vs826-tray .history-title { display: none; }
+#page-procifras .cf823 { margin-top: 0; }
+#page-proingresos .ing825-head h2 { display: none; }
+#page-profiguras .fig827-card > .history-title, #page-profiguras .fig827-card > .fig827-sub { display: none; }
+#page-students #students-section { background: #fff; border-color: #e2e8f0; margin-top: 0; }
+#page-students .stu756-title { display: none; }
 /* ═══ 823 · CIFRAS — RESULTADOS DE TUS ALUMNOS ═══
    El panel agregado de cada vista profesional y su capa de
    organización (buscador, chips con conteo, órdenes, «Ver
@@ -11935,9 +11968,9 @@ button.vs821-stat.vs827-statbtn:active { transform: scale(.985); }
 
 /* 827: las páginas «Mi figura» y «Mis alumnos» sobre la pila,
    como la Biblioteca de la 819. */
-#page-figure.nav-page-on, #page-students.nav-page-on, #page-owners.nav-page-on { z-index: 49; background: #f1f5f9; }
-#page-figure .nav-page-head, #page-students .nav-page-head, #page-owners .nav-page-head { margin-bottom: 8px; }
-#page-figure .nav-page-title, #page-students .nav-page-title, #page-owners .nav-page-title { margin-bottom: 0; }
+#page-figure.nav-page-on, #page-students.nav-page-on, #page-owners.nav-page-on, #page-proavisos.nav-page-on, #page-prochosen.nav-page-on, #page-procifras.nav-page-on, #page-proingresos.nav-page-on, #page-profiguras.nav-page-on { z-index: 49; background: #f1f5f9; }
+#page-figure .nav-page-head, #page-students .nav-page-head, #page-owners .nav-page-head, #page-proavisos .nav-page-head, #page-prochosen .nav-page-head, #page-procifras .nav-page-head, #page-proingresos .nav-page-head, #page-profiguras .nav-page-head { margin-bottom: 8px; }
+#page-figure .nav-page-title, #page-students .nav-page-title, #page-owners .nav-page-title, #page-proavisos .nav-page-title, #page-prochosen .nav-page-title, #page-procifras .nav-page-title, #page-proingresos .nav-page-title, #page-profiguras .nav-page-title { margin-bottom: 0; }
 
 /* ═══ 828 · «ENTRENADORES» — LA PÁGINA DEL DUEÑO (maqueta 02
    aprobada): contadores en pastillas, tarjetas blancas, la
@@ -12159,4 +12192,4 @@ button.vs821-stat.vs827-statbtn:active { transform: scale(.985); }
    nuevas al navegador (sus pasos viven en la pestaña de
    metas), así que la familia de la regla queda como quedó
    sobre la 844. ═══ */
-#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #plauto-float.nav-page-on, #body3d-content.nav-page-on, #waadm-content.nav-page-on, #food-recipes.nav-page-on, #page-figure.nav-page-on, #page-students.nav-page-on, #page-owners.nav-page-on, #page-disp.nav-page-on, #page-book.nav-page-on, #pend-float.nav-page-on, .faq-panel { bottom: calc(59px + env(safe-area-inset-bottom, 0px)); }
+#progress-content.nav-page-on, #train-content.nav-page-on, #survey-content.nav-page-on, #close-content.nav-page-on, #results-content.nav-page-on, #food-float.nav-page-on, #plan-float.nav-page-on, #plancook-float.nav-page-on, #food-ai.nav-page-on, #acts-float.nav-page-on, #appr-float.nav-page-on, #nutri-float.nav-page-on, #mp-quick.nav-page-on, #mp-hist.nav-page-on, #mp-report.nav-page-on, #stu-ficha-float.nav-page-on, #stu-planhub-float.nav-page-on, #stu-tray-float.nav-page-on, #stu-prog-float.nav-page-on, #stu-qprog-float.nav-page-on, #stu-qdays-float.nav-page-on, #stu-qday-float.nav-page-on, #plauto-float.nav-page-on, #body3d-content.nav-page-on, #waadm-content.nav-page-on, #food-recipes.nav-page-on, #page-figure.nav-page-on, #page-students.nav-page-on, #page-owners.nav-page-on, #page-disp.nav-page-on, #page-book.nav-page-on, #pend-float.nav-page-on, #page-proavisos.nav-page-on, #page-prochosen.nav-page-on, #page-procifras.nav-page-on, #page-proingresos.nav-page-on, #page-profiguras.nav-page-on, .faq-panel { bottom: calc(59px + env(safe-area-inset-bottom, 0px)); }

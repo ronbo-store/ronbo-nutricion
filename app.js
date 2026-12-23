@@ -12973,38 +12973,32 @@ function vsTrainPaintSwitch() {
   box.querySelectorAll('[data-vs]').forEach(b => b.onclick = () => vsTrainSet(b.dataset.vs.split(':')[1]));
 }
 
-function vsTrainBannerPaint() {
-  const el = $('train-pro-banner'); if (!el) return;
-  el.textContent = t('vs821.banner', { who: t(ROLE === 'entrenador' ? 'vs821.whoTrainer' : 'vs821.whoAdmin') });
-}
-
 /* El resumen se repinta al final de cada pasada de la lista
    (gancho en renderStudentsBody): solo pinta cuando la
-   superficie está alojada en la vista profesional. */
+   superficie está alojada en la vista profesional.
+   847: la franja es de SOLO conteos (la maqueta aprobada):
+   los tres números de siempre — alumnos de la pasada, la
+   unión de pendientes y los «por revisar» con la definición
+   de la 821 — una sola vez en toda la vista; las entradas a
+   cada parte son las filas de la portada (pro847EntriesPaint)
+   y la tarjeta «Te eligieron» es pro847ChosenCardPaint. La
+   banda de texto de la 821 y los contadores-botón de la 827
+   desaparecen de la portada. */
 function vsTrainSumPaint() {
   const el = $('train-pro-sum'); if (!el) return;
-  if (!VS_STU_IN_TRAIN || VS_STATE.train !== 'pro') { el.innerHTML = ''; return; }
+  if (!VS_STU_IN_TRAIN || VS_STATE.train !== 'pro') { el.innerHTML = ''; try { pro847ChosenCardPaint(); } catch {} try { pro847EntriesPaint(); } catch {} return; }
   const L = (typeof STUDENTS_LAST !== 'undefined') ? STUDENTS_LAST : null;
-  if (!L) { el.innerHTML = ''; return; }
+  if (!L) { el.innerHTML = ''; try { pro847ChosenCardPaint(); } catch {} try { pro847EntriesPaint(); } catch {} return; }
   let pend = 0, review = 0;
   for (const u of L.clients) {
     const items = ((L.pendByUid || {})[u.id] || {}).items || [];
     pend += items.length;
     for (const x of items) if (x.kind === 'food' || x.kind === 'mealreq' || x.kind === 'trainreq' || x.kind === 'chaljoin') review++;
   }
-  /* 827 (precisión de Ronald, 2026-12-19 18:50): los tres
-     contadores son BOTONES y cada uno abre SOLO su parte —
-     «alumnos asignados» abre «Mis alumnos» como página completa;
-     «pendientes» y «por revisar» abren su parte de la bandeja
-     de la 824. Toques de sobra (la tarjeta ya supera 44px). */
-  const stat = (n, key, act) => `<button type="button" class="vs821-stat vs827-statbtn" data-sum827="${act}"><b>${n}</b><span>${esc(t(key))}</span></button>`;
-  el.innerHTML = stat(L.clients.length, 'vs821.sumAssigned', 'assigned') + stat(pend, 'vs821.sumPending', 'pending') + stat(review, 'vs821.sumReview', 'review');
-  el.querySelectorAll('[data-sum827]').forEach(b => b.onclick = () => {
-    const act = b.dataset.sum827;
-    if (act === 'assigned') fig827OpenStudentsPage();
-    else if (act === 'review') fig827OpenTray('revisar');
-    else fig827OpenTray('todos');
-  });
+  const stat = (n, key) => `<div class="vs821-stat"><b>${n}</b><span>${esc(t(key))}</span></div>`;
+  el.innerHTML = stat(L.clients.length, 'pro847.sumStudents') + stat(pend, 'pro847.sumPending') + stat(review, 'pro847.sumReview');
+  try { pro847ChosenCardPaint(); } catch {}
+  try { pro847EntriesPaint(); } catch {}
 }
 
 function vsStuToTrain() {
@@ -13033,14 +13027,23 @@ function vsStuHome() {
 function vsTrainSet(view) {
   VS_STATE.train = view === 'pro' ? 'pro' : 'common';
   const page = $('train-content'), pv = $('train-pro-view');
+  /* 847: el título de la página dice la vista activa —
+     «Profesional» en la vista profesional (antes seguía
+     diciendo «Mi plan de entrenamiento» sobre el contenido
+     profesional); la clave data-i18n se cambia con él para
+     que un cambio de idioma repinte el título correcto. */
+  const tt = page ? page.querySelector('.nav-page-title') : null;
+  if (tt) { const k = VS_STATE.train === 'pro' ? 'vs821.pro' : 'train.title'; tt.setAttribute('data-i18n', k); tt.innerHTML = t(k); }
   if (VS_STATE.train === 'pro') {
     vsStuToTrain();
     if (pv) pv.style.display = '';
     if (page) page.classList.add('vs-pro-on');
-    vsTrainBannerPaint();
     /* La superficie nace cargada, como al abrir su pestaña:
        loadStudents trae la pasada fresca y repinta la lista,
-       la barra y el resumen en su nueva casa. */
+       la barra y el resumen en su nueva casa. La portada se
+       pinta ya con la pasada que haya (su gancho en
+       renderStudentsBody la repinta al llegar la fresca). */
+    try { vsTrainSumPaint(); } catch {}
     try { loadStudents(); } catch {}
     /* 825: el área de Ingresos se pinta con la pasada que haya
        y se repinta al llegar la fresca (gancho en
@@ -13059,6 +13062,116 @@ function vsTrainSet(view) {
 function vsTrainOnOpen() {
   if (VS_STATE.train !== 'common' || VS_STU_IN_TRAIN) vsTrainSet('common');
   vsTrainPaintSwitch();
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   847 · LA PORTADA «PROFESIONAL» (maqueta aprobada por Ronald
+   el 2026-12-23): la vista profesional de Entrenamiento deja
+   de ser la página apilada de las 821–828 (~7,4 pantallas de
+   scroll, con la misma información hasta tres veces) y pasa a
+   ser una portada de UNA pantalla, sin bajar: la franja de
+   conteos de vsTrainSumPaint (una sola vez), la tarjeta «Te
+   eligieron» solo cuando alguien espera y seis entradas
+   grandes. Cada entrada abre SU página completa del navegador
+   de la casa, con el bloque de siempre intacto dentro:
+   ─ Avisos (824, con la bandeja de reservas de la 830) →
+     página 'proavisos', anfitrión #train-pro-avisos.
+   ─ «Te eligieron» (826) → página 'prochosen'.
+   ─ Mis alumnos (el Gestor viajero) → su página 'stulist'
+     de siempre (fig827OpenStudentsPage), sin su cabecera
+     crema propia dentro de la página (CSS de la 847).
+   ─ Cifras (823) → página 'procifras'; su franja de resumen
+     interna desaparece en este sombrero (la de la portada es
+     la única; el sombrero de Alimentación la conserva).
+   ─ Ingresos (825) → página 'proingresos'.
+   ─ Tus figuras (827) → página 'profiguras'; la puerta a
+     «Entrenadores» ya no vive dentro de la tarjeta en este
+     sombrero: es la sexta entrada de la portada.
+   ─ Entrenadores (828, solo el propietario) → su página
+     'dueno' de siempre (own828Open).
+   Los pintores de cada bloque no cambian de fuentes ni de
+   puertas: siguen pintando en su anfitrión por id y siguen
+   siguiendo a la pasada de loadStudents; lo único que cambia
+   es DÓNDE vive el anfitrión. Delta de reglas: CERO. ═══════ */
+let PRO847_ORIGIN = null;   /* NAV_PAGE de origen de la página abierta */
+const PRO847_PAGE_OF = { avisos: 'proavisos', chosen: 'prochosen', cifras: 'procifras', ingresos: 'proingresos', figuras: 'profiguras' };
+const PRO847_TITLE_KEY = { avisos: 'av824.title', chosen: 'elig826.title', cifras: 'cifras823.title', ingresos: 'ing825.title', figuras: 'fig827.cardTitle' };
+
+function pro847Open(which) {
+  const page = PRO847_PAGE_OF[which]; if (!page) return;
+  if (NAV_PAGE !== page) PRO847_ORIGIN = NAV_PAGE || null;
+  const pg = $('page-' + page);
+  if (pg) {
+    const tt = pg.querySelector('.nav-page-title'); if (tt) tt.textContent = t(PRO847_TITLE_KEY[which]);
+    const bb = pg.querySelector('.nav-page-back'); if (bb) bb.textContent = '‹ ' + t('pendact.back');
+  }
+  if (NAV_PAGE !== page) {
+    navSaveScroll();
+    NAV_PAGE = page;
+    navRender();
+    navRestoreScroll(page);
+  }
+  try { backSync(); } catch {}
+  /* El bloque de destino se repinta al abrir (sus pintores se
+     auto-puertas con la vista profesional activa, como hoy). */
+  if (which === 'avisos') { try { av824TrainPaint(); } catch {} try { bk830TraySync(false); } catch {} }
+  else if (which === 'chosen') { try { vsTrainChosenPaint(); } catch {} }
+  else if (which === 'cifras') { try { cifrasTrainSync(); } catch {} }
+  else if (which === 'ingresos') { try { ingTrainPaint(); } catch {} }
+  else if (which === 'figuras') { try { fig827PaintCards(); } catch {} }
+}
+function pro847Close() {
+  const open = Object.keys(PRO847_PAGE_OF).some(k => PRO847_PAGE_OF[k] === NAV_PAGE);
+  if (!open) return;
+  navSaveScroll();
+  NAV_PAGE = PRO847_ORIGIN || null;
+  PRO847_ORIGIN = null;
+  navRender();
+  if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
+  try { backSync(); } catch {}
+}
+for (const w847 of Object.keys(PRO847_PAGE_OF)) {
+  const pg847 = $('page-' + PRO847_PAGE_OF[w847]); if (!pg847) continue;
+  const bx847 = pg847.querySelector('.nav-page-x'); if (bx847) bx847.onclick = () => pro847Close();
+  const bb847 = pg847.querySelector('.nav-page-back'); if (bb847) bb847.onclick = () => pro847Close();
+}
+
+/* La tarjeta «Te eligieron» de la portada: solo nace cuando
+   alguien espera (el mismo conjunto STUDENTS_CHOSEN de la
+   bandeja de la 826); su botón «Ver» abre la página de la
+   bandeja, con Aprobar/Rechazar como hoy. */
+function pro847ChosenCardPaint() {
+  const host = $('train-pro-chosen-card'); if (!host) return;
+  if (!VS_STU_IN_TRAIN || VS_STATE.train !== 'pro' || !vsTrainCanPro()) { host.innerHTML = ''; return; }
+  const n = (typeof STUDENTS_CHOSEN !== 'undefined' && Array.isArray(STUDENTS_CHOSEN)) ? STUDENTS_CHOSEN.length : 0;
+  if (!n) { host.innerHTML = ''; return; }
+  host.innerHTML = `<div class="pro847-chosen"><span class="pro847-chosen-ic" aria-hidden="true">🙋</span><span class="pro847-tx"><b>${esc(t('elig826.title'))}</b><span>${esc(t(n === 1 ? 'pro847.chosenOne' : 'pro847.chosenMany', { n }))}</span></span><button type="button" class="pro847-see" data-pro847-chosen>${esc(t('pro847.see'))}</button></div>`;
+  const b = host.querySelector('[data-pro847-chosen]'); if (b) b.onclick = () => pro847Open('chosen');
+}
+
+/* Las seis entradas de la portada (la maqueta, tal cual): la
+   de Avisos lleva su insignia con el conteo de la bandeja
+   (la misma derivación de la 824, av824TrainEvents) y la de
+   Entrenadores solo nace para el propietario. */
+function pro847EntriesPaint() {
+  const host = $('train-pro-entries'); if (!host) return;
+  if (!VS_STU_IN_TRAIN || VS_STATE.train !== 'pro' || !vsTrainCanPro()) { host.innerHTML = ''; return; }
+  const evs = (typeof av824TrainEvents === 'function') ? av824TrainEvents() : null;
+  const nAvisos = evs ? evs.length : 0;
+  const row = (which, icon, title, sub, badge) => `<button type="button" class="pro847-row" data-pro847-open="${which}"><span class="pro847-ic" aria-hidden="true">${icon}</span><span class="pro847-tx"><b>${esc(title)}</b><span>${esc(sub)}</span></span>${badge ? `<span class="pro847-badge">${badge}</span>` : ''}<span class="pro847-go" aria-hidden="true">›</span></button>`;
+  host.innerHTML =
+    row('avisos', '🔔', t('av824.title'), t('pro847.subAvisos'), nAvisos || '')
+    + row('students', '👥', t('pro847.students'), t('pro847.subStudents'), '')
+    + row('cifras', '📊', t('pro847.cifras'), t('cifras823.title'), '')
+    + row('ingresos', '💰', t('ing825.title'), t('pro847.subIngresos'), '')
+    + row('figuras', '🔗', t('fig827.cardTitle'), t('pro847.subFiguras'), '')
+    + ((typeof IS_OWNER !== 'undefined' && IS_OWNER) ? row('dueno', '🛠️', t('own828.title'), t('pro847.subDueno'), '') : '');
+  host.querySelectorAll('[data-pro847-open]').forEach(b => b.onclick = () => {
+    const w = b.dataset.pro847Open;
+    if (w === 'students') { try { fig827OpenStudentsPage(); } catch {} return; }
+    if (w === 'dueno') { try { own828Open(); } catch {} return; }
+    pro847Open(w);
+  });
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -13189,7 +13302,7 @@ function av824Open(scope, ev) {
   if (!ev) return;
   const d = ev.dest || {};
   if (scope === 'train') {
-    if (d.type === 'chosen') { const el = $('train-pro-chosen'); if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {} } return; }
+    if (d.type === 'chosen') { /* 847: la bandeja vive en su página completa. */ try { pro847Open('chosen'); } catch {} return; }
     if (d.type === 'record') { studentsOpenRecord(ev.uid, d.kind, d.reqKey || ''); return; }
     if (d.type === 'chat') { CHAT_OPEN_FOR = ev.uid; studentsGoFicha(ev.uid); return; }
     if (d.type === 'checkin') {
@@ -14153,7 +14266,10 @@ function fig827PaintCards() {
           <button type="button" class="btn-ghost btn-sm fig827-see" data-fig827-open="${esc(f.figure)}">${esc(t('fig827.seeFigure'))} ›</button>
         </div>`).join('')
       + (figs.some(f => f.figure === 'socio') ? `<p class="fig827-note">${esc(t('fig827.socioOnly'))}</p>` : '')
-      + ((typeof IS_OWNER !== 'undefined' && IS_OWNER) ? `<button type="button" class="btn-ghost btn-sm fig827-see" data-own828-open="1">${esc(t('own828.door'))} ›</button>` : '')
+      /* 847: la puerta a «Entrenadores» ya no vive dentro de la
+         tarjeta en Entrenamiento (es la sexta entrada de la
+         portada); en Alimentación se conserva como hoy. */
+      + ((hostId === 'food-pro-figures' && typeof IS_OWNER !== 'undefined' && IS_OWNER) ? `<button type="button" class="btn-ghost btn-sm fig827-see" data-own828-open="1">${esc(t('own828.door'))} ›</button>` : '')
       /* 831 · PLANES: el enlace a la superficie pública de planes
          (planes.html), a la pestaña de su oficio. */
       + `<a class="btn-ghost btn-sm fig827-see" href="planes.html${hostId === 'food-pro-figures' ? '#coaches' : '#entrenadores'}">${esc(t('plan831.figLink'))} ›</a>`
@@ -14821,8 +14937,10 @@ function own828GotoIngresos() {
   own828Close();
   const tab = document.querySelector('.main-tab[data-tab="train"]');
   if (tab) tab.click();
+  try { if (NAV_PAGE !== 'train') navOpenPage('train'); } catch {}
   try { vsTrainSet('pro'); } catch {}
-  setTimeout(() => { const el = $('train-pro-income'); if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {} } }, 350);
+  /* 847: Ingresos vive en su página completa de la portada. */
+  try { pro847Open('ingresos'); } catch {}
 }
 
 /* ── El cableado de la pantalla ── */
@@ -14892,9 +15010,10 @@ document.addEventListener('click', e => {
 function fig827OpenTray(chip) {
   AV824_TRAIN.chip = chip || 'todos';
   AV824_TRAIN.shown = AV824_PAGE;
-  try { av824TrainPaint(); } catch {}
-  const host = $('train-pro-avisos');
-  if (host) { try { host.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {} }
+  /* 847: la bandeja vive en su página completa — abrirla es
+     abrir la página de Avisos con su chip puesto (pro847Open
+     la repinta al abrir). */
+  try { pro847Open('avisos'); } catch {}
 }
 /* ── El cupo fail-closed por figura (bandeja de la 826): socio
    grupo de 10; independiente su tramo de membresía. El cliente
@@ -15734,11 +15853,16 @@ function cifrasShellPaint(hat, box) {
   const M = CIFRAS_MODEL[hat]; if (!M || !box) return;
   const ui = CIFRAS_UI[hat];
   const hadFocus = document.activeElement && document.activeElement.id === 'cifras-q-' + hat;
+  /* 847: en el sombrero de Entrenamiento el bloque vive en su
+     página completa — la banda de la página lleva el título y
+     la franja de conteos es la de la portada (una sola vez):
+     aquí no se pinta ni el título ni el subtítulo ni la franja
+     interna. El sombrero de Alimentación conserva su forma. */
   box.innerHTML = `
   <div class="cf823">
-    <h3 class="cf823-title">${esc(t('cifras823.title'))}</h3>
+    ${hat === 'train' ? '' : `<h3 class="cf823-title">${esc(t('cifras823.title'))}</h3>
     <p class="cf823-sub">${esc(t('cifras823.sub'))}</p>
-    <div class="vs821-sum cf823-sum">${M.summary.map(s => `<div class="vs821-stat"><b>${esc(s.v)}</b><span>${esc(s.label)}</span></div>`).join('')}</div>
+    <div class="vs821-sum cf823-sum">${M.summary.map(s => `<div class="vs821-stat"><b>${esc(s.v)}</b><span>${esc(s.label)}</span></div>`).join('')}</div>`}
     <input type="search" class="cf823-search" id="cifras-q-${hat}" placeholder="${esc(t('cifras823.searchPh'))}" value="${esc(ui.q)}" autocomplete="off">
     <div class="cf823-chiprow" id="cifras-zone-${hat}"></div>
   </div>`;
@@ -42639,18 +42763,18 @@ let NAV_PAGE = null; // 'progress' | 'train' | 'survey' | 'close' | 'results' | 
 let NAV_TAB = 'track';
 let PROG_SUB = 'fotos';
 
-const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0, waadm: 0, foodlib: 0, figura: 0, stulist: 0, pend: 0 };
+const NAV_SHEET_SCROLL = { progress: 0, train: 0, survey: 0, close: 0, results: 0, food: 0, plan: 0, plancook: 0, acts: 0, appr: 0, nutri: 0, mpquick: 0, mphist: 0, mpreport: 0, stuficha: 0, stuhub: 0, stutray: 0, stuprog: 0, stuqprog: 0, stuqdays: 0, stuqday: 0, body3d: 0, foodai: 0 , plauto: 0, waadm: 0, foodlib: 0, figura: 0, stulist: 0, pend: 0, proavisos: 0, prochosen: 0, procifras: 0, proingresos: 0, profiguras: 0 };
 
 const NAV_PILL_SCROLL = {};
 let ENERGY_MIRROR_SKIP = false;
 let HEALTH_MIRROR = null;
 
 
-function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : page === 'dueno' ? $('page-owners') : page === 'disp' ? $('page-disp') : page === 'book' ? $('page-book') : page === 'pend' ? $('pend-float') : null; }
+function navPageEl(page) { return page === 'progress' ? $('progress-content') : page === 'train' ? $('train-content') : page === 'survey' ? $('survey-content') : page === 'close' ? $('close-content') : page === 'results' ? $('results-content') : page === 'food' ? $('food-float') : page === 'plan' ? $('plan-float') : page === 'plancook' ? $('plancook-float') : page === 'foodai' ? $('food-ai') : page === 'acts' ? $('acts-float') : page === 'appr' ? $('appr-float') : page === 'nutri' ? $('nutri-float') : page === 'mpquick' ? $('mp-quick') : page === 'mphist' ? $('mp-hist') : page === 'mpreport' ? $('mp-report') : page === 'stuficha' ? $('stu-ficha-float') : page === 'stuhub' ? $('stu-planhub-float') : page === 'stutray' ? $('stu-tray-float') : page === 'stuprog' ? $('stu-prog-float') : page === 'stuqprog' ? $('stu-qprog-float') : page === 'stuqdays' ? $('stu-qdays-float') : page === 'stuqday' ? $('stu-qday-float') : page === 'body3d' ? $('body3d-content') : page === 'plauto' ? $('plauto-float') : page === 'waadm' ? $('waadm-content') : page === 'foodlib' ? $('food-recipes') : page === 'figura' ? $('page-figure') : page === 'stulist' ? $('page-students') : page === 'dueno' ? $('page-owners') : page === 'disp' ? $('page-disp') : page === 'book' ? $('page-book') : page === 'pend' ? $('pend-float') : page === 'proavisos' ? $('page-proavisos') : page === 'prochosen' ? $('page-prochosen') : page === 'procifras' ? $('page-procifras') : page === 'proingresos' ? $('page-proingresos') : page === 'profiguras' ? $('page-profiguras') : null; }
 function navPageBtn(page) { return page === 'progress' ? $('btn-toggle-progress') : page === 'train' ? $('btn-toggle-train') : null; }
 
 function navRender() {
-  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist', 'dueno', 'disp', 'book', 'pend']) {
+  for (const p of ['progress', 'train', 'survey', 'close', 'results', 'food', 'plan', 'plancook', 'foodai', 'acts', 'appr', 'nutri', 'mpquick', 'mphist', 'mpreport', 'stuficha', 'stuhub', 'stutray', 'stuprog', 'stuqprog', 'stuqdays', 'stuqday', 'body3d', 'plauto', 'waadm', 'foodlib', 'figura', 'stulist', 'dueno', 'disp', 'book', 'pend', 'proavisos', 'prochosen', 'procifras', 'proingresos', 'profiguras']) {
 
     const el = navPageEl(p); if (!el) continue;
     const open = NAV_PAGE === p;
@@ -42730,6 +42854,12 @@ function navRender() {
   document.body.classList.toggle('book-page', NAV_PAGE === 'book');
   /* 844: la página de Pendientes gana su marca, simétrica a las demás. */
   document.body.classList.toggle('pend-page', NAV_PAGE === 'pend');
+  /* 847: las páginas de la portada Profesional ganan su marca, simétricas. */
+  document.body.classList.toggle('proavisos-page', NAV_PAGE === 'proavisos');
+  document.body.classList.toggle('prochosen-page', NAV_PAGE === 'prochosen');
+  document.body.classList.toggle('procifras-page', NAV_PAGE === 'procifras');
+  document.body.classList.toggle('proingresos-page', NAV_PAGE === 'proingresos');
+  document.body.classList.toggle('profiguras-page', NAV_PAGE === 'profiguras');
   /* 801: la página del Programa automático gana su marca, simétrica. */
   document.body.classList.toggle('plauto-page', NAV_PAGE === 'plauto');
 

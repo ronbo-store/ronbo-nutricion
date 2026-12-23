@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261222-voz-comida">
+<link rel="stylesheet" href="styles.css?v=20261223-profesional">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -637,14 +637,23 @@
            compartido: el Paquete B lo reusa en Alimentación. -->
       <div id="train-view-switch" style="display:none"></div>
       <div id="train-pro-view" style="display:none">
-        <div class="vs821-banner" id="train-pro-banner"></div>
+        <!-- 847 · LA PORTADA «PROFESIONAL» (maqueta aprobada por
+             Ronald el 2026-12-23): la vista deja de ser la página
+             apilada de las 821–828 (~7 pantallas de scroll) y pasa
+             a ser una portada de UNA sola pantalla: la franja de
+             conteos (una sola vez), la tarjeta «Te eligieron»
+             solo cuando alguien espera y seis entradas grandes,
+             cada una a su página completa (Avisos · Mis alumnos ·
+             Cifras · Ingresos · Tus figuras · Entrenadores). Los
+             bloques de siempre viven ahora dentro de sus páginas
+             (#page-proavisos y hermanas, al final del body); la
+             superficie de alumnos sigue viajando a
+             #train-pro-host, ya oculto: su casa visible es su
+             página «Mis alumnos». -->
         <div class="vs821-sum" id="train-pro-sum"></div>
-        <div id="train-pro-figures"></div>
-        <div id="train-pro-chosen"></div>
-        <div id="train-pro-income"></div>
-        <div id="train-pro-avisos"></div>
-        <div id="train-pro-cifras"></div>
-        <div id="train-pro-host"></div>
+        <div id="train-pro-chosen-card"></div>
+        <div class="pro847-entries" id="train-pro-entries"></div>
+        <div id="train-pro-host" style="display:none"></div>
       </div>
       <!-- LA FILA DE AÑADIR VIVIÓ AQUÍ ARRIBA (AUTH-2026-11-11-403
            la sacó del desplegable «Personaliza» a la parte
@@ -4963,7 +4972,62 @@ cuando no hay declaración legible (decisión 5). -->
     <div class="nav-page-body" id="book-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261222-voz-comida"></script>
+  <!-- ════════════════════════════════════════════════════════════
+       847 · LAS PÁGINAS DE LA PORTADA «PROFESIONAL» — cada entrada
+       de la portada abre su parte como página completa del
+       navegador de la casa (NAV_PAGE 'proavisos' · 'prochosen' ·
+       'procifras' · 'proingresos' · 'profiguras'), con Cerrar y
+       Volver atrás visibles y la barra inferior presente (la
+       regla de la 842). Dentro vive el bloque de siempre, con
+       su contenido y sus funciones intactos: la bandeja de la
+       824 (con la bandeja de reservas de la 830, que se ancla
+       tras #train-pro-avisos como hoy), la bandeja de la 826,
+       el panel de la 823, el área de la 825 y la tarjeta de
+       figuras de la 827. «Mis alumnos» y «Entrenadores» reusan
+       sus páginas de siempre (#page-students y #page-owners).
+       ════════════════════════════════════════════════════════════ -->
+  <div id="page-proavisos" style="display:none" aria-label="Notices" data-i18n-aria="av824.title">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-proavisos-back"></button>
+      <h2 class="nav-page-title" id="proavisos-title"></h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-proavisos-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div id="train-pro-avisos"></div>
+  </div>
+  <div id="page-prochosen" style="display:none" aria-label="They chose you" data-i18n-aria="elig826.title">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-prochosen-back"></button>
+      <h2 class="nav-page-title" id="prochosen-title"></h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-prochosen-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div id="train-pro-chosen"></div>
+  </div>
+  <div id="page-procifras" style="display:none" aria-label="Your students' results" data-i18n-aria="cifras823.title">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-procifras-back"></button>
+      <h2 class="nav-page-title" id="procifras-title"></h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-procifras-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div id="train-pro-cifras"></div>
+  </div>
+  <div id="page-proingresos" style="display:none" aria-label="Income" data-i18n-aria="ing825.title">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-proingresos-back"></button>
+      <h2 class="nav-page-title" id="proingresos-title"></h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-proingresos-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div id="train-pro-income"></div>
+  </div>
+  <div id="page-profiguras" style="display:none" aria-label="Your figures" data-i18n-aria="fig827.cardTitle">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-profiguras-back"></button>
+      <h2 class="nav-page-title" id="profiguras-title"></h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-profiguras-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div id="train-pro-figures"></div>
+  </div>
+
+<script type="module" src="app.js?v=20261223-profesional"></script>
 
 </body>
 </html>
