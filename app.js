@@ -1712,6 +1712,13 @@ async function renderMembershipBox() {
   const status = m.status || 'sin_membresia';
   const prof = st.prof || {};
   const mods = Array.isArray(prof.modalities) ? prof.modalities : ESC_MODALITIES;
+  /* 851: el motivo de no bajar de nivel (esc.levelHint) ya NO se
+     pinta como párrafo fijo de la caja: es un motivo interno de
+     administración. Los niveles que no caben quedan desactivados
+     como siempre, y el motivo sale SOLO al intentarlo, en el
+     toast esc.levelBlocked de los caminos de intento (el de esta
+     caja re-lee en fresco al pulsar; los del dueño, al aprobar o
+     recalibrar). La desactivación no cambia. */
   box.innerHTML = `
   <div class="panel">
     <h3 class="history-title">${esc(t('esc.membershipTitle'))}</h3>
@@ -1720,8 +1727,7 @@ async function renderMembershipBox() {
     <p class="progress-hint">${esc(t('esc.aiByLevel', { n: ESC_AI_BY_LEVEL[st.level] || 10 }))}</p>`
       : `<p class="progress-hint">${esc(t('esc.quotaNone'))}</p>`}
     ${m.level === 'prueba' && status === 'activa' && m.currentPeriodEnd && dosMs(m.currentPeriodEnd) != null ? `<p class="progress-hint">🧪 ${esc(t(dosMs(m.currentPeriodEnd) >= Date.now() ? 'purpose.trialEndsLine' : 'purpose.trialExpiredLine', { date: new Date(dosMs(m.currentPeriodEnd)).toLocaleDateString() }))}</p>` : ''}
-    ${status !== 'pendiente' ? `<div class="eval-actions">${['basico', 'premium', 'elite', 'maximo', 'prueba'].map(l => `<button type="button" class="btn-ghost btn-sm" data-membership-request="${l}"${escLevelFits(l, st.used) ? '' : ' disabled'}>${esc(t('esc.requestLevel'))} ${esc(escLevelLabel(l))} (${membershipQuotaOf(l)})</button>`).join('')}</div>
-    ${['basico', 'premium', 'elite', 'maximo', 'prueba'].some(l => !escLevelFits(l, st.used)) ? `<p class="progress-hint">⚠️ ${esc(t('esc.levelHint', { used: st.used }))}</p>` : ''}` : ''}
+    ${status !== 'pendiente' ? `<div class="eval-actions">${['basico', 'premium', 'elite', 'maximo', 'prueba'].map(l => `<button type="button" class="btn-ghost btn-sm" data-membership-request="${l}"${escLevelFits(l, st.used) ? '' : ' disabled'}>${esc(t('esc.requestLevel'))} ${esc(escLevelLabel(l))} (${membershipQuotaOf(l)})</button>`).join('')}</div>` : ''}
     <label class="muted">${esc(t('esc.bioLabel'))} <input type="text" id="prof-bio" value="${esc(prof.bio || '')}" placeholder="${esc(t('esc.bioPh'))}"></label>
     <label class="muted"><input type="checkbox" id="prof-available" ${prof.available === false ? '' : 'checked'}> ${esc(t('esc.availableLabel'))}</label>
     <p class="progress-hint">${esc(t('esc.modalitiesLabel'))}: ${mods.map(x => esc(escModLabel(x))).join(' · ')}</p>
@@ -14783,7 +14789,6 @@ function own828StudentRowsHTML(tr) {
   const S = OWN828;
   const stu = own828StudentsOf(tr.id);
   let h = '';
-  if (S.changeMode.has(tr.id)) h += `<p class="own828-note">${esc(t('own828.chooseNote'))}</p>`;
   if (!stu.length) return h + `<p class="own828-note">${esc(t('fig827.noneYet'))}</p>`;
   h += stu.map(u => {
     const fig = own828FigureOf(u, tr.id);
@@ -14897,6 +14902,13 @@ async function own828CatSave() {
 }
 
 /* ── El selector de figura (en la pantalla y en la ficha) ── */
+/* 851: la nota de regla interna own828.chooseNote («Una relación
+   tiene una sola figura. El socio no se combina…») ya NO se pinta
+   de forma permanente ni al pie de este selector ni sobre las
+   filas de alumnos del detalle (own828StudentRowsHTML): es una
+   regla interna de administración y no va como texto fijo en
+   pantalla (decisión de Ronald, 2026-12-23). La regla misma
+   sigue aplicada en el código, intacta. */
 function own828ChooserOptions(stu, trainerUid) {
   const S = OWN828;
   const cur = own828FigureOf(stu, trainerUid);
@@ -14940,7 +14952,6 @@ function own828OpenChooser(stuId, trainerUid, host) {
     ${opts.map(o => o.blocked
       ? `<div class="own828-opt is-off">${fig827BadgeHTML(o.fig, true)}<span class="own828-optline">${esc(t('own828.studentPays', { price: fig827Money(o.price) }))}</span><span class="own828-optwhy">${esc(o.blocked)}</span></div>`
       : `<button type="button" class="own828-opt" data-own828-apply="${o.fig}">${fig827BadgeHTML(o.fig, true)}<span class="own828-optline">${esc(t('own828.studentPays', { price: fig827Money(o.price) }))}</span></button>`).join('')}
-    <p class="own828-note">${esc(t('own828.chooseNote'))}</p>
     <div class="own828-rowbtns"><button type="button" class="btn-ghost btn-sm" data-own828-chcancel="1">${esc(t('own828.cancel'))}</button></div>
   </div>`;
   host.querySelectorAll('[data-own828-apply]').forEach(b => b.onclick = () => own828ApplyFigure(b.dataset.own828Apply, host));
