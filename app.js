@@ -36072,6 +36072,17 @@ async function aiRunIdentify() {
     aiState.r1 = r1;
     aiState.foods = r1.foods.map(aiFoodFromIdentify);
     (r1.questions || []).slice(0, 3).forEach(q => { if (!(q.id in aiState.answers)) aiState.answers[q.id] = 'skipped'; });
+    /* 846: con la transcripción ya en casa, la pantalla de espera
+       se re-pinta con «Lo que escuché» y se sostiene lo que dura
+       la escritura (~2,3 s): la persona LEE lo que la IA entendió
+       en la misma pantalla de la maqueta aprobada antes de que el
+       flujo siga a las preguntas o al borrador. Sin transcripción
+       no hay pausa ni bloque: el flujo sigue como siempre. */
+    if (aiState.mode === 'audio' && aiState.heard) {
+      aiRender();
+      await new Promise(r => setTimeout(r, 2300));
+      if (!aiState) return; // descartado durante la lectura
+    }
     if (!aiState.foods.length) { aiState.step = 'notfound'; aiRender(); return; }
     /* CONSERVAR Y SUBIR DESPUÉS: si ESTE análisis nació de un
        pendiente que al fin se completó a mano (su misma clave), el
