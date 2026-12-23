@@ -1941,6 +1941,8 @@ export default {
   'ai.stepIdentify': 'Identifying',
   'ai.stepCalc': 'Calculating',
   'ai.stepsWait': 'It takes a few seconds: the draft arrives on its own, with nothing saved yet.',
+  'ai.yourVoice': 'YOUR VOICE',
+  'ai.heardTitle': 'WHAT I HEARD',
   'ai.draftBand': 'Estimated draft',
   'ai.draftBandSub': 'nothing is saved yet',
   'ai.tapFoodHint': 'Tap a food to fix it',

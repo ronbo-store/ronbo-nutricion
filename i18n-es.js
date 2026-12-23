@@ -1938,6 +1938,8 @@ export default {
   'ai.stepIdentify': 'Identificando',
   'ai.stepCalc': 'Calculando',
   'ai.stepsWait': 'Tarda unos segundos: el borrador llega solo, sin guardar nada todavía.',
+  'ai.yourVoice': 'TU VOZ',
+  'ai.heardTitle': 'LO QUE ESCUCHÉ',
   'ai.draftBand': 'Borrador estimado',
   'ai.draftBandSub': 'aún no se guarda nada',
   'ai.tapFoodHint': 'Toca un alimento para corregirlo',

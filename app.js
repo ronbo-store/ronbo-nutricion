@@ -36057,6 +36057,14 @@ async function aiRunIdentify() {
         ? await aiCall('/identify-audio', { audioDataUrl: aiState.audioDataUrl, lang: LANG })
         : await aiCall('/identify', aiIdentifyBody());
     if (!aiState) return; // descartado mientras llamaba
+    /* 846: la transcripción REAL del audio viaja con ESTA misma
+       respuesta (la pide el intermediario en la misma llamada):
+       se guarda para pintar «Lo que escuché» en cuanto el flujo
+       re-pinta; si no vino, queda vacía y el bloque no aparece. */
+    if (aiState.mode === 'audio') {
+      aiState.heard = (raw && typeof raw.transcript === 'string') ? raw.transcript.trim().slice(0, 2000) : '';
+      aiState.heardShown = 0;
+    }
     const r1 = aiShapeR1(raw);
     if (!r1) throw new Error('ai-badshape'); // forma inesperada → aviso honesto (Parte B)
     r1.foods = aiMergeScaledDuplicates(r1.foods);
@@ -36271,7 +36279,73 @@ function aiLoadingHTML() {
   const sub = mode === 'text' ? t('ai.stepsText') : mode === 'audio' ? t('ai.stepsAudio') : t('ai.stepsPhoto');
   const s1 = mode === 'text' ? t('ai.stepText') : mode === 'audio' ? t('ai.stepAudio') : t('ai.stepPhoto');
   const step = (label, state, ico) => `<div class="ai-step ${state}"><span class="ai-step-disc">${state === 'done' ? '✓' : ico}</span><span class="ai-step-lbl">${label}</span></div>`;
-  return `${photo ? `<div class="ai-photo-card"><img src="${photo}" alt=""><span class="ai-scan" aria-hidden="true"></span></div>` : ''}<div class="ai-steps-card"><div class="ai-steps-head"><img class="ai-face" src="${AI_FACE_THINKING}" alt="" onerror="this.remove()"><div><p class="ai-steps-title">${t('ai.analyzing')}</p><p class="ai-steps-sub">${sub}</p></div></div><div class="ai-stepper">${step(s1, 'done', '✓')}<span class="ai-step-line on"></span>${step(t('ai.stepIdentify'), calc ? 'done' : 'active', '🔍')}<span class="ai-step-line${calc ? ' on' : ''}"></span>${step(t('ai.stepCalc'), calc ? 'active' : '', '🧮')}</div></div><p class="ai-steps-wait">${t('ai.stepsWait')}</p>`;
+  /* 846 (precisión de Ronald 2026-12-22 21:15): en modo AUDIO la
+     tarjeta ya no lleva el título «Analizando…» — la línea
+     «Ronbo está revisando tu audio» queda como la frase de la
+     tarjeta junto al avatar. Foto y texto quedan como siempre. */
+  const head = mode === 'audio'
+    ? `<div class="ai-steps-head"><img class="ai-face" src="${AI_FACE_THINKING}" alt="" onerror="this.remove()"><div><p class="ai-steps-title">${sub}</p></div></div>`
+    : `<div class="ai-steps-head"><img class="ai-face" src="${AI_FACE_THINKING}" alt="" onerror="this.remove()"><div><p class="ai-steps-title">${t('ai.analyzing')}</p><p class="ai-steps-sub">${sub}</p></div></div>`;
+  return `${photo ? `<div class="ai-photo-card"><img src="${photo}" alt=""><span class="ai-scan" aria-hidden="true"></span></div>` : ''}<div class="ai-steps-card">${head}<div class="ai-stepper">${step(s1, 'done', '✓')}<span class="ai-step-line on"></span>${step(t('ai.stepIdentify'), calc ? 'done' : 'active', '🔍')}<span class="ai-step-line${calc ? ' on' : ''}"></span>${step(t('ai.stepCalc'), calc ? 'active' : '', '🧮')}</div></div><p class="ai-steps-wait">${t('ai.stepsWait')}</p>${mode === 'audio' ? aiVoiceWaitHTML() : ''}`;
+}
+/* 846 · ONDA DE VOZ Y «LO QUE ESCUCHÉ» (maqueta aprobada por
+   Ronald 2026-12-22, con su precisión de colocación: DEBAJO de
+   la nota «Tarda unos segundos…», fuera de la tarjeta).
+   La onda es la franja verde animada con la etiqueta «TU VOZ»;
+   el bloque «Lo que escuché» pinta SOLO la transcripción REAL
+   que la IA devolvió con el análisis de ESE audio (viaja en la
+   misma llamada /identify-audio, mismo contador): si no vino
+   transcripción, el bloque no aparece — jamás un texto de
+   ejemplo ni inventado. La animación (onda + escritura
+   progresiva) la maneja aiFx tras cada pintado. */
+function aiVoiceWaitHTML() {
+  let bars = '';
+  for (let i = 0; i < 40; i++) bars += '<i></i>';
+  return `<div class="ai-wave" id="ai-wave" aria-hidden="true">${bars}</div><div class="ai-wave-lbl">${t('ai.yourVoice')}</div>${aiHeardHTML()}`;
+}
+function aiHeardHTML() {
+  if (!aiState || aiState.mode !== 'audio' || !aiState.heard) return '';
+  const shown = aiState.heard.slice(0, aiState.heardShown || 0);
+  const typing = (aiState.heardShown || 0) < aiState.heard.length;
+  return `<div class="ai-heard"><div class="ai-heard-k">${t('ai.heardTitle')}</div><p class="ai-heard-t">«<span id="ai-heard-txt">${esc(shown)}</span>»${typing ? '<span class="ai-heard-cur" aria-hidden="true"></span>' : ''}</p></div>`;
+}
+/* 846 · motor de la onda y de la escritura progresiva. El avance
+   de la escritura vive en aiState.heardShown, así que un
+   re-pintado (p. ej. el avance de la barra de progreso) NO
+   reinicia el efecto: continúa donde iba. Cada temporizador se
+   apaga solo cuando su nodo ya no está en el documento (paso
+   siguiente, descarte o cierre del panel). */
+const aiFx = { waveTimer: null, typeTimer: null };
+function aiFxSync() {
+  const wave = $('ai-wave');
+  if (wave && !aiFx.waveTimer) {
+    let ph = 0;
+    aiFx.waveTimer = setInterval(() => {
+      const w = $('ai-wave');
+      if (!w) { clearInterval(aiFx.waveTimer); aiFx.waveTimer = null; return; }
+      ph += 0.55;
+      const bars = w.children;
+      for (let i = 0; i < bars.length; i++) {
+        const h = 24 + 15 * Math.sin(ph + i * 0.55) + 8 * Math.sin(ph * 1.7 + i * 1.3);
+        bars[i].style.height = Math.max(9, Math.min(47, h)).toFixed(1) + 'px';
+      }
+    }, 95);
+  }
+  const txt = $('ai-heard-txt');
+  if (txt && aiState && aiState.heard && (aiState.heardShown || 0) < aiState.heard.length && !aiFx.typeTimer) {
+    aiFx.typeTimer = setInterval(() => {
+      const el = $('ai-heard-txt');
+      if (!el || !aiState || !aiState.heard) { clearInterval(aiFx.typeTimer); aiFx.typeTimer = null; return; }
+      const stepN = Math.max(1, Math.ceil(aiState.heard.length / 70));
+      aiState.heardShown = Math.min(aiState.heard.length, (aiState.heardShown || 0) + stepN);
+      el.textContent = aiState.heard.slice(0, aiState.heardShown);
+      if (aiState.heardShown >= aiState.heard.length) {
+        clearInterval(aiFx.typeTimer); aiFx.typeTimer = null;
+        const cur = el.closest('.ai-heard') && el.closest('.ai-heard').querySelector('.ai-heard-cur');
+        if (cur) cur.remove();
+      }
+    }, 30);
+  }
 }
 function aiErrorCardHTML() {
   /* Interruptor del administrador: aviso propio, SIN reintento (el
@@ -36514,7 +36588,7 @@ function aiRenderErrorFallback() {
 function aiRenderInner() {
   const p = $('ai-panel');
   if (!p || !aiState) return;
-  if (aiState.step === 'loading') { aiShow(aiLoadingHTML()); aiProgShow(); return; }
+  if (aiState.step === 'loading') { aiShow(aiLoadingHTML()); aiProgShow(); aiFxSync(); return; }
   if (aiState.step === 'error') {
     aiProgHide(); // sin completar: manda el aviso honesto de error
     /* Tope diario alcanzado (aiState.cap, PAQUETE 2): mensaje
@@ -36581,7 +36655,11 @@ function aiRenderInner() {
        importa: la báscula da el dato real; el estimado tiene más
        margen de error y la app lo trata con esa honestidad. */
     const scaleNote = aiScaleNoteApplies() ? `<p class="progress-hint">${t('ai.scaleWhy')}</p>` : '';
-    aiShow(`<h3>${t('ai.foodsFound')}</h3><p class="progress-hint">${t('ai.foodsEditHint')}</p>${list}<button type="button" class="btn-ghost btn-sm" id="ai-addfood">${t('ai.addFood')}</button>${qs.length ? `<h3>${t('ai.questionsTitle')}</h3>${scaleNote}${qhtml}` : ''}${aiMealSelectHTML()}<div class="ai-actions"><button type="button" class="btn-main btn-sm" id="ai-continue">${t('ai.continue')}</button><button type="button" class="btn-ghost btn-sm" id="ai-cancel">${t('ai.discard')}</button></div>`);
+    /* 846: en modo audio, «Lo que escuché» (la transcripción real)
+       abre este paso: la persona ve lo que la IA entendió mientras
+       responde, antes de que llegue el borrador. */
+    aiShow(`${aiHeardHTML()}<h3>${t('ai.foodsFound')}</h3><p class="progress-hint">${t('ai.foodsEditHint')}</p>${list}<button type="button" class="btn-ghost btn-sm" id="ai-addfood">${t('ai.addFood')}</button>${qs.length ? `<h3>${t('ai.questionsTitle')}</h3>${scaleNote}${qhtml}` : ''}${aiMealSelectHTML()}<div class="ai-actions"><button type="button" class="btn-main btn-sm" id="ai-continue">${t('ai.continue')}</button><button type="button" class="btn-ghost btn-sm" id="ai-cancel">${t('ai.discard')}</button></div>`);
+    aiFxSync();
     aiWireMeal();
     p.querySelectorAll('input[type="radio"]').forEach(r => r.addEventListener('change', aiCaptureAnswers));
     p.querySelectorAll('.ai-other').forEach(r => r.addEventListener('input', aiCaptureAnswers));

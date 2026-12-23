@@ -10662,6 +10662,18 @@ body.foodai-page .ai-progress { display: none !important; }
 .ai-step-line { flex: 1 1 auto; height: 3px; border-radius: 2px; background: #dbe7e4; margin-top: 22px; }
 .ai-step-line.on { background: #0d9488; }
 .ai-steps-wait { text-align: center; color: #64748b; font-size: 14.5px; margin: 16px 8px 0; line-height: 1.45; }
+/* ═══ 846 · ONDA DE VOZ Y «LO QUE ESCUCHÉ» en la espera del
+   registro por voz (maqueta aprobada): la franja de la onda va
+   DEBAJO de la nota de espera, fuera de la tarjeta; las barras
+   las anima aiFx por JS (sin animación CSS en bucle, para no
+   duplicar el movimiento con el del grabador). ═══ */
+.ai-wave { display: flex; align-items: center; justify-content: center; gap: 3.5px; height: 62px; background: #fff; border-radius: 14px; box-shadow: 0 8px 20px rgba(6, 60, 44, .12); padding: 0 14px; margin-top: 18px; }
+.ai-wave i { width: 4.5px; border-radius: 3px; background: linear-gradient(180deg, #17b978, #0a5c46); height: 24px; flex: none; }
+.ai-wave-lbl { text-align: center; font-size: 11px; font-weight: 800; letter-spacing: 2.2px; color: #0a7a56; margin-top: 8px; }
+.ai-heard { background: #fff; border: 1px solid #e2ece8; border-radius: 14px; padding: 13px 15px; margin-top: 14px; text-align: left; }
+.ai-heard-k { font-size: 10.5px; font-weight: 800; letter-spacing: 1.8px; color: #0a7a56; margin-bottom: 5px; }
+.ai-heard-t { font-size: 16.5px; line-height: 1.5; color: #123528; margin: 0; }
+.ai-heard-cur { display: inline-block; width: 9px; height: 18px; background: #0ea968; border-radius: 2px; vertical-align: -3px; margin-left: 3px; }
 /* ═══ 804 · LAS OTRAS DOS ESPERAS DEL REGISTRO (la nota de voz
    y la consulta del código) con el mismo lenguaje de avance de
    la 795: el disco del paso activo respira con un pulso suave —
