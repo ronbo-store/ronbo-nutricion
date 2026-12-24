@@ -11904,7 +11904,16 @@ li.rcpf-ingsec { list-style: none; font-weight: 800; color: #0a1f44; padding: 10
 .av824-tag.reserva { background: #e0e7ff; color: #3730a3; }
 #page-students .stu-planbar { display: none !important; }
 .srow848 { align-items: center; }
-.srow848-av { flex: none; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; }
+/* 855: el avatar de la fila compacta reutiliza la clase mt-initials,
+   que nació para rellenar una caja posicionada (.mt-photo /
+   .cgrid-thumb) y por eso trae position:absolute; inset:0 — dentro
+   de la fila, sin ancestro posicionado hasta la página, TODOS los
+   avatares se apilaban en la esquina superior de la página (el de
+   la última fila, encima) y las filas quedaban sin avatar (captura
+   de Ronald 2026-12-23 23:04). position:relative lo devuelve a su
+   fila: la clase compartida no se toca y sus otros dos usos
+   (dentro de cajas posicionadas) quedan byte a byte. */
+.srow848-av { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; }
 .srow848-name { white-space: normal; overflow: visible; text-overflow: clip; }
 .srow848-line { white-space: normal; overflow: visible; text-overflow: clip; }
 .srow848-line.bad { color: #b3261e; font-weight: 700; }
