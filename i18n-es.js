@@ -4267,6 +4267,8 @@ export default {
   'e684.chip.yoga.1': 'Cada día',
   'e684.chip.yoga.2': '10 a 30 min al día',
   'chat.title': '💬 Tu entrenador',
+  'chat.fabTitle': 'Tu entrenador',
+  'chat.fabSub': 'Escríbele aquí',
   'chat.back': '← Volver',
   'chat.healthNotice': 'Este chat es para tu acompañamiento de entrenamiento y comidas. Los síntomas de salud no van aquí: si algo se siente mal, detente y busca atención médica.',
   'chat.guideBtn': 'Normas',

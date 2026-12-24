@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261224-avatar-alumnos">
+<link rel="stylesheet" href="styles.css?v=20261224-chat-flotante">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -401,6 +401,19 @@
   <div id="trainer-fab-col" role="group" aria-label="Trainer alerts" data-i18n-aria="tfab.title" style="display:none"></div>
   <!-- 670 · LA BURBUJA DE ENTREGA DE RONBO: anclada al disco del Coach, muestra al alumno el comentario MÁS RECENTE no visto de su entrenador (progress_comments), con su único botón «Entendido», que es el que marca el visto (nutrition_progress/smsgseen_<uid>). Sin respuesta (D5: la conversación es la 647). La pintan y la mueven smsgBubbleCheck / smsgBubblePaint / smsgBubbleOk (app.js). -->
   <div id="smsg-bubble" role="dialog" style="display:none"></div>
+  <!-- 856 · EL CHAT CON SU ENTRENADOR, COMO BOTÓN FLOTANTE (diseño
+       aprobado por Ronald el 2026-12-23 23:09 CST sobre la maqueta
+       de maqueta-chat-flotante-2026-12-23): la pastilla verde «Tu
+       entrenador · Escríbele aquí» acompaña al alumno CON entrenador
+       en sus pantallas, abajo a la derecha sobre el dock, con punto
+       rojo si tiene mensajes sin leer de ese hilo. Un toque abre la
+       MISMA conversación de siempre (switchTab('chat') → la vista
+       #tab-chat de la 647, el hilo que su entrenador ve en la
+       ficha) — ninguna conversación ni ningún dato nuevo. Su
+       visibilidad y su punto los manda chatFabSync (app.js); la
+       coreografía con las páginas y las hojas es la de la casa
+       (styles.css: nav-lock / swap-sheet-open, la del disco). -->
+  <button type="button" id="chat-fab" style="display:none" aria-label="Tu entrenador" data-i18n-aria="chat.fabTitle"><span class="chat-fab-ic" aria-hidden="true">💬<span class="chat-fab-dot" id="chat-fab-dot" style="display:none"></span></span><span class="chat-fab-tx"><b data-i18n="chat.fabTitle">Tu entrenador</b><small data-i18n="chat.fabSub">Escríbele aquí</small></span></button>
 
   <div class="tab-pane" id="tab-track">
   <div id="home-wait"></div>
@@ -5059,7 +5072,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261224-avatar-alumnos"></script>
+<script type="module" src="app.js?v=20261224-chat-flotante"></script>
 
 </body>
 </html>
