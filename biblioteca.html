@@ -187,15 +187,47 @@
     out.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
     return out;
   }
+  /* PAQUETE 862 «EL BUSCADOR ENCUENTRA POR EL MÚSCULO»: misma
+     tabla de palabras de músculo que la app (LIB_MUSCLE_WORDS de
+     app.js; aquí va local porque esta página es autónoma) y
+     plegado de acentos (NFD, el criterio de libNorm de la app) en
+     la consulta y en el pajar: buscar por el músculo encuentra la
+     ficha aunque su nombre y su grupo no lo nombren, y «gluteos»
+     casa con «Glúteos». */
+  var MUSCLE_WORDS = {
+    'chest': ['pecho', 'pectoral', 'pectorales', 'chest', 'pecs'],
+    'lats': ['dorsales', 'dorsal', 'lats', 'lat'],
+    'middle back': ['espalda media', 'middle back'],
+    'lower back': ['lumbares', 'lumbar', 'lower back'],
+    'shoulders': ['hombros', 'hombro', 'deltoides', 'shoulders', 'shoulder'],
+    'biceps': ['biceps', 'bicep'],
+    'triceps': ['triceps', 'tricep'],
+    'quadriceps': ['cuadriceps', 'cuadricep', 'quadriceps', 'quads'],
+    'hamstrings': ['isquiotibiales', 'isquiotibial', 'hamstrings', 'hamstring', 'femorales'],
+    'glutes': ['gluteos', 'gluteo', 'glutes', 'glute'],
+    'calves': ['pantorrillas', 'pantorrilla', 'calves', 'calf', 'gemelos'],
+    'abdominals': ['abdominales', 'abdominal', 'abdomen', 'abdominals', 'abs', 'core'],
+    'forearms': ['antebrazos', 'antebrazo', 'forearms', 'forearm'],
+    'adductors': ['aductores', 'aductor', 'adductors', 'adductor'],
+    'abductors': ['abductores', 'abductor', 'abductors', 'abductor'],
+    'traps': ['trapecios', 'trapecio', 'traps', 'trap'],
+    'neck': ['cuello', 'neck']
+  };
+  function norm(s) {
+    return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
   function filtered() {
-    var q = query.trim().toLowerCase();
+    var q = norm(query.trim());
     return (LIB || []).filter(function (ex) {
       if (group && ex.grupo_muscular_en !== group) return false;
       if (!q) return true;
-      var hay = [ex.nombre_en, ex.nombre_es, ex.equipo_en, ex.equipo_es, ex.grupo_muscular_en, ex.grupo_muscular_es, ex.id]
-        .concat((ex.variantes || []).map(function (v) { return (v.nombre_en || '') + ' ' + (v.nombre_es || ''); }))
-        .join(' ').toLowerCase();
-      return hay.indexOf(q) >= 0;
+      var fields = [ex.nombre_en, ex.nombre_es, ex.equipo_en, ex.equipo_es, ex.grupo_muscular_en, ex.grupo_muscular_es, ex.id]
+        .concat((ex.variantes || []).map(function (v) { return (v.nombre_en || '') + ' ' + (v.nombre_es || ''); }));
+      (ex.musculos_principales || []).concat(ex.musculos_secundarios || []).forEach(function (mc) {
+        var ws = MUSCLE_WORDS[mc];
+        if (ws) fields.push(ws.join(' '));
+      });
+      return norm(fields.join(' ')).indexOf(q) >= 0;
     });
   }
   function render() {
