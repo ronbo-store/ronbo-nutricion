@@ -13317,6 +13317,7 @@ function av824Open(scope, ev) {
     if (d.type === 'chat') { CHAT_OPEN_FOR = ev.uid; studentsGoFicha(ev.uid); return; }
     if (d.type === 'checkin') {
       studentsGoFicha(ev.uid);
+      FICHA853_LANDING = 'checkin';
       let n = 0;
       const iv = setInterval(() => {
         n++;
@@ -13387,9 +13388,16 @@ function av849AlertPaint() {
   /* 852: la alerta de plan vencido (A6) es la única cuya
      resolución está en manos del entrenador: su botón principal
      pasa a ser la acción misma, «Renovar su plan», y «Ir a su
-     ficha» queda como camino secundario. Las demás alertas
-     conservan su único botón de siempre. */
+     ficha» queda como camino secundario.
+     853: las alertas de CONDUCTA (A1–A5 y la racha de comida,
+     que llega sin aKind) se apagan con el registro del alumno:
+     la pantalla lo DICE en una línea honesta y específica, y lo
+     útil que el entrenador sí puede hacer — escribirle por el
+     chat — queda como botón principal, con «Ir a su ficha» de
+     secundario. */
   const isPlanEnd = ev.aKind === 'A6';
+  const isBehavior = !isPlanEnd && (['A1', 'A2', 'A3', 'A3L', 'A4', 'A5'].includes(ev.aKind) || !ev.aKind);
+  const first853 = talert853First(ev.name || '');
   body.innerHTML = `<div class="av849-card">
     <div class="av849-tag">⚠️ ${esc(t('av824.tag.alerta'))}</div>
     <div class="av849-top"><span class="av849-ava" aria-hidden="true">👤</span><b class="av849-name">${esc(ev.name || '')}</b></div>
@@ -13397,10 +13405,23 @@ function av849AlertPaint() {
     ${when ? `<p class="av849-when">${esc(when)}</p>` : ''}
     ${isPlanEnd ? `<button type="button" class="btn-primary av849-go" id="av852-renew">${esc(t('pro852.renewBtn'))}</button>
     <button type="button" class="btn-ghost av849-go2" id="av849-go">${esc(t('pro849.goFicha'))}</button>`
+    : isBehavior ? `<div class="av853-how">${esc(talert853How({ kind: ev.aKind || 'A5' }, first853))}</div>
+    <button type="button" class="btn-primary av849-go" id="av853-chat">${esc(t('pro853.chatBtn'))}</button>
+    <button type="button" class="btn-ghost av849-go2" id="av849-go">${esc(t('pro849.goFicha'))}</button>`
     : `<button type="button" class="btn-primary av849-go" id="av849-go">${esc(t('pro849.goFicha'))}</button>`}
   </div>`;
   const go = $('av849-go'); if (go) go.onclick = () => av849AlertGo();
   const rn = $('av852-renew'); if (rn) rn.onclick = () => pro852RenewOpen();
+  const ch = $('av853-chat'); if (ch) ch.onclick = () => av853AlertChat();
+}
+/* 853: «Escribirle por el chat» desde la pantalla de la alerta
+   de conducta — la ruta de chat de la propia app (la misma del
+   destino 'chat' de la bandeja): la ficha del alumno con su
+   hoja de chat abierta al aterrizar. */
+function av853AlertChat() {
+  const ev = AV849_ALERT; if (!ev || !ev.uid) return;
+  CHAT_OPEN_FOR = ev.uid;
+  studentsGoFicha(ev.uid);
 }
 function av849AlertClose() {
   if (NAV_PAGE !== 'proalerta') return;
@@ -13414,12 +13435,17 @@ function av849AlertClose() {
 function av849AlertGo() {
   const ev = AV849_ALERT; if (!ev || !ev.uid) return;
   const uid = ev.uid;
-  AV849_ALERT = null;
   /* El salto de siempre (studentsGoFicha → openStudent →
      switchTab('clients'), que cierra las páginas del dock)
      y la hoja de alertas abierta al aterrizar — el mismo
-     patrón de sondeo que el check-in usa con su hoja. */
+     patrón de sondeo que el check-in usa con su hoja.
+     853: AV849_ALERT se retira DESPUÉS del salto (la captura
+     del Volver real de studentsGoFicha lo lee para poder
+     regresar a esta misma alerta) y la hoja de alertas queda
+     marcada como la de aterrizaje del salto. */
   studentsGoFicha(uid);
+  AV849_ALERT = null;
+  FICHA853_LANDING = 'alertas';
   let n = 0;
   const iv = setInterval(() => {
     n++;
@@ -13448,8 +13474,15 @@ function av849AlertGo() {
 let PRO852 = null;   /* { uid, name, plan, info, gate, busy } */
 async function pro852RenewOpen() {
   const ev = AV849_ALERT; if (!ev || !ev.uid) return;
-  const uid = ev.uid;
-  PRO852 = { uid, name: ev.name || '', plan: null, info: null, gate: null, busy: false };
+  pro852RenewOpenFor(ev.uid, ev.name || '', false);
+}
+/* 853: la misma página de renovación, abierta desde la tarjeta
+   A6 de la página de alertas de la ficha. fromFicha=true: su
+   Volver/Cerrar regresa a la ficha (la hoja de alertas sigue
+   abierta debajo), no a la pantalla de la alerta. */
+async function pro852RenewOpenFor(uid, name, fromFicha) {
+  if (!uid) return;
+  PRO852 = { uid, name: name || '', plan: null, info: null, gate: null, busy: false, fromFicha: !!fromFicha };
   const pg = $('page-prorenew');
   if (pg) {
     const tt = pg.querySelector('.nav-page-title'); if (tt) tt.textContent = t('pro852.title');
@@ -13570,6 +13603,12 @@ async function pro852RenewSave() {
       const fresh = await trainerAlertsFor(S.uid, udata);
       if (typeof STUDENTS_LAST !== 'undefined' && STUDENTS_LAST && STUDENTS_LAST.alertsByUid) STUDENTS_LAST.alertsByUid[S.uid] = fresh;
       if (typeof CLIENTS_LAST !== 'undefined' && CLIENTS_LAST && CLIENTS_LAST.alertsByUid) CLIENTS_LAST.alertsByUid[S.uid] = fresh;
+      /* 853: si la ficha de esta alumna sigue montada debajo
+         (la renovación se abrió desde su página de alertas), su
+         bloque se repinta con la pasada fresca: la tarjeta A6
+         ya no está al volver. */
+      const ca853 = $('client-alerts');
+      if (ca853 && ca853.dataset.uid === S.uid) { try { loadClientAlerts(S.uid, udata); } catch {} }
     } catch {}
     if ($('client-training')) { try { loadClientTraining(S.uid); } catch {} }
     S.busy = false;
@@ -13597,19 +13636,25 @@ function pro852RenewPaintHoldSaved() {
   const bk = $('rn852-back'); if (bk) bk.onclick = () => pro852RenewToAvisos();
 }
 function pro852RenewToAvisos() {
+  const fromFicha = !!(PRO852 && PRO852.fromFicha);
   PRO852 = null;
   AV849_ALERT = null;
   try { pro847Open('avisos'); } catch {}
-  if (typeof PRO847_ORIGIN !== 'undefined') PRO847_ORIGIN = AV849_ALERT_ORIGIN || null;
+  if (typeof PRO847_ORIGIN !== 'undefined') PRO847_ORIGIN = fromFicha ? null : (AV849_ALERT_ORIGIN || null);
   AV849_ALERT_ORIGIN = null;
+  /* 853: guardada la renovación desde la ficha, la visita que
+     la trajo ya terminó: la ficha que queda debajo no conserva
+     memoria de salto. */
+  if (fromFicha) { FICHA853_RETURN = null; FICHA853_LANDING = null; }
 }
 function pro852RenewClose() {
   if (NAV_PAGE !== 'prorenew') return;
+  const fromFicha = !!(PRO852 && PRO852.fromFicha);
   PRO852 = null;
   navSaveScroll();
-  NAV_PAGE = 'proalerta';
+  NAV_PAGE = fromFicha ? null : 'proalerta';
   navRender();
-  navRestoreScroll('proalerta');
+  if (NAV_PAGE) navRestoreScroll(NAV_PAGE);
   try { backSync(); } catch {}
 }
 { const pg852 = $('page-prorenew'); if (pg852) { const bx = pg852.querySelector('.nav-page-x'); if (bx) bx.onclick = () => pro852RenewClose(); const bb = pg852.querySelector('.nav-page-back'); if (bb) bb.onclick = () => pro852RenewClose(); } }
@@ -23130,6 +23175,78 @@ function studentsCloseDetail() {
    superficie de escritura). El regreso restaura el origen:
    Alumnos consume STUDENTS_RESTORE; Clientes repinta su lista
    con el filtro vigente y su posición guardada. */
+/* ═══ 853 · VOLVER REAL (precisión de Ronald, de su recorrido
+   real el 2026-12-23: «si presiono atrás volver a la última
+   pantalla anterior… eso no es volver»): cuando el entrenador
+   salta a la ficha DESDE una pantalla de la casa (la Alerta,
+   Mis alumnos, Cifras y las demás de la familia 847), la ficha
+   recuerda esa pantalla y sus botones de regreso — el Volver
+   de la hoja de aterrizaje y el Volver/Cerrar de la propia
+   ficha — regresan a ELLA, no al destino fijo de siempre. Es
+   el mismo patrón de memoria de origen de las páginas de la
+   casa (PRO847_ORIGIN, AV849_ALERT_ORIGIN, FIG827_STU_ORIGIN).
+   Sin salto (la ficha abierta desde la propia lista de
+   clientes o desde la pestaña de Alumnos), nada cambia. ═══ */
+let FICHA853_RETURN = null;   /* { page, ev, pageOrigin } */
+let FICHA853_LANDING = null;  /* clave de la hoja que el salto abre al aterrizar */
+function ficha853Capture() {
+  FICHA853_LANDING = null;
+  try {
+    if (typeof FIG827_STU_PAGE !== 'undefined' && FIG827_STU_PAGE) {
+      FICHA853_RETURN = { page: 'stulist', ev: null, pageOrigin: (typeof FIG827_STU_ORIGIN !== 'undefined') ? FIG827_STU_ORIGIN : null };
+      return;
+    }
+    const p = (typeof NAV_PAGE !== 'undefined') ? NAV_PAGE : null;
+    /* Desde la pantalla del alumno de «Mis alumnos» la bandera
+       ya cayó (la cerró navGo al abrir esa pantalla): la señal
+       viva es la propia pantalla, cuya vuelta es Mis alumnos. */
+    if (p === 'stuficha') {
+      FICHA853_RETURN = { page: 'stulist', ev: null, pageOrigin: (typeof FIG827_STU_ORIGIN !== 'undefined') ? FIG827_STU_ORIGIN : null };
+      return;
+    }
+    if (p === 'proalerta') {
+      FICHA853_RETURN = { page: p, ev: (typeof AV849_ALERT !== 'undefined') ? AV849_ALERT : null, pageOrigin: (typeof AV849_ALERT_ORIGIN !== 'undefined') ? AV849_ALERT_ORIGIN : null };
+      return;
+    }
+    if (p && typeof PRO847_PAGE_OF !== 'undefined' && Object.values(PRO847_PAGE_OF).includes(p)) {
+      FICHA853_RETURN = { page: p, ev: null, pageOrigin: (typeof PRO847_ORIGIN !== 'undefined') ? PRO847_ORIGIN : null };
+      return;
+    }
+  } catch {}
+  FICHA853_RETURN = null;
+}
+function ficha853DoReturn() {
+  const R = FICHA853_RETURN; if (!R) return false;
+  FICHA853_RETURN = null; FICHA853_LANDING = null;
+  try { fichaSheetClose(); } catch {}
+  try { fichaClearMode(); } catch {}
+  const box = $('client-detail');
+  if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+  if (R.page === 'proalerta' && R.ev) {
+    try { av849AlertOpen(R.ev); AV849_ALERT_ORIGIN = R.pageOrigin || null; } catch {}
+  } else if (R.page === 'stulist') {
+    /* Sin soltar el detalle, la pasada de Alumnos lo reabriría
+       encima (stuFichaSync): el regreso es a la lista misma. */
+    try { STUDENTS_DETAIL = null; } catch {}
+    try { fig827OpenStudentsPage(); FIG827_STU_ORIGIN = R.pageOrigin || null; } catch {}
+  } else {
+    try {
+      const which = Object.keys(PRO847_PAGE_OF).find(k => PRO847_PAGE_OF[k] === R.page);
+      if (which) { pro847Open(which); PRO847_ORIGIN = R.pageOrigin || null; }
+    } catch {}
+  }
+  try { backSync(); } catch {}
+  return true;
+}
+/* El gesto de regreso del USUARIO sobre la ficha (su «‹ Volver»,
+   su «Cerrar» y el toque en su cabecera): con memoria de salto,
+   vuelve a la pantalla real anterior; sin ella, el fichaClose
+   de siempre. Los cierres internos por programa (p. ej. el
+   salto a Administración) siguen llamando a fichaClose. */
+function fichaBack() {
+  if (FICHA853_RETURN) { ficha853DoReturn(); return; }
+  fichaClose();
+}
 let FICHA_MODE = null;   // { origin: 'students'|'clients', surface: 'ficha'|'meal' }
 function fichaSetMode(origin, surface) {
   const sec = $('clients-section'); if (!sec) return;
@@ -23141,7 +23258,7 @@ function fichaSetMode(origin, surface) {
   sec.classList.remove('ficha-solo', 'ficha-solo-meal');
   sec.classList.add(surface === 'meal' ? 'ficha-solo-meal' : 'ficha-solo');
   const bk = $('ficha-back');
-  if (bk) { bk.textContent = '‹ ' + t(origin === 'students' ? 'students.title' : 'clients.title'); bk.onclick = () => fichaClose(); }
+  if (bk) { bk.textContent = '‹ ' + t(origin === 'students' ? 'students.title' : 'clients.title'); bk.onclick = () => fichaBack(); }
   if (surface === 'ficha') {
     const box = $('client-detail');
     if (box) { box.style.display = ''; box.innerHTML = `<div class="wempty">${esc(t('access.loading'))}</div>`; }
@@ -23169,11 +23286,14 @@ function fichaClose() {
    antes de su handler propio, que solo la ocultaría dejando la
    superficie vacía). Fuera del modo ficha no se toca nada. */
 document.addEventListener('click', e => {
-  if (FICHA_MODE && e.target && e.target.id === 'btn-client-close') { e.preventDefault(); e.stopPropagation(); fichaClose(); }
+  if (FICHA_MODE && e.target && e.target.id === 'btn-client-close') { e.preventDefault(); e.stopPropagation(); fichaBack(); }
 }, true);
 /* Apertura desde la lista de «Mis clientes» (B-A2): la ficha
    sustituye a la lista como vista única; el regreso restaura. */
 function openFichaFromClients(uid) {
+  /* 853: esta entrada nace en la propia lista — no hay salto
+     que recordar; su regreso es el de siempre. */
+  FICHA853_RETURN = null; FICHA853_LANDING = null;
   CLIENTS_SCROLL = window.scrollY || 0;
   fichaSetMode('clients', 'ficha');
   openClient(uid);
@@ -23183,6 +23303,7 @@ function openFichaFromClients(uid) {
    Alumnos consume STUDENTS_RESTORE y restaura selección,
    buscador, detalle y posición en vez de nacer de cero. */
 function studentsGoFicha(uid) {
+  try { ficha853Capture(); } catch {}
   STUDENTS_RESTORE = true;
   STUDENTS_SCROLL = window.scrollY || 0;
   /* PANTALLA PROPIA: la pantalla de la ficha se oculta para el
@@ -23626,6 +23747,7 @@ function fichaPendAct(uid, kind, reqKey) {
   if (a && a.focus) { if (PEND_CONSULT) pendConsultCloseX(); pendConsultWantSet(uid, a.focus); pendConsultApply(uid); setTimeout(() => pendConsultApply(uid), 350); setTimeout(() => pendConsultApply(uid), 1000); }
 }
 function studentsOpenRecord(uid, kind, reqKey) {
+  try { ficha853Capture(); } catch {}
   STUDENTS_RESTORE = true;
   /* PANTALLA PROPIA: la pantalla de la ficha se oculta para el
      salto a la ficha completa (el detalle queda puesto: el
@@ -26342,12 +26464,19 @@ function fichaLineTitle(key) {
 function fichaSheetOpen(key) {
   const box = $('client-detail'); if (!box) return;
   if (FICHA_SHEET && FICHA_SHEET.key === key) return;
+  /* 853: abrir una hoja DISTINTA de la de aterrizaje del salto
+     retira la marca de aterrizaje (el Volver de las hojas que el
+     usuario abre por su cuenta vuelve a la ficha, como siempre). */
+  if (typeof FICHA853_LANDING !== 'undefined' && FICHA853_LANDING && FICHA853_LANDING !== key) FICHA853_LANDING = null;
   if (FICHA_SHEET) fichaSheetClose();
   const sheet = $('ficha-sheet'), body = $('ficha-sheet-body'); if (!sheet || !body) return;
   const nodes = fichaSheetNodes(key).filter(Boolean);
   if (!nodes.length) return;
   const lineT = box.querySelector('[data-ficha-line="' + key + '"] .ficha-line-t');
   const tt = $('ficha-sheet-title'); if (tt) tt.textContent = lineT ? lineT.textContent : fichaLineTitle(key);
+  /* 853: la hoja de alertas se titula por SU alumno, una sola
+     vez (el bloque ya no repite el título dentro). */
+  if (key === 'alertas' && tt) { const nm = talert853Name(FICHA_CUR_UID); if (nm) tt.textContent = t('pro853.alertsTitle', { name: nm }); }
   const moved = nodes.map(el => {
     const anchor = document.createElement('div');
     anchor.className = 'ficha-anchor'; anchor.style.display = 'none';
@@ -26359,8 +26488,18 @@ function fichaSheetOpen(key) {
   FICHA_SHEET = { key, uid: FICHA_CUR_UID, nodes: moved };
   sheet.style.display = '';
   const x = $('ficha-sheet-x'); if (x) x.onclick = () => fichaSheetClose();
-  const bk = $('ficha-sheet-back'); if (bk) bk.onclick = () => fichaSheetClose();
+  const bk = $('ficha-sheet-back'); if (bk) bk.onclick = () => fichaSheetBack();
   try { sheet.scrollTop = 0; } catch {}
+}
+/* 853 · EL VOLVER DE LA HOJA: si esta hoja es la de aterrizaje
+   de un salto desde otra pantalla (la Alerta, Mis alumnos,
+   Cifras…), su «‹ Volver» regresa a ESA pantalla — la real
+   anterior del recorrido — y no a un destino fijo. En cualquier
+   otro caso cierra la hoja a la ficha, como siempre. La ✕ sigue
+   cerrando solo la hoja (fichaSheetClose), como hoy. */
+function fichaSheetBack() {
+  if (typeof FICHA853_RETURN !== 'undefined' && FICHA853_RETURN && typeof FICHA853_LANDING !== 'undefined' && FICHA853_LANDING && FICHA_SHEET && FICHA_SHEET.key === FICHA853_LANDING) { ficha853DoReturn(); return; }
+  fichaSheetClose();
 }
 function fichaSheetClose() {
   const S = FICHA_SHEET; if (!S) return;
@@ -26626,6 +26765,7 @@ async function openClient(uid) {
   const FICHA_LINE_KEYS = ['salud', 'entrenamiento', 'pendientes', 'peticiones', 'checkin', 'chat', 'metas', 'asignaciones', 'anillos', 'alertas', 'fotos', 'pesos', 'metricas', 'tipocorp', 'adherencia', 'constancia', 'retos', 'composicion', 'progreso', 'semana', 'hitos', 'evaluaciones'];
   box.innerHTML = `
     <h3 class="history-title" id="client-weight-block">${t('pro849.recordTitle', { name: esc(uname) })}</h3>
+    <p class="ficha-purpose">${t('pro853.recordLine', { name: esc(uname) })}</p>
     <div class="ficha-head-btns"><button class="btn-primary btn-sm" id="btn-client-add">${t('client.addWeight')}</button>
     <button class="btn-ghost btn-sm" id="btn-client-air">${t('air.doorShort')}</button>
     <button class="btn-ghost btn-sm" id="btn-client-close">${t('client.close')}</button></div>
@@ -26690,7 +26830,7 @@ async function openClient(uid) {
      camino que su botón «Cerrar» (en modo ficha, el regreso al
      origen; fuera de él, ocultar la ficha). */
   const fichaHeadClose = $('client-weight-block');
-  if (fichaHeadClose) fichaHeadClose.onclick = () => { if (FICHA_MODE) fichaClose(); else { box.style.display = 'none'; box.innerHTML = ''; } };
+  if (fichaHeadClose) fichaHeadClose.onclick = () => { if (FICHA_MODE) fichaBack(); else { box.style.display = 'none'; box.innerHTML = ''; } };
   const fb3b = $('fb3-help-btn');
   if (fb3b) fb3b.onclick = () => { const p = $('fb3-help'); const open = p.style.display !== 'none'; p.style.display = open ? 'none' : ''; fb3b.setAttribute('aria-expanded', String(!open)); };
   const fb2b = $('fb2-help-btn');
@@ -27469,9 +27609,79 @@ function talertDateTag(iso) {
    tras una cabecera «⚠️ N alertas ▾» que despliega las MISMAS
    filas de siempre; con UNA sola alerta no se fuerza grupo: la
    fila se muestra directa, idéntica a la de AUTH-045. */
-function talertClientHTML(alerts, withTitle, uid) {
+/* ═══ 853 · CADA ALERTA CON SU SALIDA (maqueta aprobada por
+   Ronald el 2026-12-23): la variante CON título de este bloque
+   es la página «Alertas de {nombre}» de la ficha — una tarjeta
+   por alerta que DICE cómo se resuelve: la del plan vencido
+   (A6, la única que resuelve el entrenador) con su botón
+   «Renovar su plan», y las de conducta (A1–A5) con su línea
+   honesta de cómo se apagan y su «Escribirle por el chat».
+   Nada de líneas de texto inertes, ni la cabecera plegable que
+   repetía la lista, ni el título dentro del bloque (el título
+   vive una sola vez en la cabecera de la hoja: lo pone
+   fichaSheetOpen). La variante sin título (la tarjeta del
+   alumno en la lista y Pendientes) NO cambia. ═══ */
+function talert853Name(uid) {
+  return (typeof FICHA_ASSIGN !== 'undefined' && FICHA_ASSIGN && FICHA_ASSIGN.uid === uid) ? (FICHA_ASSIGN.name || '') : '';
+}
+function talert853First(name) { return String(name || '').trim().split(/\s+/)[0] || ''; }
+function talert853How(a, first) {
+  switch (a && a.kind) {
+    case 'A1': return t('pro853.howProtein', { name: first });
+    case 'A2': return t('pro853.howGoals', { name: first });
+    case 'A3': case 'A3L': return t('pro853.howExcess', { name: first });
+    case 'A4': return t('pro853.howTraining', { name: first });
+    default: return t('pro853.howUnmarked', { name: first });
+  }
+}
+function talert853FichaHTML(alerts, uid) {
+  const blockAttr = uid ? ` data-talert-block="${uid}"` : '';
   if (!alerts || !alerts.length)
-    return withTitle ? `<div class="client-alerts"><h3 class="history-title">${esc(t('talert.title'))}</h3><p class="pend-none">${esc(t('talert.none'))}</p></div>` : '';
+    return `<div class="client-alerts"${blockAttr}><p class="pend-none">${esc(t('talert.none'))}</p></div>`;
+  const first = talert853First(talert853Name(uid));
+  const sub = `<p class="ta853-sub">${esc(t(alerts.length === 1 ? 'pro853.sub1' : 'pro853.sub', { n: alerts.length, name: first }))}</p>`;
+  const cards = alerts.map(a => {
+    if (a.kind === 'A6') return `<div class="ta853-card">
+      <div class="ta853-tag ta853-tag-mine">⚠️ ${esc(t('pro853.yoursTag'))}</div>
+      <div class="ta853-what">${esc(talertText(a))}</div>
+      <div class="ta853-when">${esc(talertDateTag(a.date))}</div>
+      <button type="button" class="btn-primary ta853-btn" data-ta853-renew="${esc(uid || '')}">${esc(t('pro852.renewBtn'))}</button>
+    </div>`;
+    return `<div class="ta853-card">
+      <div class="ta853-tag ta853-tag-auto">${esc(t('pro853.autoTag'))}</div>
+      <div class="ta853-what">${esc(talertText(a))}</div>
+      <div class="ta853-when">${esc(talertDateTag(a.date))}</div>
+      <div class="ta853-how">${esc(talert853How(a, first))}</div>
+      <button type="button" class="btn-ghost ta853-btn2" data-ta853-chat="${esc(uid || '')}">${esc(t('pro853.chatBtn'))}</button>
+    </div>`;
+  }).join('');
+  return `<div class="client-alerts"${blockAttr}>${sub}${cards}</div>`;
+}
+/* «Escribirle por el chat» desde una tarjeta de la ficha: si el
+   bloque de chat de ESTA ficha tiene contenido, su hoja se abre
+   aquí mismo; si esa relación no tuviera hilo (bloque vacío),
+   la salida honesta es la propia ficha (se cierra la hoja de
+   alertas y el entrenador queda en el expediente). */
+function talert853ChatOpen(uid) {
+  if (!uid) return;
+  if (typeof FICHA_CUR_UID !== 'undefined' && String(FICHA_CUR_UID) === String(uid)) {
+    const host = $('client-chat');
+    if (host && host.innerHTML.trim()) { try { fichaSheetOpen('chat'); } catch {} return; }
+    try { fichaSheetClose(); } catch {}
+    return;
+  }
+  CHAT_OPEN_FOR = uid; studentsGoFicha(uid);
+}
+document.addEventListener('click', e => {
+  const r = e.target.closest('[data-ta853-renew]');
+  if (r) { try { pro852RenewOpenFor(r.dataset.ta853Renew, talert853Name(r.dataset.ta853Renew), true); } catch {} return; }
+  const c = e.target.closest('[data-ta853-chat]');
+  if (c) { try { talert853ChatOpen(c.dataset.ta853Chat); } catch {} }
+});
+function talertClientHTML(alerts, withTitle, uid) {
+  if (withTitle) return talert853FichaHTML(alerts, uid);
+  if (!alerts || !alerts.length)
+    return '';
   const title = withTitle ? `<h3 class="history-title">${esc(t('talert.title'))}</h3>` : '';
   const blockAttr = uid ? ` data-talert-block="${uid}"` : '';
   if (alerts.length === 1 || !uid) {
@@ -27494,6 +27704,11 @@ function talertRerender(uid) {
   const ficha = $('client-alerts');
   if (ficha && ficha.dataset.uid === uid) ficha.innerHTML = talertClientHTML(alerts, true, uid);
   document.querySelectorAll(`[data-talert-block="${uid}"]`).forEach(el => {
+    /* 853: el bloque de dentro de #client-alerts es la página
+       de la ficha (variante con título): ya lo repintó la rama
+       de arriba con su forma nueva; el repintado sin título es
+       solo para las tarjetas de fuera (lista y Pendientes). */
+    if (el.closest('#client-alerts')) return;
     const tmp = document.createElement('div');
     tmp.innerHTML = talertClientHTML(alerts, false, uid);
     if (tmp.firstElementChild) el.replaceWith(tmp.firstElementChild);
@@ -33021,7 +33236,7 @@ async function chatFichaLoad(uid) {
   host.innerHTML = chatFichaHTML(uid);
   chatFichaWire(host, uid);
   try { fichaFoldSync(); } catch {}
-  if (CHAT_OPEN_FOR === uid) { CHAT_OPEN_FOR = null; try { fichaSheetOpen('chat'); } catch {} }
+  if (CHAT_OPEN_FOR === uid) { CHAT_OPEN_FOR = null; FICHA853_LANDING = 'chat'; try { fichaSheetOpen('chat'); } catch {} }
 }
 function chatFichaHTML(uid) {
   const can = chatFichaCan(uid);

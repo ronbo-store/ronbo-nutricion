@@ -12317,3 +12317,18 @@ button.vs821-stat.vs827-statbtn:active { transform: scale(.985); }
 #client-detail .stu-burn-line, #ficha-sheet-body .stu-burn-line, #client-detail .admuse-note, #ficha-sheet-body .admuse-note, #client-detail .act-est-note, #ficha-sheet-body .act-est-note, #client-detail .upend-card, #ficha-sheet-body .upend-card, #client-detail .fa-athwarn, #ficha-sheet-body .fa-athwarn, #client-detail .assign-note, #ficha-sheet-body .assign-note, #client-detail .tfvar-note, #ficha-sheet-body .tfvar-note, #client-detail .sel-note, #ficha-sheet-body .sel-note, #client-detail .rtn-split, #ficha-sheet-body .rtn-split { background: #fff; border-color: #e2e8f0; }
 /* La caja de aviso de la puerta PAR-Q dentro del editor (.pl-gate.warn, fondo #fffbeb) pasa también a tarjeta blanca. */
 #plan-modal .pl-gate.warn { background: #fff; border-color: #e2e8f0; }
+/* ═══ 853 · Cada alerta con su salida: las tarjetas de la
+   página «Alertas de {nombre}» de la ficha, la línea de cómo se
+   apaga en la pantalla de la alerta y la línea que dice qué es
+   el expediente — todo en la línea gráfica de la casa. ═══ */
+.ta853-sub { color: #64748b; font-size: 13.5px; margin: 2px 0 10px; }
+.ta853-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(15, 23, 42, .05); }
+.ta853-tag { font-size: 11px; font-weight: 800; letter-spacing: 1.6px; color: #94a3b8; }
+.ta853-tag-mine { color: #d92d20; }
+.ta853-what { font-size: 16.5px; font-weight: 800; color: #0f172a; line-height: 1.35; margin-top: 5px; }
+.ta853-when { font-size: 12.5px; font-weight: 700; color: #94a3b8; margin-top: 4px; }
+.ta853-how { background: #eef7f3; color: #33655a; border-radius: 10px; padding: 9px 11px; font-size: 13.5px; line-height: 1.45; margin-top: 10px; }
+.ta853-btn { width: 100%; min-height: 48px; margin-top: 11px; font-size: 15.5px; }
+.ta853-btn2 { width: 100%; min-height: 46px; margin-top: 11px; font-size: 15px; }
+.av853-how { background: #eef7f3; color: #33655a; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.45; margin-top: 12px; }
+.ficha-purpose { color: #64748b; font-size: 13.5px; margin: 2px 0 8px; }
