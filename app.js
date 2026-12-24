@@ -23304,6 +23304,19 @@ function openFichaFromClients(uid) {
    buscador, detalle y posición en vez de nacer de cero. */
 function studentsGoFicha(uid) {
   try { ficha853Capture(); } catch {}
+  /* 854: el salto SIEMPRE desmonta la página de la casa vigente
+     antes de abrir la ficha. openStudent solo la cerraba al
+     pasar por switchTab('clients'); si el salto nace ya en la
+     pestaña de clientes — el estado que el regreso de la 853
+     deja tras un rodeo: la Alerta se restaura sin restaurar la
+     pestaña — la página quedaba montada SOBRE la ficha y sus
+     hojas (la Alerta, z 49, sobre la hoja, z 48): la ficha se
+     abría detrás y a la vista ningún botón de la pantalla
+     respondía (comprobado en su teléfono por Ronald el
+     2026-12-23: tras el rodeo por el chat, «Ir a su ficha» no
+     hacía nada y la pantalla entera quedaba pegada). La
+     captura de origen va primero: el regreso no cambia. */
+  if (typeof NAV_PAGE !== 'undefined' && NAV_PAGE) { try { navClosePagesForce(); } catch {} }
   STUDENTS_RESTORE = true;
   STUDENTS_SCROLL = window.scrollY || 0;
   /* PANTALLA PROPIA: la pantalla de la ficha se oculta para el
