@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261224-cifras-ficha">
+<link rel="stylesheet" href="styles.css?v=20261224-membresia">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -1002,6 +1002,20 @@
     </div>
     <button type="button" class="back-row" id="prof595-publib-back">‹ <span data-i18n="pendact.back">Back</span></button>
     <div id="prof595-publib-body"></div>
+  </div>
+
+  <!-- PAQUETE 859 · «Membresía»: hoja propia del patrón prof595,
+       puerta para TODO usuario en «Mi perfil» (la última, hacia
+       abajo). Página completa de la casa: cabecera con ✕ y
+       «‹ Volver» siempre visibles. El contenido lo pinta
+       memb859Paint (app.js) según la audiencia. -->
+  <div class="pend-float prof595-sheet" id="prof595-membresia-float" style="display:none" role="dialog">
+    <div class="pend-head">
+      <h2><span id="prof595-membresia-title"></span></h2>
+      <button type="button" class="pend-close" id="prof595-membresia-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <button type="button" class="back-row" id="prof595-membresia-back">‹ <span data-i18n="pendact.back">Back</span></button>
+    <div id="prof595-membresia-body"></div>
   </div>
 
   <!-- AUTH-597 (pliegues nº 15): las pantallas propias de
@@ -3326,6 +3340,12 @@ cuando no hay declaración legible (decisión 5). -->
         <a class="btn-ghost publib838-open" href="https://fit.ronbo.store/biblioteca.html" target="_blank" rel="noopener" data-i18n="publib838.open">Open</a>
       </div>
     </div></div>
+    <!-- PAQUETE 859: el almacén del bloque «Membresía» (para todo
+         usuario; su puerta la pinta prof595DoorsSync al final de
+         las puertas del perfil). Lo pinta memb859Paint (app.js):
+         las tablas según la audiencia, los códigos y QR y, solo
+         para el administrador, el modo Editar. -->
+    <div id="prof595-store-membresia" style="display:none"><div id="memb859-box" class="memb859-box"></div></div>
     <!-- NOVEDADES · MUY PRONTO (2026-10-31): panel recogido de
          «Mi perfil» al patrón de la casa (#perms-panel): cabecera
          tocable con chevron y cuerpo oculto al nacer. Lo muestra
@@ -5072,7 +5092,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261224-cifras-ficha"></script>
+<script type="module" src="app.js?v=20261224-membresia"></script>
 
 </body>
 </html>
