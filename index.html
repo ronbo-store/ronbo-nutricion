@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261225-escribe-primero">
+<link rel="stylesheet" href="styles.css?v=20261225-escanea-maquina">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -834,6 +834,24 @@
       <button type="button" class="pend-close nav-page-x" id="btn-pendcfg-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
     <div id="pendcfg-body"></div>
+  </div>
+
+  <!-- 866 · «ESCANEA LA MÁQUINA» (innovación 4, mejora del botón
+       «Escanear» de siempre aprobada por Ronald el 2026-12-24 con
+       sus dos maquetas): el flujo de la foto de máquina deja de ser
+       una hoja flotante que atrapaba (sin Volver ni Salir y sin
+       variantes, defectos que Ronald reportó con su captura) y pasa
+       a ser una PÁGINA completa de la casa (página 'mphscan' del
+       navegador): la cámara en vivo con lectura de QR, la foto al
+       momento por la ruta de identificación de siempre y la
+       pantalla de resultado aprobada — Volver y Cerrar arriba, la
+       ficha leída con sus variantes a un toque, la salida «¿No es
+       esta máquina?» al selector de la Biblioteca y «Salir sin
+       añadir nada». Cada paso pinta su propia cabecera según la
+       maqueta (oscura en la cámara, verde en el resultado); el
+       cuerpo lo pinta y lo gobierna mphSheetSync (app.js). -->
+  <div id="page-mphscan" style="display:none" aria-label="Scan a machine" data-i18n-aria="mph.scanTitle">
+    <div id="mphscan-body"></div>
   </div>
 
   <!-- AUTH-570 · Programa «Plegar todo» nº 8: hoja propia de
@@ -5123,7 +5141,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261225-escribe-primero"></script>
+<script type="module" src="app.js?v=20261225-escanea-maquina"></script>
 
 </body>
 </html>
