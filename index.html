@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261224-cuerpo-cambia">
+<link rel="stylesheet" href="styles.css?v=20261225-escribe-primero">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -378,7 +378,7 @@
        .asst-fab::after en styles.css; se apaga con
        prefers-reduced-motion) — pedido directo de Ronald vía el
        chat RONBO.STORE, 2026-11-05 23:00 CST. -->
-  <button type="button" class="asst-fab" id="btn-asst-fab" style="display:none" aria-label="Talk to your virtual trainer" data-i18n-aria="asst.open"><img class="asst-fab-img" src="https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/ronbo-asistente.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display=''"><span class="asst-av-fb" style="display:none"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" aria-hidden="true"><circle cx="24" cy="19" r="8.5" fill="#fff" opacity=".95"/><path d="M10 40c1.5-7 7-10.5 14-10.5S36.5 33 38 40" fill="#fff" opacity=".95"/><path d="M12.5 20a11.5 11.5 0 0 1 23 0" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="8.5" y="19" width="5" height="9" rx="2.5" fill="#fff"/><rect x="34.5" y="19" width="5" height="9" rx="2.5" fill="#fff"/><path d="M36.5 28v3a5 5 0 0 1-5 5H27" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="25" cy="36" r="2" fill="#fff"/></svg></span></button>
+  <button type="button" class="asst-fab" id="btn-asst-fab" style="display:none" aria-label="Talk to your virtual trainer" data-i18n-aria="asst.open"><img class="asst-fab-img" src="https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/ronbo-asistente.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display=''"><span class="asst-av-fb" style="display:none"><svg viewBox="0 0 48 48" width="32" height="32" fill="none" aria-hidden="true"><circle cx="24" cy="19" r="8.5" fill="#fff" opacity=".95"/><path d="M10 40c1.5-7 7-10.5 14-10.5S36.5 33 38 40" fill="#fff" opacity=".95"/><path d="M12.5 20a11.5 11.5 0 0 1 23 0" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="8.5" y="19" width="5" height="9" rx="2.5" fill="#fff"/><rect x="34.5" y="19" width="5" height="9" rx="2.5" fill="#fff"/><path d="M36.5 28v3a5 5 0 0 1-5 5H27" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="25" cy="36" r="2" fill="#fff"/></svg></span><span class="asst-fab-badge" id="asst-fab-badge" style="display:none">1</span></button>
   <!-- 743 · BOTÓN QR DE INVITACIÓN (orden y maqueta aprobada por
        Ronald, llamada de voz 2026-12-15): la tarjeta grande del QR
        de registro SALE del Inicio (paquete hermano) y el QR vive
@@ -455,6 +455,14 @@
        (planResolveMenu/mm) y los registros reales (MEALS); su
        botón abre la ventana de Comida de siempre (foodOpenFloat).
        Sin menú no inventa plato: la tarjeta es solo la puerta. -->
+  <!-- 864 · «RONBO TE ESCRIBE PRIMERO» (innovación 2, aprobada
+       por Ronald el 2026-12-24; maqueta puerta-inicio.png): la
+       tarjeta «Ronbo te escribió» es la PRIMERA del contenido de
+       Inicio y solo vive cuando hay mensaje de hoy sin leer con
+       algo aún pendiente; la pinta proCardPaint (app.js) con el
+       extracto real del mensaje guardado en el hilo del Coach.
+       Su botón abre el Coach de siempre (asstOpen). -->
+  <div id="home-ronbo-card" style="display:none"></div>
   <div id="home-nextmeal"></div>
   <!-- 784: el pliegue «Hoy en tu plan» sale de la tarjeta de
        metas y vive AQUÍ, pegado bajo la tarjeta «Próxima
@@ -2192,6 +2200,19 @@
         <div class="asst-doors">
           <button type="button" class="asst-door-line" data-asst-dict="1"><span data-i18n="asst.dictDoor">🎙 Do you want to add something to your workout?</span><span class="asst-door-chev" aria-hidden="true">›</span></button>
           <button type="button" class="asst-door-line" data-asst-restr="1" style="display:none"><span data-i18n="asst.restrDoor">🔀 Do you want to rebuild your day?</span><span class="asst-door-chev" aria-hidden="true">›</span></button>
+        </div>
+      </div>
+      <!-- 864 · LA CONFIGURACIÓN DEL PROPIO COACH para «Ronbo te
+           escribe primero»: su puerta (con la hora vigente o
+           «Apagado») y su panel — interruptor y hora — que guarda
+           al momento en nutrition_progress/{uid}_coachpro vía
+           proSave (app.js). La nota es la de la maqueta aprobada. -->
+      <div class="asst-procfg" id="asst-procfg">
+        <button type="button" class="asst-door-line asst-procfg-door" id="asst-procfg-door"><span data-i18n="pro.cfgDoor">Ronbo te escribe primero</span><span class="asst-procfg-state" id="asst-procfg-state"></span><span class="asst-door-chev" aria-hidden="true">›</span></button>
+        <div class="asst-procfg-panel" id="asst-procfg-panel" style="display:none">
+          <label class="asst-procfg-row"><span data-i18n="pro.cfgOn">Que Ronbo me escriba primero</span><input type="checkbox" id="asst-pro-on"></label>
+          <label class="asst-procfg-row"><span data-i18n="pro.cfgHour">Hora en que te escribe</span><input type="time" id="asst-pro-hour" value="18:00"></label>
+          <p class="asst-procfg-note" data-i18n="pro.cfgNote">Así funciona: Ronbo revisa tu día a la hora que tú elijas y te escribe él primero por este chat — sin que tengas que entrar a buscar qué te falta. Tú decides si te escribe y a qué hora.</p>
         </div>
       </div>
     </div>
@@ -5102,7 +5123,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261224-cuerpo-cambia"></script>
+<script type="module" src="app.js?v=20261225-escribe-primero"></script>
 
 </body>
 </html>
