@@ -9445,6 +9445,13 @@ export default {
   'reg868.planTrialNote': 'Hoy no pagas nada: estamos en fase de prueba. El plan que elijas queda como tu plan, y su cobro empieza cuando lo anunciemos.',
   'reg868.planNeed': 'Elige tu plan para continuar.',
 
+  'reg884.trainerLabel': 'Tu entrenador',
+  'reg884.title': '¿Compartir tu declaración de salud con tu entrenador?',
+  'reg884.msg': 'Si tu entrenador conoce tus condiciones de salud, lesiones y medicamentos, puede planear mejor tu entrenamiento y cuidarte.',
+  'reg884.yes': 'Sí, compartir',
+  'reg884.no': 'No compartir',
+  'reg884.note': 'Es tu decisión. Puedes cambiarlo cuando quieras en tu perfil.',
+
   'memb859.title': 'Membresía',
   'memb859.sub': 'Las tablas que te corresponden y tus códigos, en un solo sitio.',
   'memb859.doorAdmin': 'Todo: tablas, códigos y edición',

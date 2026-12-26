@@ -9447,6 +9447,13 @@ export default {
   'reg868.planTrialNote': 'You pay nothing today: we are in a trial phase. The plan you choose becomes your plan, and its billing starts when we announce it.',
   'reg868.planNeed': 'Choose your plan to continue.',
 
+  'reg884.trainerLabel': 'Your trainer',
+  'reg884.title': 'Share your health declaration with your trainer?',
+  'reg884.msg': 'If your trainer knows your health conditions, injuries and medications, they can plan your training better and keep you safe.',
+  'reg884.yes': 'Yes, share',
+  'reg884.no': "No, don't share",
+  'reg884.note': "It's your decision. You can change it whenever you want in your profile.",
+
   'memb859.title': 'Membership',
   'memb859.sub': 'The tables that apply to you, and your codes, in one place.',
   'memb859.doorAdmin': 'Everything: tables, codes and editing',
