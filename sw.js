@@ -55,7 +55,7 @@
  * app.js). La caché de imágenes NO se borra entre versiones: guarda
  * contenido ya visto, con su tope.
  */
-const SW_VERSION = '20261226-fecha-prueba';
+const SW_VERSION = '20261226-salud-dos-toques';
 
 const CACHE_NAME = 'ronbofit-shell-' + SW_VERSION;
 const IMG_CACHE_NAME = 'ronbofit-img-v1';
@@ -63,12 +63,12 @@ const IMG_CACHE_MAX = 300;
 const SHELL_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261226-fecha-prueba',
-  './app.js?v=20261226-fecha-prueba',
-  './i18n-en.js?v=20261226-fecha-prueba',
-  './i18n-es.js?v=20261226-fecha-prueba',
-  './view-comms.js?v=20261226-fecha-prueba',
-  './view-library.js?v=20261226-fecha-prueba',
+  './styles.css?v=20261226-salud-dos-toques',
+  './app.js?v=20261226-salud-dos-toques',
+  './i18n-en.js?v=20261226-salud-dos-toques',
+  './i18n-es.js?v=20261226-salud-dos-toques',
+  './view-comms.js?v=20261226-salud-dos-toques',
+  './view-library.js?v=20261226-salud-dos-toques',
 
   './manifest.json',
   './icons/icon-192.png',
