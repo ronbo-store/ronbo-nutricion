@@ -8868,6 +8868,8 @@ export default {
   'e724.proHeadPhC': 'E.g.: Eat well, without impossible diets',
   'e724.proHeadPhT': 'E.g.: I help you train without getting injured',
   'e724.proName': 'Professional name',
+  'e724.proNameNoteC': 'This is how your clients will see you; change it if you like.',
+  'e724.proNameNoteT': 'This is how your students will see you; change it if you like.',
   'e724.proNamePhC': 'E.g.: María López',
   'e724.proNamePhT': 'E.g.: Ronald Borges',
   'e724.proSpec': 'Specialties',

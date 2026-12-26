@@ -8866,6 +8866,8 @@ export default {
   'e724.proHeadPhC': 'Ej.: Comer bien, sin dietas imposibles',
   'e724.proHeadPhT': 'Ej.: Te ayudo a entrenar sin lesionarte',
   'e724.proName': 'Nombre profesional',
+  'e724.proNameNoteC': 'Así te verán tus clientes; cámbialo si quieres.',
+  'e724.proNameNoteT': 'Así te verán tus alumnos; cámbialo si quieres.',
   'e724.proNamePhC': 'Ej.: María López',
   'e724.proNamePhT': 'Ej.: Ronald Borges',
   'e724.proSpec': 'Especialidades',
