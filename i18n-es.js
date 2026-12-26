@@ -4381,6 +4381,7 @@ export default {
   'chat.fabSub': 'Escríbele aquí',
   'chat.fabUnread': 'Un mensaje de {name}',
   'chat.fabUnreadSub': 'Toca para leerlo',
+  'fund880.title': 'Fundamento científico',
   'chat.back': '← Volver',
   'chat.healthNotice': 'Este chat es para tu acompañamiento de entrenamiento y comidas. Los síntomas de salud no van aquí: si algo se siente mal, detente y busca atención médica.',
   'chat.guideBtn': 'Normas',

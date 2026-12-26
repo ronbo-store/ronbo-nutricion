@@ -4384,6 +4384,7 @@ export default {
   'chat.fabSub': 'Write to your trainer here',
   'chat.fabUnread': 'A message from {name}',
   'chat.fabUnreadSub': 'Tap to read it',
+  'fund880.title': 'Scientific foundation',
   'chat.back': '← Back',
   'chat.healthNotice': "This chat is for your training and meals coaching. Health symptoms don't belong here — if something feels wrong, stop and seek medical care.",
   'chat.guideBtn': 'Guidelines',
