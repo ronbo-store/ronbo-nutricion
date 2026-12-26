@@ -4307,6 +4307,8 @@ export default {
   'chat.title': '💬 Tu entrenador',
   'chat.fabTitle': 'Tu entrenador',
   'chat.fabSub': 'Escríbele aquí',
+  'chat.fabUnread': 'Un mensaje de {name}',
+  'chat.fabUnreadSub': 'Toca para leerlo',
   'chat.back': '← Volver',
   'chat.healthNotice': 'Este chat es para tu acompañamiento de entrenamiento y comidas. Los síntomas de salud no van aquí: si algo se siente mal, detente y busca atención médica.',
   'chat.guideBtn': 'Normas',
