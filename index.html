@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261225-casa-de-verdad">
+<link rel="stylesheet" href="styles.css?v=20261225-anillos-home">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2005,9 +2005,13 @@
     </div>
     <section class="food-balance">
       <div class="food-balance-head"><h3 data-i18n="food763.balance">Today's balance</h3><button type="button" class="food-detail-link" id="food-detail-open"><span data-i18n="food763.detailLink">See detail</span><span aria-hidden="true"> ›</span></button></div>
-      <div class="rings" id="rings"></div>
+      <!-- 870: #rings lo pinta foodRingsHTML (app.js) — los seis
+           anillos de la ficha con la fibra como anillo —; la fila
+           bajo los anillos conserva solo el conteo de comidas del
+           día (la línea de fibra saliente vivía aquí). -->
+      <div id="rings"></div>
       <p class="rings-first-note" id="rings-note" style="display:none"></p>
-      <div class="food-fiber-row"><p class="fiber-line" id="fiber-line" style="display:none"></p><span class="food-meals-count" id="food-meals-count"></span></div>
+      <div class="food-fiber-row" id="food-count-row" style="display:none"><span class="food-meals-count" id="food-meals-count"></span></div>
       <div class="water-card" id="water-card" style="display:none">
         <div class="water-head-row">
         <button type="button" class="water-fold-head" id="water-fold-btn" aria-expanded="false" aria-controls="water-body"><span class="water-t">💧 <span data-i18n="nutri.water">Water today</span></span><span class="water-v" id="nutri-water-ml">0 ml</span><span class="water-fold-chev" aria-hidden="true">▾</span></button>
@@ -5161,7 +5165,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261225-casa-de-verdad"></script>
+<script type="module" src="app.js?v=20261225-anillos-home"></script>
 
 </body>
 </html>
