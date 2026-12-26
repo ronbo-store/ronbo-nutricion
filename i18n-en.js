@@ -9425,7 +9425,7 @@ export default {
   'memb859.genLimited': 'Limited',
   'memb859.genN1': 'Challenges: the «1» is Challenge 21, the free challenge; the other challenges are paid.',
   'memb859.genN2': 'Meal plan: +{meal}/mo on any plan.',
-  'memb859.genN3': 'Regular in-person plan: price to be defined.',
+  'memb859.genN3': 'Regular in-person plan: 8 sessions a month (2 a week), 45 to 60 minutes each, for $299.99/mo, only with trainers who work in person.',
   'memb859.genN4': 'If you cancel, your plan stays until the end of the paid period.',
   'memb859.genN5': 'We are in a trial phase: payments will be enabled later.',
   'memb859.figLocalTag': 'Your group, with your code',

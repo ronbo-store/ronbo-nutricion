@@ -9423,7 +9423,7 @@ export default {
   'memb859.genLimited': 'Limitado',
   'memb859.genN1': 'Retos: el «1» es el Reto 21, el reto gratis; los demás retos son pagos.',
   'memb859.genN2': 'Plan de comidas: +{meal}/mes en cualquier plan.',
-  'memb859.genN3': 'Plan presencial regular: precio por definir.',
+  'memb859.genN3': 'Plan presencial regular: 8 sesiones al mes (2 por semana), de 45 a 60 minutos, por $299.99/mes, solo con entrenadores que trabajan presencial.',
   'memb859.genN4': 'Si cancelas, tu plan se mantiene hasta el final del período pagado.',
   'memb859.genN5': 'Estamos en fase de prueba: los pagos se activarán más adelante.',
   'memb859.figLocalTag': 'Tu grupo, con tu código',
