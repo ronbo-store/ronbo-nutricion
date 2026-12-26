@@ -9004,6 +9004,7 @@ export default {
   'home787.suggestion': 'SUGERENCIA DEL MENÚ',
   'home787.workingOut': 'Entrenando',
   'home787.dayResults': 'Resultados del día',
+  'home867.photoDoor': 'Registra tu comida con una foto',
   'car787.prev': 'Anterior',
   'car787.next': 'Siguiente',
   'car787.go': 'Ir a la lámina {n}',

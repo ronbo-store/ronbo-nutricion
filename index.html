@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261225-escanea-maquina">
+<link rel="stylesheet" href="styles.css?v=20261225-foto-directa">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -464,6 +464,15 @@
        Su botón abre el Coach de siempre (asstOpen). -->
   <div id="home-ronbo-card" style="display:none"></div>
   <div id="home-nextmeal"></div>
+  <!-- 867 · LA FOTO COMO PUERTA DIRECTA EN INICIO (innovación 5):
+       la fila compacta «Registra tu comida con una foto» vive pegada
+       bajo la tarjeta «Próxima comida» — donde la persona ya mira
+       cuando va a registrar — y abre DIRECTO el selector de siempre
+       (#ai-file) en la vía Foto, sin abrir Comida ni la cuadrícula.
+       Su visibilidad la manda food867Sync (app.js), espejo de las
+       puertas de applyFeatureGates: con la función de comidas o la
+       IA apagadas, la fila no existe en pantalla. -->
+  <button type="button" class="home-photo-door867" id="home-photo-door"><span class="hpd867-ico" aria-hidden="true">📷</span><span class="hpd867-tx" data-i18n="home867.photoDoor">Log your meal with a photo</span><span class="hpd867-go" aria-hidden="true">›</span></button>
   <!-- 784: el pliegue «Hoy en tu plan» sale de la tarjeta de
        metas y vive AQUÍ, pegado bajo la tarjeta «Próxima
        comida» (su sitio junto al plan; en Comida el plan ya
@@ -2007,7 +2016,18 @@
         <div class="nutri-water-row" id="water-body" style="display:none"><input type="number" id="nutri-water-in" min="1" max="5000" step="50" placeholder="250" aria-label="Add water (ml)" data-i18n-aria="nutri.waterAdd"><button type="button" class="btn-ghost" id="nutri-water-add">＋ <span data-i18n="nutri.water">Water today</span></button></div>
       </div>
     </section>
-    <button type="button" class="food-register-btn" id="btn-food-register"><span aria-hidden="true">＋</span> <span data-i18n="meal.title">Log meal</span></button>
+    <!-- 867 · LA CÁMARA AL FRENTE EN COMIDA (innovación 5,
+         aprobada por Ronald el 2026-12-24 como MEJORA): el botón
+         de cámara vive junto a la acción principal de la vista —
+         la misma fila que «Registrar comida» — y abre DIRECTO el
+         selector de siempre (#ai-file) en la vía Foto, sin pasar
+         por la vista Registro ni su cuadrícula. Su cable es
+         foodPhotoDoorOpen (app.js), el mismo gesto que el chip
+         Foto de la cuadrícula, que queda intacto. -->
+    <div class="food-reg-row867">
+      <button type="button" class="food-register-btn" id="btn-food-register"><span aria-hidden="true">＋</span> <span data-i18n="meal.title">Log meal</span></button>
+      <button type="button" class="food-cam-btn867" id="btn-food-cam" aria-label="Photo" data-i18n-aria="food.photo"><span class="food-cam-ico" aria-hidden="true">📷</span><span class="food-cam-lab" data-i18n="food.photo">Photo</span></button>
+    </div>
     <!-- TARJETA DEL PLANIFICADOR SEMANAL (AUTH-486/568): la línea
          de siempre que pinta renderPlanCard — es la puerta «Planificador
          semanal» de la maqueta 02 (data-plan-open, hoja #plan-float). -->
@@ -5141,7 +5161,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261225-escanea-maquina"></script>
+<script type="module" src="app.js?v=20261225-foto-directa"></script>
 
 </body>
 </html>

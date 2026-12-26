@@ -9006,6 +9006,7 @@ export default {
   'home787.suggestion': 'MENU SUGGESTION',
   'home787.workingOut': 'Working out',
   'home787.dayResults': "Today's results",
+  'home867.photoDoor': 'Log your meal with a photo',
   'car787.prev': 'Previous',
   'car787.next': 'Next',
   'car787.go': 'Go to slide {n}',
