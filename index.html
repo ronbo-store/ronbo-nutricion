@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261226-botones-ficha-pagina">
+<link rel="stylesheet" href="styles.css?v=20261226-expediente-documentos">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -876,6 +876,23 @@
       <button type="button" class="pend-close nav-page-x" id="btn-fund-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
     <div id="fund-body"></div>
+  </div>
+
+  <!-- 887: página completa «Documentos y permisos» (página 'docs'
+       del navegador, #page-docs junto a las demás páginas): la
+       abre la cuarta puerta de la gestión del alumno; es el
+       repositorio por alumno de lo que la persona tiene que
+       completar (declaración, permisos, fotos y demás), con su
+       estado sincero y su salida. Volver y Cerrar reales a su
+       ficha, como mandan las reglas de la casa. La pinta y la
+       gobierna docs887Open (app.js). -->
+  <div id="page-docs" style="display:none" aria-label="Documents and permissions" data-i18n-aria="docs887.title">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-docs-back"></button>
+      <h2 class="nav-page-title" id="docs-title"></h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-docs-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div id="docs-body"></div>
   </div>
 
   <!-- 866 · «ESCANEA LA MÁQUINA» (innovación 4, mejora del botón
@@ -5206,7 +5223,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261226-botones-ficha-pagina"></script>
+<script type="module" src="app.js?v=20261226-expediente-documentos"></script>
 
 </body>
 </html>
