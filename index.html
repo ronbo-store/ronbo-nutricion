@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261225-anillos-home">
+<link rel="stylesheet" href="styles.css?v=20261225-metas-ritmo">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -843,6 +843,22 @@
       <button type="button" class="pend-close nav-page-x" id="btn-pendcfg-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
     </div>
     <div id="pendcfg-body"></div>
+  </div>
+
+  <!-- 871: página completa «Referencias completas» (página
+       'refsfull' del navegador, #page-refsfull junto a las demás
+       páginas): la abre «Ver referencias completas» de la
+       pantalla «Metas y ritmo» del entrenador; título una sola
+       vez en su cabecera, Volver real a la ficha y Cerrar, como
+       mandan las reglas de la casa. La pinta y la gobierna
+       refsFullOpen (app.js). -->
+  <div id="page-refsfull" style="display:none" aria-label="Scientific references" data-i18n-aria="mr871.pageTitle">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-refsfull-back"></button>
+      <h2 class="nav-page-title" id="refsfull-title"></h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-refsfull-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div id="refsfull-body"></div>
   </div>
 
   <!-- 866 · «ESCANEA LA MÁQUINA» (innovación 4, mejora del botón
@@ -5165,7 +5181,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261225-anillos-home"></script>
+<script type="module" src="app.js?v=20261225-metas-ritmo"></script>
 
 </body>
 </html>
