@@ -3103,6 +3103,8 @@ export default {
   'pro853.recordLine': 'Todo lo de {name} en un solo sitio: su salud, su plan, sus alertas y su avance.',
   'pro858.cifrasTitle': 'Sus cifras',
   'pro858.pays': 'paga {price}/mes',
+  'fig892.trialTag': 'tiempo de prueba',
+  'fig892.changeAssign': 'Cambiar entrenador o coach',
   'fig858.casa': 'La casa',
   'fig858.socioLocal': 'Socio Local',
   'pro849.pricesTitle': 'Precios de Independiente',

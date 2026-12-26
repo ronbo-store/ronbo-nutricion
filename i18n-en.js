@@ -3106,6 +3106,8 @@ export default {
   'pro853.recordLine': 'Everything about {name} in one place: their health, their plan, their alerts and their progress.',
   'pro858.cifrasTitle': 'Their numbers',
   'pro858.pays': 'pays {price}/mo',
+  'fig892.trialTag': 'trial period',
+  'fig892.changeAssign': 'Change trainer or coach',
   'fig858.casa': 'The house',
   'fig858.socioLocal': 'Local Partner',
   'pro849.pricesTitle': 'Independent prices',
