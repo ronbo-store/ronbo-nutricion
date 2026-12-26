@@ -9283,6 +9283,7 @@ export default {
   'reg833.planTotal': 'TOTAL',
   'reg833.planTotalSub': 'Both together: your trainer and your food coach, with 10% off',
   'reg833.planFav': 'THE FAVORITE · −10%',
+  'reg876.planFree': 'FREE',
   'reg833.socioHead': 'With the code from {name}',
   'reg833.socioAccept': 'I accept 12 months at $4.99/month, with automatic monthly charge. The charge starts today, when I register, and my 12 months count from today. If my trainer or coach leaves, Ronbo (the app assistant) continues my follow-up: my plan does not stop. No refunds.',
   'reg833.socioTrialNote': 'Nothing is charged today: we are in a trial phase. Your acceptance is saved on record — who, which version and when — and your commitment counts from your registration when billing opens.',

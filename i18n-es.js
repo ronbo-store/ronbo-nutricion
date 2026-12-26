@@ -9281,6 +9281,7 @@ export default {
   'reg833.planTotal': 'TOTAL',
   'reg833.planTotalSub': 'Los dos juntos: tu entrenador y tu coach de alimentación, con 10% de descuento',
   'reg833.planFav': 'EL FAVORITO · −10%',
+  'reg876.planFree': 'GRATIS',
   'reg833.socioHead': 'Con el código de {name}',
   'reg833.socioAccept': 'Acepto 12 meses a $4.99/mes, con cargo automático. El cobro empieza hoy, al registrarme, y mis 12 meses cuentan desde hoy. Si mi entrenador o coach se va, Ronbo (el asistente de la app) continúa mi seguimiento: mi plan no se detiene. Sin devoluciones.',
   'reg833.socioTrialNote': 'Hoy no se cobra nada: estamos en fase de prueba. Tu aceptación queda registrada —quién, qué versión y cuándo— y tu compromiso cuenta desde tu registro cuando abra el cobro.',
