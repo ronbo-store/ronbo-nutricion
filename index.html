@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261227-gif-literales">
+<link rel="stylesheet" href="styles.css?v=20261227-hub-fase5">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2400,6 +2400,28 @@
       <div class="chist-status" id="chist-status"></div>
       <div class="chist-actions" id="chist-actions"></div>
       <div class="chist-list" id="chist-list"></div>
+    </div>
+  </div>
+  <!-- ═══ PAQUETE 899 · FASE 5 — RONBO HUB (navPageEl 'hub'): la
+       página del dueño para validar lo que Ronbo aprende
+       (Decisión n.º 7: solo Ronald), con el conocimiento de la
+       casa y los costos. Página completa, sin modales; la puerta
+       vive solo en el Mi perfil del administrador y la apertura
+       exige IS_OWNER. La pinta el bloque HUB (app.js). ═══ -->
+  <div id="page-hub" style="display:none" aria-label="RONBO HUB">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-hub-back"></button>
+      <h2 class="nav-page-title" id="hub-title"></h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-hub-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div class="csave-scroll">
+      <div class="hub-brand">RONBO&nbsp;HUB</div>
+      <div class="hub-tabs" id="hub-tabs">
+        <button type="button" class="hub-tab" data-hub-tab="learn"></button>
+        <button type="button" class="hub-tab" data-hub-tab="know"></button>
+        <button type="button" class="hub-tab" data-hub-tab="cost"></button>
+      </div>
+      <div id="hub-body"></div>
     </div>
   </div>
   <!-- Hoja de aceptación del consentimiento de actividad
@@ -5309,7 +5331,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261227-gif-literales"></script>
+<script type="module" src="app.js?v=20261227-hub-fase5"></script>
 
 </body>
 </html>
