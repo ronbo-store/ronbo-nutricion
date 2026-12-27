@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261226-brain-fase2">
+<link rel="stylesheet" href="styles.css?v=20261227-guardado-permiso">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2341,8 +2341,66 @@
       <input type="text" id="asst-text" data-i18n-ph="asst.textPh" placeholder="Or type your question…" autocomplete="off" maxlength="600">
       <button type="button" class="asst-send" id="asst-send" aria-label="Send" data-i18n-aria="asst.send"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" aria-hidden="true"><path d="M4.5 19.5L20 12L4.5 4.5L7 10L13.5 12L7 14Z" fill="#fff"/></svg></button>
     </div>
-    <div class="asst-foot" data-i18n="asst.foot">If Ronbo answers from its own resources, it doesn’t use your AI · The conversation is not saved</div>
+    <div class="asst-foot" data-i18n="asst.foot">If Ronbo answers from its own resources, it doesn’t use your AI · It’s only saved if you allow it</div>
     <div class="asst-foot aiusage-line" id="asst-usage" style="display:none"></div>
+  </div>
+  <!-- ═══ PAQUETE 897 · FASE 3 DE RONBO GO — LA PÁGINA DEL PERMISO
+       DE GUARDADO (Decisión n.º 1 de Ronald, 2026-12-26: guardar la
+       conversación completa SOLO con permiso del alumno; maqueta
+       aprobada go-04-permiso de la Fase 1). Página completa del
+       navegador de páginas (navPageEl 'csave'), NUNCA un modal:
+       Volver a la pantalla anterior verdadera y Cerrar a Inicio,
+       como la página del Coach. La lógica vive en el bloque CSAVE
+       de app.js (csaveOpen/csaveCommit). ═══ -->
+  <div id="page-csave" style="display:none" aria-label="RONBO GO">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-csave-back"></button>
+      <h2 class="nav-page-title" id="csave-title"></h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-csave-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div class="csave-scroll">
+      <div class="csave-brand">RONBO&nbsp;GO</div>
+      <div class="csave-hero"><img class="csave-hero-img" src="https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/expectante.webp" alt="Ronbo"></div>
+      <div class="csave-card">
+        <h2 class="csave-h" data-i18n="csave.title">¿Guardamos nuestra conversación?</h2>
+        <p class="csave-p" data-i18n="csave.intro">Tú decides. Si dices que sí, guardamos tus preguntas y mis respuestas para que yo aprenda y recuerde tu contexto.</p>
+        <ul class="csave-ul">
+          <li data-i18n="csave.b1">Solo tú puedes ver tu conversación.</li>
+          <li data-i18n="csave.b2">Lo que Ronbo aprende para todos se valida antes y va sin tu nombre.</li>
+          <li data-i18n="csave.b3">Se guarda hasta que tú lo borres. Nada se guarda sin este permiso.</li>
+        </ul>
+        <p class="csave-nowon" id="csave-nowon" style="display:none" data-i18n="csave.nowOn">Ahora mismo tu conversación SÍ se guarda. Si dices que no, dejamos de guardar y se borra lo guardado.</p>
+        <div class="csave-switchrow">
+          <b data-i18n="csave.switch">Guardar mi conversación</b>
+          <label class="csave-switch"><input type="checkbox" id="csave-toggle"><span class="csave-track" aria-hidden="true"></span></label>
+        </div>
+        <div class="csave-actions">
+          <button type="button" class="btn-secondary csave-btn" id="btn-csave-no" data-i18n="csave.no">No, gracias</button>
+          <button type="button" class="btn-primary csave-btn" id="btn-csave-yes" data-i18n="csave.yes">Sí, guardar</button>
+        </div>
+        <button type="button" class="csave-histlink" id="btn-csave-hist" data-i18n="csave.histLink">Ver y borrar mi historial cuando quiera · Está en Mi perfil</button>
+      </div>
+      <div class="csave-foot" data-i18n="csave.foot">Sin tu permiso, la conversación no se guarda — como hasta hoy. Puedes cambiar esta decisión cuando quieras, en un solo toque.</div>
+    </div>
+  </div>
+  <!-- ═══ PAQUETE 897 · FASE 3 — LA PÁGINA «MI HISTORIAL CON RONBO»
+       (navPageEl 'chist'): la persona ve su conversación guardada
+       (solo la suya: las reglas solo dejan leer el propio espacio),
+       la borra entera con dos toques en el mismo botón, retira el
+       permiso (deja de guardar y borra) o lo concede (abre la
+       página del permiso). Página completa, sin modales. La pinta
+       chistPaint (app.js). ═══ -->
+  <div id="page-chist" style="display:none" aria-label="RONBO GO">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-chist-back"></button>
+      <h2 class="nav-page-title" id="chist-title"></h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-chist-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div class="csave-scroll">
+      <div class="chist-status" id="chist-status"></div>
+      <div class="chist-actions" id="chist-actions"></div>
+      <div class="chist-list" id="chist-list"></div>
+    </div>
   </div>
   <!-- Hoja de aceptación del consentimiento de actividad
        (AUTH-2026-11-06-275): resumen visual de los cuatro tipos,
@@ -5251,7 +5309,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261226-brain-fase2"></script>
+<script type="module" src="app.js?v=20261227-guardado-permiso"></script>
 
 </body>
 </html>
