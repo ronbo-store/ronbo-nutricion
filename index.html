@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261226-combinaciones-siempre">
+<link rel="stylesheet" href="styles.css?v=20261226-coach-pagina">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2265,14 +2265,33 @@
        alternativa y el pie honesto de coste y no-guardado. La lógica
        vive en el módulo ASST de app.js; la conversación no sale del
        teléfono (solo viaja por turno al Worker, ruta /assistant). -->
-  <div class="act-float act-sheet asst-sheet" id="asst-float" style="display:none" role="dialog" aria-label="RONBO COACH VIRTUAL" data-i18n-aria="asst.title">
-    <div class="asst-head">
-      <div class="asst-avatar" aria-hidden="true"><img class="asst-av-img" src="https://ronbo-store.github.io/ronbo-nutri-assets/avatar-coach-virtual/web/ronbo-asistente.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display=''"><span class="asst-av-fb" style="display:none"><svg viewBox="0 0 48 48" width="34" height="34" fill="none"><circle cx="24" cy="19" r="8.5" fill="#fff" opacity=".95"/><path d="M10 40c1.5-7 7-10.5 14-10.5S36.5 33 38 40" fill="#fff" opacity=".95"/><path d="M12.5 20a11.5 11.5 0 0 1 23 0" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="8.5" y="19" width="5" height="9" rx="2.5" fill="#fff"/><rect x="34.5" y="19" width="5" height="9" rx="2.5" fill="#fff"/><path d="M36.5 28v3a5 5 0 0 1-5 5H27" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="25" cy="36" r="2" fill="#fff"/></svg></span></div>
-      <div class="asst-head-tx">
-        <div class="asst-title" data-i18n="asst.title">RONBO COACH VIRTUAL</div>
-        <div class="asst-sub" data-i18n="asst.subtitle">Ask me about your day, out loud</div>
-      </div>
-      <button type="button" class="asst-x" id="asst-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+  <!-- ═══ VISTA PREVIA · EL COACH COMO PÁGINA COMPLETA (orden
+       de Ronald, 2026-12-26: «Mejora esta pantalla, no quiero
+       que sea flotante… hazme alucinar con el cambio, porque es
+       Ronbo»): la hoja flotante #asst-float deja de existir y el
+       Coach vive en la página completa 'coach' del navegador
+       (#page-coach), con la cabecera de la casa — Volver a la
+       pantalla anterior verdadera y Cerrar a Inicio — y la
+       barra inferior visible, como manda la 842. Ronbo es el
+       protagonista: su héroe lleva el avatar principal de la
+       casa a calidad completa, recto y sin nada sobre su cara,
+       con el halo verde suave del widget que Ronald aprobó.
+       Todo el interior es el Coach de siempre, con los mismos
+       ids: la conversación (#asst-log), las preguntas rápidas
+       y las puertas (#asst-chips), el botón grande de hablar,
+       la fila de escribir y el pie de usos. La lógica
+       vive en el módulo ASST de app.js; asstOpen/asstClose
+       gobiernan ahora la página. ═══ -->
+  <div id="page-coach" style="display:none" aria-label="RONBO COACH VIRTUAL" data-i18n-aria="asst.title">
+    <div class="nav-page-head">
+      <button type="button" class="btn-ghost btn-sm nav-page-back" id="btn-coach-back"></button>
+      <h2 class="nav-page-title" id="coach-title"></h2>
+      <button type="button" class="pend-close nav-page-x" id="btn-coach-x" aria-label="Close" data-i18n-aria="client.close">✕</button>
+    </div>
+    <div class="coach-hero">
+      <div class="coach-hero-halo" aria-hidden="true"></div>
+      <img class="coach-hero-img" src="icons/ronbo-mascota.png" alt="Ronbo">
+      <div class="coach-hero-status" data-i18n="coachpg.status">I'm here. Ask me about your day.</div>
     </div>
     <div class="asst-body" id="asst-body">
       <div id="asst-log"></div>
@@ -2294,19 +2313,6 @@
           <button type="button" class="asst-door-line" data-asst-restr="1" style="display:none"><span data-i18n="asst.restrDoor">🔀 Do you want to rebuild your day?</span><span class="asst-door-chev" aria-hidden="true">›</span></button>
         </div>
       </div>
-      <!-- 864 · LA CONFIGURACIÓN DEL PROPIO COACH para «Ronbo te
-           escribe primero»: su puerta (con la hora vigente o
-           «Apagado») y su panel — interruptor y hora — que guarda
-           al momento en nutrition_progress/{uid}_coachpro vía
-           proSave (app.js). La nota es la de la maqueta aprobada. -->
-      <div class="asst-procfg" id="asst-procfg">
-        <button type="button" class="asst-door-line asst-procfg-door" id="asst-procfg-door"><span data-i18n="pro.cfgDoor">Ronbo te escribe primero</span><span class="asst-procfg-state" id="asst-procfg-state"></span><span class="asst-door-chev" aria-hidden="true">›</span></button>
-        <div class="asst-procfg-panel" id="asst-procfg-panel" style="display:none">
-          <label class="asst-procfg-row"><span data-i18n="pro.cfgOn">Que Ronbo me escriba primero</span><input type="checkbox" id="asst-pro-on"></label>
-          <label class="asst-procfg-row"><span data-i18n="pro.cfgHour">Hora en que te escribe</span><input type="time" id="asst-pro-hour" value="18:00"></label>
-          <p class="asst-procfg-note" data-i18n="pro.cfgNote">Así funciona: Ronbo revisa tu día a la hora que tú elijas y te escribe él primero por este chat — sin que tengas que entrar a buscar qué te falta. Tú decides si te escribe y a qué hora.</p>
-        </div>
-      </div>
     </div>
     <div class="asst-speaking" id="asst-speaking" style="display:none">
       <span class="asst-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
@@ -2322,12 +2328,13 @@
         <span class="asst-mic" aria-hidden="true"><svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="#fff" stroke="none"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3.2"/></svg></span>
         <span class="asst-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       </button>
+      <div class="coach-wave" id="coach-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="asst-timer" id="asst-timer" style="display:none">0:00</div>
       <div class="asst-talklabel" id="asst-talk-label" data-i18n="asst.talk">Talk</div>
       <div class="asst-talkhint" id="asst-talk-hint" data-i18n="asst.talkHint">Tap the button and talk to me</div>
       <div class="asst-recrow" id="asst-rec-row" style="display:none">
         <button type="button" class="asst-pillbtn ghost" id="asst-rec-cancel" data-i18n="asst.cancel">Cancel</button>
-        <button type="button" class="asst-pillbtn solid" id="asst-rec-done" data-i18n="asst.done">✓ Done</button>
+        <button type="button" class="asst-pillbtn solid" id="asst-rec-done" data-i18n="asst.done">Send</button>
       </div>
     </div>
     <div class="asst-textrow">
@@ -5244,7 +5251,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261226-combinaciones-siempre"></script>
+<script type="module" src="app.js?v=20261226-coach-pagina"></script>
 
 </body>
 </html>

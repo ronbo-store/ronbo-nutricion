@@ -55,7 +55,7 @@
  * app.js). La caché de imágenes NO se borra entre versiones: guarda
  * contenido ya visto, con su tope.
  */
-const SW_VERSION = '20261226-combinaciones-siempre';
+const SW_VERSION = '20261226-coach-pagina';
 
 const CACHE_NAME = 'ronbofit-shell-' + SW_VERSION;
 const IMG_CACHE_NAME = 'ronbofit-img-v1';
@@ -63,12 +63,12 @@ const IMG_CACHE_MAX = 300;
 const SHELL_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261226-combinaciones-siempre',
-  './app.js?v=20261226-combinaciones-siempre',
-  './i18n-en.js?v=20261226-combinaciones-siempre',
-  './i18n-es.js?v=20261226-combinaciones-siempre',
-  './view-comms.js?v=20261226-combinaciones-siempre',
-  './view-library.js?v=20261226-combinaciones-siempre',
+  './styles.css?v=20261226-coach-pagina',
+  './app.js?v=20261226-coach-pagina',
+  './i18n-en.js?v=20261226-coach-pagina',
+  './i18n-es.js?v=20261226-coach-pagina',
+  './view-comms.js?v=20261226-coach-pagina',
+  './view-library.js?v=20261226-coach-pagina',
 
   './manifest.json',
   './icons/icon-192.png',
