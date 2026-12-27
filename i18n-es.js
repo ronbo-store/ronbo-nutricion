@@ -1939,6 +1939,8 @@ export default {
   'aiusage.coachLeft': 'Te quedan {n} de 3 preguntas hoy',
   'aiusage.coachExempt': 'Como propietario, tus preguntas al coach son ilimitadas',
   'aiusage.coachUnlimited': 'Tus preguntas al coach de hoy son ilimitadas',
+  'aiusage.voiceLeft': 'Voz natural: te quedan {n} hoy',
+  'vcoach.title': 'Ronbo te responde',
   'ai.scaleWhy': 'Por qué importa si un peso era de báscula: la báscula da el peso real, así que el cálculo se apoya en un dato medido. Un estimado tiene más margen de error; por eso cada cantidad conserva su insignia (de tu báscula / estimado): para que tú y tu entrenador sepáis qué números son medidos y cuáles estimados, y los tratéis con esa honestidad.',
   'ai.analyzing': 'Analizando…',
   'ai.stepsPhoto': 'Ronbo está revisando tu foto',

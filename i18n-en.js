@@ -1942,6 +1942,8 @@ export default {
   'aiusage.coachLeft': 'You have {n} of 3 questions left today',
   'aiusage.coachExempt': 'As the owner, your coach questions are unlimited',
   'aiusage.coachUnlimited': 'Your coach questions today are unlimited',
+  'aiusage.voiceLeft': 'Natural voice: you have {n} left today',
+  'vcoach.title': 'Ronbo answers you',
   'ai.scaleWhy': 'Why it matters whether a weight came from your scale: the scale gives the real weight, so the calculation rests on a measured fact. An estimate has a wider margin of error — that is why each amount keeps its badge (from your scale / estimated): so you and your trainer know which numbers are measured and which are estimated, and treat them with that honesty.',
   'ai.analyzing': 'Analyzing…',
   'ai.stepsPhoto': 'Ronbo is reviewing your photo',
