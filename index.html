@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261226-ficha-dice">
+<link rel="stylesheet" href="styles.css?v=20261226-combinaciones-siempre">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -3008,6 +3008,27 @@
     </div>
     <div id="grpday-body"></div>
   </div>
+  <!-- 894 · LA PREGUNTA DE LA PLANTILLA DE COMBINACIONES:
+       flotante de la misma familia que #grp-float, con su velo
+       propio. Lo pinta grpTplAsk (app.js) al crear una
+       combinación: «Sí, guardar» la guarda en la cuenta de la
+       persona; «No» no escribe nada. Abrirla no escribe nada. -->
+  <div id="grptplq-backdrop" style="display:none"></div>
+  <div class="act-float act-sheet" id="grptplq-float" style="display:none" role="dialog" aria-modal="true" aria-label="Save combination template">
+    <div class="act-sheet-head"><h2 class="act-sheet-title" id="grptplq-title"></h2><button type="button" class="act-sheet-x" id="grptplq-x" aria-label="Close" data-i18n-aria="client.close">✕</button></div>
+    <p class="grp-explain" id="grptplq-text"></p>
+    <div class="grp-foot"><button type="button" class="btn-ghost" id="grptplq-no"></button><button type="button" class="btn-primary" id="grptplq-yes"></button></div>
+  </div>
+  <!-- 894 · EL PICKER DE PLANTILLAS DE COMBINACIONES: la lista
+       de las plantillas guardadas de la persona, para aplicar
+       una donde se está armando (la barra de elección del día
+       o la barra de grupos del editor). Lo pinta
+       grpTplPickerPaint (app.js). -->
+  <div id="grptpl-backdrop" style="display:none"></div>
+  <div class="act-float act-sheet" id="grptpl-float" style="display:none" role="dialog" aria-modal="true" aria-label="Combination templates">
+    <div class="act-sheet-head"><h2 class="act-sheet-title" id="grptpl-title"></h2><button type="button" class="act-sheet-x" id="grptpl-x" aria-label="Close" data-i18n-aria="client.close">✕</button></div>
+    <div id="grptpl-list"></div>
+  </div>
   <!-- «Comparte tus logros» (Ronald, 2026-10-25): hoja flotante con
        las DOS tarjetas (meta del día / logros de la semana). La imagen
        se genera en el propio teléfono con Canvas desde los datos ya
@@ -5223,7 +5244,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261226-ficha-dice"></script>
+<script type="module" src="app.js?v=20261226-combinaciones-siempre"></script>
 
 </body>
 </html>
