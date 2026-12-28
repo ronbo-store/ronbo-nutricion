@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261227-voz-simple">
+<link rel="stylesheet" href="styles.css?v=20261228-bocadillo">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2291,7 +2291,14 @@
     <div class="coach-hero">
       <div class="coach-hero-halo" aria-hidden="true"></div>
       <img class="coach-hero-img" src="icons/ronbo-mascota.png" alt="Ronbo">
-      <div class="coach-hero-status" data-i18n="coachpg.status">I'm here. Ask me about your day.</div>
+      <!-- ═══ PAQUETE 904 · EL BOCADILLO DE RONBO (orden directa de
+           Ronald, 2026-12-28): la frase del héroe ya NO está escrita
+           de forma permanente — aparece como nube flotante (un
+           bocadillo, el globo de diálogo) como si saliera de Ronbo,
+           con la frase del momento, y se va a los pocos segundos.
+           Con prioridad anuncia los chats sin leer del entrenador o
+           del coach de alimentación, y al tocarla abre ese chat. ═══ -->
+      <div class="coach-bubble" id="coach-bubble" style="display:none"><span id="coach-bubble-tx"></span></div>
       <div class="coach-wave" id="coach-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <div class="asst-body" id="asst-body">
@@ -5335,7 +5342,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261227-voz-simple"></script>
+<script type="module" src="app.js?v=20261228-bocadillo"></script>
 
 </body>
 </html>
