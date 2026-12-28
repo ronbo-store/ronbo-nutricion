@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261227-caras-fase6">
+<link rel="stylesheet" href="styles.css?v=20261227-voz-simple">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2292,6 +2292,7 @@
       <div class="coach-hero-halo" aria-hidden="true"></div>
       <img class="coach-hero-img" src="icons/ronbo-mascota.png" alt="Ronbo">
       <div class="coach-hero-status" data-i18n="coachpg.status">I'm here. Ask me about your day.</div>
+      <div class="coach-wave" id="coach-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <div class="asst-body" id="asst-body">
       <div id="asst-log"></div>
@@ -2314,32 +2315,24 @@
         </div>
       </div>
     </div>
-    <div class="asst-speaking" id="asst-speaking" style="display:none">
-      <span class="asst-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-      <span class="asst-speaking-tx" data-i18n="asst.speaking">Speaking…</span>
-      <button type="button" class="asst-silence" id="asst-silence" data-i18n="asst.silence">Mute her voice</button>
-    </div>
+    <!-- ═══ PAQUETE 903 · VOZ SIMPLE DEL COACH (orden directa de
+         Ronald, 2026-12-27, sobre su captura real): fuera la fila
+         «Hablando…» y fuera el bloque grande de hablar; el botón de
+         silenciar queda FLOTANTE y solo aparece, flasheando,
+         mientras la voz de Ronbo suena. ═══ -->
+    <button type="button" class="asst-silence asst-mute-float" id="asst-silence" style="display:none" data-i18n="asst.silence">Mute her voice</button>
     <div class="asst-listenrow" id="asst-listen-row" style="display:none">
       <button type="button" class="asst-listen" id="asst-listen" data-i18n="asst.listen">🔊 Hear her reply</button>
     </div>
-    <div class="asst-talk">
-      <button type="button" class="asst-bigtalk" id="asst-talk" aria-label="Talk" data-i18n-aria="asst.talk">
-        <span class="asst-ring" aria-hidden="true"></span><span class="asst-ring2" aria-hidden="true"></span>
-        <span class="asst-mic" aria-hidden="true"><svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="#fff" stroke="none"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3.2"/></svg></span>
-        <span class="asst-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-      </button>
-      <div class="coach-wave" id="coach-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="asst-timer" id="asst-timer" style="display:none">0:00</div>
-      <div class="asst-talklabel" id="asst-talk-label" data-i18n="asst.talk">Talk</div>
-      <div class="asst-talkhint" id="asst-talk-hint" data-i18n="asst.talkHint">Tap the button and talk to me</div>
-      <div class="asst-recrow" id="asst-rec-row" style="display:none">
-        <button type="button" class="asst-pillbtn ghost" id="asst-rec-cancel" data-i18n="asst.cancel">Cancel</button>
-        <button type="button" class="asst-pillbtn solid" id="asst-rec-done" data-i18n="asst.done">Send</button>
-      </div>
-    </div>
     <div class="asst-textrow">
       <input type="text" id="asst-text" data-i18n-ph="asst.textPh" placeholder="Or type your question…" autocomplete="off" maxlength="600">
+      <button type="button" class="asst-talkbtn" id="asst-talk" aria-label="Talk" data-i18n-aria="asst.talk"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="#fff" stroke="none"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3.2"/></svg></button>
       <button type="button" class="asst-send" id="asst-send" aria-label="Send" data-i18n-aria="asst.send"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" aria-hidden="true"><path d="M4.5 19.5L20 12L4.5 4.5L7 10L13.5 12L7 14Z" fill="#fff"/></svg></button>
+    </div>
+    <div class="asst-recrow" id="asst-rec-row" style="display:none">
+      <span class="asst-timer" id="asst-timer" style="display:none">0:00</span>
+      <button type="button" class="asst-pillbtn ghost" id="asst-rec-cancel" data-i18n="asst.cancel">Cancel</button>
+      <button type="button" class="asst-pillbtn solid" id="asst-rec-done" data-i18n="asst.done">Send</button>
     </div>
     <!-- ═══ PAQUETE 901 · RETIRO DE LOS DOS MENSAJES DEL COACH
          (orden directa de Ronald, 2026-12-27, sobre su captura
@@ -5342,7 +5335,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261227-caras-fase6"></script>
+<script type="module" src="app.js?v=20261227-voz-simple"></script>
 
 </body>
 </html>
