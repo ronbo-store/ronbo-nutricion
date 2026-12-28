@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261227-hub-fase5">
+<link rel="stylesheet" href="styles.css?v=20261227-fuera-mensajes">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -2341,8 +2341,19 @@
       <input type="text" id="asst-text" data-i18n-ph="asst.textPh" placeholder="Or type your question…" autocomplete="off" maxlength="600">
       <button type="button" class="asst-send" id="asst-send" aria-label="Send" data-i18n-aria="asst.send"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" aria-hidden="true"><path d="M4.5 19.5L20 12L4.5 4.5L7 10L13.5 12L7 14Z" fill="#fff"/></svg></button>
     </div>
-    <div class="asst-foot" data-i18n="asst.foot">If Ronbo answers from its own resources, it doesn’t use your AI · It’s only saved if you allow it</div>
-    <div class="asst-foot aiusage-line" id="asst-usage" style="display:none"></div>
+    <!-- ═══ PAQUETE 901 · RETIRO DE LOS DOS MENSAJES DEL COACH
+         (orden directa de Ronald, 2026-12-27, sobre su captura
+         real): aquí vivían la nota al pie (asst.foot: «Si Ronbo lo
+         resuelve con sus recursos, no usa tu IA · Solo se guarda
+         si tú lo permites») y la línea de usos (#asst-usage, la que
+         pintaba aiUsageCoachPaint con los usos del Coach y la voz
+         natural). Ronald no quiere NINGUNA de las dos líneas en
+         esta pantalla, para ningún rol ni idioma. SOLO se retira
+         la presentación: los contadores, las cuotas y los topes
+         (usos de IA, tope de voz 20/día, exención del propietario)
+         siguen funcionando por dentro igual — aiUsageCoachPaint
+         conserva su sincronización de la marca del tope de voz y
+         el Worker sigue cobrando y cortando como siempre. ═══ -->
   </div>
   <!-- ═══ PAQUETE 897 · FASE 3 DE RONBO GO — LA PÁGINA DEL PERMISO
        DE GUARDADO (Decisión n.º 1 de Ronald, 2026-12-26: guardar la
@@ -5331,7 +5342,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261227-hub-fase5"></script>
+<script type="module" src="app.js?v=20261227-fuera-mensajes"></script>
 
 </body>
 </html>
