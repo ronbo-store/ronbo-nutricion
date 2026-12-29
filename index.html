@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RONBO FIT">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=20261228-calentamiento-ultimos">
+<link rel="stylesheet" href="styles.css?v=20261229-logros-ia">
 
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a29706d4-44a2-47cf-900a-5f74d74abfa8"></script>
 <script type="importmap">
@@ -3341,6 +3341,12 @@ cuando no hay declaración legible (decisión 5). -->
         <button type="button" class="btn-ghost share-dayphoto-btn" id="btn-share-dayphoto-remove" style="display:none" data-i18n="share.dayPhotoRemove">Remove photo</button>
       </div>
       <p class="progress-hint" data-i18n="share.dayPhotoNote">Stays only on your phone, only for this card</p>
+      <button id="btn-share-studio" type="button" class="btn-main" style="display:none;margin-top:10px" data-i18n="share.studioBtn">✨ Mejorar con IA</button>
+      <div id="share-studio-toggle" class="share-chiprow share-opts" role="group" style="display:none;margin-top:10px">
+        <button id="btn-share-studio-orig" type="button" class="act-chip on" aria-pressed="true" data-i18n="share.studioOrig">Original</button>
+        <button id="btn-share-studio-edit" type="button" class="act-chip" aria-pressed="false" data-i18n="share.studioEdit">Editada con IA</button>
+      </div>
+      <p id="share-studio-status" class="progress-hint" style="display:none;margin-top:8px"></p>
       <input type="file" id="share-dayphoto-file" accept="image/*" style="display:none">
     </div>
     <!-- ANTES Y DESPUÉS (AUTH-2026-11-07-294): el selector de las
@@ -5342,7 +5348,7 @@ cuando no hay declaración legible (decisión 5). -->
     <div id="protrainer-body"></div>
   </div>
 
-<script type="module" src="app.js?v=20261228-calentamiento-ultimos"></script>
+<script type="module" src="app.js?v=20261229-logros-ia"></script>
 
 </body>
 </html>

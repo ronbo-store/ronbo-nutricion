@@ -55,7 +55,7 @@
  * app.js). La caché de imágenes NO se borra entre versiones: guarda
  * contenido ya visto, con su tope.
  */
-const SW_VERSION = '20261228-calentamiento-ultimos';
+const SW_VERSION = '20261229-logros-ia';
 
 const CACHE_NAME = 'ronbofit-shell-' + SW_VERSION;
 const IMG_CACHE_NAME = 'ronbofit-img-v1';
@@ -63,19 +63,21 @@ const IMG_CACHE_MAX = 300;
 const SHELL_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261228-calentamiento-ultimos',
-  './app.js?v=20261228-calentamiento-ultimos',
-  './i18n-en.js?v=20261228-calentamiento-ultimos',
-  './i18n-es.js?v=20261228-calentamiento-ultimos',
-  './view-comms.js?v=20261228-calentamiento-ultimos',
-  './view-library.js?v=20261228-calentamiento-ultimos',
+  './styles.css?v=20261229-logros-ia',
+  './app.js?v=20261229-logros-ia',
+  './i18n-en.js?v=20261229-logros-ia',
+  './i18n-es.js?v=20261229-logros-ia',
+  './view-comms.js?v=20261229-logros-ia',
+  './view-library.js?v=20261229-logros-ia',
 
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
-  './icons/logo-franja.png'
+  './icons/logo-franja.png',
+  './icons/logo-letras-blanco.png',
+  './icons/logo-letras-oscuro.png'
 ];
 
 self.addEventListener('install', (event) => {
