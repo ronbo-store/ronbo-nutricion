@@ -5318,6 +5318,7 @@ export default {
   'train.close.yourEx': 'Tus ejercicios de hoy', 'train.close.totalSets': '{n} series en total', 'train.close.totalSets1': '1 serie en total',
   'train.close.exLab': 'EJERCICIOS', 'train.close.durLab': 'DURACIÓN', 'train.close.kcalLab': 'KCAL QUEMADAS', 'train.close.exOfShort': '{n} de {m}',
   'train.close.foot': 'RONBO.FIT · Come bien. Entrena fuerte. Vive el presente.',
+  'train.close.gif': 'Compartir en GIF', 'train.close.gifMaking': 'Creando tu GIF…', 'train.close.gifError': 'No se pudo crear el GIF. Toca para intentarlo de nuevo.',
   'train.close.zeroFail': 'No se guardó el cierre: el día no tiene ejercicios marcados como hechos y el servidor no aceptó el registro vacío. Inténtalo de nuevo.',
   /* 791 «RESULTADOS DEL DÍA · LA PÁGINA DEL RENDIMIENTO»
      (AUTH-2026-12-17-787): la página del navegador de páginas que

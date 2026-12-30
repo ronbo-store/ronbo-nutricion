@@ -5321,6 +5321,7 @@ export default {
   'train.close.yourEx': 'Your exercises today', 'train.close.totalSets': '{n} sets in total', 'train.close.totalSets1': '1 set in total',
   'train.close.exLab': 'EXERCISES', 'train.close.durLab': 'DURATION', 'train.close.kcalLab': 'KCAL BURNED', 'train.close.exOfShort': '{n} of {m}',
   'train.close.foot': 'RONBO.FIT · Eat well. Train strong. Live present.',
+  'train.close.gif': 'Share as GIF', 'train.close.gifMaking': 'Making your GIF…', 'train.close.gifError': 'The GIF could not be made. Tap to try again.',
   'train.close.zeroFail': 'The close was not saved: the day has no exercises marked as done and the server did not accept the empty record. Please try again.',
   /* 791 "TODAY'S RESULTS · THE PERFORMANCE PAGE"
      (AUTH-2026-12-17-787): the page-navigator page that sums up
