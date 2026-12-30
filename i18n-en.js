@@ -2168,6 +2168,8 @@ export default {
   'csave.b1': 'Only you can see your conversation.',
   'csave.b2': 'What Ronbo learns for everyone is reviewed first and goes without your name.',
   'csave.b3': 'It’s kept until you delete it. Nothing is saved without this permission.',
+  'csave.b4': 'Your question may be saved just as you wrote it. Don’t type personal details in the chat: if a question includes your email, your phone number or other personal data, Ronbo won’t use it for learning.',
+  'csave.b5': 'If you withdraw this permission, your history and your questions still awaiting review are deleted. What Ronbo has already learned and had validated stays, because it carries no name and can no longer be told apart from the rest.',
   'csave.nowOn': 'Right now your conversation IS being saved. If you say no, we stop saving and what’s saved is deleted.',
   'csave.switch': 'Save my conversation',
   'csave.no': 'No, thanks',

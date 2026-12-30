@@ -2165,6 +2165,8 @@ export default {
   'csave.b1': 'Solo tú puedes ver tu conversación.',
   'csave.b2': 'Lo que Ronbo aprende para todos se valida antes y va sin tu nombre.',
   'csave.b3': 'Se guarda hasta que tú lo borres. Nada se guarda sin este permiso.',
+  'csave.b4': 'Tu pregunta puede guardarse tal como la escribiste. No escribas datos personales en el chat: si una pregunta trae tu correo, tu teléfono u otro dato tuyo, Ronbo no la usa para aprender.',
+  'csave.b5': 'Si retiras este permiso, se borra tu historial y las preguntas tuyas que aún esperan revisión. Lo que Ronbo ya aprendió y fue validado se queda, porque va sin tu nombre y ya no se puede distinguir de lo demás.',
   'csave.nowOn': 'Ahora mismo tu conversación SÍ se guarda. Si dices que no, dejamos de guardar y se borra lo guardado.',
   'csave.switch': 'Guardar mi conversación',
   'csave.no': 'No, gracias',
